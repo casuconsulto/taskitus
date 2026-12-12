@@ -67,8 +67,10 @@ bbs-green→green, bbs-ice→teal, bbs-magenta→magenta; a legacy font
 differing from the theme's preferred transcribes as locked). theme
 colors are vendored in `themes.css` from the central definitions —
 regenerate from the themes repo, don't hand-edit (commands in the
-file header). the bownser canonical copy has not been synced with
-this adoption yet.
+file header). the shipped hub copy is synced back to the bownser
+canonical copy (`web/hardchats/` + `web/api/bouncer/`) after deploy;
+`web/scripts/check-hub-drift.py` in bownser compares the copies and
+fails loudly on divergence.
 
 ## setup
 
@@ -478,8 +480,9 @@ where it is the address. switching channel or logging out clears it.
   line (8px floor: very wide art scrolls sideways rather than
   shrinking to illegibility; tall art scrolls vertically). ×,
   backdrop tap, or esc closes; focus lands on the × and returns
-  to the link. this is the hub copy; syncing it back to the
-  bownser canonical copy is pending (coordinator, after deploy).
+  to the link. after a hub deploy, sync the exact shipped
+  `hardchats/` + `api/bouncer/` back to bownser `web/` and run
+  `web/scripts/check-hub-drift.py` there against this hub tree.
 - archive scrollback + search: the bar above the log loads older
   history from the archive (scrolling near the top does too), one
   100-message page at a time, prepended with the scroll position

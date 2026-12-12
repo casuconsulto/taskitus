@@ -11,10 +11,12 @@
 //     prompt), crossword (deterministic daily word-square rotation)
 //   fetched: weather module + weather basics chip (NWS api.weather.gov,
 //     Austin point; no key), github repos (public GitHub API,
-//     ozmos343; latest-commit fields from the public events feed)
+//     ozmos343; latest-commit fields from the public events feed),
+//     digest (api.casuconsulto.click/digest/latest.json — editions
+//     ingested there by digest-api's publish.py from the digest
+//     space; public read, no token server-side or otherwise)
 //
-// Still snapshot-only, honestly: digest (no public api — editions live
-// in the digest space's storage), shared (curated carryover), travel
+// Still snapshot-only, honestly: shared (curated carryover), travel
 // bus times (needs a transit/routing api + oz's home stop), agenda
 // calendar extras like birthdays (device/Google calendar has no
 // server-side credential here). Those keep coming from the KV
@@ -32,6 +34,8 @@ const NICOTINE_START = '2026-11-03'; // day 1
 const TZ = 'America/Chicago';
 const WEATHER_TTL_MS = 30 * 60 * 1000;
 const GITHUB_TTL_MS = 15 * 60 * 1000;
+const DIGEST_TTL_MS = 15 * 60 * 1000;
+const DIGEST_URL = 'https://api.casuconsulto.click/digest/latest.json';
 const FETCH_TIMEOUT_MS = 4000;
 
 // 4x4 word squares (rows == cols), rotated by day-of-year.
@@ -160,10 +164,24 @@ async function fetchGithub(fetchImpl) {
   }));
 }
 
+// Digest editions from digest-api, already in dashboard shape
+// {edition, previousEdition, archive}. Shape-checked before use: a
+// malformed upstream falls back to the snapshot, marked stale.
+async function fetchDigest(fetchImpl) {
+  const d = await fetchJson(DIGEST_URL, fetchImpl);
+  const ed = d && d.edition;
+  if (!ed || typeof ed.date !== 'string' || !Array.isArray(ed.stories) ||
+      !Array.isArray(ed.projects) || !Array.isArray(d.archive)) {
+    throw new Error('digest upstream shape');
+  }
+  return { edition: ed, previousEdition: d.previousEdition || null,
+    archive: d.archive };
+}
+
 /**
  * Merge request-time sections over the KV snapshot.
  * deps: {now, fetchImpl} injectable for tests.
- * Returns {data, live: {weather, github}}; data.sectionsLive names
+ * Returns {data, live: {weather, github, digest}}; data.sectionsLive names
  * per-section state + the snapshot-only remainder.
  */
 async function withLiveSections(data, deps = {}) {
@@ -183,10 +201,12 @@ async function withLiveSections(data, deps = {}) {
   const extras = snapToday.filter((e) => /birthday/i.test(`${e.title} ${e.detail}`));
   out.agenda = { today: [...extras, ...standing.today], upcoming: standing.upcoming };
 
-  const [weather, github] = await Promise.all([
+  const [weather, github, digest] = await Promise.all([
     cachedFetch('weather', WEATHER_TTL_MS, () => fetchWeather(fetchImpl)).catch(() => null),
     cachedFetch('github', GITHUB_TTL_MS, () => fetchGithub(fetchImpl)).catch(() => null),
+    cachedFetch('digest', DIGEST_TTL_MS, () => fetchDigest(fetchImpl)).catch(() => null),
   ]);
+  if (digest) out.digest = digest;
 
   const snapModules = Array.isArray(data.modules) ? data.modules : [];
   out.modules = [
@@ -214,9 +234,12 @@ async function withLiveSections(data, deps = {}) {
     computed: ['profile', 'updatedAt', 'streak', 'basics', 'agenda-standing', 'crossword'],
     weather: weather ? 'live' : 'snapshot-stale',
     github: github && github.length ? 'live' : 'snapshot-stale',
-    snapshotOnly: ['digest', 'shared', 'travel', 'agenda-calendar-extras'],
+    digest: digest ? 'live' : 'snapshot-stale',
+    snapshotOnly: [...(digest ? [] : ['digest']),
+      'shared', 'travel', 'agenda-calendar-extras'],
   };
-  return { data: out, live: { weather: !!weather, github: !!(github && github.length) } };
+  return { data: out, live: { weather: !!weather,
+    github: !!(github && github.length), digest: !!digest } };
 }
 
 module.exports = { withLiveSections, dayCount, agendaStanding, crosswordFor, WORD_SQUARES, _cache: cache };

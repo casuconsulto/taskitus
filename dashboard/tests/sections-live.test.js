@@ -10,7 +10,7 @@ const snap = {
   agenda: { today: [{ time: 'All day', title: 'X birthday', detail: 'Birthday' }], upcoming: [] },
   basics: ['stale'], modules: [{ kind: 'weather', title: 'Austin · 54°F', detail: 'snap' }],
   github: [{ name: 'a', commitMessage: 'snapmsg', commitHash: 'abc1234' }],
-  digest: { edition: {} }, shared: [], travel: {},
+  digest: { edition: { date: '2026-12-01', stories: [], projects: [] }, archive: [] }, shared: [], travel: {},
 };
 const failFetch = async () => { throw new Error('down'); };
 
@@ -25,7 +25,7 @@ const failFetch = async () => { throw new Error('down'); };
   }
   assert.strictEqual(crosswordFor(SAT).grid.length, 4);
 
-  delete _cache.weather; delete _cache.github;
+  delete _cache.weather; delete _cache.github; delete _cache.digest;
   const down = await withLiveSections(snap, { now: SAT, fetchImpl: failFetch });
   assert.strictEqual(down.live.weather, false);
   assert.strictEqual(down.data.sectionsLive.weather, 'snapshot-stale');
@@ -35,13 +35,21 @@ const failFetch = async () => { throw new Error('down'); };
   assert.ok(down.data.basics[0] === 'Sober day 90');
   assert.ok(down.data.agenda.today.some((e) => /birthday/.test(e.title))); // extras kept
   assert.ok(down.data.sectionsLive.snapshotOnly.includes('digest'));
+  assert.strictEqual(down.live.digest, false);
+  assert.strictEqual(down.data.sectionsLive.digest, 'snapshot-stale');
+  assert.strictEqual(down.data.digest.edition.date, '2026-12-01'); // snapshot kept
 
-  delete _cache.weather; delete _cache.github;
+  delete _cache.weather; delete _cache.github; delete _cache.digest;
   const okFetch = async (url) => ({ ok: true, json: async () => {
     if (url.includes('/points/')) return { properties: { forecastHourly: 'https://x/h', forecast: 'https://x/f' } };
     if (url === 'https://x/h') return { properties: { periods: [{ temperature: 61, shortForecast: 'Sunny', windSpeed: '5 mph' }] } };
     if (url === 'https://x/f') return { properties: { periods: [{ name: 'Today', shortForecast: 'Sunny', temperature: 70 }] } };
     if (url.includes('/repos')) return [{ name: 'a', full_name: 'ozmos343/a', html_url: 'https://github.com/ozmos343/a', description: 'd', language: 'JS', default_branch: 'main', fork: false }];
+    if (url.includes('/digest/latest.json')) return {
+      edition: { date: '2026-12-12', overview: 'o', generatedAt: '2026-12-12T12:28:31Z',
+        stories: [{ rank: 1, title: 't' }], projects: [] },
+      previousEdition: { date: '2026-12-11', stories: [], projects: [] },
+      archive: [{ date: '2026-12-12', overview: 'o', storyCount: 1, projectCount: 0 }] };
     if (url.includes('/events')) return [{ type: 'PushEvent', repo: { name: 'ozmos343/a' }, created_at: '2026-12-12T17:00:00Z', payload: { commits: [{ message: 'feat: x', sha: '1234567890', author: { name: 'oz' } }] } }];
     throw new Error(url);
   } });
@@ -51,5 +59,22 @@ const failFetch = async () => { throw new Error('down'); };
   assert.ok(live.data.modules[1].title.includes('61°F'));
   assert.strictEqual(live.data.github[0].commitMessage, 'feat: x');
   assert.strictEqual(live.data.github[0].commitHash, '1234567');
+  assert.strictEqual(live.live.digest, true);
+  assert.strictEqual(live.data.sectionsLive.digest, 'live');
+  assert.ok(!live.data.sectionsLive.snapshotOnly.includes('digest'));
+  assert.strictEqual(live.data.digest.edition.date, '2026-12-12');
+  assert.strictEqual(live.data.digest.previousEdition.date, '2026-12-11');
+  assert.strictEqual(live.data.digest.archive[0].storyCount, 1);
+
+  // malformed digest upstream -> snapshot fallback, marked stale.
+  delete _cache.weather; delete _cache.github; delete _cache.digest;
+  const badDigest = async (url) => url.includes('/digest/')
+    ? { ok: true, json: async () => ({ edition: { date: 42 } }) }
+    : okFetch(url);
+  const bad = await withLiveSections(snap, { now: SAT, fetchImpl: badDigest });
+  assert.strictEqual(bad.live.digest, false);
+  assert.strictEqual(bad.data.sectionsLive.digest, 'snapshot-stale');
+  assert.strictEqual(bad.data.digest.edition.date, '2026-12-01');
+  assert.ok(bad.data.sectionsLive.snapshotOnly.includes('digest'));
   console.log('sections-live: all pass');
 })().catch((e) => { console.error(e); process.exit(1); });

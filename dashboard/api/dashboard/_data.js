@@ -43,7 +43,7 @@ module.exports = async (req, res) => {
     res.setHeader('X-Dashboard-Tasks', tasks.live ? 'live' : 'snapshot-stale');
     res.setHeader('X-Dashboard-Cadpems', cadpems.live ? 'live' : 'snapshot-stale');
     res.setHeader('X-Dashboard-Sections',
-      `weather=${sections.live.weather ? 'live' : 'snapshot-stale'},github=${sections.live.github ? 'live' : 'snapshot-stale'}`);
+      `weather=${sections.live.weather ? 'live' : 'snapshot-stale'},github=${sections.live.github ? 'live' : 'snapshot-stale'},digest=${sections.live.digest ? 'live' : 'snapshot-stale'}`);
     return lib.sendJson(res, 200, { ok: true, data: merged });
   } catch (e) {
     return lib.sendError(res, e.status || 502, 'kv unavailable');

@@ -16,12 +16,17 @@
 //     ingested there by digest-api's publish.py from the digest
 //     space; public read, no token server-side or otherwise)
 //
+// Agenda calendar extras (birthdays + one-offs) fetch from
+// api.casuconsulto.click/agenda via _agenda-live.js (ec2 agenda-api
+// holds the google oauth refresh token; bearer token server-side).
+// Until oz provisions that oauth client the endpoint is honest
+// live:false and snapshot extras remain the stale-marked fallback,
+// named in snapshotOnly only while not live.
+//
 // Still snapshot-only, honestly: shared (curated carryover), travel
-// bus times (needs a transit/routing api + oz's home stop), agenda
-// calendar extras like birthdays (device/Google calendar has no
-// server-side credential here). Those keep coming from the KV
-// snapshot and are named in data.sectionsLive.snapshotOnly so stale
-// is never silent.
+// bus times (needs a transit/routing api + oz's home stop). Those
+// keep coming from the KV snapshot and are named in
+// data.sectionsLive.snapshotOnly so stale is never silent.
 //
 // Every fetched section falls back to the snapshot value on error and
 // is marked stale in data.sectionsLive + X-Dashboard-Sections header
@@ -37,6 +42,7 @@ const GITHUB_TTL_MS = 15 * 60 * 1000;
 const DIGEST_TTL_MS = 15 * 60 * 1000;
 const DIGEST_URL = 'https://api.casuconsulto.click/digest/latest.json';
 const FETCH_TIMEOUT_MS = 4000;
+const { fetchAgendaExtras, mergeAgendaExtras } = require('./_agenda-live');
 
 // 4x4 word squares (rows == cols), rotated by day-of-year.
 const WORD_SQUARES = [
@@ -181,7 +187,7 @@ async function fetchDigest(fetchImpl) {
 /**
  * Merge request-time sections over the KV snapshot.
  * deps: {now, fetchImpl} injectable for tests.
- * Returns {data, live: {weather, github, digest}}; data.sectionsLive names
+ * Returns {data, live: {weather, github, digest, agendaExtras}}; data.sectionsLive names
  * per-section state + the snapshot-only remainder.
  */
 async function withLiveSections(data, deps = {}) {
@@ -194,19 +200,20 @@ async function withLiveSections(data, deps = {}) {
   out.profile = { ...(data.profile || {}), name: (data.profile && data.profile.name) || 'oz', dateLabel: dateLabel(now) };
   out.updatedAt = updatedAtLabel(now);
   out.crossword = crosswordFor(now);
-  // agenda: standing schedule computed; snapshot calendar extras (birthdays
-  // etc.) preserved when the snapshot is from today, dropped when stale.
+  // agenda: standing schedule computed; calendar extras live from
+  // agenda-api when provisioned, else snapshot birthdays preserved
+  // as the stale-marked fallback (see _agenda-live.js).
   const standing = agendaStanding(now);
-  const snapToday = data.agenda && Array.isArray(data.agenda.today) ? data.agenda.today : [];
-  const extras = snapToday.filter((e) => /birthday/i.test(`${e.title} ${e.detail}`));
-  out.agenda = { today: [...extras, ...standing.today], upcoming: standing.upcoming };
 
-  const [weather, github, digest] = await Promise.all([
+  const [weather, github, digest, agendaExtras] = await Promise.all([
     cachedFetch('weather', WEATHER_TTL_MS, () => fetchWeather(fetchImpl)).catch(() => null),
     cachedFetch('github', GITHUB_TTL_MS, () => fetchGithub(fetchImpl)).catch(() => null),
     cachedFetch('digest', DIGEST_TTL_MS, () => fetchDigest(fetchImpl)).catch(() => null),
+    fetchAgendaExtras({ fetchImpl, token: deps.agendaToken }),
   ]);
   if (digest) out.digest = digest;
+  const agendaMerged = mergeAgendaExtras(standing, data.agenda, agendaExtras, now);
+  out.agenda = agendaMerged.agenda;
 
   const snapModules = Array.isArray(data.modules) ? data.modules : [];
   out.modules = [
@@ -235,11 +242,14 @@ async function withLiveSections(data, deps = {}) {
     weather: weather ? 'live' : 'snapshot-stale',
     github: github && github.length ? 'live' : 'snapshot-stale',
     digest: digest ? 'live' : 'snapshot-stale',
+    agendaExtras: agendaMerged.live ? 'live' : 'snapshot-stale',
     snapshotOnly: [...(digest ? [] : ['digest']),
-      'shared', 'travel', 'agenda-calendar-extras'],
+      'shared', 'travel',
+      ...(agendaMerged.live ? [] : ['agenda-calendar-extras'])],
   };
   return { data: out, live: { weather: !!weather,
-    github: !!(github && github.length), digest: !!digest } };
+    github: !!(github && github.length), digest: !!digest,
+    agendaExtras: agendaMerged.live } };
 }
 
 module.exports = { withLiveSections, dayCount, agendaStanding, crosswordFor, WORD_SQUARES, _cache: cache };

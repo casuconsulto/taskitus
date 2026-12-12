@@ -76,7 +76,7 @@ function publicSubset(data) {
     // liveness marker only — no reason strings, no upstream detail.
     tasksLive: pick(data.tasksLive, ['live', 'stale', 'fetchedAt']),
     cadpemsLive: pick(data.cadpemsLive, ['live', 'stale', 'fetchedAt']),
-    sectionsLive: pick(data.sectionsLive, ['fetchedAt', 'weather', 'github', 'digest', 'snapshotOnly']),
+    sectionsLive: pick(data.sectionsLive, ['fetchedAt', 'weather', 'github', 'digest', 'agendaExtras', 'snapshotOnly']),
     groups: (Array.isArray(data.groups) ? data.groups : []).map((g) => ({
       area: g.area,
       tone: g.tone,
@@ -134,7 +134,7 @@ module.exports = async (req, res) => {
     res.setHeader('X-Dashboard-Tasks', tasks.live ? 'live' : 'snapshot-stale');
     res.setHeader('X-Dashboard-Cadpems', cadpems.live ? 'live' : 'snapshot-stale');
     res.setHeader('X-Dashboard-Sections',
-      `weather=${sections.live.weather ? 'live' : 'snapshot-stale'},github=${sections.live.github ? 'live' : 'snapshot-stale'},digest=${sections.live.digest ? 'live' : 'snapshot-stale'}`);
+      `weather=${sections.live.weather ? 'live' : 'snapshot-stale'},github=${sections.live.github ? 'live' : 'snapshot-stale'},digest=${sections.live.digest ? 'live' : 'snapshot-stale'},agenda=${sections.live.agendaExtras ? 'live' : 'snapshot-stale'}`);
     return lib.sendJson(res, 200, { ok: true, data: publicSubset(merged) });
   } catch (e) {
     return lib.sendError(res, e.status || 502, 'kv unavailable');

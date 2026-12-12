@@ -26,6 +26,7 @@ const searchForm = $('searchForm'), searchInput = $('searchInput');
 const searchStatus = $('searchStatus'), searchResults = $('searchResults');
 const searchMore = $('searchMore');
 const scopeCurrent = $('scopeCurrent'), scopeAll = $('scopeAll');
+const artViewer = $('artViewer'), artViewerPre = $('artViewerPre'), artViewerClose = $('artViewerClose');
 
 // a conversation is a channel (#chan) or a privmsg partner (a bare
 // nick). the server stores both in the same list, so the client
@@ -102,28 +103,134 @@ function nickColor(nick) {
 
 const SYS_TYPES = new Set(['join', 'part', 'quit', 'nick', 'mode', 'kick', 'system']);
 
-// linkifyText — pure function (no dom): escape the text, then wrap
-// http(s):// and www. urls in anchors that open in a new tab. the
-// href is built only from the matched url, so no other scheme can
-// sneak in (no javascript:); the regex excludes quotes, angle
-// brackets and whitespace, so a url can never break out of its
-// attribute. trailing punctuation (.,;:!?) and an unbalanced closer
-// stay outside the link — "see https://x.example/a." links the url,
-// not the full stop. www. links get an https:// href.
-function escapeHtml(s) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// ------------------------------------------------- irc formatting --
+// full color everywhere (oz, dec 12, 2026): message bodies carry
+// irc formatting codes end to end and render them — live log,
+// archive scrollback, search, and the ansi art viewer all go
+// through this one parser. it builds spans and text nodes only;
+// message content never reaches innerHTML, so a message can never
+// inject markup, colored or not.
+//
+// codes: \x02 bold, \x03 fg[,bg] color (1-2 digits each; a bare
+// \x03 resets fg and bg), \x0f reset all, \x11 monospace,
+// \x16 reverse fg/bg, \x1d italic, \x1e strike, \x1f underline.
+// toggles flip their own flag; color 99 (and anything past the
+// mirc 0-15 palette) means "default" for that slot. the palette
+// itself is css vars/classes in style.css (.irc-fg-N/.irc-bg-N).
+function freshIrcState() {
+  return { fg: null, bg: null, bold: false, italic: false, underline: false, strike: false, reverse: false, mono: false };
 }
-function linkifyText(text) {
-  const urlRe = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+
+function parseIrc(text) {
+  const s = String(text == null ? '' : text);
+  const segments = [];
+  let state = freshIrcState();
+  let buf = '';
+  const flush = () => {
+    if (buf) segments.push(Object.assign({ text: buf }, state));
+    buf = '';
+  };
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '\x02') { flush(); state.bold = !state.bold; }
+    else if (c === '\x1d') { flush(); state.italic = !state.italic; }
+    else if (c === '\x1f') { flush(); state.underline = !state.underline; }
+    else if (c === '\x1e') { flush(); state.strike = !state.strike; }
+    else if (c === '\x16') { flush(); state.reverse = !state.reverse; }
+    else if (c === '\x11') { flush(); state.mono = !state.mono; }
+    else if (c === '\x0f') { flush(); state = freshIrcState(); }
+    else if (c === '\x03') {
+      flush();
+      // fg[,bg]: 1-2 digits, then an optional comma + 1-2 digits.
+      // no digits at all is the bare reset. digits past the code
+      // are text ("…\x03456" is color 45 + a literal 6), and a
+      // comma with no bg digits after it stays text too.
+      let j = i + 1;
+      let fg = '';
+      while (j < s.length && fg.length < 2 && s[j] >= '0' && s[j] <= '9') fg += s[j++];
+      if (!fg) {
+        state.fg = null;
+        state.bg = null;
+      } else {
+        const fgN = parseInt(fg, 10);
+        state.fg = fgN <= 15 ? fgN : null;
+        if (s[j] === ',' && s[j + 1] >= '0' && s[j + 1] <= '9') {
+          j++;
+          let bg = '';
+          while (j < s.length && bg.length < 2 && s[j] >= '0' && s[j] <= '9') bg += s[j++];
+          const bgN = parseInt(bg, 10);
+          state.bg = bgN <= 15 ? bgN : null;
+        }
+        i = j - 1;
+      }
+    } else if ((c < ' ' && c !== '\t') || c === '\x7f') {
+      // a stray control byte the api should have stripped: drop it
+      // rather than render tofu. tab is alignment; it stays.
+      continue;
+    } else {
+      buf += c;
+    }
+  }
+  flush();
+  return segments;
+}
+
+// plain-text form: what the message says with formatting removed,
+// color digits included in the removal. search matching and the
+// viewer width math work in these visible coordinates.
+function ircPlainText(text) {
+  return parseIrc(text).map((seg) => seg.text).join('');
+}
+
+function ircClasses(seg) {
+  // reverse swaps the slots; a default slot that gets swapped into
+  // view needs its own class, since "no class" would inherit the
+  // wrong side's color (the css vars --irc-default-fg/bg name what
+  // default means in each surface: theme text/pane in the log,
+  // white/black in the viewer).
+  let fg = seg.fg;
+  let bg = seg.bg;
+  if (seg.reverse) { const t = fg; fg = bg; bg = t; }
+  const classes = [];
+  if (fg !== null) classes.push('irc-fg-' + fg);
+  else if (seg.reverse) classes.push('irc-fg-default-bg');
+  if (bg !== null) classes.push('irc-bg-' + bg);
+  else if (seg.reverse) classes.push('irc-bg-default-fg');
+  if (seg.bold) classes.push('irc-b');
+  if (seg.italic) classes.push('irc-i');
+  if (seg.underline) classes.push('irc-u');
+  if (seg.strike) classes.push('irc-s');
+  if (seg.mono) classes.push('irc-mono');
+  return classes;
+}
+
+// one formatted run as a node: a bare text node when unformatted,
+// a classed span otherwise. textContent only, always.
+function ircSpan(seg, text) {
+  const classes = ircClasses(seg);
+  if (!classes.length) return document.createTextNode(text);
+  const span = document.createElement('span');
+  span.className = classes.join(' ');
+  span.textContent = text;
+  return span;
+}
+
+// urls inside one formatted segment: http(s):// and www. become
+// anchors that open in a new tab, carrying the segment's classes
+// so a colored link stays colored. the href is built only from
+// the matched url, so no other scheme can sneak in (no
+// javascript:); the regex excludes quotes, angle brackets and
+// whitespace. trailing punctuation (.,;:!?) and an unbalanced
+// closer stay outside the link — "see https://x.example/a." links
+// the url, not the full stop. www. links get an https:// href.
+const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+function appendLinkified(parent, seg, text) {
   const closers = { ')': '(', ']': '[', '}': '{' };
-  let out = '';
   let last = 0;
   let m;
-  while ((m = urlRe.exec(text)) !== null) {
+  URL_RE.lastIndex = 0;
+  while ((m = URL_RE.exec(text)) !== null) {
     let url = m[0];
-    // strip trailing punctuation / unbalanced closers from the match;
-    // the stripped suffix stays in the text after the link, it is not
-    // dropped — "see https://x/a." keeps its full stop.
     while (url.length && /[.,;:!?]/.test(url[url.length - 1])) url = url.slice(0, -1);
     while (url.length) {
       const c = url[url.length - 1];
@@ -133,14 +240,160 @@ function linkifyText(text) {
       const closes = (url.match(new RegExp('\\' + c, 'g')) || []).length;
       if (closes > opens) url = url.slice(0, -1); else break;
     }
-    const href = url.startsWith('www.') ? 'https://' + url : url;
-    out += escapeHtml(text.slice(last, m.index));
-    out += '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(url) + '</a>';
-    out += escapeHtml(m[0].slice(url.length));
+    if (m.index > last) parent.appendChild(ircSpan(seg, text.slice(last, m.index)));
+    const a = document.createElement('a');
+    a.href = url.startsWith('www.') ? 'https://' + url : url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    const classes = ircClasses(seg);
+    if (classes.length) a.className = classes.join(' ');
+    a.textContent = url;
+    parent.appendChild(a);
+    const suffix = m[0].slice(url.length);
+    if (suffix) parent.appendChild(ircSpan(seg, suffix));
     last = m.index + m[0].length;
   }
-  out += escapeHtml(text.slice(last));
+  if (last < text.length) parent.appendChild(ircSpan(seg, text.slice(last)));
+}
+
+// render a whole formatted body into parent. linkify defaults on
+// for chat bodies; the art viewer and search results turn it off
+// (the viewer shows just the block; a search row is already one
+// big button, and a link inside a button is invalid nesting).
+function appendFormatted(parent, text, opts) {
+  const linkify = !opts || opts.linkify !== false;
+  for (const seg of parseIrc(text)) {
+    if (linkify) appendLinkified(parent, seg, seg.text);
+    else parent.appendChild(ircSpan(seg, seg.text));
+  }
+}
+
+// the art block as the ui will render it: strings only, bounded
+// the same way the api bounds it, so a malformed archive row can't
+// blow up the dom. blank lines and leading spaces are content.
+function sanitizeArtLines(input) {
+  if (!Array.isArray(input)) return [];
+  const out = [];
+  for (const line of input) {
+    if (typeof line !== 'string') continue;
+    out.push(line.slice(0, 600));
+    if (out.length >= 100) break;
+  }
   return out;
+}
+
+// --------------------------------------------- ansi art viewer --
+// a collapsed art burst renders as its summary row, the body a
+// link; tapping it opens the block in place, black ground, exact
+// lines, properly colored — just the block, no chrome beyond the
+// close ×. fit-to-width: the font size comes from the widest
+// visible line, with a floor so a very wide block scrolls
+// sideways instead of shrinking to illegibility; tall blocks
+// scroll vertically. esc, backdrop tap, or × closes, and focus
+// returns to the link that opened it.
+let artViewerLines = [];
+let artViewerReturnFocus = null;
+
+function visibleColumns(line) {
+  // column count of the plain text: wide glyphs (cjk, fullwidth,
+  // most emoji) take two cells, combining marks and zero-width
+  // joiners take none, tab advances to the next multiple of 8.
+  let cols = 0;
+  for (const ch of ircPlainText(line)) {
+    const cp = ch.codePointAt(0);
+    if (ch === '\t') { cols += 8 - (cols % 8); continue; }
+    if (cp === 0x200d || (cp >= 0x300 && cp <= 0x36f) || (cp >= 0xfe00 && cp <= 0xfe0f)) continue;
+    if ((cp >= 0x1100 && cp <= 0x115f) || (cp >= 0x2e80 && cp <= 0xa4cf) ||
+        (cp >= 0xac00 && cp <= 0xd7a3) || (cp >= 0xf900 && cp <= 0xfaff) ||
+        (cp >= 0xfe30 && cp <= 0xfe6f) || (cp >= 0xff00 && cp <= 0xff60) ||
+        (cp >= 0x1f300 && cp <= 0x1faff) || (cp >= 0x20000 && cp <= 0x3fffd)) cols += 2;
+    else cols += 1;
+  }
+  return cols;
+}
+
+function fitArtViewer() {
+  if (!artViewerPre || !artViewerLines.length) return;
+  const cols = Math.max(1, ...artViewerLines.map(visibleColumns));
+  // available width for glyphs: the overlay's box (the panel is
+  // shrink-to-fit, so measuring the pre would just measure the
+  // current font size back), capped at the panel's max-width,
+  // minus overlay + pre horizontal padding. jsdom reports 0 for
+  // the overlay, so fall back to the viewport width.
+  const overlayW = (artViewer && artViewer.clientWidth) || window.innerWidth;
+  const avail = Math.max(120, Math.min(overlayW - 24, 1100) - 32);
+  // glyph advance as a fraction of font size, measured when the
+  // canvas allows it (fonts differ), 0.6em when it doesn't.
+  let ratio = 0.6;
+  try {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx) {
+      const fam = window.getComputedStyle
+        ? getComputedStyle(artViewerPre).fontFamily : 'monospace';
+      ctx.font = '100px ' + fam;
+      const w = ctx.measureText('MMMMMMMMMM').width / 10;
+      if (w > 30 && w < 90) ratio = w / 100;
+    }
+  } catch { /* measurement is an optimization, never a blocker */ }
+  const fitted = avail / (cols * ratio);
+  // cap so a narrow block doesn't render billboard-sized; floor so
+  // a wide one scrolls sideways at a readable size instead.
+  const size = Math.max(8, Math.min(20, fitted));
+  artViewerPre.style.fontSize = size.toFixed(2) + 'px';
+}
+
+function openArtViewer(lines, trigger) {
+  if (!artViewer || !artViewerPre) return;
+  artViewerLines = sanitizeArtLines(lines);
+  if (!artViewerLines.length) return;
+  artViewerReturnFocus = trigger || document.activeElement;
+  artViewerPre.textContent = '';
+  artViewerLines.forEach((line, i) => {
+    if (i > 0) artViewerPre.appendChild(document.createTextNode('\n'));
+    appendFormatted(artViewerPre, line, { linkify: false });
+  });
+  artViewer.hidden = false;
+  artViewerPre.scrollTop = 0;
+  artViewerPre.scrollLeft = 0;
+  fitArtViewer();
+  if (artViewerClose) artViewerClose.focus();
+}
+
+function closeArtViewer() {
+  if (!artViewer || artViewer.hidden) return;
+  artViewer.hidden = true;
+  artViewerLines = [];
+  const back = artViewerReturnFocus;
+  artViewerReturnFocus = null;
+  if (back && document.contains(back) && back.focus) back.focus();
+}
+
+if (artViewer) {
+  artViewer.addEventListener('click', (e) => {
+    if (e.target === artViewer) closeArtViewer(); // backdrop tap
+  });
+  if (artViewerClose) artViewerClose.addEventListener('click', closeArtViewer);
+  // capture, so esc closes the viewer and not whatever popover is
+  // also listening underneath it.
+  document.addEventListener('keydown', (e) => {
+    if (artViewer.hidden) return;
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      closeArtViewer();
+    } else if (e.key === 'Tab') {
+      // aria-modal: keep tab inside the dialog (× and the block).
+      const stops = [artViewerClose, artViewerPre].filter(Boolean);
+      const i = stops.indexOf(document.activeElement);
+      e.preventDefault();
+      const next = e.shiftKey
+        ? stops[(i <= 0 ? stops.length : i) - 1]
+        : stops[(i + 1) % stops.length];
+      if (next) next.focus();
+    }
+  }, true);
+  window.addEventListener('resize', () => {
+    if (!artViewer.hidden) fitArtViewer();
+  });
 }
 
 function renderMessage(m) {
@@ -166,10 +419,36 @@ function renderMessage(m) {
   // and the stored row keeps the role its author had when it arrived.
   // system lines stay plain: they describe the change itself.
   const prefix = (m.direction !== 'out' && !SYS_TYPES.has(m.type) && m.prefix) ? m.prefix : '';
-  // linkified, not plain text: urls in the message become tappable
-  // anchors that open in a new tab. linkifyText escapes everything
-  // first, so this innerHTML carries no markup from the message itself.
-  body.innerHTML = linkifyText(m.type === 'action' ? `* ${prefix}${m.nick} ${m.text}` : m.text);
+  // the body renders through the irc formatting parser: spans and
+  // text nodes only, urls linkified per segment, colors intact.
+  // an action's "* @nick" head is plain text in front of the
+  // formatted body, so codes in the body never recolor the nick.
+  const artLines = sanitizeArtLines(m.art_lines);
+  if (m.type === 'action') {
+    body.appendChild(document.createTextNode(`* ${prefix}${m.nick} `));
+    appendFormatted(body, m.text);
+  } else if (artLines.length) {
+    // a collapsed ansi art burst: the summary body is a link into
+    // the in-place viewer. it is a real anchor, so the mention
+    // tap handler's closest('a') guard already leaves it alone —
+    // tapping art never mentions its author. no linkify inside:
+    // the whole body is the link, and links don't nest.
+    const link = document.createElement('a');
+    link.className = 'art-link';
+    link.href = '#';
+    link.setAttribute('aria-haspopup', 'dialog');
+    link.title = 'view ansi art';
+    appendFormatted(link, m.text, { linkify: false });
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openArtViewer(artLines, link);
+    });
+    body.appendChild(link);
+    row.classList.add('art');
+  } else {
+    appendFormatted(body, m.text);
+  }
 
   // actions are one line, not a nick column plus a body that repeats
   // the handle: "* @nick does the thing", the whole line in the action
@@ -896,7 +1175,7 @@ composer.addEventListener('submit', async (e) => {
 // up-service only describes when describe=1, and never for audio,
 // video, text or json). the caller sends it, so the text and the
 // files land together instead of the text racing ahead of a
-// still-describing image. the sent url linkifies via linkifyText, same
+// still-describing image. the sent url linkifies via the irc parser, same
 // as any pasted link. onPhase reports the phase for the log row
 // ("describing" once the describe starts). on any failure the status
 // line says so in plain text, uploadFile returns null, and the file
@@ -1685,7 +1964,11 @@ function resetArchive() {
 }
 
 // archive row -> the kv/render shape. echo is your own sent message.
+// art fields ride along so a summary found in scrollback or search
+// context links into the viewer exactly like a live one.
 function archiveToMessage(a) {
+  const artLines = sanitizeArtLines(a.art_lines);
+  const burst = Number(a.burst_count);
   return {
     id: a.id,
     ts: Math.round(Number(a.ts) * 1000),
@@ -1695,6 +1978,9 @@ function archiveToMessage(a) {
     text: a.text || '',
     direction: a.echo ? 'out' : 'in',
     prefix: a.prefix || '',
+    is_art: a.is_art === true || artLines.length > 0,
+    burst_count: Number.isFinite(burst) && burst > 0 ? Math.floor(burst) : undefined,
+    art_lines: artLines.length ? artLines : undefined,
   };
 }
 
@@ -1850,27 +2136,60 @@ function setSearchStatus(text) {
   searchStatus.textContent = text || '';
 }
 
-// snippet around the first match, as text/mark segments — rendered
-// with textContent only, so message text can never inject markup
-// into the results list (the highlight is a real <mark> element
-// around a text node, never innerHTML).
-function snippetParts(text, q) {
-  const t = String(text || '');
+// snippet around the first match, rendered colored with the match
+// marked. matching happens in visible coordinates (formatting
+// stripped, color digits with it), so a query never matches — or
+// leaks — the digits of a color code, and the window cuts the
+// formatted segments at visible offsets. everything lands as
+// spans/text nodes and a real <mark> element, never innerHTML, so
+// message text can never inject markup into the results list.
+function appendSnippet(parent, text, q) {
+  const segments = parseIrc(text);
+  const visible = segments.map((seg) => seg.text).join('');
   const needle = String(q || '').toLowerCase();
-  const i = needle ? t.toLowerCase().indexOf(needle) : -1;
+  const i = needle ? visible.toLowerCase().indexOf(needle) : -1;
+  let start;
+  let end;
+  let markStart = -1;
+  let markEnd = -1;
   if (i < 0) {
-    const cut = t.slice(0, 180);
-    return [{ text: cut + (t.length > 180 ? '…' : ''), mark: false }];
+    start = 0;
+    end = Math.min(visible.length, 180);
+  } else {
+    start = Math.max(0, i - 60);
+    end = Math.min(visible.length, i + needle.length + 100);
+    markStart = i;
+    markEnd = i + needle.length;
   }
-  const start = Math.max(0, i - 60);
-  const end = Math.min(t.length, i + needle.length + 100);
-  const parts = [];
-  if (start > 0) parts.push({ text: '…', mark: false });
-  if (i > start) parts.push({ text: t.slice(start, i), mark: false });
-  parts.push({ text: t.slice(i, i + needle.length), mark: true });
-  if (end > i + needle.length) parts.push({ text: t.slice(i + needle.length, end), mark: false });
-  if (end < t.length) parts.push({ text: '…', mark: false });
-  return parts;
+  if (start > 0) parent.appendChild(document.createTextNode('…'));
+  let pos = 0;
+  for (const seg of segments) {
+    const segStart = pos;
+    const segEnd = pos + seg.text.length;
+    pos = segEnd;
+    const from = Math.max(start, segStart);
+    const to = Math.min(end, segEnd);
+    if (from >= to) continue;
+    // cut this segment's slice at the mark boundaries, so the
+    // marked piece keeps its formatting inside the <mark>.
+    const cuts = [from, to];
+    if (markStart > from && markStart < to) cuts.push(markStart);
+    if (markEnd > from && markEnd < to) cuts.push(markEnd);
+    cuts.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const piece = seg.text.slice(cuts[k] - segStart, cuts[k + 1] - segStart);
+      if (!piece) continue;
+      const node = ircSpan(seg, piece);
+      if (markStart >= 0 && cuts[k] >= markStart && cuts[k] < markEnd) {
+        const mark = document.createElement('mark');
+        mark.appendChild(node);
+        parent.appendChild(mark);
+      } else {
+        parent.appendChild(node);
+      }
+    }
+  }
+  if (end < visible.length) parent.appendChild(document.createTextNode('…'));
 }
 
 function renderSearchResult(r, q) {
@@ -1889,15 +2208,9 @@ function renderSearchResult(r, q) {
     document.createTextNode(' · ' + fmtMsgTime(Math.round(Number(r.ts) * 1000))));
   const body = document.createElement('span');
   body.className = 'sr-text';
-  for (const part of snippetParts(r.text, q)) {
-    if (part.mark) {
-      const mark = document.createElement('mark');
-      mark.textContent = part.text;
-      body.appendChild(mark);
-    } else {
-      body.appendChild(document.createTextNode(part.text));
-    }
-  }
+  // colored snippet, match marked; an art summary found here taps
+  // through to its context row, whose body links into the viewer.
+  appendSnippet(body, r.text, q);
   row.append(meta, body);
   row.addEventListener('click', () => jumpToResult(r));
   return row;

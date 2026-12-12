@@ -286,6 +286,19 @@ try{var d=document.documentElement;if(document.cookie.indexOf('casu-theme=')<0){
     </section>
   </main>
 
+  <!-- ansi art viewer: a collapsed art burst's summary row links
+       here; the overlay shows just the block, black ground, exact
+       lines, properly colored. app.js fills the <pre> with spans
+       and text nodes (never innerhtml from message content), fits
+       the font to the widest line, and owns esc/backdrop/× close
+       plus focus in and back out. -->
+  <div id="artViewer" class="art-viewer" hidden>
+    <div class="art-viewer-panel" role="dialog" aria-modal="true" aria-label="ansi art viewer">
+      <button id="artViewerClose" class="art-viewer-close" type="button" aria-label="close ansi art viewer">×</button>
+      <pre id="artViewerPre" class="art-viewer-pre" tabindex="0"></pre>
+    </div>
+  </div>
+
   <div id="ctxMenu" class="ctx-menu" hidden></div>
 
 </div>

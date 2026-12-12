@@ -112,8 +112,9 @@ this adoption yet.
 all `/api/bouncer/*` routes return `{ ok: true, ... }` or
 `{ ok: false, error: "..." }`. unauthenticated requests get `401`.
 validation failures get `400`. kv down gets `503` (not configured)
-or `502` (unreachable). message text is capped at 500 chars,
-channels must match `#[A-Za-z0-9_-…]{1,50}`, ingest takes at most 200 events per call, history is trimmed to the last 500 per channel.
+or `502` (unreachable). message text is capped at 500 visible chars
+(irc formatting codes don't count against it; 2000 raw chars is the
+backstop), channels must match `#[A-Za-z0-9_-…]{1,50}`, ingest takes at most 200 events per call, history is trimmed to the last 500 per channel.
 
 ### POST /api/bouncer/auth — ui login
 ```sh
@@ -148,6 +149,28 @@ plain: they describe the change itself.
 60s = online, within 5min = stale, older = offline. every successful
 `ingest` refreshes that timestamp even without a `status` object, so
 the pill stays truthful while the daemon is posting traffic.
+
+irc formatting survives ingest whole (dec 12, 2026: full color
+everywhere): `\x02` bold, `\x03` color, `\x0f` reset, `\x11`
+monospace, `\x16` reverse, `\x1d` italic, `\x1e` strike, `\x1f`
+underline, plus leading spaces and tabs (alignment is content).
+every other control byte is stripped. the ui renders the codes;
+push notification bodies strip them, color digits included, so a
+notification never reads `04,12hello`.
+
+ansi art bursts collapse into one summary event. the daemon sends
+the summary as the event `text` plus three optional fields:
+`"is_art": true`, `"burst_count": <lines collapsed>`, and
+`"art_lines": ["...", ...]` — the original block, codes, leading
+spaces, and blank lines intact. the api validates and bounds them
+(`is_art` a real boolean or derived from a usable block,
+`burst_count` clamped to 10000, `art_lines` at most 100 lines /
+600 raw chars a line / 32k total, non-string lines dropped); a bad
+block is dropped, never a reason to reject the summary. the ui
+renders the summary body as a link into the in-place viewer (see
+ui behavior). the same fields ride archive rows and pass through
+the archive proxy verbatim, so scrollback and search summaries
+link the same way.
 
 the daemon may also send `"users": { "#chan": [{ "nick": "...", "modes": "ov" }] }`
 — its whole membership snapshot per channel, not a delta — whenever
@@ -190,7 +213,7 @@ curl -s -b cookies.txt -X POST https://casuconsulto.click/api/bouncer/send \
 # -> { "ok": true, "id": "...", "ids": ["..."], "count": 1 }
 # kind: message | action | join | part. "/me ..." text becomes an action.
 # multiline text splits here, one outbox item per line (empty lines
-# skipped, at most 20 lines, each line at most 500 chars) — "/me ..."
+# skipped, at most 20 lines, each line at most 500 visible chars) — "/me ..."
 # applies to every line. the response carries one id per line.
 ```
 
@@ -230,7 +253,8 @@ curl -s -b cookies.txt https://casuconsulto.click/api/bouncer/upload-token
 ```sh
 curl -s -b cookies.txt 'https://casuconsulto.click/api/bouncer/archive?mode=history&channel=%23tcpdirect&before_ts=1765500000&limit=100'
 # -> { "ok": true, "messages": [{ "id", "ts", "channel", "nick", "text",
-#      "type", "prefix", "echo" }] ascending, "has_more": bool }
+#      "type", "prefix", "echo", "is_art"?, "burst_count"?,
+#      "art_lines"? }] ascending, "has_more": bool }
 curl -s -b cookies.txt 'https://casuconsulto.click/api/bouncer/archive?mode=search&q=needle&limit=50'
 # -> { "ok": true, "results": [same shape, newest first], "has_more": bool }
 # search takes an optional &channel= (omit = every conversation) and an
@@ -347,7 +371,7 @@ then `describing…` while an image runs with the toggle on (everything
 else skips the describing step — there is no description — and sends
 just the url); any failure shows a plain error there and the file
 stays staged, so send can be hit again to retry it. the sent url
-linkifies via the existing `linkifyText`, and the send api / daemon
+linkifies via the irc formatting parser, and the send api / daemon
 are untouched — the file post is an ordinary `/send` message, one
 line, optimistic pending row until the daemon echo arrives. switching
 channel or logging out drops staged files. staging is default-allow:
@@ -433,9 +457,29 @@ where it is the address. switching channel or logging out clears it.
   paste into the composer is never intercepted. see file uploads
   above.
 - links in messages are linkified in the ui (http(s):// and www.),
-  opening in a new tab (`target="_blank"` + `rel="noopener"`); the
-  text is html-escaped first, so a message can never inject markup.
+  opening in a new tab (`target="_blank"` + `rel="noopener"`).
   trailing punctuation and unbalanced closers stay outside the link.
+- full irc color everywhere: one formatting parser renders every
+  message body — live log, archive scrollback, search results and
+  context — as spans and text nodes only (message content never
+  reaches `innerHTML`, so a message can never inject markup).
+  `\x03` fg[,bg] against the mirc 0-15 palette (css vars/classes
+  in `style.css`, darkest slots lifted to read on the dark panes),
+  bold/italic/underline/strike/reverse/monospace toggles, bare
+  `\x03` and `\x0f` resets; urls linkify per formatted segment and
+  keep their color. search matching runs on the visible text, so
+  a query never matches or leaks color-code digits, and the match
+  highlight is a real `<mark>` around the formatted piece.
+- ansi art viewer: a summary row carrying `art_lines` renders its
+  body as a link (44px tap target; tapping it never triggers the
+  mention tap). the link opens an in-place overlay — just the
+  block, black ground, exact lines including blanks, properly
+  colored, in a `<pre>` whose font size fits the widest visible
+  line (8px floor: very wide art scrolls sideways rather than
+  shrinking to illegibility; tall art scrolls vertically). ×,
+  backdrop tap, or esc closes; focus lands on the × and returns
+  to the link. this is the hub copy; syncing it back to the
+  bownser canonical copy is pending (coordinator, after deploy).
 - archive scrollback + search: the bar above the log loads older
   history from the archive (scrolling near the top does too), one
   100-message page at a time, prepended with the scroll position

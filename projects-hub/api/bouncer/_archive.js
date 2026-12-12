@@ -9,7 +9,11 @@
 //
 //   ?mode=history&channel=<conv>&before_ts=<sec float>&limit=100
 //     -> { ok, messages: [{ id, ts, channel, nick, text, type,
-//          prefix, echo }] ascending, has_more }
+//          prefix, echo, is_art?, burst_count?, art_lines? }]
+//          ascending, has_more }
+// the upstream json is proxied verbatim on success, so art fields
+// (and any future per-message fields) pass through untouched —
+// the ui's archiveToMessage decides what it renders.
 //   ?mode=search&q=<text>&channel=<conv, optional>&limit=50
 //        &before_ts=<sec float, optional>
 //     -> { ok, results: [same shape, newest first], has_more }

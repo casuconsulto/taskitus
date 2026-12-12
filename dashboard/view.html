@@ -2889,6 +2889,25 @@ body:not(.compact) .row{padding-top:var(--theme-density-row-padding-y);padding-b
 #viewErr{min-height:100svh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--paper);text-align:center}
 #viewErr p{max-width:420px;color:var(--muted);font-size:14px}
 .hidden{display:none!important}
+
+/* ---- kanban board strip (dec 12, 2026) ---- */
+.kanban-strip{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:2px 2px 14px;margin-top:2px;scrollbar-width:thin}
+.kanban-strip>.task-location{flex:0 0 auto;margin-top:0;scroll-snap-align:start;display:flex;flex-direction:column}
+.kanban-strip .task-location-needs{display:contents}
+.kanban-strip .task-location-head{flex:0 0 44px;scroll-snap-align:start;writing-mode:vertical-rl;align-items:center;padding:14px 8px;margin-bottom:0}
+.kanban-strip .task-location-head .task-location-sub{display:none}
+.kanban-strip .groups{display:contents!important}
+.kanban-strip .gcard{flex:0 0 min(84vw,340px);scroll-snap-align:start;max-height:72svh;overflow-y:auto}
+.kanban-strip .ghead{position:sticky;top:0;background:var(--card);z-index:2;padding-top:2px}
+.kanban-strip .board-section{flex:0 0 min(84vw,380px);max-height:72svh;overflow-y:auto}
+.kanban-strip .board-subgroups{display:block!important}
+.kanban-strip .board-subgroup{border-top:1px solid var(--line)}
+.kanban-strip .board-subgroup:first-child{border-top:none}
+button.board-collapse{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;background:none;border:none;padding:0;font-family:inherit;color:inherit;cursor:pointer;text-align:left}
+.board-section.kanban-collapsed{flex-basis:auto;max-height:none;overflow:visible}
+.board-section.kanban-collapsed .board-subgroups{display:none!important}
+.board-section.kanban-collapsed .board-head{border-bottom:none;padding-bottom:0;margin-bottom:0}
+@media (min-width:900px){.kanban-strip .gcard{flex-basis:320px}.kanban-strip .board-section{flex-basis:360px}}
 </style>
 </head>
 <body>
@@ -2944,10 +2963,10 @@ body:not(.compact) .row{padding-top:var(--theme-density-row-padding-y);padding-b
       </div>
       <div class="searchrow" id="searchRow"><input id="searchInput" type="search" placeholder="Find something I&rsquo;m tracking&hellip;" aria-label="Find something I&rsquo;m tracking" /></div>
 
-      <section class="task-location task-location-needs" id="needsYouLocation" aria-labelledby="needsYouTitle">
+      <div class="kanban-strip" id="kanbanStrip"><section class="task-location task-location-needs" id="needsYouLocation" aria-labelledby="needsYouTitle">
         <div class="task-location-head">
           <div class="task-location-copy">
-            <h3 class="task-location-title" id="needsYouTitle">Needs you</h3>
+            <h3 class="task-location-title" id="needsYouTitle">needs you</h3>
             <p class="task-location-sub">Pending your input or work.</p>
           </div>
           <span class="task-location-count" id="needsYouCount"></span>
@@ -2956,16 +2975,16 @@ body:not(.compact) .row{padding-top:var(--theme-density-row-padding-y);padding-b
       </section>
 
       <section class="task-location task-location-board board-section" id="stillOnBoardLocation" aria-labelledby="stillOnBoardTitle">
-        <div class="board-head">
+        <div class="board-head"><button class="board-collapse" type="button" id="boardCollapseBtn" aria-expanded="true" aria-controls="groupsStillOnBoard">
           <div class="task-location-copy">
-            <h3 class="task-location-title" id="stillOnBoardTitle">Still on the board</h3>
+            <h3 class="task-location-title" id="stillOnBoardTitle">still on the board</h3>
             <p class="task-location-sub">Working, waiting, or watching &mdash; not waiting on you.</p>
           </div>
-          <span class="task-location-count" id="stillOnBoardCount"></span>
+          <span class="task-location-count" id="stillOnBoardCount"></span><svg class="ic sm chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
         </div>
         <div class="board-subgroups" id="groupsStillOnBoard"></div>
       </section>
-      <div class="empty" id="emptyState">
+      </div><div class="empty" id="emptyState">
         <p class="et">A little space for what&rsquo;s next.</p>
         <p>Nothing matches this view right now.</p>
         <button class="btn primary" id="emptyReset" type="button">Choose something to track</button>
@@ -4082,6 +4101,23 @@ function renderAll(){
   renderBanner(); renderPills(); renderGroups(); renderBasics(); renderSoberHero(); renderRail(); renderProjects(); renderTravel(); renderRepos(); renderDigest(); renderCadpems(DATA.cadpems || {entries:[]}); wireStaticCollapse(); applyPrefs();
 }
 dispatchStartPolling();
+
+/* kanban board collapse (dec 12, 2026): still-on-the-board column
+   collapses from its header; state persists per-device. */
+(function(){
+  var KEY='muse-dash-kanban-board-collapsed';
+  var sec=document.getElementById('stillOnBoardLocation');
+  var btn=document.getElementById('boardCollapseBtn');
+  if(!sec||!btn) return;
+  function apply(c){ sec.classList.toggle('kanban-collapsed',!!c); btn.setAttribute('aria-expanded', c?'false':'true'); }
+  var saved=false; try{ saved=localStorage.getItem(KEY)==='1'; }catch(e){}
+  apply(saved);
+  btn.addEventListener('click',function(){
+    var c=!sec.classList.contains('kanban-collapsed');
+    apply(c);
+    try{ localStorage.setItem(KEY,c?'1':'0'); }catch(e){}
+  });
+})();
 
 /* ---------- read-only view wiring (no gate, no session, no token) ---------- */
 /* toast guard (Dec 10, 2026): the toast div is stripped from the

@@ -24,12 +24,13 @@ from the export, except:
 - The GitHub subtitle's snapshot date is derived from DATA.updatedAt
   instead of the export's hard-coded date.
 """
-import re, sys
+import os, re, sys
 
 WS = '/home/hatch/workspace/'
 EXPORT = sys.argv[1] if len(sys.argv) > 1 else WS + 'your_files/your-muse-dash/your-muse-dash.html'
-SHELL = WS + 'vercel-apps/dashboard/index.html'
-VIEW_SHELL = WS + 'vercel-apps/dashboard/view.html'
+_HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
+SHELL = _HERE + 'index.html'
+VIEW_SHELL = _HERE + 'view.html'
 
 export = open(EXPORT, encoding='utf-8').read()
 
@@ -242,6 +243,70 @@ body = body.replace(
 assert 'id="cadpemsSec"' in body, 'CAD/PEMS card missing from export — the artifact port is the source of truth'
 # Dec 9, 2026: same fail-loud rule for the travel card.
 assert 'id="travelSec"' in body, 'travel card missing from export — the artifact port is the source of truth'
+# kanban wrap (dec 12, 2026): one horizontal strip holding needs-you
+# columns + still-on-the-board column; board header becomes collapse btn.
+assert '<section class="task-location task-location-needs"' in body, 'needs-you section missing'
+body = body.replace('<section class="task-location task-location-needs"',
+  '<div class="kanban-strip" id="kanbanStrip"><section class="task-location task-location-needs"', 1)
+assert '<div class="empty" id="emptyState">' in body, 'empty state missing'
+body = body.replace('<div class="empty" id="emptyState">',
+  '</div><div class="empty" id="emptyState">', 1)
+body = body.replace('>Needs you</h3>', '>needs you</h3>')
+body = body.replace('>Still on the board</h3>', '>still on the board</h3>')
+_old_board_head = '<div class="board-head">'
+assert _old_board_head in body, 'board head missing'
+body = body.replace(_old_board_head,
+  '<div class="board-head"><button class="board-collapse" type="button" id="boardCollapseBtn" aria-expanded="true" aria-controls="groupsStillOnBoard">', 1)
+_old_board_count = '<span class="task-location-count" id="stillOnBoardCount"></span>\n        </div>'
+assert _old_board_count in body, 'board count/head close missing'
+body = body.replace(_old_board_count,
+  '<span class="task-location-count" id="stillOnBoardCount"></span><svg class="ic sm chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>\n        </div>', 1)
+
+
+
+# ---------- kanban board (oz, Dec 12, 2026; branch experiment) ----------
+# needs-you area sections + still-on-the-board become columns in one
+# horizontal snap-scroll strip (mobile kanban); board column collapsible,
+# state persisted per-device. shell-level transform: the space artifact
+# is unchanged until oz approves promoting this layout there.
+kanban_css = """
+/* ---- kanban board strip (dec 12, 2026) ---- */
+.kanban-strip{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:2px 2px 14px;margin-top:2px;scrollbar-width:thin}
+.kanban-strip>.task-location{flex:0 0 auto;margin-top:0;scroll-snap-align:start;display:flex;flex-direction:column}
+.kanban-strip .task-location-needs{display:contents}
+.kanban-strip .task-location-head{flex:0 0 44px;scroll-snap-align:start;writing-mode:vertical-rl;align-items:center;padding:14px 8px;margin-bottom:0}
+.kanban-strip .task-location-head .task-location-sub{display:none}
+.kanban-strip .groups{display:contents!important}
+.kanban-strip .gcard{flex:0 0 min(84vw,340px);scroll-snap-align:start;max-height:72svh;overflow-y:auto}
+.kanban-strip .ghead{position:sticky;top:0;background:var(--card);z-index:2;padding-top:2px}
+.kanban-strip .board-section{flex:0 0 min(84vw,380px);max-height:72svh;overflow-y:auto}
+.kanban-strip .board-subgroups{display:block!important}
+.kanban-strip .board-subgroup{border-top:1px solid var(--line)}
+.kanban-strip .board-subgroup:first-child{border-top:none}
+button.board-collapse{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;background:none;border:none;padding:0;font-family:inherit;color:inherit;cursor:pointer;text-align:left}
+.board-section.kanban-collapsed{flex-basis:auto;max-height:none;overflow:visible}
+.board-section.kanban-collapsed .board-subgroups{display:none!important}
+.board-section.kanban-collapsed .board-head{border-bottom:none;padding-bottom:0;margin-bottom:0}
+@media (min-width:900px){.kanban-strip .gcard{flex-basis:320px}.kanban-strip .board-section{flex-basis:360px}}
+"""
+kanban_js = """
+/* kanban board collapse (dec 12, 2026): still-on-the-board column
+   collapses from its header; state persists per-device. */
+(function(){
+  var KEY='muse-dash-kanban-board-collapsed';
+  var sec=document.getElementById('stillOnBoardLocation');
+  var btn=document.getElementById('boardCollapseBtn');
+  if(!sec||!btn) return;
+  function apply(c){ sec.classList.toggle('kanban-collapsed',!!c); btn.setAttribute('aria-expanded', c?'false':'true'); }
+  var saved=false; try{ saved=localStorage.getItem(KEY)==='1'; }catch(e){}
+  apply(saved);
+  btn.addEventListener('click',function(){
+    var c=!sec.classList.contains('kanban-collapsed');
+    apply(c);
+    try{ localStorage.setItem(KEY,c?'1':'0'); }catch(e){}
+  });
+})();
+"""
 
 # ---------- gate (shell addition; shown first, app hidden until auth) ----------
 gate_css = """
@@ -439,7 +504,7 @@ html = """<!doctype html>
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <title>your muse dash</title>
 """ + head_theme_script + """<style>
-""" + export_css + extra_vars + gate_css + cad_css + """</style>
+""" + export_css + extra_vars + gate_css + cad_css + kanban_css + """</style>
 </head>
 <body>
 """ + gate_html + body + """<script>
@@ -449,7 +514,7 @@ html = """<!doctype html>
    layout, colours, copy and rendering logic are a faithful copy of the
    in-app muse dash artifact (slug your-muse-dash),
    plus the passcode gate and the CAD/PEMS section (shell additions). */
-""" + js + cad_js + auth_js + """</script>
+""" + js + cad_js + kanban_js + auth_js + """</script>
 </body>
 </html>
 """
@@ -573,7 +638,7 @@ view_html = """<!doctype html>
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <title>your muse dash (read-only)</title>
 """ + head_theme_script + """<style>
-""" + export_css + extra_vars + view_css + cad_css + """</style>
+""" + export_css + extra_vars + view_css + cad_css + kanban_css + """</style>
 </head>
 <body>
 """ + view_err_html + view_body + """<script>
@@ -587,7 +652,7 @@ window.DASH_READONLY = true;
    artifact (slug your-muse-dash), plus the CAD/PEMS section. the
    DASH_READONLY flag above is read by the artifact JS: with it on, no
    action affordance renders at all. */
-""" + js + cad_js + view_js + """</script>
+""" + js + cad_js + kanban_js + view_js + """</script>
 </body>
 </html>
 """

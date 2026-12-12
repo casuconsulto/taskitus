@@ -25,8 +25,16 @@
       "destination": "/api/dashboard/router?route=view-data"
     },
     {
-      "destination": "/view.html",
-      "source": "/view"
+      "source": "/view",
+      "destination": "https://api.casuconsulto.click/ssr/dashboard/view.html"
+    },
+    {
+      "source": "/",
+      "destination": "https://api.casuconsulto.click/ssr/dashboard/"
+    },
+    {
+      "source": "/:path((?!api/|assets/).*)",
+      "destination": "https://api.casuconsulto.click/ssr/dashboard/:path"
     }
   ]
 }

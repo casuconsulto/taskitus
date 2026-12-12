@@ -1,0 +1,187 @@
+// travel-live: GTFS static index + GTFS-RT overlay + planning +
+// /view narrowing. Synthetic feed, fake range-fetch, hand-encoded
+// protobuf — no network, no real stop ids.
+'use strict';
+const assert = require('node:assert');
+const zlib = require('node:zlib');
+const { fetchTravel, parseTravelConfig, buildIndex, parseTripUpdates, planTravel, _cache } =
+  require('../api/dashboard/_travel-live');
+const { withLiveSections, travelEventsToday } = require('../api/dashboard/_sections-live');
+const { publicTravel } = require('../api/dashboard/_view-data');
+
+const CONFIG = JSON.stringify({ walkHomeMin: 8, destinations: {
+  hall: { place: 'hall, 1 main st', walkDestMin: 10, fallback: 'walk 60 min',
+    out: [{ route: '7', board: 'H1', alight: 'D1' }],
+    back: [{ route: '7', board: 'D2', alight: 'H2' }] },
+  clinic: { place: 'clinic, 2 congress ave', walkDestMin: 4, fallback: '',
+    out: [{ route: '310', board: 'H2', alight: 'X1' }, { route: '1', board: 'X2', alight: 'C1' }],
+    back: [{ route: '801', board: 'C2', alight: 'X3' }, { route: '310', board: 'X1', alight: 'H1' }] },
+} });
+const cfg = parseTravelConfig(CONFIG);
+assert.ok(cfg && cfg.destinations.hall);
+assert.strictEqual(parseTravelConfig(''), null);
+assert.strictEqual(parseTravelConfig('{bad'), null);
+assert.strictEqual(parseTravelConfig('{"destinations":{}}'), null);
+
+const ENTRIES = {
+  'calendar_dates.txt': 'service_id,date,exception_type\nS1,20261212,1\nS1,20261214,1\n',
+  'routes.txt': 'route_id,route_short_name\n7,7\n310,310\n1,1\n801,801\n',
+  'stops.txt': 'stop_id,stop_name\nH1,999 Home Street/Hidden\nH2,998 Home Street/Hidden\n' +
+    'D1,Hall Stop NB\nD2,Hall Stop SB\nX1,Bay B\nX2,Bay C\nX3,Bay J\nC1,Clinic Stop\nC2,Clinic Rapid\n',
+  'trips.txt': 'route_id,service_id,trip_id,trip_headsign,direction_id\n' +
+    '7,S1,T1,7 Crestview NB,0\n7,S1,T2,7 Crestview NB,0\n7,S1,T3,7 Crestview NB,0\n' +
+    '7,S1,T4,7 William Cannon SB,1\n7,S1,T5,7 William Cannon SB,1\n' +
+    '310,S1,T6,310 Transit Center WB,0\n1,S1,T7,1 William Cannon SB,1\n' +
+    '801,S1,T8,801 Tech Ridge NB,0\n310,S1,T9,310 Riverside EB,1\n310,S1,T10,310 Riverside EB,1\n',
+  'stop_times.txt': 'trip_id,arrival_time,departure_time,stop_id,stop_sequence\n' +
+    'T1,16:33:00,16:33:00,H1,1\nT1,16:52:00,16:52:00,D1,5\n' +
+    'T2,16:49:00,16:49:00,H1,1\nT2,17:08:00,17:08:00,D1,5\n' +
+    'T3,17:05:00,17:05:00,H1,1\nT3,17:24:00,17:24:00,D1,5\n' +
+    'T4,18:35:00,18:35:00,D2,1\nT4,18:52:00,18:52:00,H2,5\n' +
+    'T5,18:51:00,18:51:00,D2,1\nT5,19:08:00,19:08:00,H2,5\n' +
+    'T6,16:18:00,16:18:00,H2,1\nT6,16:31:00,16:31:00,X1,9\n' +
+    'T7,16:33:00,16:33:00,X2,1\nT7,16:41:00,16:41:00,C1,4\n' +
+    'T8,21:11:00,21:11:00,C2,1\nT8,21:18:00,21:18:00,X3,3\n' +
+    'T9,21:15:00,21:15:00,X1,1\nT9,21:26:00,21:26:00,H1,9\n' +
+    'T10,21:45:00,21:45:00,X1,1\nT10,21:56:00,21:56:00,H1,9\n',
+};
+const entryBufs = Object.fromEntries(Object.entries(ENTRIES).map(([k, v]) => [k, Buffer.from(v)]));
+
+const index = buildIndex(entryBufs, cfg, '2026-12-12');
+assert.ok(!JSON.stringify(index.stopNames).includes('Home Street'), 'home stop name must not be indexed');
+const plan = planTravel(index, cfg,
+  [{ name: 'hall group', start: '17:30', end: '18:30', dest: 'hall' },
+   { name: 'clinic', start: '17:00', end: '21:00', dest: 'clinic' }],
+  14 * 60, null);
+assert.strictEqual(plan.items[0].out.leave, '16:41'); // 16:49 bus - 8m walk, latest in-time
+assert.strictEqual(plan.items[0].out.arrive, '17:18');
+assert.strictEqual(plan.items[0].back.leave, '18:41'); // 18:51 bus, not 18:35 (before end+walk)
+assert.strictEqual(plan.items[0].back.arrive, '19:16');
+assert.ok(plan.items[0].out.note.includes('home stop'));
+assert.ok(!JSON.stringify(plan).includes('Home Street'));
+assert.strictEqual(plan.items[1].out.route, '310 → 1'); // transfer chain
+assert.strictEqual(plan.items[1].out.leave, '16:10');
+assert.strictEqual(plan.items[1].back.route, '801 → 310');
+assert.strictEqual(plan.items[1].back.arrive, '22:04'); // 21:11 bus misses 21:15 connection
+assert.throws(() => buildIndex(entryBufs, cfg, '2027-06-01'), /no GTFS service/);
+
+// --- GTFS-RT protobuf: T2 predicted 5m late at H1 (16:54 CST) ---
+function varint(n) {
+  const bytes = [];
+  let v = BigInt(n);
+  do { let b = Number(v & 0x7fn); v >>= 7n; if (v) b |= 0x80; bytes.push(b); } while (v);
+  return Buffer.from(bytes);
+}
+const lenField = (f, buf) => Buffer.concat([varint((f << 3) | 2), varint(buf.length), buf]);
+const varField = (f, n) => Buffer.concat([varint((f << 3) | 0), varint(n)]);
+const epoch = (iso) => Math.floor(Date.parse(iso) / 1000);
+const stu = Buffer.concat([
+  lenField(3, varField(2, epoch('2026-12-12T22:54:00Z'))), // departure time
+  lenField(4, Buffer.from('H1')),
+]);
+const tripUpdate = Buffer.concat([
+  lenField(1, lenField(1, Buffer.from('T2'))),
+  lenField(2, stu),
+]);
+const rtBuf = Buffer.concat([
+  lenField(1, varField(3, epoch('2026-12-12T20:50:00Z'))),
+  lenField(2, lenField(3, tripUpdate)),
+]);
+const rt = parseTripUpdates(rtBuf, new Set(['H1']));
+assert.strictEqual(rt.predictions.get('T2|H1').dep, epoch('2026-12-12T22:54:00Z'));
+const rtPlan = planTravel(index, cfg,
+  [{ name: 'hall group', start: '17:30', end: '18:30', dest: 'hall' }], 14 * 60, rt);
+assert.strictEqual(rtPlan.items[0].out.leave, '16:46'); // live prediction moves leave time
+assert.strictEqual(rtPlan.items[0].out.realtime, true);
+
+// --- zip via range requests (stored entries, parser ignores CRC) ---
+function makeZip(entries) {
+  const locals = [], centrals = [];
+  let offset = 0;
+  for (const [name, data] of Object.entries(entries)) {
+    const comp = zlib.deflateRawSync(data);
+    const nameBuf = Buffer.from(name);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(comp.length, 18); local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    locals.push(local, nameBuf, comp);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(comp.length, 20); central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28); central.writeUInt32LE(offset, 42);
+    centrals.push(central, nameBuf);
+    offset += 30 + nameBuf.length + comp.length;
+  }
+  const cd = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(Object.keys(entries).length, 10);
+  eocd.writeUInt32LE(cd.length, 12); eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, eocd]);
+}
+const zipBuf = makeZip(entryBufs);
+function fakeFetch(url, opts = {}) {
+  if (url.includes('rmk2-acnw')) {
+    return Promise.resolve({ ok: true, status: 200, headers: { get: () => null },
+      arrayBuffer: async () => rtBuf });
+  }
+  const range = (opts.headers || {}).Range || '';
+  let start, end;
+  const suffix = range.match(/^bytes=-(\d+)$/);
+  const span = range.match(/^bytes=(\d+)-(\d+)$/);
+  if (suffix) { start = Math.max(0, zipBuf.length - Number(suffix[1])); end = zipBuf.length - 1; }
+  else if (span) { start = Number(span[1]); end = Math.min(Number(span[2]), zipBuf.length - 1); }
+  else { start = 0; end = zipBuf.length - 1; }
+  const slice = zipBuf.subarray(start, end + 1);
+  return Promise.resolve({ ok: true, status: 206,
+    headers: { get: (h) => (h === 'content-range' ? `bytes ${start}-${end}/${zipBuf.length}` : null) },
+    arrayBuffer: async () => slice });
+}
+
+(async () => {
+  _cache.index = null; _cache.indexKey = null; _cache.rt = null;
+  const kvStore = {};
+  const kvDeps = { get: async (k) => kvStore[k] || null,
+    set: async (k, v) => { kvStore[k] = v; } };
+  const now = new Date('2026-12-12T20:50:00Z'); // Sat 14:50 CST
+  const live = await fetchTravel({ fetchImpl: fakeFetch, configRaw: CONFIG, now, kvDeps,
+    events: [{ name: 'hall group', start: '17:30', end: '18:30', dest: 'hall' }] });
+  assert.ok(live && live.items.length === 1);
+  assert.strictEqual(live.items[0].out.leave, '16:46'); // RT overlay through full stack
+  assert.ok(Object.keys(kvStore).length === 1, 'slim index cached to kv');
+  assert.ok(!JSON.stringify(kvStore).includes('Home Street'));
+
+  // no config / dead feed -> null (snapshot fallback upstream)
+  assert.strictEqual(await fetchTravel({ fetchImpl: fakeFetch, configRaw: '', now, events: [] }), null);
+  _cache.index = null; _cache.indexKey = null; _cache.rt = null;
+  assert.strictEqual(await fetchTravel({ fetchImpl: async () => { throw new Error('down'); },
+    configRaw: CONFIG, now, kvDeps: null,
+    events: [{ name: 'hall group', start: '17:30', end: '18:30', dest: 'hall' }] }), null);
+
+  // sections integration: live travel leaves snapshotOnly; stale keeps it
+  const SAT = new Date('2026-12-12T18:00:00Z');
+  assert.deepStrictEqual(travelEventsToday(SAT),
+    [{ name: 'bouldin group', start: '17:30', end: '18:30', dest: 'bouldin' }]);
+  const snap = { profile: {}, agenda: { today: [] }, modules: [], github: [],
+    travel: { date: '2026-12-11', items: [{ name: 'stale' }] } };
+  const down = await withLiveSections(snap, { now: SAT,
+    fetchImpl: async () => { throw new Error('down'); }, travelConfigRaw: '', kvDeps: null });
+  assert.strictEqual(down.live.travel, false);
+  assert.strictEqual(down.data.sectionsLive.travel, 'snapshot-stale');
+  assert.ok(down.data.sectionsLive.snapshotOnly.includes('travel'));
+  assert.strictEqual(down.data.travel.items[0].name, 'stale'); // snapshot kept
+
+  // /view narrowing: notes (home stop) never leave the server
+  const pub = publicTravel({ date: '2026-12-12', items: [{
+    name: 'hall group', start: '17:30', end: '18:30', place: 'hall, 1 main st',
+    out: { leave: '16:41', arrive: '17:18', route: '7', realtime: true,
+      note: 'walk to 999 Home Street', next: [{ leave: '15:05', arrive: '15:42', route: '7', realtime: true, note: 'x' }] },
+    back: { leave: '18:41', arrive: '19:16', route: '7', note: 'off at 998 Home Street' },
+    fallback: 'walk 60 min' }] });
+  assert.ok(!JSON.stringify(pub).includes('Home Street'));
+  assert.ok(!JSON.stringify(pub).includes('note'));
+  assert.strictEqual(pub.items[0].out.next[0].leave, '15:05');
+
+  console.log('travel-live: all pass');
+})().catch((e) => { console.error(e); process.exit(1); });

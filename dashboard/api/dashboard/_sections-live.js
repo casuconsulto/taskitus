@@ -115,7 +115,9 @@ async function fetchJson(url, fetchImpl) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
   try {
-    const r = await fetchImpl(url, { signal: ctl.signal, headers: { 'User-Agent': 'casuconsulto-dashboard', Accept: 'application/json' } });
+    const r = await fetchImpl(url, { signal: ctl.signal, headers: { 'User-Agent': 'casuconsulto-dashboard', Accept: 'application/json',
+      ...(url.includes('api.github.com') && process.env.GITHUB_TOKEN
+        ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) } });
     if (!r.ok) throw new Error(`upstream ${r.status}`);
     return await r.json();
   } finally { clearTimeout(t); }

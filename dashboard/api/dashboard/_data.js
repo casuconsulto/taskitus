@@ -15,6 +15,7 @@
 const lib = require('./_lib');
 const { withLiveTasks } = require('./_tasks-live');
 const { withLiveCadpems } = require('./_cadpems-live');
+const { withLiveSections } = require('./_sections-live');
 
 module.exports = async (req, res) => {
   if (req.method !== 'GET') {
@@ -34,12 +35,15 @@ module.exports = async (req, res) => {
     } catch {
       return lib.sendError(res, 502, 'stored data is not valid json');
     }
-    const [tasks, cadpems] = await Promise.all([
-      withLiveTasks(data), withLiveCadpems(data)]);
-    const merged = { ...tasks.data, cadpems: cadpems.data.cadpems,
-      cadpemsLive: cadpems.data.cadpemsLive };
+    const [tasks, cadpems, sections] = await Promise.all([
+      withLiveTasks(data), withLiveCadpems(data), withLiveSections(data)]);
+    const merged = { ...sections.data, groups: tasks.data.groups,
+      projects: tasks.data.projects, tasksLive: tasks.data.tasksLive,
+      cadpems: cadpems.data.cadpems, cadpemsLive: cadpems.data.cadpemsLive };
     res.setHeader('X-Dashboard-Tasks', tasks.live ? 'live' : 'snapshot-stale');
     res.setHeader('X-Dashboard-Cadpems', cadpems.live ? 'live' : 'snapshot-stale');
+    res.setHeader('X-Dashboard-Sections',
+      `weather=${sections.live.weather ? 'live' : 'snapshot-stale'},github=${sections.live.github ? 'live' : 'snapshot-stale'}`);
     return lib.sendJson(res, 200, { ok: true, data: merged });
   } catch (e) {
     return lib.sendError(res, e.status || 502, 'kv unavailable');

@@ -1,1 +1,90 @@
-{"cleanUrls":true,"headers":[{"headers":[{"key":"Cache-Control","value":"public, max-age=3600"}],"source":"/(.*)"},{"headers":[{"key":"Cache-Control","value":"no-cache, must-revalidate"}],"source":"/"},{"headers":[{"key":"Cache-Control","value":"no-cache, must-revalidate"}],"source":"/index.html"},{"source":"/player","headers":[{"key":"Cache-Control","value":"no-cache, must-revalidate"}]},{"source":"/player/:id","headers":[{"key":"Cache-Control","value":"no-cache, must-revalidate"}]},{"source":"/tracker/:id","headers":[{"key":"Cache-Control","value":"no-cache, must-revalidate"}]},{"source":"/:id([0-9A-Za-z]{8}|[a-z0-9]+(?:-[a-z0-9]+)+)","headers":[{"key":"Cache-Control","value":"no-cache, must-revalidate"}]}],"rewrites":[{"source":"/player/:id","destination":"/api/song?mode=player&id=:id"},{"source":"/tracker/:id","destination":"/api/song?mode=editor&id=:id"},{"source":"/:id([0-9A-Za-z]{8}|[a-z0-9]+(?:-[a-z0-9]+)+)","destination":"/api/song?mode=editor&id=:id"},{"source":"/player","destination":"/index.html"}]}
+{
+  "cleanUrls": true,
+  "headers": [
+    {
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ],
+      "source": "/(.*)"
+    },
+    {
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ],
+      "source": "/"
+    },
+    {
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ],
+      "source": "/index.html"
+    },
+    {
+      "source": "/player",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/player/:id",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/tracker/:id",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/:id([0-9A-Za-z]{8}|[a-z0-9]+(?:-[a-z0-9]+)+)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/player/:id",
+      "destination": "/api/song?mode=player&id=:id"
+    },
+    {
+      "source": "/tracker/:id",
+      "destination": "/api/song?mode=editor&id=:id"
+    },
+    {
+      "source": "/:id([0-9A-Za-z]{8}|[a-z0-9]+(?:-[a-z0-9]+)+)",
+      "destination": "/api/song?mode=editor&id=:id"
+    },
+    {
+      "source": "/",
+      "destination": "https://api.casuconsulto.click/ssr/trackist/"
+    },
+    {
+      "source": "/:path((?!api/).*)",
+      "destination": "https://api.casuconsulto.click/ssr/trackist/:path"
+    }
+  ]
+}

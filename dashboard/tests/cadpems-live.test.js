@@ -101,13 +101,15 @@ test('generated shells carry the skip series', () => {
 // window." shell markers pin the rebuild against regressing to
 // day buckets; behavior is pinned in jsdom
 // (~/workspace/jsdom-test/test-dashboard-cads-timeseries.js).
-test('generated shells carry the rolling 30-day time series', () => {
+// oz, dec 12 2026: window grows from the oldest entry until it
+// spans 30 days, then rolls; label says "since <first day>".
+test('generated shells carry the growing/rolling time series', () => {
   for (const f of ['index.html', 'view.html']) {
     const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    assert.ok(html.includes('rolling 30-day'), f + ' rolling window');
-    assert.ok(html.includes('last 30 days averages'), f + ' window-scoped stats');
-    assert.ok(html.includes('no check-ins in the last 30 days'),
-      f + ' empty-window note');
+    assert.ok(html.includes('windowLabel'), f + ' window label');
+    assert.ok(html.includes('last 30 days'), f + ' full-window label');
+    assert.ok(html.includes('no check-ins yet'),
+      f + ' empty note');
     assert.ok(!html.includes('no check-in</text>'),
       f + ' missed-day labels gone');
   }

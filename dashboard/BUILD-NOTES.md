@@ -451,3 +451,17 @@ title-case on purpose — it must match the export verbatim to be
 stripped; only the `renderAll()` replacement is emitted. No
 og:title/twitter:title exists in either shell (checked Dec 11, 2026).
 Pinned by `tests/lowercase-title.test.js`.
+
+## CADS chart window grows from oldest entry (Dec 12, 2026)
+
+Oz: "rolling starting at the oldest available... left edge should
+be the first data... end where the most recent data is... graph
+grow until it hits the rolling window." Window end is now the
+latest entry (not now); start is the oldest entry while span
+< 30 days, then end-30d true rolling. Ticks adapt to span
+(1/2/5-day steps, never outside data, first/last anchored
+inward). Stats/aria label: "since nov 23" until full, then
+"last 30 days"; highest suffixes dropped. Single instant pads
+half a day each side. Same in hub cad-pems SSR renderer.
+Pinned: jsdom timeseries 16/16 (incl. growing case: first point
+x=44, latest x=860), hub chart 27/27, cadpems-live markers.

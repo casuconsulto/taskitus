@@ -3645,8 +3645,7 @@ var travelHasData=false;
 function travelLegHTML(leg,dir,arriveWord){
   if(!leg) return '';
   if(leg.unverified) return '<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span class="tv-unv">bus time couldn\u2019t be verified</span></div>';
-  var s='<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span>leave '+esc(leg.leave)+' \u00B7 '+arriveWord+' '+esc(leg.arrive)+' \u00B7 bus '+esc(leg.route)+(leg.realtime?' \u00B7 live':'')+'</span></div>';
-  if(leg.next && leg.next.length) s+='<div class="tv-note">next: '+leg.next.map(function(n){return esc(n.leave)+'\u2192'+esc(n.arrive)+(n.realtime?' (live)':'');}).join(' \u00B7 ')+'</div>';
+  var s='<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span>leave '+esc(leg.leave)+' \u00B7 '+arriveWord+' '+esc(leg.arrive)+' \u00B7 bus '+esc(leg.route)+'</span></div>';
   if(leg.note) s+='<div class="tv-note">'+esc(leg.note)+'</div>';
   return s;
 }
@@ -3825,25 +3824,58 @@ function fmtDateMs(ms) {
 }
 function chartWindow(entries) {
   var times = entries.map(entryMs).filter(function (t) { return isFinite(t); });
-  var latestMs = times.length ? Math.max.apply(null, times) : Date.now();
-  var end = Math.max(Date.now(), latestMs);
-  return { start: end - 30 * DAY_MS, end: end };
+  if (!times.length) {
+    var now = Date.now();
+    return { start: now - 30 * DAY_MS, end: now, full: true };
+  }
+  var oldestMs = Math.min.apply(null, times);
+  var latestMs = Math.max.apply(null, times);
+  var span = latestMs - oldestMs;
+  var full = span >= 30 * DAY_MS;
+  var start, end;
+  if (full) {
+    end = latestMs;
+    start = end - 30 * DAY_MS;
+  } else if (span < DAY_MS) {
+    start = oldestMs - DAY_MS / 2;
+    end = latestMs + DAY_MS / 2;
+  } else {
+    start = oldestMs;
+    end = latestMs;
+  }
+  return { start: start, end: end, full: full };
+}
+function windowLabel(entries, win) {
+  if (!win || win.full) return "last 30 days";
+  var times = entries.map(entryMs).filter(function (t) { return isFinite(t); });
+  if (!times.length) return "last 30 days";
+  var oldestMs = Math.min.apply(null, times);
+  return "since " + fmtMonthDayMs(oldestMs).toLowerCase();
 }
 function buildChart(entries, win) {
-  if (!entries.length) return '<p class="note" style="margin:8px 4px">no check-ins in the last 30 days</p>';
+  if (!entries.length) return '<p class="note" style="margin:8px 4px">no check-ins yet</p>';
   var x = function (ms) { return 44 + (ms - win.start) / (win.end - win.start) * (860 - 44); };
   var y = function (v) { return 302 - v * 27.8; };
-  var s = '<svg viewBox="0 0 880 340" role="img" aria-label="Line chart of cravings, anxiety, depression and \u23ED\uFE0F skip, 0 to 10, at actual check-in times in a rolling 30-day window, ' +
+  var s = '<svg viewBox="0 0 880 340" role="img" aria-label="Line chart of cravings, anxiety, depression and \u23ED\uFE0F skip, 0 to 10, at actual check-in times, ' +
+    esc(windowLabel(entries, win)) + ", " +
     esc(fmtDateMs(win.start)) + " to " + esc(fmtDateMs(win.end)) + '" class="chart-svg" preserveAspectRatio="xMidYMid meet">';
   [0, 2, 4, 6, 8, 10].forEach(function (v) {
     s += '<line x1="44" y1="' + y(v).toFixed(1) + '" x2="860" y2="' + y(v).toFixed(1) + '" class="grid" />';
     s += '<text x="36" y="' + (y(v) + 4).toFixed(1) + '" class="axis" text-anchor="end">' + v + "</text>";
   });
-  for (var i = 0; i <= 6; i++) {
-    var tickMs = win.start + i * 5 * DAY_MS;
-    s += '<line x1="' + x(tickMs).toFixed(1) + '" y1="24" x2="' + x(tickMs).toFixed(1) + '" y2="302" class="grid" />';
-    s += '<text x="' + x(tickMs).toFixed(1) + '" y="334" class="axis" text-anchor="' + (i === 6 ? "end" : "middle") + '">' + esc(fmtMonthDayMs(tickMs)) + "</text>";
+  var spanMs = win.end - win.start;
+  var stepDays = spanMs <= 6 * DAY_MS ? 1 : (spanMs <= 12 * DAY_MS ? 2 : 5);
+  var stepMs = stepDays * DAY_MS;
+  var ticks = [];
+  for (var tickMs = win.start; tickMs < win.end - stepMs / 2; tickMs += stepMs) {
+    ticks.push(tickMs);
   }
+  ticks.push(win.end);
+  ticks.forEach(function (tickMs, idx) {
+    var anchor = idx === 0 ? "start" : (idx === ticks.length - 1 ? "end" : "middle");
+    s += '<line x1="' + x(tickMs).toFixed(1) + '" y1="24" x2="' + x(tickMs).toFixed(1) + '" y2="302" class="grid" />';
+    s += '<text x="' + x(tickMs).toFixed(1) + '" y="334" class="axis" text-anchor="' + anchor + '">' + esc(fmtMonthDayMs(tickMs)) + "</text>";
+  });
   SERIES.forEach(function (ser) {
     var run = [];
     var prevMs = null;
@@ -3899,6 +3931,7 @@ function renderCadpems(c) {
   /* rolling 30-day window: scopes the chart + stats only;
      readout, week strip, day cards and still-open stay full-history */
   var win = chartWindow(entries);
+  var wLabel = windowLabel(entries, win);
   var winEntries = entries.filter(function (e) {
     var ms = entryMs(e);
     return isFinite(ms) && ms >= win.start && ms <= win.end;
@@ -3933,12 +3966,12 @@ function renderCadpems(c) {
     }).join("") +
     "</dl></div>" +
     (winEntries.length
-      ? '<p class="stats-line"><span>last 30 days averages: <b>c ' + avgC.toFixed(1) + " &middot; a " + avgA.toFixed(1) + " &middot; d " + avgD.toFixed(1) +
+      ? '<p class="stats-line"><span>' + esc(wLabel) + ' averages: <b>c ' + avgC.toFixed(1) + " &middot; a " + avgA.toFixed(1) + " &middot; d " + avgD.toFixed(1) +
         (skipVals.length ? " &middot; \u23ED\uFE0F s " + avgS.toFixed(1) : "") + "</b></span>" +
-        (maxD === null ? "" : "<span>highest depression (30d): <b>" + maxD + "</b></span>") +
-        (maxA === null ? "" : "<span>highest anxiety (30d): <b>" + maxA + "</b></span>") +
-        (maxS === null ? "" : "<span>highest \u23ED\uFE0F skip (30d): <b>" + maxS + "</b></span>") + "</p>"
-      : '<p class="stats-line"><span>last 30 days: no check-ins</span></p>') +
+        (maxD === null ? "" : "<span>highest depression: <b>" + maxD + "</b></span>") +
+        (maxA === null ? "" : "<span>highest anxiety: <b>" + maxA + "</b></span>") +
+        (maxS === null ? "" : "<span>highest \u23ED\uFE0F skip: <b>" + maxS + "</b></span>") + "</p>"
+      : '<p class="stats-line"><span>' + esc(wLabel) + ': no check-ins</span></p>') +
     '<p class="note">' + esc(start) + " to " + esc(end) + " &middot; " + entries.length + " check-ins over " + days.length + " days (" + missedSet.size + " day" + (missedSet.size === 1 ? "" : "s") + " missed)</p></div>"));
 
   /* week strip: last 7 calendar days */

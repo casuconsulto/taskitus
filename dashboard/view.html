@@ -2908,6 +2908,9 @@ button.board-collapse{display:flex;align-items:center;gap:10px;width:100%;min-he
 .board-section.kanban-collapsed .board-subgroups{display:none!important}
 .board-section.kanban-collapsed .board-head{border-bottom:none;padding-bottom:0;margin-bottom:0}
 @media (min-width:900px){.kanban-strip .gcard{flex-basis:320px}.kanban-strip .board-section{flex-basis:360px}}
+
+/* ---- preview banner (dec 12, 2026) ---- */
+#previewBadge{position:fixed;left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:9999;background:#ff2e88;color:#fff;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
 </style>
 </head>
 <body>
@@ -3131,7 +3134,7 @@ function dispatchReportHTML(it){
   return h+'</div>';
 }
 function dispatchBoxHTML(it){
-  if(READONLY) return '';
+  if(READONLY || window.DASH_PREVIEW) return '';
   var sug = dispatchSuggestion(it);
   var h='<div class="dsec">Dispatch to Muse</div>';
   h+=dispatchReportHTML(it);
@@ -3147,7 +3150,7 @@ function dispatchStatus(msg, isErr){
   el.textContent=msg||''; el.classList.toggle('err', !!isErr);
 }
 function wireDispatchBox(it){
-  if(READONLY) return;
+  if(READONLY || window.DASH_PREVIEW) return;
   var signIn=document.getElementById('dispSignIn');
   if(signIn){
     signIn.addEventListener('click',function(){
@@ -4118,6 +4121,17 @@ dispatchStartPolling();
     try{ localStorage.setItem(KEY,c?'1':'0'); }catch(e){}
   });
 })();
+
+/* preview host detection (dec 12, 2026): *.preview.casuconsulto.click
+   shells talk to prod api via the vhost proxy; banner + no dispatch. */
+window.DASH_PREVIEW = /(^|\.)preview\.casuconsulto\.click$/.test(location.hostname)
+  || /(?:^|; )casu-env-dashboard=preview(?:;|$)/.test(document.cookie)
+  || /[?&]env=preview(?:&|$)/.test(location.search);
+if(window.DASH_PREVIEW){
+  var pb=document.createElement('div'); pb.id='previewBadge';
+  pb.textContent='preview — dispatch disabled';
+  document.body.appendChild(pb);
+}
 
 /* ---------- read-only view wiring (no gate, no session, no token) ---------- */
 /* toast guard (Dec 10, 2026): the toast div is stripped from the

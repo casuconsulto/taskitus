@@ -243,6 +243,14 @@ body = body.replace(
 assert 'id="cadpemsSec"' in body, 'CAD/PEMS card missing from export — the artifact port is the source of truth'
 # Dec 9, 2026: same fail-loud rule for the travel card.
 assert 'id="travelSec"' in body, 'travel card missing from export — the artifact port is the source of truth'
+# preview host (dec 12, 2026): preview vhost is static; caddy proxies
+# auth/data/view-data to prod so the gate works with real data, but
+# dispatch must never fire real work from a preview shell.
+for _fn in ["function dispatchBoxHTML(it){\n  if(READONLY) return '';",
+            "function wireDispatchBox(it){\n  if(READONLY) return;"]:
+    assert _fn in js, 'dispatch guard not found: '+_fn
+    js = js.replace(_fn, _fn.replace("if(READONLY)", "if(READONLY || window.DASH_PREVIEW)"), 1)
+
 # kanban wrap (dec 12, 2026): one horizontal strip holding needs-you
 # columns + still-on-the-board column; board header becomes collapse btn.
 assert '<section class="task-location task-location-needs"' in body, 'needs-you section missing'
@@ -306,6 +314,23 @@ kanban_js = """
     try{ localStorage.setItem(KEY,c?'1':'0'); }catch(e){}
   });
 })();
+"""
+
+preview_css = """
+/* ---- preview banner (dec 12, 2026) ---- */
+#previewBadge{position:fixed;left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:9999;background:#ff2e88;color:#fff;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
+"""
+preview_js = """
+/* preview host detection (dec 12, 2026): *.preview.casuconsulto.click
+   shells talk to prod api via the vhost proxy; banner + no dispatch. */
+window.DASH_PREVIEW = /(^|\\.)preview\\.casuconsulto\\.click$/.test(location.hostname)
+  || /(?:^|; )casu-env-dashboard=preview(?:;|$)/.test(document.cookie)
+  || /[?&]env=preview(?:&|$)/.test(location.search);
+if(window.DASH_PREVIEW){
+  var pb=document.createElement('div'); pb.id='previewBadge';
+  pb.textContent='preview \u2014 dispatch disabled';
+  document.body.appendChild(pb);
+}
 """
 
 # ---------- gate (shell addition; shown first, app hidden until auth) ----------
@@ -504,7 +529,7 @@ html = """<!doctype html>
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <title>your muse dash</title>
 """ + head_theme_script + """<style>
-""" + export_css + extra_vars + gate_css + cad_css + kanban_css + """</style>
+""" + export_css + extra_vars + gate_css + cad_css + kanban_css + preview_css + """</style>
 </head>
 <body>
 """ + gate_html + body + """<script>
@@ -514,7 +539,7 @@ html = """<!doctype html>
    layout, colours, copy and rendering logic are a faithful copy of the
    in-app muse dash artifact (slug your-muse-dash),
    plus the passcode gate and the CAD/PEMS section (shell additions). */
-""" + js + cad_js + kanban_js + auth_js + """</script>
+""" + js + cad_js + kanban_js + preview_js + auth_js + """</script>
 </body>
 </html>
 """
@@ -638,7 +663,7 @@ view_html = """<!doctype html>
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <title>your muse dash (read-only)</title>
 """ + head_theme_script + """<style>
-""" + export_css + extra_vars + view_css + cad_css + kanban_css + """</style>
+""" + export_css + extra_vars + view_css + cad_css + kanban_css + preview_css + """</style>
 </head>
 <body>
 """ + view_err_html + view_body + """<script>
@@ -652,7 +677,7 @@ window.DASH_READONLY = true;
    artifact (slug your-muse-dash), plus the CAD/PEMS section. the
    DASH_READONLY flag above is read by the artifact JS: with it on, no
    action affordance renders at all. */
-""" + js + cad_js + kanban_js + view_js + """</script>
+""" + js + cad_js + kanban_js + preview_js + view_js + """</script>
 </body>
 </html>
 """

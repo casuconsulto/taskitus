@@ -1,11 +1,16 @@
 # vercel-apps
 
-everything built for vercel that doesn't live in one of my own repos — the
-projects hub and all the sites deployed under casuconsulto.click, plus the
-build scripts that generate their static pages. a local clone of the whole
-deployed estate, kept current as new things get built.
+the whole deployed estate, in one repo, like a clown car that is also a
+filing cabinet. everything built for vercel that doesn't live in one of
+my own repos — the projects hub and all the sites deployed under
+casuconsulto.click, plus the build scripts that generate their static
+pages. a local clone of everything that's live, kept current as new
+things get built, because future-me deserves to find things where
+past-me swore he left them.
 
 ## projects
+
+the tenants. rent is due never, chaos is due always.
 
 - `projects-hub` — the hub at casuconsulto.click (cards, hardchats, cad-pems, api)
 - `daily` — daily.casuconsulto.click (cad/pems tracker + lifelog + toys)
@@ -29,29 +34,48 @@ deployed estate, kept current as new things get built.
 - `shared` — shared bits
 - `gen-suno-static.py`, `gen-wiki-static.js` — static-page generators
 
-## deploying from a fresh clone
+## deploying
 
-each project links to its vercel project with `vercel link` (run once per
-project, from that project's directory). the `.vercel/` linkage is not
-committed — it's per-machine state.
+nobody hand-rolls a deploy out of this repo anymore. the old ways —
+per-project `vercel link`, hand-staged copy sets, the hub's own
+`deploy-hub.sh` — are retired, and good riddance: partial-set deploys
+404'd the bouncer api four times, which is exactly why the copy list
+now belongs to declarative deployment manifests instead of a human
+with a clipboard and optimism.
 
-the hub has its own deploy script that must be used for every hub deploy:
+every deployment goes through the deployment driver, by the project's
+own registry slug:
 
 ```
-~/workspace/vercel-apps/projects-hub/deploy-hub.sh
+~/workspace/deploy-budget/driver/deploy.py <slug> [--channel preview] --what ... --why-prod ... --verified ...
 ```
 
-it copies the full deploy set (index.html + assets/ + how-i-use-ai/ + infra/ +
-hardchats/ + api/ + cad-pems/ + .vercel/) and curl-checks the live routes
-after. never hand-roll the copy list — partial-set deploys have 404'd the
-bouncer api four times.
+preview-first, always: a project previews at
+`<label>.preview.casuconsulto.click` before anything touches prod, and
+prod is a deliberate batched release, not a reflex. the hub, for
+example, is slug `projects-hub` and previews at
+hub.preview.casuconsulto.click. a deploy only counts as successful
+when the driver's per-deploy token is observed live at
+`/.deploy-token` on the deployed surface — a green command with no
+token is a rumor, not a deploy.
+
+taskitus itself has no registry entry, because taskitus is the
+monorepo, not a deployed surface. the projects inside it deploy by
+their own registry slugs; if one has no entry yet, the bootstrap is a
+preview vhost plus a registry entry, not a heroic manual deploy. the
+`.vercel/` linkage is still per-machine state and still not committed
+— the manifests carry what a deploy needs, so a fresh clone doesn't
+have to re-link its way to enlightenment.
 
 ## notes
 
 - local config (`.env.local`) is never committed; each project that needs
   secrets reads them from vercel env or a local `.env.local` you create.
+  secrets in git are just secrets with an audience.
 - `rhymecrafter/lexicon-de.json` is 89mb — under github's 100mb per-file
   limit, but it's the reason clones are heavy. it stays because the site
-  serves it directly.
+  serves it directly. yes, the german dictionary is load-bearing. no,
+  we will not be taking questions.
 - no google fonts anywhere in these projects — external font loading breaks
   the lenovo (spaces open then immediately close). system font stacks only.
+  the fonts are fine. the vibes are local.

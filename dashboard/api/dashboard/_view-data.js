@@ -64,6 +64,25 @@ function scrub(v) {
   return v;
 }
 
+function publicLeg(leg) {
+  if (!leg || typeof leg !== 'object') return leg;
+  const out = pick(leg, ['leave', 'arrive', 'route', 'realtime', 'unverified']);
+  if (Array.isArray(leg.next)) {
+    out.next = leg.next.map((n) => pick(n, ['leave', 'arrive', 'route', 'realtime']));
+  }
+  return out;
+}
+function publicTravel(travel) {
+  if (!travel || typeof travel !== 'object' || Array.isArray(travel)) return {};
+  return {
+    date: travel.date,
+    items: (Array.isArray(travel.items) ? travel.items : []).map((it) => ({
+      name: it.name, start: it.start, end: it.end, place: it.place,
+      out: publicLeg(it.out), back: publicLeg(it.back), fallback: it.fallback,
+    })),
+  };
+}
+
 // the public subset: every top-level section the read-only shell
 // renders, allowlisted field by field. a field the shell does not
 // render does not leave the server.
@@ -76,7 +95,7 @@ function publicSubset(data) {
     // liveness marker only — no reason strings, no upstream detail.
     tasksLive: pick(data.tasksLive, ['live', 'stale', 'fetchedAt']),
     cadpemsLive: pick(data.cadpemsLive, ['live', 'stale', 'fetchedAt']),
-    sectionsLive: pick(data.sectionsLive, ['fetchedAt', 'weather', 'github', 'digest', 'agendaExtras', 'snapshotOnly']),
+    sectionsLive: pick(data.sectionsLive, ['fetchedAt', 'weather', 'github', 'digest', 'agendaExtras', 'travel', 'snapshotOnly']),
     groups: (Array.isArray(data.groups) ? data.groups : []).map((g) => ({
       area: g.area,
       tone: g.tone,
@@ -104,7 +123,13 @@ function publicSubset(data) {
     projects: (Array.isArray(data.projects) ? data.projects : []).map((p) =>
       pick(p, ['id', 'title', 'area', 'status', 'date', 'where', 'stall'])),
     digest: scrub(data.digest || {}),
-    travel: scrub(data.travel || {}),
+    // travel is allowlisted field by field, NOT scrubbed through:
+    // snapshot travel notes name oz's home stop, and live notes are
+    // private-dashboard detail too. Public /view gets times, route,
+    // destination place and next departures — never notes, never
+    // home-stop detail. (Narrower than the old scrub pass-through.)
+    travel: publicTravel(data.travel),
+
     cadpems: scrub(data.cadpems || {}),
   };
 }
@@ -134,9 +159,11 @@ module.exports = async (req, res) => {
     res.setHeader('X-Dashboard-Tasks', tasks.live ? 'live' : 'snapshot-stale');
     res.setHeader('X-Dashboard-Cadpems', cadpems.live ? 'live' : 'snapshot-stale');
     res.setHeader('X-Dashboard-Sections',
-      `weather=${sections.live.weather ? 'live' : 'snapshot-stale'},github=${sections.live.github ? 'live' : 'snapshot-stale'},digest=${sections.live.digest ? 'live' : 'snapshot-stale'},agenda=${sections.live.agendaExtras ? 'live' : 'snapshot-stale'}`);
+      `weather=${sections.live.weather ? 'live' : 'snapshot-stale'},github=${sections.live.github ? 'live' : 'snapshot-stale'},digest=${sections.live.digest ? 'live' : 'snapshot-stale'},agenda=${sections.live.agendaExtras ? 'live' : 'snapshot-stale'},travel=${sections.live.travel ? 'live' : 'snapshot-stale'}`);
     return lib.sendJson(res, 200, { ok: true, data: publicSubset(merged) });
   } catch (e) {
     return lib.sendError(res, e.status || 502, 'kv unavailable');
   }
 };
+
+module.exports.publicTravel = publicTravel;

@@ -23,9 +23,13 @@
 // live:false and snapshot extras remain the stale-marked fallback,
 // named in snapshotOnly only while not live.
 //
-// Still snapshot-only, honestly: shared (curated carryover), travel
-// bus times (needs a transit/routing api + oz's home stop). Those
-// keep coming from the KV snapshot and are named in
+// Travel fetches from CapMetro GTFS static + GTFS-RT trip updates
+// via _travel-live.js (home/destination stops from the
+// DASHBOARD_TRAVEL_CONFIG env var, never this repo); snapshotOnly
+// only while that fetch fails or no config is set.
+//
+// Still snapshot-only, honestly: shared (curated carryover). It keeps
+// coming from the KV snapshot and is named in
 // data.sectionsLive.snapshotOnly so stale is never silent.
 //
 // Every fetched section falls back to the snapshot value on error and
@@ -33,6 +37,8 @@
 // (set by the routes). In-memory TTL cache per warm instance keeps
 // upstream load sane (github unauthenticated is 60 req/hr/ip).
 'use strict';
+
+const { fetchTravel } = require('./_travel-live');
 
 const SOBER_START = '2026-09-14'; // day 1
 const NICOTINE_START = '2026-11-03'; // day 1
@@ -81,12 +87,21 @@ function updatedAtLabel(now) {
 
 // standing weekly schedule -> agenda {today, upcoming} for the next 7 days.
 const STANDING = [
-  { dow: 1, time: '17:00', title: 'Counselor + IOP', detail: 'Mon counselor Tracy 17:00–18:00, then IOP 18:00–21:00 at Recovery Unplugged, 5419 S Congress Ave' },
-  { dow: 2, time: '18:00', title: 'IOP', detail: 'Tue IOP 18:00–21:00 at Recovery Unplugged, 5419 S Congress Ave' },
-  { dow: 3, time: '18:00', title: 'Recovery Unplugged alumni', detail: 'Wed alumni meeting, basically IOP time' },
-  { dow: 4, time: '18:00', title: 'IOP', detail: 'Thu IOP 18:00–21:00 at Recovery Unplugged, 5419 S Congress Ave' },
-  { dow: 6, time: '17:30', title: 'Bouldin Group', detail: 'Sat 17:30 at 601 Bouldin Ave — likely home group' },
+  { dow: 1, time: '17:00', end: '21:00', dest: 'iop', travelName: 'counselor + iop', title: 'Counselor + IOP', detail: 'Mon counselor Tracy 17:00–18:00, then IOP 18:00–21:00 at Recovery Unplugged, 5419 S Congress Ave' },
+  { dow: 2, time: '18:00', end: '21:00', dest: 'iop', travelName: 'iop', title: 'IOP', detail: 'Tue IOP 18:00–21:00 at Recovery Unplugged, 5419 S Congress Ave' },
+  // alumni dest reuses the IOP destination (same venue/time per the
+  // standing detail); correct the config key here if that changes.
+  { dow: 3, time: '18:00', end: '21:00', dest: 'iop', travelName: 'recovery unplugged alumni', title: 'Recovery Unplugged alumni', detail: 'Wed alumni meeting, basically IOP time' },
+  { dow: 4, time: '18:00', end: '21:00', dest: 'iop', travelName: 'iop', title: 'IOP', detail: 'Thu IOP 18:00–21:00 at Recovery Unplugged, 5419 S Congress Ave' },
+  { dow: 6, time: '17:30', end: '18:30', dest: 'bouldin', travelName: 'bouldin group', title: 'Bouldin Group', detail: 'Sat 17:30 at 601 Bouldin Ave — likely home group' },
 ];
+// today's standing events that need a bus plan, for _travel-live.
+function travelEventsToday(now) {
+  const p = chicagoParts(now);
+  const dow = new Date(Date.UTC(+p.year, +p.month - 1, +p.day)).getUTCDay();
+  return STANDING.filter((s) => s.dow === dow && s.dest)
+    .map((s) => ({ name: s.travelName, start: s.time, end: s.end, dest: s.dest }));
+}
 function agendaStanding(now) {
   const p = chicagoParts(now);
   const base = new Date(Date.UTC(+p.year, +p.month - 1, +p.day));
@@ -205,13 +220,16 @@ async function withLiveSections(data, deps = {}) {
   // as the stale-marked fallback (see _agenda-live.js).
   const standing = agendaStanding(now);
 
-  const [weather, github, digest, agendaExtras] = await Promise.all([
+  const [weather, github, digest, agendaExtras, travel] = await Promise.all([
     cachedFetch('weather', WEATHER_TTL_MS, () => fetchWeather(fetchImpl)).catch(() => null),
     cachedFetch('github', GITHUB_TTL_MS, () => fetchGithub(fetchImpl)).catch(() => null),
     cachedFetch('digest', DIGEST_TTL_MS, () => fetchDigest(fetchImpl)).catch(() => null),
     fetchAgendaExtras({ fetchImpl, token: deps.agendaToken }),
+    fetchTravel({ fetchImpl, now, events: travelEventsToday(now),
+      configRaw: deps.travelConfigRaw, kvDeps: deps.kvDeps }).catch(() => null),
   ]);
   if (digest) out.digest = digest;
+  if (travel) out.travel = travel;
   const agendaMerged = mergeAgendaExtras(standing, data.agenda, agendaExtras, now);
   out.agenda = agendaMerged.agenda;
 
@@ -243,13 +261,14 @@ async function withLiveSections(data, deps = {}) {
     github: github && github.length ? 'live' : 'snapshot-stale',
     digest: digest ? 'live' : 'snapshot-stale',
     agendaExtras: agendaMerged.live ? 'live' : 'snapshot-stale',
-    snapshotOnly: [...(digest ? [] : ['digest']),
-      'shared', 'travel',
+    travel: travel ? 'live' : 'snapshot-stale',
+    snapshotOnly: [...(digest ? [] : ['digest']), 'shared',
+      ...(travel ? [] : ['travel']),
       ...(agendaMerged.live ? [] : ['agenda-calendar-extras'])],
   };
   return { data: out, live: { weather: !!weather,
     github: !!(github && github.length), digest: !!digest,
-    agendaExtras: agendaMerged.live } };
+    agendaExtras: agendaMerged.live, travel: !!travel } };
 }
 
-module.exports = { withLiveSections, dayCount, agendaStanding, crosswordFor, WORD_SQUARES, _cache: cache };
+module.exports = { withLiveSections, dayCount, agendaStanding, crosswordFor, travelEventsToday, WORD_SQUARES, _cache: cache };

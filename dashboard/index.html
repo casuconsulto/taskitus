@@ -3645,7 +3645,8 @@ var travelHasData=false;
 function travelLegHTML(leg,dir,arriveWord){
   if(!leg) return '';
   if(leg.unverified) return '<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span class="tv-unv">bus time couldn\u2019t be verified</span></div>';
-  var s='<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span>leave '+esc(leg.leave)+' \u00B7 '+arriveWord+' '+esc(leg.arrive)+' \u00B7 bus '+esc(leg.route)+'</span></div>';
+  var s='<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span>leave '+esc(leg.leave)+' \u00B7 '+arriveWord+' '+esc(leg.arrive)+' \u00B7 bus '+esc(leg.route)+(leg.realtime?' \u00B7 live':'')+'</span></div>';
+  if(leg.next && leg.next.length) s+='<div class="tv-note">next: '+leg.next.map(function(n){return esc(n.leave)+'\u2192'+esc(n.arrive)+(n.realtime?' (live)':'');}).join(' \u00B7 ')+'</div>';
   if(leg.note) s+='<div class="tv-note">'+esc(leg.note)+'</div>';
   return s;
 }

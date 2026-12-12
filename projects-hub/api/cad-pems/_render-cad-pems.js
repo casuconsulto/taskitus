@@ -96,7 +96,8 @@ function dimensionStats(entries) {
 }
 
 const DAY_MS = 86400000;
-/** rolling chart window: last 30 days ending now (oz, dec 11 2026). */
+/** chart window cap: rolling 30 days, growing from the oldest
+ * entry until the data spans a full month (oz, dec 11+12 2026). */
 const WINDOW_DAYS = 30;
 /** a scored gap longer than this breaks the line (a missed day). */
 const GAP_MS = 36 * 3600000;
@@ -113,19 +114,36 @@ function entryTime(e) {
 }
 
 /**
- * the rolling window [start, end] in ms. end is now, or the latest
- * entry when that is somehow ahead of now; start is 30 days before.
+ * the chart window [start, end] in ms (oz, dec 12 2026: "rolling
+ * starting at the oldest available... left edge should be the first
+ * data... end where the most recent data is... graph grow until it
+ * hits the rolling window"). end is the latest entry; start is the
+ * oldest entry while the span is under 30 days, then end-30d (true
+ * rolling). a single instant pads half a day each side so the point
+ * is not glued to an edge. no entries: last 30 days ending now.
  * @param {Array} entries @param {number} [nowMs] injectable for tests.
- * @returns {{start:number,end:number}}
+ * @returns {{start:number,end:number,full:boolean}}
  */
 function chartWindow(entries, nowMs) {
   const now = Number.isFinite(nowMs) ? nowMs : Date.now();
-  let end = now;
-  (entries || []).forEach((e) => {
-    const t = entryTime(e);
-    if (Number.isFinite(t) && t > end) end = t;
-  });
-  return { start: end - WINDOW_DAYS * DAY_MS, end };
+  const times = (entries || []).map(entryTime).filter(Number.isFinite);
+  if (!times.length) return { start: now - WINDOW_DAYS * DAY_MS, end: now, full: true };
+  const end = Math.max.apply(null, times);
+  const oldest = Math.min.apply(null, times);
+  const full = end - oldest >= WINDOW_DAYS * DAY_MS;
+  let start = full ? end - WINDOW_DAYS * DAY_MS : oldest;
+  let stop = end;
+  if (stop - start < DAY_MS) { start -= DAY_MS / 2; stop += DAY_MS / 2; }
+  return { start, end: stop, full };
+}
+
+/** window label: "last 30 days" once full, else "since nov 23". */
+function windowLabel(entries, nowMs) {
+  const w = chartWindow(entries, nowMs);
+  if (w.full) return 'last 30 days';
+  const times = (entries || []).map(entryTime).filter(Number.isFinite);
+  const oldest = times.length ? Math.min.apply(null, times) : w.start;
+  return `since ${fmtTick(oldest).toLowerCase()}`;
 }
 
 /** entries whose real time falls inside the rolling window. */
@@ -148,7 +166,7 @@ function fmtTick(ms) {
  * inline svg time-series chart, four series (oz, dec 11 2026:
  * "instead of graphing just days it becomes about graphing them at
  * the time they occurred in a rolling one month window"). x is the
- * entry's actual timestamp inside a rolling 30-day window — two
+ * entry's actual timestamp inside the growing/rolling window — two
  * check-ins in a day plot at their real times, and anything older
  * than the window is off the graph (still in the day cards below).
  * nulls break the line into segments, a scored gap over 36h breaks
@@ -169,17 +187,24 @@ function chartSvg(entries, nowMs) {
   const x = (t) => L + ((t - w.start) / (w.end - w.start)) * (R - L);
   const y = (v) => B - (v / 10) * (B - T);
   const parts = [];
-  parts.push(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="time series of cravings, anxiety, depression and ⏭️ skip, 0 to 10, rolling 30-day window ${esc(fmtTick(w.start))} to ${esc(fmtTick(w.end))}, points at actual check-in times" class="chart-svg" preserveAspectRatio="xMidYMid meet">`);
+  parts.push(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="time series of cravings, anxiety, depression and ⏭️ skip, 0 to 10, ${esc(windowLabel(entries, nowMs))}, ${esc(fmtTick(w.start))} to ${esc(fmtTick(w.end))}, points at actual check-in times" class="chart-svg" preserveAspectRatio="xMidYMid meet">`);
   for (let g = 0; g <= 10; g += 2) {
     parts.push(`<line x1="${L}" y1="${y(g).toFixed(1)}" x2="${R}" y2="${y(g).toFixed(1)}" class="grid" />`);
     parts.push(`<text x="${L - 8}" y="${(y(g) + 4).toFixed(1)}" class="axis" text-anchor="end">${g}</text>`);
   }
-  // date ticks every 5 days across the window: 7 labels, phone-safe
-  for (let d = 0; d <= WINDOW_DAYS; d += 5) {
-    const t = w.start + d * DAY_MS;
+  // date ticks adapt to the actual span (~5-day ticks at full
+  // window, denser while growing), never outside the data range;
+  // first/last anchor inward so labels stay on the plot.
+  const spanDays = (w.end - w.start) / DAY_MS;
+  const stepDays = spanDays <= 6 ? 1 : spanDays <= 12 ? 2 : 5;
+  const tickTimes = [];
+  for (let t = w.start; t < w.end - stepDays * DAY_MS / 2; t += stepDays * DAY_MS) tickTimes.push(t);
+  tickTimes.push(w.end);
+  tickTimes.forEach((t, i) => {
+    const anchor = i === 0 ? 'start' : i === tickTimes.length - 1 ? 'end' : 'middle';
     parts.push(`<line x1="${x(t).toFixed(1)}" y1="${T}" x2="${x(t).toFixed(1)}" y2="${B}" class="grid" />`);
-    parts.push(`<text x="${x(t).toFixed(1)}" y="334" class="axis" text-anchor="middle">${esc(fmtTick(t))}</text>`);
-  }
+    parts.push(`<text x="${x(t).toFixed(1)}" y="334" class="axis" text-anchor="${anchor}">${esc(fmtTick(t))}</text>`);
+  });
   DIMENSIONS.forEach((dim) => {
     parts.push(`<g class="series" data-series="${esc(dim.key)}">`);
     let segment = [];
@@ -494,7 +519,7 @@ function renderCadPemsPage(opts) {
       const s = stats[dim.key];
       return s.count ? `${esc(dim.short)} avg ${s.avg.toFixed(1)} · high ${s.high}` : `${esc(dim.short)} no scores yet`;
     });
-    body.push(`<p class="stats-line"><span>last 30 days:</span><span>${statBits.join('</span><span>')}</span></p></section>`);
+    body.push(`<p class="stats-line"><span>${esc(windowLabel(entries))}:</span><span>${statBits.join('</span><span>')}</span></p></section>`);
 
     const open = [];
     entries.forEach((e) => (e.problems || []).forEach((p) => {
@@ -509,9 +534,9 @@ function renderCadPemsPage(opts) {
 
     if (entries.length) {
       body.push('<section aria-label="chart"><h2>the trend</h2>');
-      body.push('<p class="note">rolling 30-day window, points at the time each check-in actually happened — two in a day plot at their real times. the line breaks on unscored dimensions and gaps over 36 hours instead of pretending they connect.</p>');
+      body.push(`<p class="note">${esc(windowLabel(entries))} — window grows from the first check-in until it spans a rolling 30 days, points at the time each check-in actually happened — two in a day plot at their real times. the line breaks on unscored dimensions and gaps over 36 hours instead of pretending they connect.</p>`);
       body.push('<div class="chart-wrap">');
-      body.push(chartSvg(entries) || '<p class="note">no check-ins in the last 30 days.</p>');
+      body.push(chartSvg(entries) || '<p class="note">no check-ins yet.</p>');
       body.push('<div class="legend">' + DIMENSIONS.map((dim) =>
         `<span><span class="sw" style="background:${dim.color}"></span>${esc(dim.label)}</span>`).join('') + '</div>');
       body.push('<div class="series-toggles">' + DIMENSIONS.map((dim) =>
@@ -553,6 +578,7 @@ module.exports = {
   renderCadPemsPage,
   chartSvg,
   chartWindow,
+  windowLabel,
   windowEntries,
   entryTime,
   latestReadout,

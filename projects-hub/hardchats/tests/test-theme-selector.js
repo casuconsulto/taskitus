@@ -39,10 +39,12 @@ function check(name, ok, extra) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // --- static ---------------------------------------------------------
-check('boot snippet in head, host hardchats, restricted to 4 themes',
+check('boot snippet in head, host hardchats, full 14 themes',
   indexHtml.includes('data-host="hardchats"') &&
-  indexHtml.includes('data-themes="phosphor,bbs,terminal,hub"') &&
+  indexHtml.includes('data-themes="phosphor,bbs,terminal,hub,playa,classic,gameboy,c64,vhs,paper,midnight,synthwave,studio,helm"') &&
   indexHtml.includes('data-default-theme="phosphor"'));
+check('data-font="system" rule present (classic preferred font)',
+  styleCss.includes(':root[data-font="system"]'));
 check('boot offers all 21 vendored fonts',
   /data-fonts="gohu,3270,bigblueterm,[^"]*terminess,system"/.test(indexHtml));
 check('hosted selector css + js linked (v1 pinned)',
@@ -124,6 +126,12 @@ for (const [theme, pals] of Object.entries(PALETTES)) {
 check('hub bare rule, no palettes',
   themesCss.includes(':root[data-theme="hub"] {') &&
   !themesCss.includes('[data-theme="hub"][data-palette='));
+for (const t of ['playa', 'classic', 'gameboy', 'c64', 'vhs', 'paper',
+    'midnight', 'synthwave', 'studio', 'helm']) {
+  check(t + ' bare rule, no palettes (parity theme)',
+    themesCss.includes(':root[data-theme="' + t + '"] {') &&
+    !themesCss.includes('[data-theme="' + t + '"][data-palette='));
+}
 
 // --- harness ----------------------------------------------------------
 function headScripts(html) {
@@ -158,7 +166,7 @@ const FONTS_CSV = 'gohu,3270,bigblueterm,daddytimemono,departuremono,' +
 function runBoot(window) {
   const fake = { dataset: {
     host: 'hardchats', defaultTheme: 'phosphor',
-    themes: 'phosphor,bbs,terminal,hub', fonts: FONTS_CSV,
+    themes: 'phosphor,bbs,terminal,hub,playa,classic,gameboy,c64,vhs,paper,midnight,synthwave,studio,helm', fonts: FONTS_CSV,
   } };
   Object.defineProperty(window.document, 'currentScript',
     { get: () => fake, configurable: true });
@@ -169,11 +177,11 @@ function runBoot(window) {
   // --- boot resolution ------------------------------------------------
   {
     const w = makePage();
-    const state = { v: 1, theme: 'playa', random: false, palettes: {},
+    const state = { v: 1, theme: 'renoise', random: false, palettes: {},
                     font: null, fontLock: false };
     w.document.cookie = cookieValue(state);
     runBoot(w);
-    check('boot: playa cookie falls back to phosphor here',
+    check('boot: trackist-only renoise cookie falls back to phosphor here',
       w.document.documentElement.dataset.theme === 'phosphor',
       w.document.documentElement.dataset.theme);
     check('boot: outside-subset cookie preserved untouched',
@@ -210,6 +218,28 @@ function runBoot(window) {
     check('boot: hub has no palette, font gohu',
       d.theme === 'hub' && d.palette === undefined && d.font === 'gohu',
       JSON.stringify({ t: d.theme, p: d.palette, f: d.font }));
+  }
+
+  {
+    const w = makePage();
+    w.document.cookie = cookieValue({ v: 1, theme: 'paper',
+      random: false, palettes: {}, font: null, fontLock: false });
+    runBoot(w);
+    const d = w.document.documentElement.dataset;
+    check('boot: paper paints, font follows theme (daddytimemono)',
+      d.theme === 'paper' && d.font === 'daddytimemono' &&
+      d.palette === undefined,
+      JSON.stringify({ t: d.theme, p: d.palette, f: d.font }));
+  }
+  {
+    const w = makePage();
+    w.document.cookie = cookieValue({ v: 1, theme: 'classic',
+      random: false, palettes: {}, font: null, fontLock: false });
+    runBoot(w);
+    const d = w.document.documentElement.dataset;
+    check('boot: classic paints, font system',
+      d.theme === 'classic' && d.font === 'system',
+      JSON.stringify({ t: d.theme, f: d.font }));
   }
 
   // --- legacy paint + adoption shim -----------------------------------
@@ -328,9 +358,11 @@ function runBoot(window) {
       JSON.stringify(groups));
     const cards = [...doc.querySelectorAll('.casu-card[data-theme-id]')]
       .map((e) => e.dataset.themeId);
-    check('mount: only the four hardchats themes, config order',
-      JSON.stringify(cards) ===
-      JSON.stringify(['phosphor', 'bbs', 'terminal', 'hub']),
+    check('mount: full 14-theme catalogue offered',
+      JSON.stringify([...cards].sort()) ===
+      JSON.stringify(['bbs', 'c64', 'classic', 'gameboy', 'helm',
+        'hub', 'midnight', 'paper', 'phosphor', 'playa', 'studio',
+        'synthwave', 'terminal', 'vhs']),
       JSON.stringify(cards));
     const pals = () => [...doc.querySelectorAll('.casu-palette')]
       .map((e) => e.dataset.paletteId);

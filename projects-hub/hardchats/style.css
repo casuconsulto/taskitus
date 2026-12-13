@@ -56,6 +56,16 @@
   --theme-on-highlight: var(--bg);
 }
 
+/* data-font="system" (classic's preferred font, dec 13, 2026):
+   fonts.css is generated and carries no system rule — system is a
+   stack, not a file — so it lives here. symbols stays behind the
+   mono stack for nerd glyphs, same as every vendored font. */
+:root[data-font="system"] {
+  --mono: "Symbols Nerd Font Mono", ui-monospace, "SF Mono",
+    "Cascadia Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {

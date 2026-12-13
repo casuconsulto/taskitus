@@ -11,10 +11,12 @@
 //
 // model (oz, dec 10-11, 2026): a theme is a reskin, a palette is a
 // color scheme inside a theme, font follows theme unless locked.
-// hardchats offers phosphor/bbs/terminal/hub only — the four themes
-// it has structural css for (style.css reskins + vendored colors in
-// themes.css); a cookie pick from another project falls back to
-// phosphor here, cookie preserved. defaults: phosphor + gohu.
+// hardchats offers the full 14-theme catalogue (dec 13, 2026
+// parity): vendored colors + structure tokens for all 14 in
+// themes.css, style.css reskins for phosphor/bbs/terminal/hub,
+// the rest ride the base chrome. a cookie pick outside the
+// catalogue (e.g. a trackist-only theme) falls back to phosphor
+// here, cookie preserved. defaults: phosphor + gohu.
 // symbols is fallback-only, never selectable, not in FONTS.
 (function () {
   'use strict';
@@ -28,11 +30,17 @@
     'iosevkatermslab', 'lekton', 'monofur', 'monoid', 'mononoki',
     'mplus', 'opendyslexic', 'profont', 'proggyclean', 'shuretechmono',
     'terminess', 'system'];
-  var THEMES = ['phosphor', 'bbs', 'terminal', 'hub'];
+  var THEMES = ['phosphor', 'bbs', 'terminal', 'hub', 'playa',
+    'classic', 'gameboy', 'c64', 'vhs', 'paper', 'midnight',
+    'synthwave', 'studio', 'helm'];
   // preferred font per theme — the shim compares the legacy font
   // against this to decide whether it was a manual pick.
   var THEME_FONTS = { phosphor: 'gohu', bbs: 'bigblueterm',
-                      terminal: 'mononoki', hub: 'gohu' };
+    terminal: 'mononoki', hub: 'gohu', playa: 'gohu',
+    classic: 'system', gameboy: 'proggyclean',
+    c64: 'shuretechmono', vhs: 'hack', paper: 'daddytimemono',
+    midnight: 'lekton', synthwave: 'fantasquesansm',
+    studio: 'hack', helm: '3270' };
   // legacy palette slugs -> central slugs. phosphor's P1/P3/P4 and
   // bbs's four grounds were local names; the selector writes central
   // names into the cookie, and themes.css (vendored from the central

@@ -129,7 +129,7 @@ check('bindings: covers header/footer/drawer/sheets/panels/separators/nano/logo/
    'input[type="checkbox"], input[type="range"], input[type="file"]']
     .every((s) => bindingCode.includes(s)));
 check('bindings: batch roles — sheet radius, card shadow, pill badges',
-  bindingCode.includes('border-radius: var(--theme-radius-sheet, 0px)') &&
+  bindingCode.includes('var(--theme-radius-sheet, 0px)') &&
   bindingCode.includes('.share-sheet {') &&
   bindingCode.includes('box-shadow: var(--theme-card-shadow, none)') &&
   bindingCode.includes('.pos-indicator {') &&

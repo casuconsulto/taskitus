@@ -1,11 +1,11 @@
 /* material-bindings.css — trackist roles bound to the shared
-   material layer (dec 13 2026 pilot, oz approved).
+   material layer (dec 13 2026 pilot + batch, oz approved).
 
    the stack, in link order: style.css (base + bespoke deep
-   reskins), themes-material.css (central lsdj/nanoloop material
-   vars, generated), themes.css (local colors/palettes),
-   material.css (vendored verbatim, generic roles), this file
-   (trackist roles).
+   reskins), themes-material.css (central material vars for
+   the ten trackist themes + hub, generated), themes.css
+   (local colors/palettes), material.css (vendored verbatim,
+   generic roles), this file (trackist roles).
 
    specificity strategy, the whole point: every selector here is
    one class or one element deep (the two sheet/drawer ids are
@@ -14,28 +14,27 @@
    rules in style.css are [data-theme="..."] + class/element, so
    they always win over material where they intentionally
    override — lsdj stays thick/square/reverse-video, nanoloop
-   stays thin/minimal/wide-tracked. material is the floor under
-   the reskin, not a replacement for it: it fills the roles the
-   bespoke blocks don't reach (texture layer, heading shadow,
-   focus/selection vars) and gives future central themes a
-   surface to land on.
+   thin/minimal/wide-tracked, fasttracker2 double-ruled,
+   impulse bevelled, sunvox dashed, milky pill/roomy, renoise
+   glossy rounded. material is the floor under the reskin, not
+   a replacement for it: it fills the roles the bespoke blocks
+   don't reach (texture layer, heading shadow/case,
+   focus/selection vars, sheet/card radius+shadow).
 
-   neutral defaults: only lsdj/nanoloop define --theme-* material
-   vars today, so every var() fallback below is the exact base
-   value from style.css. the other nine themes match these rules
-   and render byte-for-byte the base values — no visual change.
-   when another theme gains a central definition, its vars flow
-   through these same bindings with no new css. */
+   neutral defaults: every theme trackist offers now defines
+   --theme-* material vars (dec 13 batch), but every var()
+   fallback below is still the exact base value from style.css,
+   so a theme without vars would render the base look. */
 
 /* --- controls -----------------------------------------------------
    material.css binds button/input/select/textarea generically;
    its neutral fallbacks (currentColor border, 8px radius) are
    not trackist's base. rebind color/radius to the material vars
    with trackist base fallbacks. border width/style/case/spacing
-   come from material.css itself (lsdj 3px, nanoloop 1px, else
-   1px solid, no case change). bespoke [data-theme] control
-   rules still win (nanoloop's transparent button borders,
-   lsdj's reverse-video blocks). */
+   come from material.css itself (fasttracker2 inset, impulse
+   outset, sunvox dashed, milky pill radius, …). bespoke
+   [data-theme] control rules still win (nanoloop's transparent
+   button borders, lsdj's reverse-video blocks). */
 button, input, select, textarea {
   border-color: var(--theme-control-border-color, var(--border-color));
   border-radius: var(--theme-radius-control, 3px);
@@ -63,24 +62,41 @@ footer {
 }
 
 /* --- drawer + sheets ----------------------------------------------
-   id selectors, still under the bespoke [data-theme] #id rules. */
+   id selectors, still under the bespoke [data-theme] #id rules.
+   sheet radius (dec 13 batch): top corners on the bottom sheets,
+   right corners on the drawer — milky/renoise/deflemask round,
+   the square themes stay square at 0px. base is square, hence
+   the 0px fallback. bespoke radii win (milky's 16px piano
+   sheet, 18px drawer). */
 #side-menu {
   border-right: var(--theme-border-emphasis-width, 2px)
     var(--theme-border-panel-style, solid)
     var(--theme-card-border-color, var(--border-color));
+  border-radius: 0 var(--theme-radius-sheet, 0px)
+    var(--theme-radius-sheet, 0px) 0;
 }
 #piano-sheet, #field-sheet {
   border-top: var(--theme-border-emphasis-width, 2px)
     var(--theme-border-panel-style, solid)
     var(--theme-card-border-color, var(--border-color));
+  border-radius: var(--theme-radius-sheet, 0px)
+    var(--theme-radius-sheet, 0px) 0 0;
+}
+.share-sheet {
+  border-top-width: var(--theme-border-emphasis-width, 1px);
+  border-top-style: var(--theme-border-panel-style, solid);
+  border-radius: var(--theme-radius-sheet, 0px)
+    var(--theme-radius-sheet, 0px) 0 0;
 }
 
 /* --- panels --------------------------------------------------------
    sidebar edge, appearance panel, control cards: panel border
    role + card radius/shadow. the theme-panel shadow fallback is
-   its base drop shadow; lsdj/nanoloop kill shadows with
-   !important in their bespoke blocks, so the card-shadow var
-   only surfaces for a future theme that asks for it. */
+   its base drop shadow; bespoke panel shadows win where set.
+   card shadow on control cards (dec 13 batch) is where chrome
+   identity surfaces: deflemask accent-edge inset, sunvox glow,
+   fasttracker2/impulse inset bevel, protracker/famitracker
+   hard offset, renoise/milky soft, nanoloop none. */
 .sidebar {
   border-right: var(--theme-border-emphasis-width, 2px)
     var(--theme-border-panel-style, solid)
@@ -98,11 +114,12 @@ footer {
   border-style: var(--theme-border-panel-style, solid);
   border-color: var(--theme-card-border-color, var(--border-color));
   border-radius: var(--theme-radius-card, 3px);
+  box-shadow: var(--theme-card-shadow, none);
 }
 .control-card { border-radius: var(--theme-radius-card, 4px); }
 
-/* density floor for the sidebar body; bespoke padding wins for
-   lsdj (10px) and nanoloop (16px), base 8px elsewhere. */
+/* density floor for the sidebar body; bespoke padding wins
+   where a theme sets it (most do), base 8px fallback. */
 .sidebar-content {
   padding: var(--theme-density-row-padding-y, 8px);
 }
@@ -136,9 +153,19 @@ footer {
 /* --- headings / logo -------------------------------------------------
    h1-h3 bind in material.css (case/spacing/shadow). the logo
    badge is trackist's heading: it gains the heading case and
-   shadow (lsdj's offset block shadow; nanoloop none) while its
-   bespoke letter-spacing and reverse-video colors stay. */
+   shadow (lsdj offset block, sunvox glow, hub chroma) while
+   its bespoke letter-spacing and colors stay. control radius
+   on the badges (dec 13 batch): milky pill where bespoke
+   doesn't already say so, square themes square. fallbacks are
+   the base radii (logo/keys 3px, pos-indicator square). */
 .logo-badge {
   text-transform: var(--theme-typography-heading-case, none);
   text-shadow: var(--theme-heading-text-shadow, none);
+  border-radius: var(--theme-radius-control, 3px);
+}
+.pos-indicator {
+  border-radius: var(--theme-radius-control, 0px);
+}
+.keys-badge {
+  border-radius: var(--theme-radius-control, 3px);
 }

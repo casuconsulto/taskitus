@@ -122,5 +122,97 @@ function mergeAgendaExtras(standing, snapshotAgenda, extras, now) {
   return { live: true, agenda: { today, upcoming } };
 }
 
+
+// ---- calendar-canonical (oz, Dec 13 2026) -------------------------------
+// Calendar seeded with standing schedule as recurring events; dashboard
+// renders today/upcoming from /agenda/events.json at request time.
+// Standing computation remains stale fallback only (unprovisioned/down).
+const EVENTS_URL = 'https://api.casuconsulto.click/agenda/events.json';
+let eventsCache = null;
+
+async function fetchAgendaEvents(deps = {}) {
+  const token = (deps.token ?? process.env.AGENDA_READ_TOKEN ?? '').trim();
+  if (!token) return null;
+  if (eventsCache && Date.now() - eventsCache.at < AGENDA_TTL_MS) {
+    return eventsCache.events;
+  }
+  const fetchImpl = deps.fetchImpl || fetch;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const r = await fetchImpl(deps.url || EVENTS_URL, {
+      signal: ctl.signal,
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json',
+        'User-Agent': 'casuconsulto-dashboard' },
+    });
+    if (!r.ok) return null;
+    const body = await r.json();
+    if (!body || body.live !== true || !Array.isArray(body.events)) return null;
+    const events = body.events.filter((e) => e && typeof e.date === 'string'
+      && typeof e.time === 'string' && typeof e.title === 'string');
+    eventsCache = { at: Date.now(), events };
+    return events;
+  } catch { return null; } finally { clearTimeout(t); }
+}
+
+function detailOf(e) {
+  const bits = [];
+  if (e.time !== 'All day' && e.endTime) bits.push(`${e.time}–${e.endTime}`);
+  if (e.location) bits.push(e.location);
+  if (e.kind === 'birthday') bits.push('Birthday');
+  return bits.join(' · ');
+}
+
+/** events -> {today, upcoming} in shell shape. CAD prompt stays computed. */
+function agendaFromCalendar(events, now) {
+  const todayIso = chicagoToday(now);
+  const today = [{ time: '12:00', title: 'CAD/PEMS check-in prompt',
+    detail: 'Daily check-in prompt around noon' }];
+  const upcoming = [];
+  for (const e of events) {
+    if (e.date === todayIso) {
+      today.push({ time: e.time, title: e.title, detail: detailOf(e) });
+    } else if (e.date > todayIso && upcoming.length < 8) {
+      upcoming.push({ date: dateLabel(e.date),
+        title: e.time === 'All day' ? e.title : `${e.title} ${e.time}`,
+        detail: detailOf(e) });
+    }
+  }
+  today.sort((a, b) => (a.time === 'All day' ? '' : a.time)
+    .localeCompare(b.time === 'All day' ? '' : b.time));
+  return { today, upcoming };
+}
+
+// Bus-plan destinations are env-config keys; calendar events map by
+// location/title keywords. Unknown place -> no bus plan (honest, no guess).
+const DEST_MATCHERS = [
+  { dest: 'bouldin', re: /bouldin/i },
+  { dest: 'iop', re: /recovery unplugged|5419 s congress|\biop\b|alumni/i },
+];
+function travelEventsFromCalendar(events, now) {
+  const todayIso = chicagoToday(now);
+  const out = [];
+  for (const e of events) {
+    if (e.date !== todayIso || e.time === 'All day' || !e.endTime) continue;
+    const hay = `${e.title} ${e.location || ''}`;
+    const m = DEST_MATCHERS.find((d) => d.re.test(hay));
+    if (!m) continue;
+    out.push({ name: e.title.toLowerCase(), start: e.time,
+      end: e.endTime, dest: m.dest });
+  }
+  // counselor+iop back-to-back same dest: merge contiguous same-dest
+  out.sort((a, b) => a.start.localeCompare(b.start));
+  const merged = [];
+  for (const e of out) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.dest === e.dest && prev.end >= e.start) {
+      prev.end = e.end > prev.end ? e.end : prev.end;
+      if (!prev.name.includes(e.name)) prev.name = `${prev.name} + ${e.name}`;
+    } else merged.push({ ...e });
+  }
+  return merged;
+}
+
 module.exports = { fetchAgendaExtras, mergeAgendaExtras, AGENDA_URL,
-  _clearCache: () => { cache = null; } };
+  fetchAgendaEvents, agendaFromCalendar, travelEventsFromCalendar, EVENTS_URL,
+  _clearCache: () => { cache = null; eventsCache = null; } };

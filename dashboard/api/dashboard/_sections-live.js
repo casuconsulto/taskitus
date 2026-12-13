@@ -49,7 +49,8 @@ const GITHUB_TTL_MS = 15 * 60 * 1000;
 const DIGEST_TTL_MS = 15 * 60 * 1000;
 const DIGEST_URL = 'https://api.casuconsulto.click/digest/latest.json';
 const FETCH_TIMEOUT_MS = 4000;
-const { fetchAgendaExtras, mergeAgendaExtras } = require('./_agenda-live');
+const { fetchAgendaExtras, mergeAgendaExtras, fetchAgendaEvents,
+  agendaFromCalendar, travelEventsFromCalendar } = require('./_agenda-live');
 
 // 4x4 word squares (rows == cols), rotated by day-of-year.
 const WORD_SQUARES = [
@@ -221,17 +222,26 @@ async function withLiveSections(data, deps = {}) {
   // as the stale-marked fallback (see _agenda-live.js).
   const standing = agendaStanding(now);
 
+  // calendar canonical (oz dec 13): events first — bus plan feeds off
+  // today's calendar events; standing schedule is stale fallback only.
+  const calEvents = deps.calEvents !== undefined ? deps.calEvents
+    : await fetchAgendaEvents({ fetchImpl, token: deps.agendaToken });
+  const travelEvents = calEvents
+    ? travelEventsFromCalendar(calEvents, now) : travelEventsToday(now);
   const [weather, github, digest, agendaExtras, travel] = await Promise.all([
     cachedFetch('weather', WEATHER_TTL_MS, () => fetchWeather(fetchImpl)).catch(() => null),
     cachedFetch('github', GITHUB_TTL_MS, () => fetchGithub(fetchImpl)).catch(() => null),
     cachedFetch('digest', DIGEST_TTL_MS, () => fetchDigest(fetchImpl)).catch(() => null),
-    fetchAgendaExtras({ fetchImpl, token: deps.agendaToken }),
-    fetchTravel({ fetchImpl, now, events: travelEventsToday(now),
+    calEvents ? Promise.resolve(null)
+      : fetchAgendaExtras({ fetchImpl, token: deps.agendaToken }),
+    fetchTravel({ fetchImpl, now, events: travelEvents,
       configRaw: deps.travelConfigRaw, kvDeps: deps.kvDeps }).catch(() => null),
   ]);
   if (digest) out.digest = digest;
   if (travel) out.travel = travel;
-  const agendaMerged = mergeAgendaExtras(standing, data.agenda, agendaExtras, now);
+  const agendaMerged = calEvents
+    ? { live: true, agenda: agendaFromCalendar(calEvents, now) }
+    : mergeAgendaExtras(standing, data.agenda, agendaExtras, now);
   out.agenda = agendaMerged.agenda;
 
   const snapModules = Array.isArray(data.modules) ? data.modules : [];
@@ -242,7 +252,7 @@ async function withLiveSections(data, deps = {}) {
   ];
   out.basics = [`Sober day ${sober}`, `Nicotine-free day ${nic}`]
     .concat(weather ? [weather.chip] : [])
-    .concat(standing.today.filter((e) => e.title !== 'CAD/PEMS check-in prompt').map((e) => `${e.title} ${e.time}`))
+    .concat(out.agenda.today.filter((e) => e.title !== 'CAD/PEMS check-in prompt' && e.time !== 'All day').map((e) => `${e.title} ${e.time}`))
     .slice(0, 5);
 
   if (github && github.length) {
@@ -257,7 +267,8 @@ async function withLiveSections(data, deps = {}) {
   }
   out.sectionsLive = {
     fetchedAt: now.toISOString(),
-    computed: ['profile', 'updatedAt', 'streak', 'basics', 'agenda-standing', 'crossword'],
+    computed: ['profile', 'updatedAt', 'streak', 'basics', 'crossword',
+      ...(calEvents ? [] : ['agenda-standing-fallback'])],
     weather: weather ? 'live' : 'snapshot-stale',
     github: github && github.length ? 'live' : 'snapshot-stale',
     digest: digest ? 'live' : 'snapshot-stale',

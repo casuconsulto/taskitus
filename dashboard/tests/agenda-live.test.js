@@ -59,3 +59,39 @@ const snap = { today: [{ time: 'All day', title: 'X birthday', detail: 'Birthday
   assert.strictEqual(calls, 1); // cached
   console.log('agenda-live: all pass');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// calendar-canonical (oz dec 13)
+const { agendaFromCalendar, travelEventsFromCalendar, fetchAgendaEvents } =
+  require('../api/dashboard/_agenda-live');
+const MON = new Date('2026-12-14T18:00:00Z'); // Mon 12:00 CST
+const cal = [
+  { date: '2026-12-14', time: '12:15', endTime: '12:45', title: 'HHSC SNAP call', location: '', kind: 'oneoff', recurring: false },
+  { date: '2026-12-14', time: '17:00', endTime: '18:00', title: 'Counselor Tracy', location: 'Recovery Unplugged, 5419 S Congress Ave', kind: 'recurring', recurring: true },
+  { date: '2026-12-14', time: '18:00', endTime: '21:00', title: 'IOP', location: 'Recovery Unplugged, 5419 S Congress Ave', kind: 'recurring', recurring: true },
+  { date: '2026-12-15', time: '13:30', endTime: '14:10', title: 'Arza volunteer meeting', location: '', kind: 'oneoff', recurring: false },
+  { date: '2026-12-28', time: '11:00', endTime: '12:00', title: 'Bridge Clinic', location: '', kind: 'oneoff', recurring: false },
+];
+const ag = agendaFromCalendar(cal, MON);
+assert.deepStrictEqual(ag.today.map((e) => e.title),
+  ['CAD/PEMS check-in prompt', 'HHSC SNAP call', 'Counselor Tracy', 'IOP']);
+assert.ok(ag.today[3].detail.includes('18:00–21:00'));
+assert.ok(ag.today[3].detail.includes('5419 S Congress'));
+assert.strictEqual(ag.upcoming[0].date, 'Dec 15');
+assert.strictEqual(ag.upcoming[1].date, 'Dec 28');
+// bus plan: counselor+iop merged same-dest, HHSC (no location) excluded
+const tev = travelEventsFromCalendar(cal, MON);
+assert.strictEqual(tev.length, 1);
+assert.deepStrictEqual([tev[0].start, tev[0].end, tev[0].dest],
+  ['17:00', '21:00', 'iop']);
+(async () => {
+  _clearCache();
+  assert.strictEqual(await fetchAgendaEvents({ token: 't', fetchImpl: async () =>
+    ({ ok: true, json: async () => ({ live: false, events: [] }) }) }), null);
+  const liveFetch = async (url, opts) => {
+    assert.ok(url.endsWith('/agenda/events.json'));
+    assert.strictEqual(opts.headers.Authorization, 'Bearer t');
+    return { ok: true, json: async () => ({ live: true, events: cal }) };
+  };
+  assert.strictEqual((await fetchAgendaEvents({ token: 't', fetchImpl: liveFetch })).length, 5);
+  console.log('agenda-live calendar-canonical ok');
+})();

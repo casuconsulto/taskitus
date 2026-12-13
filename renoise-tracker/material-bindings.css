@@ -1,0 +1,144 @@
+/* material-bindings.css — trackist roles bound to the shared
+   material layer (dec 13 2026 pilot, oz approved).
+
+   the stack, in link order: style.css (base + bespoke deep
+   reskins), themes-material.css (central lsdj/nanoloop material
+   vars, generated), themes.css (local colors/palettes),
+   material.css (vendored verbatim, generic roles), this file
+   (trackist roles).
+
+   specificity strategy, the whole point: every selector here is
+   one class or one element deep (the two sheet/drawer ids are
+   the exception, and their bespoke rules carry [data-theme] on
+   top of the id, so they still outrank these). bespoke reskin
+   rules in style.css are [data-theme="..."] + class/element, so
+   they always win over material where they intentionally
+   override — lsdj stays thick/square/reverse-video, nanoloop
+   stays thin/minimal/wide-tracked. material is the floor under
+   the reskin, not a replacement for it: it fills the roles the
+   bespoke blocks don't reach (texture layer, heading shadow,
+   focus/selection vars) and gives future central themes a
+   surface to land on.
+
+   neutral defaults: only lsdj/nanoloop define --theme-* material
+   vars today, so every var() fallback below is the exact base
+   value from style.css. the other nine themes match these rules
+   and render byte-for-byte the base values — no visual change.
+   when another theme gains a central definition, its vars flow
+   through these same bindings with no new css. */
+
+/* --- controls -----------------------------------------------------
+   material.css binds button/input/select/textarea generically;
+   its neutral fallbacks (currentColor border, 8px radius) are
+   not trackist's base. rebind color/radius to the material vars
+   with trackist base fallbacks. border width/style/case/spacing
+   come from material.css itself (lsdj 3px, nanoloop 1px, else
+   1px solid, no case change). bespoke [data-theme] control
+   rules still win (nanoloop's transparent button borders,
+   lsdj's reverse-video blocks). */
+button, input, select, textarea {
+  border-color: var(--theme-control-border-color, var(--border-color));
+  border-radius: var(--theme-radius-control, 3px);
+}
+
+/* native widgets the generic control border would wreck:
+   checkboxes, range sliders, the hidden file input keep no
+   border in every theme (accent-color etc. stay in style.css). */
+input[type="checkbox"], input[type="range"], input[type="file"] {
+  border: none;
+}
+
+/* --- header / transport + footer ---------------------------------
+   panel role on the header's bottom edge, separator role on the
+   footer's top edge. fallbacks are the base 2px / 1px rules. */
+header {
+  border-bottom: var(--theme-border-emphasis-width, 2px)
+    var(--theme-border-panel-style, solid)
+    var(--theme-card-border-color, var(--border-color));
+}
+footer {
+  border-top: var(--theme-border-width, 1px)
+    var(--theme-border-separator-style, solid)
+    var(--theme-separator-color, var(--border-color));
+}
+
+/* --- drawer + sheets ----------------------------------------------
+   id selectors, still under the bespoke [data-theme] #id rules. */
+#side-menu {
+  border-right: var(--theme-border-emphasis-width, 2px)
+    var(--theme-border-panel-style, solid)
+    var(--theme-card-border-color, var(--border-color));
+}
+#piano-sheet, #field-sheet {
+  border-top: var(--theme-border-emphasis-width, 2px)
+    var(--theme-border-panel-style, solid)
+    var(--theme-card-border-color, var(--border-color));
+}
+
+/* --- panels --------------------------------------------------------
+   sidebar edge, appearance panel, control cards: panel border
+   role + card radius/shadow. the theme-panel shadow fallback is
+   its base drop shadow; lsdj/nanoloop kill shadows with
+   !important in their bespoke blocks, so the card-shadow var
+   only surfaces for a future theme that asks for it. */
+.sidebar {
+  border-right: var(--theme-border-emphasis-width, 2px)
+    var(--theme-border-panel-style, solid)
+    var(--theme-card-border-color, var(--border-color));
+}
+.theme-panel {
+  border-width: var(--theme-card-border-width, 2px);
+  border-style: var(--theme-border-panel-style, solid);
+  border-color: var(--theme-card-border-color, var(--border-color));
+  border-radius: var(--theme-radius-card, 4px);
+  box-shadow: var(--theme-card-shadow, 0 12px 32px rgba(0, 0, 0, 0.6));
+}
+.control-card, .sampler-controls-grid, .waveform-box {
+  border-width: var(--theme-card-border-width, 1px);
+  border-style: var(--theme-border-panel-style, solid);
+  border-color: var(--theme-card-border-color, var(--border-color));
+  border-radius: var(--theme-radius-card, 3px);
+}
+.control-card { border-radius: var(--theme-radius-card, 4px); }
+
+/* density floor for the sidebar body; bespoke padding wins for
+   lsdj (10px) and nanoloop (16px), base 8px elsewhere. */
+.sidebar-content {
+  padding: var(--theme-density-row-padding-y, 8px);
+}
+
+/* --- separators ----------------------------------------------------
+   tab bar, panel toolbar, nano corner, card headings, pattern
+   chrome: separator role, base 1px (2px for track headers)
+   fallbacks. */
+.sidebar-tab-bar, .panel-toolbar, .nano-corner, .control-card h4 {
+  border-bottom: var(--theme-border-width, 1px)
+    var(--theme-border-separator-style, solid)
+    var(--theme-separator-color, var(--border-color));
+}
+.track-headers-container {
+  border-bottom: var(--theme-border-emphasis-width, 2px)
+    var(--theme-border-panel-style, solid)
+    var(--theme-card-border-color, var(--border-color));
+}
+
+/* --- nano view cells ------------------------------------------------
+   control role on the step chrome; bespoke step borders win
+   (lsdj 4px blocks, nanoloop 2px thin), filled/has-param states
+   are class+class and win too. */
+.nano-step {
+  border-width: var(--theme-border-width, 1px);
+  border-style: var(--theme-border-control-style, solid);
+  border-color: var(--theme-control-border-color, var(--border-color));
+  border-radius: var(--theme-radius-control, 3px);
+}
+
+/* --- headings / logo -------------------------------------------------
+   h1-h3 bind in material.css (case/spacing/shadow). the logo
+   badge is trackist's heading: it gains the heading case and
+   shadow (lsdj's offset block shadow; nanoloop none) while its
+   bespoke letter-spacing and reverse-video colors stay. */
+.logo-badge {
+  text-transform: var(--theme-typography-heading-case, none);
+  text-shadow: var(--theme-heading-text-shadow, none);
+}

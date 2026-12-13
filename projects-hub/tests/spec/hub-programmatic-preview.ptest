@@ -54,3 +54,23 @@ expect the theme selector reveals and opens
 expect the whole 40x40 sysmark box is the poke target, not
   just the glyph (sysmark is pointer-events:none; pokes beside
   the glyph must still count)
+
+# runtime render (oz dec 13 17:12 cst: "make hub runtime-rendered
+# from registry"; canonical switch stays dev, flip is his call)
+given a registry record changed after the last deploy
+when the hub page is requested
+expect the change is visible with no redeploy (runtime render)
+expect counts/meta/updated computed from that same bundle
+expect github rows from the registry bundle, activity-sorted,
+  pager + numbered selector as before
+never a blank hub: registry unreachable serves last-good
+  (warm memory, then bundled snapshot), marked in a header
+given javascript off
+when the runtime page arrives
+expect full server-rendered page, all github rows present
+given the ssr router in dev or prod mode
+when a runtime path (/, /hub.json, /hub.txt) is requested
+expect the runtime renderer answers, badge only in dev,
+  x-served-from naming the mode
+when the runtime renderer is unreachable
+expect fail-open to the existing preview/bundle surface

@@ -37,22 +37,24 @@ document.head.appendChild(style);
 
 const rows = [...document.querySelectorAll('[data-github-row]')];
 const visible = () => rows.filter(r => window.getComputedStyle(r).display !== 'none');
-check('33 github rows', rows.length === 33, String(rows.length));
+// row count is live registry data (34 dec 13 eve) — derive, don't pin
+const PAGES = Math.ceil(rows.length / 5);
+check('github rows > 30', rows.length > 30, String(rows.length));
 check('page 1 shows exactly 5 (computed)', visible().length === 5, String(visible().length));
 
 const nums = [...document.querySelectorAll('[data-github-page]')];
-check('7 numbered buttons', nums.length === 7, String(nums.length));
-nums[6].click();
-check('jump to page 7 shows 3 rows', visible().length === 3, String(visible().length));
-check('page 7 marked current', nums[6].getAttribute('aria-current') === 'page');
-check('label says page 7 of 7', document.querySelector('[data-github-page-label]').textContent === 'page 7 of 7');
+check('numbered buttons = pages', nums.length === PAGES, String(nums.length));
+nums[PAGES - 1].click();
+check('jump to last page shows remainder', visible().length === rows.length - (PAGES - 1) * 5, String(visible().length));
+check('last page marked current', nums[PAGES - 1].getAttribute('aria-current') === 'page');
+check('label says last page', document.querySelector('[data-github-page-label]').textContent === 'page ' + PAGES + ' of ' + PAGES);
 nums[2].click();
 check('jump back to page 3 shows 5', visible().length === 5);
 check('page 3 first row is 11th overall', visible()[0] === rows[10]);
 document.querySelector('[data-github-next]').click();
-check('next arrow to page 4', document.querySelector('[data-github-page-label]').textContent === 'page 4 of 7');
+check('next arrow to page 4', document.querySelector('[data-github-page-label]').textContent === 'page 4 of ' + PAGES);
 document.querySelector('[data-github-prev]').click();
-check('prev arrow back to page 3', document.querySelector('[data-github-page-label]').textContent === 'page 3 of 7');
+check('prev arrow back to page 3', document.querySelector('[data-github-page-label]').textContent === 'page 3 of ' + PAGES);
 
 // easter egg: stub hosted selector, run theme-selector with gate
 window.CasuThemes = { mount: () => ({ destroy() {} }) };

@@ -193,6 +193,9 @@
   "functions": {
     "api/hub-preview.js": {
       "includeFiles": "api/_hub-shell.html"
+    },
+    "api/hub-runtime.js": {
+      "includeFiles": "api/_hub-shell.html"
     }
   }
 }

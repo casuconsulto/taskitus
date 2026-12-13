@@ -1,6 +1,19 @@
 # the programmatic hub — design
 
-status: programmatic render live on preview, dec 13, 2026 (oz:
+status: runtime-rendered from registry, dec 13 17:12 cst (oz:
+"make hub runtime-rendered from registry"; switch stays dev,
+flip is his call). /, /hub.json, /hub.txt render per request:
+ssr router runtime paths (deploy-budget ssr-projects.json) fetch
+api/hub-runtime on the vercel shell, dev mode reads
+registry-preview, prod reads registry, badge only in dev,
+x-hub-runtime header names the data source (registry|memory|
+snapshot). registry down fails open: warm last-good, then
+bundled api/_hub-snapshot.json, then router falls back to the
+static preview/bundle surface — never blank. hub.preview
+direct remains the deploy-time snapshot (static preview host);
+canonical dev + prod are runtime. deploy-time render now only
+refreshes the snapshot/shell.
+earlier: programmatic render live on preview, dec 13, 2026 (oz:
 "programmatic cutover at hub.preview.casuconsulto.click"; canonical
 flip is his later call, prod untouched). seed brought current
 (36 projects), github override table seeded from the dec 11 hand

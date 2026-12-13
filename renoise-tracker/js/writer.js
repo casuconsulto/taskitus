@@ -1,7 +1,56 @@
 import { writeZip } from './zip.js';
 import { serializeXml, parseXml } from './xml.js';
+import { isSynthInstrument, serializeSynthExtension } from './synth.js';
+import { generateSubtractiveSample } from './synth-gen.js';
+
+// live synth instruments carry a baked fallback sample so
+// renoise/other trackers (which ignore the TrackistInstrument
+// extension and P/Q parameter commands) still hear the notes.
+// re-baked from current parameters at every save, so slider
+// edits never leave a stale fallback behind.
+function rebakeSynthFallbacks(song) {
+  for (const inst of song.instruments) {
+    if (!isSynthInstrument(inst)) continue;
+    const result = generateSubtractiveSample({
+      ...inst.synth.params, ...inst.synth.settings,
+      name: `${inst.name} (fallback)`,
+    });
+    let samp = inst.samples[0];
+    if (!samp) {
+      samp = { index: 0, name: result.name, volume: 1, panning: 0.5,
+        baseNote: 48, transpose: 0, finetune: 0, loopMode: 'Off',
+        loopStart: 0, loopEnd: 0, data: null, audioBuffer: null,
+        filePathInZip: '' };
+      inst.samples.push(samp);
+    }
+    samp.name = result.name;
+    samp.data = result.wavBytes;
+    samp.baseNote = result.baseNote || 48;
+    samp.loopMode = result.loopMode || 'Off';
+    samp.loopStart = result.loopStart || 0;
+    samp.loopEnd = result.loopEnd || 0;
+    samp.filePathInZip = '';
+  }
+}
+
+function syncSynthExtension(inst, instEl, doc) {
+  const existing = instEl.querySelector('TrackistInstrument');
+  const text = serializeSynthExtension(inst);
+  if (!text) {
+    if (existing) instEl.removeChild(existing);
+    return;
+  }
+  if (existing) {
+    existing.textContent = text;
+  } else {
+    const el = doc.createElement('TrackistInstrument');
+    el.textContent = text;
+    instEl.appendChild(el);
+  }
+}
 
 export async function writeXrns(song) {
+  rebakeSynthFallbacks(song);
   let doc = song.rawXmlDoc;
 
   if (!doc) {
@@ -430,6 +479,7 @@ function syncInstruments(song, instsNode, doc) {
         while (samplesNode.children.length > inst.samples.length) {
           samplesNode.removeChild(samplesNode.children[samplesNode.children.length - 1]);
         }
+        syncSynthExtension(inst, instEl, doc);
       }
     } else {
       instsNode.appendChild(buildInstrumentElement(inst, doc));
@@ -476,6 +526,8 @@ function buildInstrumentElement(inst, doc) {
   noteOnMappingsEl.appendChild(mappingEl);
   splitMapEl.appendChild(noteOnMappingsEl);
   instEl.appendChild(splitMapEl);
+
+  syncSynthExtension(inst, instEl, doc);
 
   return instEl;
 }

@@ -1,6 +1,7 @@
 import { readZip } from './zip.js';
 import { parseXml } from './xml.js';
 import { Song, Track, Instrument, Sample, Pattern, PatternTrack, PatternLine, NoteColumn, EffectColumn, SequenceEntry } from './model.js';
+import { parseSynthExtension } from './synth.js';
 
 export async function readXrns(zipBuffer) {
   const files = await readZip(zipBuffer);
@@ -100,6 +101,15 @@ export async function readXrns(zipBuffer) {
       const name = getText(instEl, 'Name', `Instrument ${instIdx}`);
       const instrument = new Instrument(name, instIdx);
       instrument.rawNode = instEl;
+
+      // live synth extension (unknown element to renoise; the
+      // baked fallback sample below is what other trackers play)
+      const extEl = instEl.querySelector('TrackistInstrument');
+      const synth = extEl ? parseSynthExtension(extEl.textContent) : null;
+      if (synth) {
+        instrument.kind = 'synth';
+        instrument.synth = synth;
+      }
 
       const samplesNode = instEl.querySelector('Samples');
       if (samplesNode) {

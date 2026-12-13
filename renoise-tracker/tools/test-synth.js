@@ -158,7 +158,7 @@ function mockCtx() {
   // release
   voice.release(13);
   check('voice: release ramps gain over ampRelease and stops oscs after',
-    voice.gain.gain.events.some((e) => e[0] === 'exp' && e[1] < 0.001 && e[2] > 13) &&
+    voice.gain.gain.events.some((e) => e[0] === 'target' && e[1] < 0.001 && e[2] === 13) &&
     voice.oscs.every((o) => o.stopped > 13) && voice.released === true);
 
   // ---- extension serialize/parse ----

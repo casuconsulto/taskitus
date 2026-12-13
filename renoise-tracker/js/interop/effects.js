@@ -2,6 +2,8 @@
 // Centralizes effect representations across Renoise (XRNS), FastTracker II (XM),
 // ProTracker (MOD), Scream Tracker 3 (S3M), and Impulse Tracker (IT).
 
+import { SUBTRACTIVE_SCHEMA } from '../synth.js';
+
 export const FORMAT_LIMITS = {
   xrns: { maxChannels: 512, maxInstruments: 256, maxPatterns: 1000 },
   xm:   { maxChannels: 32,  maxInstruments: 128, maxPatterns: 256 },
@@ -519,6 +521,30 @@ export const EFFECT_DEFINITIONS = {
     xrns: { supported: true, code: '21' }
   }
 };
+
+// --- Trackist parameter commands (live synth instruments) ---
+// P<hex index> set / Q<hex index> slide, value 00-FF normalized
+// through the parameter curve. index resolves through the
+// instrument's stored paramOrder (stable ids), so names here
+// are the default subtractive order. xrns-only: unknown to
+// renoise and classic formats (fallback sample plays there).
+SUBTRACTIVE_SCHEMA.forEach((def, i) => {
+  const idx = i.toString(16).toUpperCase();
+  for (const [head, verb] of [['P', 'set'], ['Q', 'slide']]) {
+    EFFECT_DEFINITIONS[head + idx] = {
+      name: `${def.label} ${verb}`,
+      category: 'parameter',
+      paramId: def.id,
+      slide: head === 'Q',
+      aliases: [],
+      mod: { supported: false, reason: 'Trackist parameter command, no MOD equivalent' },
+      xm:  { supported: false, reason: 'Trackist parameter command, no XM equivalent' },
+      s3m: { supported: false, reason: 'Trackist parameter command, no S3M equivalent' },
+      it:  { supported: false, reason: 'Trackist parameter command, no IT equivalent' },
+      xrns: { supported: true, code: head + idx }
+    };
+  }
+});
 
 // Quick lookup by canonical code or aliases
 const EFFECT_MAP = new Map();

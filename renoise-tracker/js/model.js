@@ -77,6 +77,12 @@ export class Instrument {
     this.name = name;
     this.samples = [];
     this.splitMap = [];
+    // live instruments (js/synth.js): kind 'sample' (default,
+    // classic) or 'synth' with synth data {engine, paramOrder,
+    // params, settings}. a synth instrument still carries a
+    // baked fallback sample in samples[0] for other trackers.
+    this.kind = 'sample';
+    this.synth = null;
     this.rawNode = null;
   }
 

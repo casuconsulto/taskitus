@@ -20,6 +20,10 @@
 
 import { stringToMidiNote } from './model.js';
 import { wavToPcm } from './interop/wav-helper.js';
+import {
+  isSynthInstrument, createSynthVoice, decodeParamCommand,
+  isParamCommand, paramById, denormalizeValue,
+} from './synth.js';
 
 export class AudioEngine {
   constructor() {
@@ -81,6 +85,66 @@ export class AudioEngine {
     this.patternDelayRemaining = 0;
     this.lastTonePortaSpeed = new Map();
     this.lastVolSlide = new Map();
+    // live synth per-instrument parameter runtime state:
+    // instIdx -> {paramId: value}. performance state only —
+    // playback never mutates song data; reset on stop/load.
+    this.synthRuntime = new Map();
+    this.maxSynthVoices = 32; // oldest-first stealing past cap
+  }
+
+  // ringing synth voices, optionally filtered by track/instrument
+  synthVoices(trackIndex = null, instIdx = null) {
+    const out = [];
+    for (const [tIdx, voices] of this.activeVoices.entries()) {
+      if (trackIndex !== null && tIdx !== trackIndex) continue;
+      for (const v of voices) {
+        if (!v.isSynth || v.isStopped) continue;
+        if (instIdx !== null && v.instIdx !== instIdx) continue;
+        out.push(v);
+      }
+    }
+    return out;
+  }
+
+  // P/Q parameter commands on one line. scope voice: the voice
+  // started on this line, else ringing voices of the instrument
+  // on this track. scope instrument: every ringing voice of the
+  // instrument + runtime state for next notes.
+  applyParamCommands(tIdx, effects, time, secondsPerLine, ticksPerLine, newVoices) {
+    const paramFx = effects.filter((f) => isParamCommand(f.num));
+    if (!paramFx.length || !this.song) return;
+    let instIdx = newVoices.length ? newVoices[0].instIdx
+      : this.lastTrackInstrument.get(tIdx);
+    if (instIdx === undefined || instIdx === null) return;
+    const inst = this.song.instruments[instIdx];
+    if (!isSynthInstrument(inst)) return;
+    for (const fx of paramFx) {
+      const cmd = decodeParamCommand(fx.num, fx.valStr, inst.synth.paramOrder);
+      if (!cmd) continue;
+      const def = paramById(cmd.paramId);
+      const slideSeconds = cmd.slide ? secondsPerLine : 0;
+      let targets;
+      if (def.scope === 'instrument') {
+        targets = this.synthVoices(null, instIdx);
+        const rt = this.synthRuntime.get(instIdx) || {};
+        rt[cmd.paramId] = denormalizeValue(def, cmd.normalized);
+        this.synthRuntime.set(instIdx, rt);
+      } else {
+        targets = newVoices.length ? newVoices
+          : this.synthVoices(tIdx, instIdx).filter((v) => !v.released);
+      }
+      for (const v of targets) {
+        v.applyParam(cmd.paramId, cmd.normalized, time, slideSeconds, ticksPerLine);
+      }
+    }
+  }
+
+  stealSynthVoicesIfNeeded(time) {
+    const voices = this.synthVoices()
+      .sort((a, b) => a.startedAt - b.startedAt);
+    while (voices.length >= this.maxSynthVoices) {
+      voices.shift().cut(time);
+    }
   }
 
   // stream route on platforms that suspend bare WebAudio in the
@@ -373,6 +437,7 @@ export class AudioEngine {
     this.currentSeqIndex = 0;
     this.currentLineIndex = 0;
     this.lastTrackInstrument.clear();
+    this.synthRuntime.clear();
     if (this.ctx) {
       this.buildMixer();
       await this.decodeAllSamples();
@@ -655,6 +720,7 @@ export class AudioEngine {
       this.timerId = null;
     }
     this.cutAllVoices();
+    this.synthRuntime.clear();
     this.trackLoopStart.clear();
     this.trackLoopCount.clear();
     this.patternDelayRemaining = 0;
@@ -830,12 +896,27 @@ export class AudioEngine {
       }
 
       let newVoiceTriggered = false;
+      const newSynthVoices = [];
 
       // 2. Process Note Columns
       if (line.noteColumns) {
         for (const nc of line.noteColumns) {
           if (nc.note === 'OFF') {
-            this.cutTrackVoices(tIdx, time);
+            // synth voices release (amp ADSR), samples cut
+            const synthOnTrack = this.synthVoices(tIdx);
+            if (synthOnTrack.length) {
+              for (const v of synthOnTrack) v.release(time);
+              const rest = (this.activeVoices.get(tIdx) || [])
+                .filter((v) => !v.isSynth);
+              if (rest.length) {
+                const keep = this.activeVoices.get(tIdx);
+                this.activeVoices.set(tIdx, rest);
+                this.cutTrackVoices(tIdx, time);
+                this.activeVoices.set(tIdx, keep);
+              }
+            } else {
+              this.cutTrackVoices(tIdx, time);
+            }
             continue;
           }
 
@@ -865,6 +946,79 @@ export class AudioEngine {
           if (isNaN(instIdx) || instIdx < 0) instIdx = 0;
           const inst = this.song.instruments[instIdx];
           if (!inst) continue;
+
+          // Live synth instrument: WebAudio voice, parameters
+          // stay alive (fallback sample is for other trackers).
+          if (isSynthInstrument(inst)) {
+            const ticksPerLine = this.song.global.speed || this.song.global.tpl || 6;
+            let lineDelay = 0;
+            if (nc.delay && nc.delay !== '..') {
+              lineDelay = (parseInt(nc.delay, 16) / 256.0) * secondsPerLine;
+            }
+            const delayFx = effects.find(f => f.num === 'ED' || (f.num === '0E' && f.x === 0xD));
+            if (delayFx) {
+              lineDelay = Math.max(lineDelay, (delayFx.y / ticksPerLine) * secondsPerLine);
+            }
+            const startTime = time + lineDelay;
+
+            let velocity = 1;
+            if (nc.volume && nc.volume !== '..') {
+              velocity = Math.min(128, parseInt(nc.volume, 16)) / 128.0;
+            }
+            const setVolFx = effects.find(f => f.num === '0C' || f.num === 'C');
+            if (setVolFx) velocity = Math.min(64, setVolFx.val) / 64.0;
+
+            let panVal = 0;
+            if (nc.panning && nc.panning !== '..') {
+              const hexPan = parseInt(nc.panning, 16);
+              if (!isNaN(hexPan)) panVal = Math.max(-1, Math.min(1, (hexPan - 64) / 64.0));
+            }
+            const setPanFx = effects.find(f => f.num === '08' || f.num === '8');
+            if (setPanFx) panVal = Math.max(-1, Math.min(1, (setPanFx.val - 128) / 128.0));
+
+            // tone portamento: glide ringing synth voice, no retrigger
+            const tonePortaFx = effects.find(f => f.num === '03' || f.num === '3');
+            const prevSynth = tonePortaFx
+              ? this.synthVoices(tIdx, instIdx).filter((v) => !v.released).pop()
+              : null;
+            if (prevSynth) {
+              const targetFreq = 440 * Math.pow(2, (midiNote - 69) / 12);
+              let portaSpeed = tonePortaFx.val;
+              if (portaSpeed === 0) portaSpeed = this.lastTonePortaSpeed.get(tIdx) || 16;
+              else this.lastTonePortaSpeed.set(tIdx, portaSpeed);
+              const glideTime = (portaSpeed >= 0xE0) ? 0.005
+                : Math.max(0.01, Math.min(secondsPerLine, (secondsPerLine * 32.0) / Math.max(1, portaSpeed)));
+              const ratio = targetFreq / (440 * Math.pow(2, (prevSynth.midiNote - 69) / 12));
+              prevSynth.oscs.forEach((osc) => {
+                try {
+                  osc.frequency.cancelScheduledValues(startTime);
+                  osc.frequency.setValueAtTime(osc.frequency.value, startTime);
+                  osc.frequency.exponentialRampToValueAtTime(
+                    Math.max(1, osc.frequency.value * ratio), startTime + glideTime);
+                } catch (e) {}
+              });
+              prevSynth.midiNote = midiNote;
+              newVoiceTriggered = true;
+              newSynthVoices.push(prevSynth);
+              continue;
+            }
+
+            // mono track: new note cuts previous voices on track
+            this.cutTrackVoices(tIdx, time);
+            this.stealSynthVoicesIfNeeded(startTime);
+            const voice = createSynthVoice(this.ctx, inst.synth, {
+              midiNote, velocity, pan: panVal, time: startTime,
+              destination: trackNode.input,
+              paramOverrides: this.synthRuntime.get(instIdx) || {},
+            });
+            voice.instIdx = instIdx;
+            voice.trackIdx = tIdx;
+            if (!this.activeVoices.has(tIdx)) this.activeVoices.set(tIdx, []);
+            this.activeVoices.get(tIdx).push(voice);
+            newVoiceTriggered = true;
+            newSynthVoices.push(voice);
+            continue;
+          }
 
           // Resolve sample: check splitMap or default to first active sample
           let sample = null;
@@ -1211,10 +1365,39 @@ export class AudioEngine {
         }
       }
 
+      // 2b. Parameter commands (P/Q): after notes, so a command
+      // on a note line hits the voice that line started.
+      this.applyParamCommands(tIdx, effects, time, secondsPerLine,
+        this.song.global.speed || this.song.global.tpl || 6, newSynthVoices);
+
       // 3. What if NO new note, but effects were present on this track?
       if (!newVoiceTriggered) {
         const activeVoice = this.getLastActiveVoice(tIdx);
-        if (activeVoice) {
+        if (activeVoice && activeVoice.isSynth) {
+          // ongoing synth voice: volume/pan/cut only (pitch fx
+          // are sample-playbackRate shaped; spec open question)
+          for (const fx of effects) {
+            if (fx.num === '0C' || fx.num === 'C') {
+              const v = Math.min(64, fx.val) / 64.0;
+              activeVoice.gain.gain.setValueAtTime(Math.max(0.0001, v), time);
+              activeVoice.vol = v; activeVoice.velocity = v;
+            } else if (fx.num === '08' || fx.num === '8') {
+              if (activeVoice.panner) {
+                activeVoice.panner.pan.setValueAtTime(
+                  Math.max(-1, Math.min(1, (fx.val - 128) / 128.0)), time);
+              }
+            } else if (fx.num === '0A' || fx.num === 'A') {
+              const delta = ((fx.x > 0 ? fx.x : -fx.y) * 11) / 64.0;
+              const target = Math.max(0.0001, Math.min(1, (activeVoice.vol ?? 1) + delta));
+              activeVoice.gain.gain.setValueAtTime(Math.max(0.0001, activeVoice.vol ?? 1), time);
+              activeVoice.gain.gain.linearRampToValueAtTime(target, time + secondsPerLine);
+              activeVoice.vol = target;
+            } else if (fx.num === 'EC' || fx.num === '0EC' || (fx.num === '0E' && fx.x === 0xC)) {
+              const ticks = this.song.global.speed || this.song.global.tpl || 6;
+              activeVoice.cut(time + ((fx.y || 1) / ticks) * secondsPerLine);
+            }
+          }
+        } else if (activeVoice) {
           const ticksPerLine = this.song.global.speed || this.song.global.tpl || 6;
           // Arpeggio on ongoing note
           const arpFx = effects.find(f => (f.num === '00' || f.num === '0' || f.num === '0J' || f.num === 'J') && (f.x > 0 || f.y > 0));

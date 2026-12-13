@@ -34,9 +34,22 @@ eliminated; a fix in one place must propagate, not require editing 480 files).
   the text, never over it. Do NOT revert to the old over-text behaviour
   (ripple/tear above content). Pane position/isolation are restored when
   the effect ends. OFF freezes the field (oz-confirmed, do not change).
-- `js/theme-toggle.js` — dark-first theme toggle (`#themeToggle`,
-  `◐ dark` / `◐ paper`, persists via localStorage). Configure with
-  `data-storage-key` (default `casuconsulto-theme`, the site-wide key).
+- `js/theme-toggle.js` — legacy dark-first theme toggle (`#themeToggle`,
+  `◐ dark` / `◐ paper`, persists via localStorage). superseded dec 13
+  2026 by the unified selector below; kept for unadopted properties
+  (queue-viewer) until they adopt.
+- `css/themes-hub.css` + `js/theme-selector.js` — unified theme +
+  palette + font selector adoption for hub-language properties
+  (dec 13 2026 rollout, contract in ozmos343/themes CONTRACT.md):
+  all 14 catalogue themes vendored via the hub-language adapter,
+  canonical `--theme-*` aliases, vendored font faces/stacks, panel
+  styles, hub pet-mini-glitch easter-egg gate. regenerate with
+  `build-themes-hub.py`, propagate with `sync-themes.py` (opted-in
+  adopters only; also copies the font set to `assets/fonts/`).
+  pages link themes-hub.css after their own site.css, paste the
+  boot snippet inline in `<head>`, load hosted selector.css/js from
+  themes.casuconsulto.click, and swap theme-toggle.js for
+  theme-selector.js with `data-host`/`data-default-theme`.
 
 ## How pages use them
 

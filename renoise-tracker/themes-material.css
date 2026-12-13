@@ -71,6 +71,9 @@
   --theme-selection-fg: #9bbc0f;
   --theme-focus-color: #1f5a4a;
   --radius: 0px;
+  --radius-control: 0px;
+  --radius-sheet: 0px;
+  --shadow: 4px 4px 0 #0f380f;
   --border-width: 3px;
   --border-panel-style: solid;
   --border-control-style: solid;
@@ -142,6 +145,9 @@
   --theme-selection-fg: #0a0a0a;
   --theme-focus-color: #8fd8e8;
   --radius: 0px;
+  --radius-control: 0px;
+  --radius-sheet: 0px;
+  --shadow: none;
   --border-width: 1px;
   --border-panel-style: solid;
   --border-control-style: solid;

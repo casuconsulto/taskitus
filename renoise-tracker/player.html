@@ -97,17 +97,17 @@
       d.dataset.font = font;
     })();
   </script>
-  <link rel="stylesheet" href="./style.css?v=material-batch-1">
-  <link rel="stylesheet" href="./fonts.css?v=material-batch-1">
+  <link rel="stylesheet" href="./style.css?v=no-arm-1">
+  <link rel="stylesheet" href="./fonts.css?v=no-arm-1">
   <!-- material layer (dec 13 2026 pilot + batch): central
        material vars for all eleven themes, then local colors,
        then the vendored
        material.css + trackist role bindings. bindings are
        single-class weight so bespoke reskins in style.css win. -->
-  <link rel="stylesheet" href="./themes-material.css?v=material-batch-1">
-  <link rel="stylesheet" href="./themes.css?v=material-batch-1">
-  <link rel="stylesheet" href="./material.css?v=material-batch-1">
-  <link rel="stylesheet" href="./material-bindings.css?v=material-batch-1">
+  <link rel="stylesheet" href="./themes-material.css?v=no-arm-1">
+  <link rel="stylesheet" href="./themes.css?v=no-arm-1">
+  <link rel="stylesheet" href="./material.css?v=no-arm-1">
+  <link rel="stylesheet" href="./material-bindings.css?v=no-arm-1">
 </head>
 <body>
   <!-- hub living-background layers (js/hub-bg.js): paint only under
@@ -137,7 +137,7 @@
         <button id="btn-stop" title="Stop">⏹ STOP</button>
         <button id="btn-edit" class="edit-btn" title="Toggle Record / Edit Mode (Esc)">REC OFF</button>
         <button id="btn-follow" class="active" title="Toggle Follow Playback">FOLLOW</button>
-        <button id="btn-loop-mode" class="loop-btn" title="Toggle Loop Mode: SONG / PATTERN / RANGE (L)">LOOP: SONG</button>
+        <button id="btn-loop-mode" class="loop-btn" title="Toggle Loop Mode: SONG / PATTERN / RANGE (`)">LOOP: SONG</button>
         <button id="btn-prev-song" class="player-queue-btn" title="Previous song in current filter">⏮ PREV</button>
         <button id="btn-next-song" class="player-queue-btn" title="Next song in current filter (shuffle-aware)">⏭ NEXT</button>
         <button id="btn-shuffle" class="player-queue-btn" title="Shuffle: next song is random from the current filter" aria-pressed="false">🔀 SHUFFLE</button>
@@ -692,12 +692,10 @@
     <div class="status-left">
       <span class="edit-mode-badge edit-off" id="edit-badge">REC OFF</span>
       <button id="btn-piano-toggle" class="footer-piano-btn" title="Toggle on-screen piano" aria-pressed="false" aria-controls="piano-sheet">🎹 PIANO</button>
-      <button type="button" class="keys-badge" id="keys-badge" aria-pressed="false"
-        title="typing / audio keyboard — backquote toggles, kp2/kp8 octave, kp4/kp6 transpose">keys: typing</button>
       <span id="status-pos">TRACK: 00 | LINE: 00 | COL: note</span>
     </div>
     <div class="status-right">
-      <span>keys: scale rows zaq1 / regular piano z-/ + q-p | ` audio keys | kp2/kp8 octave | kp4/kp6 transpose | space play | esc rec | \ note off | del clear</span>
+      <span>keys: scale rows zaq1 / regular piano z-/ + q-p | ` loop | kp2/kp8 octave | kp4/kp6 transpose | space play | esc rec | \ note off | del clear</span>
       <span>.xrns &middot; .mod &middot; .xm &middot; .s3m</span>
     </div>
   </footer>
@@ -1410,13 +1408,13 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=material-batch-1"></script>
-  <script type="module" src="./js/themes.js?v=material-batch-1"></script>
-  <script type="module" src="./js/nano.js?v=material-batch-1"></script>
-  <script type="module" src="./js/chrome.js?v=material-batch-1"></script>
-  <script type="module" src="./js/piano.js?v=material-batch-1"></script>
-  <script type="module" src="./js/fields.js?v=material-batch-1"></script>
-  <script type="module" src="./js/player.js?v=material-batch-1"></script>
-  <script src="./js/hub-bg.js?v=material-batch-1"></script>
+  <script type="module" src="./js/app.js?v=no-arm-1"></script>
+  <script type="module" src="./js/themes.js?v=no-arm-1"></script>
+  <script type="module" src="./js/nano.js?v=no-arm-1"></script>
+  <script type="module" src="./js/chrome.js?v=no-arm-1"></script>
+  <script type="module" src="./js/piano.js?v=no-arm-1"></script>
+  <script type="module" src="./js/fields.js?v=no-arm-1"></script>
+  <script type="module" src="./js/player.js?v=no-arm-1"></script>
+  <script src="./js/hub-bg.js?v=no-arm-1"></script>
 </body>
 </html>

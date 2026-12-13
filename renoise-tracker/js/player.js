@@ -2248,14 +2248,24 @@ function init() {
     }
   });
   // keyboard: player mode is listening only. space (play/pause)
-  // and L (loop) pass through to app.js; editing keys are
-  // swallowed in capture phase. typing in explorer search works.
+  // passes through to app.js; backquote cycles repeat (the
+  // loop key, same as tracker — repeat replaces tracker LOOP
+  // here, oz dec 13 ~16:38); editing keys are swallowed in
+  // capture phase. typing in explorer search works, backquote
+  // included.
   window.addEventListener('keydown', (e) => {
     if (mode() !== 'player') return;
     const t = e.target;
-    if (t && ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName)) return;
+    if (t && (['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName) ||
+        t.isContentEditable)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (['Space', 'KeyL', 'Tab'].includes(e.code) ||
+    if (e.code === 'Backquote') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) cycleRepeat();
+      return;
+    }
+    if (['Space', 'Tab'].includes(e.code) ||
         /^F\d+$/.test(e.code)) return;
     e.preventDefault();
     e.stopPropagation();

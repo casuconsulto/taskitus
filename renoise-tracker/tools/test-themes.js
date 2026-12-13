@@ -340,7 +340,7 @@ check('keys hint: footer describes scale rows, backquote loop, keypad (lowercase
   !indexHtml.includes('audio keys'));
 check('keyboard.js: app imports classifier, backquote loop + text-field bypass present',
   read('js/app.js').includes("from './keyboard.js?v=no-arm-1'") &&
-  read('js/app.js').includes("'Backquote'") &&
+  read('js/keyboard.js').includes("'Backquote'") &&
   read('js/app.js').includes('isContentEditable') &&
   read('js/player.js').includes("'Backquote'"));
 check('piano scales: scales.js is cents-based, microtonal-later documented',

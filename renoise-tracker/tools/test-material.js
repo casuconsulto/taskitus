@@ -3,7 +3,7 @@
 // approved ~15:58 cst). cases: tests/spec/material-layer.ptest.
 // what this proves:
 //  (1) static: the vendored stack is linked in order with one
-//      cache version (material-batch-1) in index + player;
+//      cache version (no-arm-1) in index + player;
 //      material.css is verbatim from ozmos343/themes;
 //      themes-material.css regenerates byte-identical from the
 //      central definitions for all ten trackist themes + hub
@@ -76,12 +76,12 @@ for (const [name, html] of [['index.html', indexHtml], ['player.html', playerHtm
     order.every((i) => i >= 0) &&
     order.every((v, i) => i === 0 || order[i - 1] < v), order.join(','));
   const versions = [...html.matchAll(/\?v=([A-Za-z0-9-]+)/g)].map((m) => m[1]);
-  check(`${name}: one uniform cache version, 14 refs (material-batch-1)`,
+  check(`${name}: one uniform cache version, 14 refs (no-arm-1)`,
     versions.length === 14 && new Set(versions).size === 1 &&
-    versions[0] === 'material-batch-1', versions.join(','));
+    versions[0] === 'no-arm-1', versions.join(','));
 }
 check('js/app.js: keyboard import carries the same cache version',
-  read('js/app.js').includes("from './keyboard.js?v=material-batch-1'"));
+  read('js/app.js').includes("from './keyboard.js?v=no-arm-1'"));
 
 // ---------------------------------------------------------------- vendoring
 check('material.css: provenance header names source + commit',

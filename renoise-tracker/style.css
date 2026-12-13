@@ -726,30 +726,6 @@ footer {
   color: var(--text-dim);
 }
 
-/* typing/audio keyboard badge (backquote toggles; tap works
-   too). theme tokens only, so every reskin carries it; the
-   text truncates instead of pushing the footer off a phone. */
-.keys-badge {
-  padding: 2px 6px;
-  border-radius: 3px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-surface);
-  color: var(--text-dim);
-  font: inherit;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 46vw;
-  flex: 0 1 auto;
-  cursor: pointer;
-}
-.keys-badge.keys-armed {
-  background: var(--accent-amber);
-  border-color: var(--accent-amber);
-  color: #000;
-  font-weight: bold;
-}
-
 /* Synth Lab Open Button in Sidebar */
 .synth-lab-open-btn {
   background: var(--bg-surface);
@@ -3796,7 +3772,6 @@ html[data-mode="player"] #btn-menu,
 html[data-mode="player"] #btn-edit,
 html[data-mode="player"] #btn-piano-toggle,
 html[data-mode="player"] #edit-badge,
-html[data-mode="player"] #keys-badge,
 html[data-mode="player"] #status-pos,
 html[data-mode="player"] .status-right,
 html[data-mode="player"] #btn-new,

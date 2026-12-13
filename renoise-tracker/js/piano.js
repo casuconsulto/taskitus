@@ -43,7 +43,7 @@
 // piano mode it is the typing base note (z sounds it) while
 // this board still starts on c — the selector stays live in
 // both, kp4/kp6 transpose it, and every change fires
-// 'trackist-scale-change' so the footer keys badge stays true.
+// 'trackist-scale-change' for anything tracking root/scale.
 //
 // write rules (also shown in the sheet hint, never silent),
 // identical for chromatic keys and scale pads:

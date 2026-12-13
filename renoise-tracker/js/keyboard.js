@@ -1,7 +1,7 @@
 // trackist typing -> audio keyboard — pure mapping + key
 // classification (oz, dec 13 2026). app.js owns the DOM side
-// (audition, writing, badge); everything decidable without a
-// DOM lives here so tools/test-keyboard.js can prove it.
+// (audition, writing); everything decidable without a DOM
+// lives here so tools/test-keyboard.js can prove it.
 //
 // two geometries, chosen by the scale selection:
 //  - scale playing mode (any named/custom scale, incl. the flat
@@ -24,9 +24,10 @@
 // both geometries share one base/root state (piano.js rootSemi)
 // and the current octave: z sounds root/base at the current
 // octave. kp4/kp6 transpose that base in both modes, kp2/kp8
-// shift the octave window. backquote arms the audio keyboard
-// everywhere (audition only outside the note field); disarmed
-// is the old typing behavior exactly. see classifyKey.
+// shift the octave window. context does the work (oz, dec 13
+// ~16:38): no armed state, no badge — the note lane is the
+// audio keyboard, everywhere else is typing/hex, backquote
+// cycles loop. see classifyKey.
 //
 // keys are e.code physical positions, so the rows follow the
 // hardware, not the printed layout. notes outside midi 0..119
@@ -132,31 +133,30 @@ const KEYPAD = {
 };
 
 // decide what a keydown means. app.js handles esc/space/
-// navigation/delete/inputs before calling this; everything
-// else routes through here. input:
-//   { code, key, repeat, armed, editMode, colType,
+// navigation/delete/text-input bypass before calling this
+// (so backquote still types in search/name fields);
+// everything else routes through here. input:
+//   { code, key, repeat, editMode, colType,
 //     scaleId, scale, root, octave, player }
 // returns an action or null (fall through, unhandled):
 //   { type: 'note', midi, write }  audition; write only rec+note
 //   { type: 'off', write }         note OFF; write only rec+note
 //   { type: 'octave'|'transpose', delta }
-//   { type: 'loop' }               l, disarmed only
+//   { type: 'loop' }               backquote, tracker only
 //   { type: 'hex' }                typing into a numeric field
 //   { type: 'ignore' }             handled, deliberately nothing
 export function classifyKey(input) {
-  const { code, key, repeat, armed, editMode, colType, player } = input;
+  const { code, key, repeat, editMode, colType, player } = input;
   const inNote = colType === 'note';
   const scaleMode = isScaleMode(input.scaleId);
-  // audio keys act in the note field always, and everywhere
-  // else only while armed. player mode keeps today's reach:
-  // note-field audition only, nothing writes, nothing arms.
-  const audioActive = !player && (armed || inNote);
 
   if (player) {
-    // l keeps its loop job (it is never armed here); mapped
-    // keys audition from the note field as they do today and
-    // are swallowed elsewhere so arming cannot leak in.
-    if (code === 'KeyL') return { type: 'loop' };
+    // player is listening-only: note-lane audition, never
+    // writes. backquote cycles repeat, handled in player.js
+    // capture before app.js sees it; ignore here so it can
+    // never cycle the tracker loop mode underneath repeat.
+    // mapped/keypad/off keys outside the lane are swallowed.
+    if (code === 'Backquote') return { type: 'ignore' };
     if (!inNote) {
       return isMappedKey(code, input.scaleId) || KEYPAD[code] ||
         code === 'Backslash' || code === 'Numpad0'
@@ -171,12 +171,16 @@ export function classifyKey(input) {
       ? { type: 'ignore' } : null;
   }
 
-  // keypad octave/transpose + kp0 OFF: armed or note field, so
-  // numpad digits still type hex while disarmed. no / and .
+  // backquote cycles loop from any lane (oz, dec 13 ~16:38;
+  // l is a note now). text fields never reach here.
+  if (code === 'Backquote') return { type: 'loop' };
+
+  // keypad octave/transpose + kp0/backslash OFF: note lane
+  // only, so numpad digits type hex elsewhere. no / and .
   // octave shift — they are scale degrees (oz, dec 13).
-  if (audioActive && KEYPAD[code]) return { ...KEYPAD[code] };
-  if (audioActive && (code === 'Backslash' || code === 'Numpad0')) {
-    return { type: 'off', write: editMode && inNote };
+  if (inNote && KEYPAD[code]) return { ...KEYPAD[code] };
+  if (inNote && (code === 'Backslash' || code === 'Numpad0')) {
+    return { type: 'off', write: editMode };
   }
   // legacy OFF keys survive in regular mode's note field only;
   // in scale mode a and 1 are octave roots.
@@ -184,13 +188,10 @@ export function classifyKey(input) {
     return { type: 'off', write: editMode };
   }
 
-  // l is the one mapped key that keeps its typing job while
-  // disarmed, note field included; arming is what turns it
-  // into a degree/sharp.
-  if (code === 'KeyL' && !armed) return { type: 'loop' };
-
-  if (audioActive && isMappedKey(code, input.scaleId)) {
-    const write = editMode && inNote;
+  // note lane = audio keyboard, l included (degree in scale
+  // mode, sharp in regular piano).
+  if (inNote && isMappedKey(code, input.scaleId)) {
+    const write = editMode;
     // held key sustains an audition; in rec, repeats stamp.
     if (repeat && !write) return { type: 'ignore' };
     const midi = noteForKey(code, input);
@@ -198,20 +199,12 @@ export function classifyKey(input) {
     return { type: 'note', midi, write };
   }
 
-  // typing into numeric fields, exactly as before arming
-  // existed. armed note keys never reach here.
-  if (!inNote && !armed) {
+  // typing into numeric fields, exactly as before.
+  if (!inNote) {
     const isHex = ['fxNum', 'fxVal'].includes(colType)
       ? /^[0-9a-zA-Z]$/.test(key || '')
       : /^[0-9a-fA-F]$/.test(key || '');
     if (isHex) return { type: 'hex' };
   }
   return null;
-}
-
-// footer badge copy, lowercase display typography. rootName
-// keeps its sharp spelling (F#); the scale name lowercases.
-export function badgeText({ armed, rootName, scaleName, octave }) {
-  const mode = armed ? 'audio' : 'typing';
-  return `keys: ${mode} · ${rootName} ${String(scaleName).toLowerCase()} · oct ${octave}`;
 }

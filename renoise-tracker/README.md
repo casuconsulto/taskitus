@@ -85,21 +85,25 @@ the scale selection in the piano sheet (oz, dec 13 2026;
   next degree, wrapping past the scale length.
 - **regular piano** (no-scale selection): piano geometry with
   accidentals, two octaves, `z-/` lower + `q-p` upper.
-- backquote (or tapping the footer keys badge) toggles
-  typing <-> audio: armed, audio keys audition from any field
-  and never write outside the note field; disarmed is plain
-  typing/hex entry. note field always plays; writes only with
-  REC on. space = play/pause, esc = REC, `l` loops while
-  typing and is a degree while armed.
-- keypad (armed or note field): KP2/KP8 octave down/up,
-  KP4/KP6 transpose root/base -1/+1 in both modes (one shared
-  root state; wrapping B->C bumps the octave). note OFF is
-  backslash + KP0, plus legacy `a`/`1` in regular mode only.
+- context does the work, no armed state and no badge (oz,
+  dec 13 ~16:38): the note lane is the audio keyboard — it
+  always plays there, `l` included (a degree in scale mode, a
+  sharp in regular piano), writes only with REC on. everywhere
+  else is plain typing/hex entry and `l` does not loop.
+  backquote cycles loop (tracker loop mode; in player mode it
+  cycles repeat off/all/one, since repeat replaces tracker
+  LOOP there) and still types normally in search/name/text
+  fields. space = play/pause, esc = REC.
+- keypad (note lane only): KP2/KP8 octave down/up, KP4/KP6
+  transpose root/base -1/+1 in both modes (one shared root
+  state; wrapping B->C bumps the octave); outside the lane
+  numpad digits type hex. note OFF is backslash + KP0 in the
+  note lane, plus legacy `a`/`1` in regular mode only.
 - player mode never writes; note keys audition there as before.
 
 tests: `node tools/test-keyboard.js` (mapping/classifier) and
-`node tools/test-themes.js` (jsdom: dropdown, board, badge,
-hints, themes). real keypad/feel is a device check.
+`node tools/test-themes.js` (jsdom: dropdown, board, hints,
+themes). real keypad/feel is a device check.
 
 ## material layer
 

@@ -6,7 +6,7 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, badgeText, transposeRoot, clampOctave } from './keyboard.js?v=material-batch-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=no-arm-1';
 
 // IndexedDB persistence for module autosave & session restore
 const AUTOSAVE_DB_NAME = 'TrackerAutosaveDB';
@@ -143,9 +143,6 @@ class WebTrackerApp {
     this.editMode = false;
     this.editStep = 1;
     this.currentOctave = 4;
-    // typing -> audio keyboard armed state (backquote toggles;
-    // js/keyboard.js decides what keys mean in each state)
-    this.audioKeysArmed = false;
     this.currentInstrumentIdx = 0;
     this.currentSampleIdx = 0;
     this.followPlayback = true;
@@ -179,7 +176,6 @@ class WebTrackerApp {
       patternScroll: document.getElementById('pattern-scroll'),
       statusPos: document.getElementById('status-pos'),
       editBadge: document.getElementById('edit-badge'),
-      keysBadge: document.getElementById('keys-badge'),
       fileInput: document.getElementById('file-input'),
       btnOpen: document.getElementById('btn-open'),
       btnNew: document.getElementById('btn-new'),
@@ -459,7 +455,6 @@ class WebTrackerApp {
     if (this.dom.inputOctave) {
       sanitizeNum(this.dom.inputOctave, 0, 8, 4, (val) => {
         this.currentOctave = val;
-        this.updateKeysBadge();
       });
     }
 
@@ -661,18 +656,6 @@ class WebTrackerApp {
     // Keyboard navigation and editing
     window.addEventListener('keydown', (e) => this.handleKeyDown(e));
     window.addEventListener('keyup', (e) => this.handleKeyUp(e));
-    // root/scale/octave changes from the piano sheet keep the
-    // footer keys badge honest
-    document.addEventListener('trackist-scale-change', () => this.updateKeysBadge());
-    if (this.dom.keysBadge) {
-      this.dom.keysBadge.addEventListener('click', () => {
-        if (this.isPlayerMode()) return;
-        this.audioKeysArmed = !this.audioKeysArmed;
-        this.updateKeysBadge();
-      });
-    }
-    this.updateKeysBadge();
-
     // Audio unlock on user gesture
     const unlockAudio = async () => {
       await this.audio.init();
@@ -900,23 +883,6 @@ class WebTrackerApp {
     return document.documentElement.dataset.mode === 'player';
   }
 
-  // footer badge: armed/typing + root/scale/octave context, so
-  // which keyboard you are holding is never a guess.
-  updateKeysBadge() {
-    const badge = this.dom && this.dom.keysBadge;
-    if (!badge) return;
-    const state = window.TrackistPiano && window.TrackistPiano.getScaleState
-      ? window.TrackistPiano.getScaleState() : null;
-    badge.textContent = badgeText({
-      armed: this.audioKeysArmed,
-      rootName: state ? state.rootName : 'C',
-      scaleName: state && state.scale ? state.scale.name : 'regular piano',
-      octave: this.currentOctave,
-    });
-    badge.classList.toggle('keys-armed', this.audioKeysArmed);
-    badge.setAttribute('aria-pressed', String(this.audioKeysArmed));
-  }
-
   setOctaveValue(octave) {
     const value = clampOctave(octave);
     this.currentOctave = value;
@@ -925,7 +891,6 @@ class WebTrackerApp {
       // piano.js hears this and re-renders board + octave label
       this.dom.inputOctave.dispatchEvent(new Event('change', { bubbles: true }));
     }
-    this.updateKeysBadge();
   }
 
   switchSidebarTab(tab) {
@@ -2551,12 +2516,13 @@ class WebTrackerApp {
 
   // typing -> audio keyboard (js/keyboard.js has the mapping
   // and classification; this executes the decision). order:
-  // esc, input bypass, backquote arm toggle, space, navigation,
-  // delete, then classifyKey for notes/off/keypad/loop/hex.
-  // rec force-arms the note field in effect: note keys there
-  // always play, and write only with rec on. armed extends
-  // audition everywhere else and never writes. player mode
-  // auditions from the note field only and writes nothing.
+  // esc, text-field bypass, space, navigation, delete, then
+  // classifyKey for notes/off/keypad/loop/hex. context does
+  // the work (oz, dec 13 ~16:38): no armed state — the note
+  // lane always plays (l included, writes only with rec on),
+  // everywhere else is typing/hex, backquote cycles loop.
+  // player mode auditions from the note field only, writes
+  // nothing, and backquote cycles repeat (player.js).
   handleKeyDown(e) {
     if (e.code === 'Escape') {
       if (this.dom.saveModal && this.dom.saveModal.style.display !== 'none') {
@@ -2571,19 +2537,11 @@ class WebTrackerApp {
       return;
     }
 
-    // If typing in an input or select, don't hijack keys
-    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
-      return;
-    }
-
-    // backquote toggles typing <-> audio keyboard
-    if (e.code === 'Backquote') {
-      if (this.isPlayerMode()) return;
-      e.preventDefault();
-      if (!e.repeat) {
-        this.audioKeysArmed = !this.audioKeysArmed;
-        this.updateKeysBadge();
-      }
+    // typing in a text field: never hijack keys (backquote
+    // must type in search/name fields)
+    const active = document.activeElement;
+    if (active && (['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName) ||
+        active.isContentEditable)) {
       return;
     }
 
@@ -2677,7 +2635,6 @@ class WebTrackerApp {
       code: e.code,
       key: e.key,
       repeat: e.repeat,
-      armed: this.audioKeysArmed,
       editMode: this.editMode,
       colType: this.cursor.colType,
       scaleId: scaleState.scaleId,
@@ -2695,7 +2652,8 @@ class WebTrackerApp {
       return;
     }
     if (action.type === 'loop') {
-      this.cycleLoopMode();
+      e.preventDefault();
+      if (!e.repeat) this.cycleLoopMode();
       return;
     }
     if (action.type === 'octave') {
@@ -2709,11 +2667,9 @@ class WebTrackerApp {
         const next = transposeRoot(scaleState.root, this.currentOctave, action.delta);
         this.setOctaveValue(next.octave);
         if (window.TrackistPiano && window.TrackistPiano.setRoot) {
-          // persists root, updates selector + board, fires
-          // trackist-scale-change for the badge
+          // persists root, updates selector + board
           window.TrackistPiano.setRoot(next.root);
         }
-        this.updateKeysBadge();
       }
       return;
     }
@@ -2727,8 +2683,7 @@ class WebTrackerApp {
     }
     if (action.type === 'note') {
       e.preventDefault();
-      // rec off (or armed outside the note field): audition
-      // only, hold sustains. rec on in the note field: write
+      // rec off: audition only, hold sustains. rec on: write
       // + advance, repeats stamp beats (classifyKey decides).
       this.startAudition(e.code, this.currentInstrumentIdx, action.midi);
       if (action.write) {

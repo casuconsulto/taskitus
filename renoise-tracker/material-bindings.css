@@ -157,7 +157,7 @@ footer {
    its bespoke letter-spacing and colors stay. control radius
    on the badges (dec 13 batch): milky pill where bespoke
    doesn't already say so, square themes square. fallbacks are
-   the base radii (logo/keys 3px, pos-indicator square). */
+   the base radii (logo/rec 3px, pos-indicator square). */
 .logo-badge {
   text-transform: var(--theme-typography-heading-case, none);
   text-shadow: var(--theme-heading-text-shadow, none);
@@ -166,6 +166,6 @@ footer {
 .pos-indicator {
   border-radius: var(--theme-radius-control, 0px);
 }
-.keys-badge {
+.edit-mode-badge {
   border-radius: var(--theme-radius-control, 3px);
 }

@@ -1,26 +1,32 @@
-# material layer pilot in trackist (oz, dec 13 2026)
+# material layer in trackist (oz, dec 13 2026)
 # translated to tools/test-material.js.
 # notation: tests/spec/*.ptest per ~/workspace/tdd-process/SPEC.md
 #
 # oz amendment: material design applies to trackist too, its
 # themes gain material layers and feel more different; one
 # definition per theme shared between site-wide extraction and
-# trackist-local consumption. lsdj/nanoloop are the pilot pair
-# (central definitions, origin trackist, adapters/trackist.json).
+# trackist-local consumption. lsdj/nanoloop were the pilot pair
+# (central definitions, origin trackist, adapters/trackist.json);
+# the dec 13 batch (oz approved ~15:58 cst) extends consumption
+# to all ten trackist themes plus hub — renoise, fasttracker2,
+# impulse, protracker, milky, famitracker, deflemask, sunvox
+# join lsdj/nanoloop, and hub's central definition lands too.
 
 feature: vendored material stack
   given index.html and player.html
   expect themes-material.css, material.css, material-bindings.css
       are linked after style.css in that order around themes.css
   and every css/js ref carries the same cache version
+      (material-batch-1, bumped uniformly from material-pilot-1)
   and material.css is verbatim from ozmos343/themes under its
       provenance header
   and themes-material.css regenerates byte-identical from the
       central definitions (tools/gen-themes-material.py --check)
+      for all eleven themes trackist offers
   never does themes-material.css carry color vars (the local
       34-palette rules in themes.css own colors; vendoring the
-      adapter color block would pin lsdj/nanoloop to their
-      default palette)
+      adapter color block would pin every theme to its default
+      palette and break palette picks)
   never does it carry the generator's trailing component rules
       (they outrank the bespoke reskin)
 
@@ -28,31 +34,44 @@ feature: bespoke reskin still wins
   given the bindings in material-bindings.css
   expect every selector is one class or one element deep
       (sheet/drawer ids excepted, bespoke carries [data-theme])
-  and no binding selector names a theme
-  always [data-theme="lsdj"] / [data-theme="nanoloop"] rules in
-      style.css outrank material: lsdj stays thick square
-      uppercase reverse-video, nanoloop thin minimal wide-tracked
+  and no binding selector names a theme and none uses !important
+  always [data-theme="..."] rules in style.css outrank material:
+      fasttracker2 stays double-ruled, impulse bevelled, sunvox
+      dashed, milky pill/roomy, renoise glossy rounded — the
+      material vars fill the roles the bespoke blocks don't
+      reach (texture layer, heading shadow/case, selection,
+      focus, sheet/card radius+shadow)
 
-feature: neutral defaults for the other nine themes
-  given a theme with no central material definition (renoise)
-  expect every material var is absent and every binding fallback
-      is the exact base value from style.css
-  and themes-material.css defines vars for lsdj/nanoloop only
+feature: material identities land per theme
+  given the generated vars for each theme
+  expect fasttracker2 double/inset/double border roles, impulse
+      inset/outset/groove with paper texture, protracker outset
+      controls with halftone, milky 999px pill controls and
+      roomy density, famitracker scanlines and offset heading
+      shadow, deflemask 6px emphasis and accent-edge card
+      shadow, sunvox dashed roles and glow heading, renoise
+      rounded radii with no texture, hub halftone and chroma
+      heading shadow
 
 feature: material distinctness
-  given the material signatures of lsdj, nanoloop, and renoise
-      (border width/panel/control/separator styles, texture
-      image/opacity, heading case/spacing/shadow, button
-      case/spacing, radius, density, card shadow)
+  given the material signatures of all eleven themes over the
+      properties trackist actually binds (border width/emphasis,
+      panel/control/separator styles, texture image/opacity,
+      heading case/spacing/shadow, button case/spacing, radius
+      control/card/sheet, density, card shadow/border width)
   expect each pair differs in at least 4 properties
   and material.css honors prefers-reduced-motion
 
-feature: shared cookie ids
-  given casu-theme cookie {theme: lsdj}
-  expect trackist renders lsdj and the lsdj material vars apply
-  when the user picks lsdj in trackist
-  expect the cookie is written with theme lsdj (same id central
-      and local, no translation)
+feature: shared cookie ids, every theme both directions
+  for each theme trackist offers (the ten trackist themes + hub)
+    given casu-theme cookie {theme: X}
+    expect boot + restore render X with its preferred font and
+        default palette, the X material vars are present, and
+        loading writes nothing (cookie byte-identical)
+    when the user picks X in trackist
+    expect the cookie is written with theme X (same id central
+        and local, no translation) and X's default palette
+        (hub: no palette entry — hub has no palettes)
   given casu-theme cookie {theme: paper} (not offered here)
   expect renoise fallback renders and the cookie is untouched
       (also pinned in tools/test-themes.js)

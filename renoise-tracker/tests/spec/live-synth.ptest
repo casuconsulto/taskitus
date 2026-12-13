@@ -1,0 +1,80 @@
+# live synth instrument + parameter commands, prototype
+# (oz, dec 13 2026 ~17:01: prototype one live synth + parameter
+# commands first, then spec the instrument system informed by it)
+# translated to tools/test-synth.js (schema/curves/commands/voice
+# with mock AudioContext, xrns round-trip) + tools/test-themes.js
+# (lab commit-as-live, sliders, nano/fields param names).
+# notation: tests/spec/*.ptest per ~/workspace/tdd-process/SPEC.md
+
+feature: subtractive synth instrument schema
+  given a live synth instrument (kind synth, engine subtractive)
+  expect a typed parameter schema with stable string ids:
+         cutoff, resonance, filterEnvAmt, filterDecay, drive,
+         osc2Mix, osc2Detune, subLevel,
+         ampAttack, ampDecay, ampSustain, ampRelease
+  and every parameter declares range, curve, default, scope
+      (per-voice or per-instrument)
+  and cutoff is log-curved in hz, times are log-curved seconds
+  and normalized 0..1 <-> value <-> command byte round-trips
+  never does a parameter's identity depend on its schema position:
+        the instrument stores its own paramOrder of stable ids
+
+feature: parameter commands
+  given effect column codes P<hex index> (set) and Q<hex index>
+        (slide), value 00-FF normalized through the param curve
+  when P0 80 sits on a note line
+  expect that note's voice cutoff is set at line time
+  when Q0 FF sits on an empty line
+  expect ringing voices of the track's instrument slide cutoff
+         to max over the line, stepped at tick resolution
+  when a per-instrument parameter command fires
+  expect all ringing voices of that instrument plus its runtime
+         state (next notes) change, song data itself unmutated
+  given a schema that later reorders or appends parameters
+  expect old songs still address the same parameter, because the
+         index resolves through the instrument's stored paramOrder
+  never do P/Q codes collide with existing effect definitions,
+        and export validation flags them unsupported outside xrns
+
+feature: live voice
+  given a synth note in a pattern, piano, keyboard, nano or fields
+  expect osc1 + osc2(detuned, mixed) + sub -> filter (env on
+         cutoff) -> drive -> amp ADSR -> pan -> track/master
+  and volume column scales velocity, panning column pans
+  when OFF is reached
+  expect amp release, not a hard cut
+  when a new note starts on the same track
+  expect the previous synth voice releases fast (mono track)
+  always polyphony across tracks/audition, total synth voices
+         capped with oldest-first stealing
+
+feature: creating and editing
+  given the synth lab on the subtractive engine
+  when commit-as-live is chosen
+  expect the instrument becomes kind synth with lab parameters,
+         plus a baked fallback sample other trackers can play
+  given a synth instrument selected in the sampler view
+  expect parameter sliders bound live to the instrument and to
+         ringing voices, autosaving on change
+  given nano effect mode or the fields effect picker
+  expect parameter commands listed by name (cutoff set/slide),
+         not raw hex only
+
+feature: persistence and compatibility
+  given a song with a synth instrument and P/Q commands
+  when saved (autosave or xrns export) and reloaded
+  expect kind/engine/params/settings/paramOrder and commands
+         round-trip exactly, via a TrackistInstrument extension
+         element inside the xrns Instrument element
+  and the fallback sample is re-baked from current parameters
+      at save time, so renoise/other trackers hear the synth
+      approximately (notes play, P/Q commands unknown there)
+  given a plain xrns with no extension
+  expect import is unaffected, instruments stay sample kind
+  never does playback of parameter commands mutate song data
+
+feature: acid demo
+  given the acid demo action
+  expect a new live acid-303 instrument, a new pattern appended
+         to the sequence with a bassline and cutoff set/slide
+         commands, nothing existing overwritten

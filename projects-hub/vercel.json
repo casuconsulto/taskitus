@@ -169,6 +169,11 @@
       "permanent": false
     },
     {
+      "source": "/hardchats/",
+      "destination": "https://hardchats.casuconsulto.click/",
+      "permanent": false
+    },
+    {
       "source": "/hardchats/:path*",
       "destination": "https://hardchats.casuconsulto.click/:path*",
       "permanent": false

@@ -1,6 +1,6 @@
 # typing -> audio keyboard, scale playing mode (oz, dec 13 2026)
 # translated to tools/test-keyboard.js (pure mapping/classifier)
-# + tools/test-themes.js (dropdown, board, badge, hints).
+# + tools/test-themes.js (dropdown, board, hints).
 # notation: tests/spec/*.ptest per ~/workspace/tdd-process/SPEC.md
 
 feature: scale playing mode rows
@@ -24,16 +24,18 @@ feature: flat chromatic scale
   and the old chromatic selection keeps its id and piano geometry,
       relabelled regular piano, so saved selections do not flip
 
-feature: arm toggle
-  given the typing keyboard
-  when backquote is pressed
-  expect the audio keyboard arms (badge shows armed + root/scale/octave)
-  and audio keys audition from any field, never writing outside note
-  and hex typing and the l loop toggle yield while armed
-  when backquote is pressed again
-  expect typing behavior is exactly as before
+feature: context, no arm toggle (oz, dec 13 ~16:38)
+  given no armed state and no keys badge anywhere
+  when the cursor is in the note lane
+  expect the audio keyboard always plays there, l included:
+       a degree in scale mode, a sharp in regular piano
+  when the cursor is anywhere else
+  expect plain typing/hex entry, l does not loop
+  when backquote is pressed outside a text field
+  expect loop cycles (tracker loop mode; player repeat off/all/one)
+  always backquote types normally in inputs/selects/textareas/
+         contenteditable (search and name fields)
   always space plays/pauses and esc toggles rec
-  always inputs/selects/textareas are never hijacked
 
 feature: record write rule
   given cursor in the note field
@@ -44,17 +46,17 @@ feature: record write rule
   never does player mode write anything
 
 feature: keypad
-  given armed, or cursor in the note field
+  given cursor in the note lane
   when kp2/kp8 is pressed expect octave down/up, synced everywhere, clamped
   when kp4/kp6 is pressed expect root/base transpose -1/+1 in both modes
   and wrapping b->c bumps the octave, c->b drops it
-  given disarmed in a numeric field
-  expect numpad digits still type hex
+  given a numeric field outside the note lane
+  expect numpad digits still type hex, kp controls do not fire
   never do / and . shift octave; they are degrees
 
 feature: note off
   given either geometry
-  when backslash or kp0 is pressed in rec + note field
+  when backslash or kp0 is pressed in the note lane (rec writes)
   expect OFF writes and advances
   and legacy a and 1 are OFF in regular mode only (roots in scale mode)
 

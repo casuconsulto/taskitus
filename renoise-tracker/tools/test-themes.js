@@ -327,21 +327,22 @@ check('piano scales: root/scale/custom controls in sheet, no autocomplete=off',
     .every((id) => indexHtml.includes(id)) &&
   !/id="piano-custom-name"[^>]*autocomplete/.test(indexHtml) &&
   /\.piano-pad \{[^}]*min-height: 44px/.test(styleCss));
-check('keys badge: footer button right of REC badge, theme tokens, truncates on phone, hidden in player',
-  indexHtml.indexOf('id="edit-badge"') < indexHtml.indexOf('id="btn-piano-toggle"') &&
-  indexHtml.indexOf('id="btn-piano-toggle"') < indexHtml.indexOf('id="keys-badge"') &&
-  indexHtml.indexOf('id="keys-badge"') < indexHtml.indexOf('id="status-pos"') &&
-  /\.keys-badge \{[^}]*background: var\(--bg-surface\)[^}]*text-overflow: ellipsis[^}]*max-width: 46vw/.test(styleCss) &&
-  /\.keys-badge\.keys-armed \{[^}]*var\(--accent-amber\)/.test(styleCss) &&
-  styleCss.includes('html[data-mode="player"] #keys-badge'));
-check('keys hint: footer describes scale rows, arm toggle, keypad (lowercase)',
+check('no keys badge/arm toggle: footer has no badge, app has no armed state',
+  !indexHtml.includes('id="keys-badge"') &&
+  !styleCss.includes('.keys-badge') &&
+  !read('js/app.js').includes('audioKeysArmed') &&
+  !read('js/app.js').includes('updateKeysBadge') &&
+  !read('js/keyboard.js').includes('badgeText'));
+check('keys hint: footer describes scale rows, backquote loop, keypad (lowercase)',
   indexHtml.includes('keys: scale rows zaq1 / regular piano z-/ + q-p') &&
-  indexHtml.includes('kp2/kp8 octave') && indexHtml.includes('kp4/kp6 transpose'));
-check('keyboard.js: app imports classifier, backquote + badge wiring present',
-  read('js/app.js').includes("from './keyboard.js?v=material-batch-1'") &&
+  indexHtml.includes('` loop') &&
+  indexHtml.includes('kp2/kp8 octave') && indexHtml.includes('kp4/kp6 transpose') &&
+  !indexHtml.includes('audio keys'));
+check('keyboard.js: app imports classifier, backquote loop + text-field bypass present',
+  read('js/app.js').includes("from './keyboard.js?v=no-arm-1'") &&
   read('js/app.js').includes("'Backquote'") &&
-  read('js/app.js').includes('updateKeysBadge') &&
-  pianoJs.includes('trackist-scale-change'));
+  read('js/app.js').includes('isContentEditable') &&
+  read('js/player.js').includes("'Backquote'"));
 check('piano scales: scales.js is cents-based, microtonal-later documented',
   scalesJs.includes('cents') && /microtonal/.test(scalesJs) &&
   pianoJs.includes("from './scales.js'"));

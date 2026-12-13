@@ -1,7 +1,7 @@
 // test-keyboard.js — typing -> audio keyboard mapping + key
 // classification (js/keyboard.js), translated from
 // tests/spec/typing-keyboard.ptest. pure logic only: the DOM
-// side (badge, dropdown, board, hints) is covered in
+// side (dropdown, board, hints) is covered in
 // tools/test-themes.js, and real keypad/feel is oz's device check.
 // usage: node tools/test-keyboard.js   (exit 0 = all pass)
 const path = require('path');
@@ -21,7 +21,7 @@ function check(name, cond, extra) {
     scaleId: 'phrygian', scale: byId('phrygian'), root: 6, octave: 4, ...over,
   });
   const act = (code, over = {}) => kb.classifyKey({
-    code, key: '', repeat: false, armed: false, editMode: false,
+    code, key: '', repeat: false, editMode: false,
     colType: 'note', scaleId: 'phrygian', scale: byId('phrygian'),
     root: 6, octave: 4, player: false, ...over,
   });
@@ -101,7 +101,9 @@ function check(name, cond, extra) {
   check('octave clamp: 0..8', kb.clampOctave(-1) === 0 && kb.clampOctave(9) === 8 &&
     kb.clampOctave(4) === 4);
 
-  // ---- classification: write rule, arm, yields, keypad, off ----
+  // ---- classification: context model, no armed state ----
+  // note lane = audio always; elsewhere typing/hex; backquote
+  // loops; l is a note in the lane, never loop (oz dec 13 16:38).
   check('classify: note field REC on writes, REC off auditions',
     act('KeyZ', { editMode: true }).type === 'note' &&
     act('KeyZ', { editMode: true }).write === true &&
@@ -109,62 +111,56 @@ function check(name, cond, extra) {
   check('classify: repeat sustains audition, stamps in REC',
     act('KeyZ', { repeat: true }).type === 'ignore' &&
     act('KeyZ', { repeat: true, editMode: true }).type === 'note');
-  check('classify: armed auditions from numeric fields, never writes there',
-    (() => {
-      const a = act('KeyE', { armed: true, editMode: true, colType: 'vol' });
-      return a.type === 'note' && a.write === false;
-    })());
-  check('classify: disarmed numeric field falls through to hex',
-    act('KeyE', { colType: 'vol', key: 'e' }).type === 'hex' &&
+  check('classify: outside note lane mapped keys do not audition, hex types',
+    act('KeyE', { editMode: true, colType: 'vol', key: 'e' }).type === 'hex' &&
     act('Digit5', { colType: 'inst', key: '5' }).type === 'hex' &&
-    act('KeyZ', { colType: 'vol', key: 'z' }) === null);
-  check('classify: armed hex yields to note keys (e is a degree, not hex e)',
-    act('KeyE', { armed: true, colType: 'fxVal', key: 'e' }).type === 'note');
-  check('classify: l loops disarmed, plays armed (and in note field armed)',
-    act('KeyL', { colType: 'vol', key: 'l' }).type === 'loop' &&
-    act('KeyL').type === 'loop' &&
-    act('KeyL', { armed: true }).type === 'note' &&
-    act('KeyL', { armed: true, colType: 'pan', key: 'l' }).type === 'note');
-  check('classify: keypad octave/transpose armed or note field, both modes',
+    act('KeyZ', { colType: 'vol', key: 'z' }) === null &&
+    act('KeyQ', { colType: 'pan', key: 'q' }) === null);
+  check('classify: l plays in note lane both geometries, never loops',
+    act('KeyL').type === 'note' && act('KeyL').midi === 79 &&
+    act('KeyL', { editMode: true }).write === true &&
+    act('KeyL', { scaleId: 'chromatic', scale: byId('chromatic'), root: 0 }).midi === 61 &&
+    act('KeyL', { colType: 'vol', key: 'l' }) === null &&
+    act('KeyL', { colType: 'fxVal', key: 'l' }).type === 'hex');
+  check('classify: backquote loops in tracker from any lane, repeat ignored by app guard shape',
+    act('Backquote', { key: '`' }).type === 'loop' &&
+    act('Backquote', { colType: 'vol', key: '`' }).type === 'loop' &&
+    act('Backquote', { editMode: true, key: '`' }).type === 'loop');
+  check('classify: keypad octave/transpose note lane only, both modes',
     act('Numpad8').type === 'octave' && act('Numpad8').delta === 1 &&
     act('Numpad2').delta === -1 &&
-    act('Numpad6', { armed: true, colType: 'vol' }).type === 'transpose' &&
-    act('Numpad4', { scaleId: 'chromatic', scale: byId('chromatic') }).delta === -1);
-  check('classify: numpad digits type hex disarmed in numeric fields',
+    act('Numpad6').type === 'transpose' &&
+    act('Numpad4', { scaleId: 'chromatic', scale: byId('chromatic') }).delta === -1 &&
     act('Numpad8', { colType: 'vol', key: '8' }).type === 'hex' &&
-    act('Numpad0', { colType: 'inst', key: '0' }).type === 'hex');
+    act('Numpad6', { colType: 'inst', key: '6' }).type === 'hex');
   check('classify: / and . are degrees, never octave shift',
     act('Slash').type === 'note' && act('Period').type === 'note');
-  check('classify: note OFF backslash + KP0 both modes, write only REC+note',
+  check('classify: note OFF backslash + KP0 note lane only, write only REC',
     act('Backslash', { editMode: true }).type === 'off' &&
     act('Backslash', { editMode: true }).write === true &&
     act('Numpad0').type === 'off' && act('Numpad0').write === false &&
-    act('Backslash', { armed: true, editMode: true, colType: 'vol' }).write === false &&
-    act('Backslash', { colType: 'vol', key: '\\' }) === null);
+    act('Backslash', { editMode: true, colType: 'vol', key: '\\' }) === null &&
+    act('Numpad0', { colType: 'inst', key: '0' }).type === 'hex');
   check('classify: legacy a/1 OFF in regular mode only, roots in scale mode',
     act('KeyA', { scaleId: 'chromatic', scale: byId('chromatic'), editMode: true }).type === 'off' &&
     act('Digit1', { scaleId: 'chromatic', scale: byId('chromatic') }).type === 'off' &&
     act('KeyA').type === 'note' && act('Digit1').type === 'note');
   check('classify: out-of-range mapped key is ignore, not a clamped note',
     act('Equal', { octave: 8 }).type === 'ignore');
-  check('classify: player auditions note field only, never writes, no arm/kp/off',
+  check('classify: player auditions note field only, never writes; backquote/l never tracker-loop',
     (() => {
       const p = { player: true, editMode: true };
       return act('KeyZ', p).type === 'note' && act('KeyZ', p).write === false &&
-        act('KeyZ', { ...p, colType: 'vol', armed: true }).type === 'ignore' &&
+        act('KeyZ', { ...p, colType: 'vol' }).type === 'ignore' &&
         act('Numpad8', p).type === 'ignore' &&
         act('Backslash', p).type === 'ignore' &&
-        act('KeyL', p).type === 'loop';
+        act('KeyL', p).type === 'note' &&
+        act('Backquote', { ...p, key: '`' }).type === 'ignore';
     })());
-  check('classify: unmapped keys fall through (null) disarmed',
+  check('classify: unmapped keys fall through (null)',
     act('F1', { colType: 'vol' }) === null && act('Tab') === null);
-
-  // ---- badge text ----
-  check('badge: lowercase armed/typing with root, scale, octave',
-    kb.badgeText({ armed: true, rootName: 'F#', scaleName: 'Phrygian', octave: 4 }) ===
-      'keys: audio · F# phrygian · oct 4' &&
-    kb.badgeText({ armed: false, rootName: 'C', scaleName: 'regular piano', octave: 4 }) ===
-      'keys: typing · C regular piano · oct 4');
+  check('no badge/arm surface left in keyboard.js',
+    kb.badgeText === undefined);
 
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);

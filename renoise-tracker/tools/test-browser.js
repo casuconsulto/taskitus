@@ -343,8 +343,9 @@ async function main() {
     check('piano scales: bebop dominant board is 17 pads (8-note scale x2 + top root)',
       pianoScales && pianoScales.bebopPads === 17, JSON.stringify(pianoScales));
 
-    // typing keyboard in the real browser: badge, backquote arm,
-    // scale-row REC writes, OFF, keypad transpose/octave
+    // typing keyboard in the real browser: no badge/arm, l is a
+    // note in the lane, backquote loops, scale-row REC writes,
+    // OFF, keypad transpose/octave note-lane only
     const typingKeys = await evalJs(`(() => {
       const app = window.trackerApp;
       const setSelect = (id, value) => {
@@ -354,47 +355,64 @@ async function main() {
       };
       const key = (code, k) => window.dispatchEvent(new KeyboardEvent('keydown',
         { code, key: k || '', bubbles: true, cancelable: true }));
-      const badge = () => document.getElementById('keys-badge').textContent;
+      const noBadge = !document.getElementById('keys-badge') &&
+        app.audioKeysArmed === undefined;
       setSelect('piano-scale', 'phrygian');
       setSelect('piano-root', '6'); // F#
-      const badgeTyping = badge();
+      const loopBefore = app.loopMode;
       key('Backquote', String.fromCharCode(96));
-      const badgeArmed = badge();
-      const armed = app.audioKeysArmed;
+      const loopAfter = app.loopMode;
       key('Backquote', String.fromCharCode(96));
-      const disarmed = !app.audioKeysArmed;
+      key('Backquote', String.fromCharCode(96));
+      const loopRestored = app.loopMode;
+      // backquote types in a text field, loop untouched
+      const search = document.querySelector('input[type="search"], input[type="text"]');
+      let typedInField = null;
+      if (search) {
+        search.focus();
+        search.dispatchEvent(new KeyboardEvent('keydown',
+          { code: 'Backquote', key: String.fromCharCode(96), bubbles: true, cancelable: true }));
+        typedInField = app.loopMode === loopRestored;
+        search.blur();
+      }
       app.cursor = { trackIdx: 0, lineIdx: 20, colType: 'note', colIndex: 0, subCol: 0 };
       if (!app.editMode) document.getElementById('btn-edit').click(); // REC on
       key('KeyZ', 'z'); // root F#4
-      key('KeyX', 'x'); // degree 2, G4
+      key('KeyL', 'l'); // a-row degree 9 wraps: G5 in F# phrygian
       key('Backslash', String.fromCharCode(92)); // OFF
       const lines = app.song.patterns[0].tracks[0].lines;
       const written = [20, 21, 22].map(i =>
         lines[i] && lines[i].noteColumns[0].note);
       const cursorAfter = app.cursor.lineIdx;
-      key('Numpad6', '6'); // transpose root F# -> G
-      const badgeTransposed = badge();
+      key('Numpad6', '6'); // transpose root F# -> G (note lane)
+      const rootAfterKp6 = document.getElementById('piano-root').value;
       key('Numpad8', '8'); // octave 4 -> 5
-      const badgeOctave = badge();
+      const octaveAfterKp8 = app.currentOctave;
+      // kp outside note lane: hex/no-op, octave unchanged
+      app.cursor = { trackIdx: 0, lineIdx: 23, colType: 'vol', colIndex: 0, subCol: 0 };
+      key('Numpad2', '2');
+      const octaveOutsideLane = app.currentOctave;
       // restore state later checks expect
+      app.cursor = { trackIdx: 0, lineIdx: 23, colType: 'note', colIndex: 0, subCol: 0 };
       key('Numpad2', '2');
       setSelect('piano-root', '6');
       setSelect('piano-scale', 'bebop-dominant');
       if (app.editMode) document.getElementById('btn-edit').click(); // REC off
-      return { badgeTyping, badgeArmed, armed, disarmed, written,
-        cursorAfter, badgeTransposed, badgeOctave };
+      return { noBadge, loopBefore, loopAfter, loopRestored, typedInField,
+        written, cursorAfter, rootAfterKp6, octaveAfterKp8, octaveOutsideLane };
     })()`);
-    check('typing keys: badge shows typing/armed + root/scale/octave, backquote toggles',
-      typingKeys && typingKeys.badgeTyping === 'keys: typing · F# phrygian · oct 4' &&
-      typingKeys.badgeArmed === 'keys: audio · F# phrygian · oct 4' &&
-      typingKeys.armed && typingKeys.disarmed,
+    check('typing keys: no badge, no armed state; backquote cycles loop and types in text fields',
+      typingKeys && typingKeys.noBadge &&
+      typingKeys.loopAfter !== typingKeys.loopBefore &&
+      typingKeys.loopRestored === typingKeys.loopBefore &&
+      typingKeys.typedInField === true,
       JSON.stringify(typingKeys));
-    check('typing keys: scale rows write F#4 G-4 OFF under REC and advance',
-      typingKeys && typingKeys.written && typingKeys.written.join(' ') === 'F#4 G-4 OFF' &&
+    check('typing keys: scale rows + l write F#4 G-5 OFF under REC and advance',
+      typingKeys && typingKeys.written && typingKeys.written.join(' ') === 'F#4 G-5 OFF' &&
       typingKeys.cursorAfter === 23, JSON.stringify(typingKeys));
-    check('typing keys: kp6 transposes root, kp8 shifts octave, badge follows',
-      typingKeys && typingKeys.badgeTransposed === 'keys: typing · G phrygian · oct 4' &&
-      typingKeys.badgeOctave === 'keys: typing · G phrygian · oct 5',
+    check('typing keys: kp6 transposes root, kp8 shifts octave, kp outside note lane does not',
+      typingKeys && typingKeys.rootAfterKp6 === '7' &&
+      typingKeys.octaveAfterKp8 === 5 && typingKeys.octaveOutsideLane === 5,
       JSON.stringify(typingKeys));
 
     // nano drag in the real browser: opening NANO scopes to the

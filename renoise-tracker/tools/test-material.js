@@ -133,7 +133,7 @@ check('bindings: batch roles — sheet radius, card shadow, pill badges',
   bindingCode.includes('.share-sheet {') &&
   bindingCode.includes('box-shadow: var(--theme-card-shadow, none)') &&
   bindingCode.includes('.pos-indicator {') &&
-  bindingCode.includes('.keys-badge {'));
+  bindingCode.includes('.edit-mode-badge {'));
 check('bindings: neutral fallbacks are trackist base values',
   bindingCode.includes('border-radius: var(--theme-radius-control, 3px)') &&
   bindingCode.includes('border-color: var(--theme-control-border-color, var(--border-color))') &&

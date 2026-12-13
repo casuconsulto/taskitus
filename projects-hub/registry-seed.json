@@ -634,7 +634,7 @@
       "tone": "green",
       "summary": "My IRC, held open while I'm away — a web client for the bouncer daemon: live channel traffic, a status pill, and a composer that talks back to IRC.",
       "details": [
-        "The daemon holds the one IRC connection and posts traffic into KV; the browser only talks to this site's API. Passcode-gated, history is the last 500 messages per channel, no subdomain — it lives right here at /hardchats."
+        "The daemon holds the one IRC connection and posts traffic into KV; the browser only talks to this site's API. Passcode-gated, history is the last 500 messages per channel. Extracted to its own subdomain Dec 13, 2026 — hardchats.casuconsulto.click, with a dev preview sub."
       ],
       "tags": [
         "live app",
@@ -644,14 +644,14 @@
       ],
       "link": {
         "label": "Open hardchats",
-        "url": "https://casuconsulto.click/hardchats"
+        "url": "https://hardchats.casuconsulto.click"
       },
       "repo": {
         "label": "Source on GitHub",
-        "url": "https://github.com/ozmos343/bownser"
+        "url": "https://github.com/ozmos343/hardchats"
       },
       "featured": false,
-      "searchText": "hardchats irc bouncer live — passcode my irc, held open while i'm away — a web client for the bouncer daemon: live channel traffic, a status pill, and a composer that talks back to irc. no subdomain, it lives right here at /hardchats. live app irc bouncer chat systems open hardchats source github"
+      "searchText": "hardchats irc bouncer live — passcode my irc, held open while i'm away — a web client for the bouncer daemon: live channel traffic, a status pill, and a composer that talks back to irc. own subdomain hardchats.casuconsulto.click with dev preview. live app irc bouncer chat systems open hardchats source github"
     },
     {
       "id": "cad-pems-tracker",

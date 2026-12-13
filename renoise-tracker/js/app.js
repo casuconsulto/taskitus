@@ -1762,6 +1762,9 @@ class WebTrackerApp {
     this.currentPatIdx = pat.index;
     this.cursor.trackIdx = 0;
     this.cursor.lineIdx = 0;
+    if (this.audio.song === this.song) {
+      this.audio.jumpTo(this.currentSeqIdx, 0);
+    }
     this.renderAll();
     this.syncSamplerUI();
     this.triggerAutosave();

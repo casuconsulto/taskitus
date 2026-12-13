@@ -1,0 +1,2458 @@
+/* ozmos-343 themes — vendored from ozmos343/themes (central
+   repo ~/workspace/themes, github.com/ozmos343/themes). all 14
+   catalogue themes, generated with the ozmos-343 adapter.
+   regenerate, don't hand-edit:
+   python3 build-themes.py   (in ozmos-343/)
+   model: theme = reskin, palette = color scheme inside a theme,
+   font follows theme. contract: CONTRACT.md in the themes repo. */
+
+
+/* hub theme — generated from ozmos343/themes
+   (themes/hub.json). regenerate, don't hand-edit:
+   python3 generate.py themes/hub.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: gohu). */
+
+/* hub: The site language — halftone, hard shadows. */
+:root[data-theme="hub"] {
+  --bg-color: #050505;
+  --text-primary: #eceade;
+  --text-muted: #a3a294;
+  --accent-green: #00ff66;
+  --accent-amber: #ffb000;
+  --accent-magenta: #e8a020;
+  --accent-cyan: #00e5d0;
+  --accent-purple: color-mix(in srgb, #e8a020 55%, #00e5d0);
+  --amber-bg: #3a2c07;
+  --border-highlight: color-mix(in srgb, #00e5d0 40%, transparent);
+  --border-subtle: color-mix(in srgb, #33332a 65%, transparent);
+  --dim: #a3a294;
+  --green-bg: #0d2b18;
+  --line: #33332a;
+  --line-strong: #3d3d33;
+  --on-cyan: #050505;
+  --on-green: #050505;
+  --on-pink: #eceade;
+  --red: #ff5d5d;
+  --separator: #33332a;
+  --surface: #0b0b0a;
+  --surface-2: #0e0e0c;
+  --surface-3: #0d2b18;
+  --surface-card: color-mix(in srgb, #0e0e0c 88%, transparent);
+  --surface-panel: color-mix(in srgb, #0b0b0a 94%, transparent);
+}
+
+/* hub structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="hub"] {
+  color-scheme: dark;
+  --theme-radius-card: 3px;
+  --theme-radius-control: 2px;
+  --theme-radius-sheet: 3px;
+  --theme-border-width: 2px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 2px;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 6px 6px 0 rgba(0,0,0,.9);
+  --theme-overlay-kind: halftone;
+  --theme-overlay-intensity: 0.3;
+  --theme-background-kind: halftone;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .04em;
+  --theme-typography-heading-shadow: chroma;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "▸ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: block-blink;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 3px;
+  --radius-control: 2px;
+  --radius-sheet: 3px;
+  --shadow: 6px 6px 0 rgba(0,0,0,.9);
+}
+
+:root[data-theme="hub"] ::selection{background: var(--accent-magenta);color: var(--bg-color)}
+:root[data-theme="hub"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+:root[data-theme="hub"] button{text-transform:uppercase;letter-spacing:.04em}
+
+/* phosphor theme — generated from ozmos343/themes
+   (themes/phosphor.json). regenerate, don't hand-edit:
+   python3 generate.py themes/phosphor.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: gohu). */
+
+/* phosphor: CRT glow in green, amber or white. */
+:root[data-theme="phosphor"] {
+  --bg-color: #020a04;
+  --text-primary: #b9ffc9;
+  --text-muted: #5da873;
+  --accent-green: #00ff66;
+  --accent-amber: #ffb000;
+  --accent-magenta: #8a6d1b;
+  --accent-cyan: #00e5a0;
+  --accent-purple: color-mix(in srgb, #8a6d1b 55%, #00e5a0);
+  --amber-bg: #2a2103;
+  --border-highlight: color-mix(in srgb, #00e5a0 40%, transparent);
+  --border-subtle: color-mix(in srgb, #123d20 65%, transparent);
+  --dim: #5da873;
+  --green-bg: #062d1a;
+  --line: #123d20;
+  --line-strong: #1d5c33;
+  --on-cyan: #020a04;
+  --on-green: #020a04;
+  --on-pink: #b9ffc9;
+  --red: #ff5d5d;
+  --separator: #123d20;
+  --surface: #04150a;
+  --surface-2: #03130a;
+  --surface-3: #062d1a;
+  --surface-card: color-mix(in srgb, #03130a 88%, transparent);
+  --surface-panel: color-mix(in srgb, #04150a 94%, transparent);
+}
+
+/* phosphor / Green */
+:root[data-theme="phosphor"][data-palette="green"] {
+  color-scheme: dark;
+  --bg-color: #020a04;
+  --text-primary: #b9ffc9;
+  --text-muted: #5da873;
+  --accent-green: #00ff66;
+  --accent-amber: #ffb000;
+  --accent-magenta: #8a6d1b;
+  --accent-cyan: #00e5a0;
+  --accent-purple: color-mix(in srgb, #8a6d1b 55%, #00e5a0);
+  --amber-bg: #2a2103;
+  --border-highlight: color-mix(in srgb, #00e5a0 40%, transparent);
+  --border-subtle: color-mix(in srgb, #123d20 65%, transparent);
+  --dim: #5da873;
+  --green-bg: #062d1a;
+  --line: #123d20;
+  --line-strong: #1d5c33;
+  --on-cyan: #020a04;
+  --on-green: #020a04;
+  --on-pink: #b9ffc9;
+  --red: #ff5d5d;
+  --separator: #123d20;
+  --surface: #04150a;
+  --surface-2: #03130a;
+  --surface-3: #062d1a;
+  --surface-card: color-mix(in srgb, #03130a 88%, transparent);
+  --surface-panel: color-mix(in srgb, #04150a 94%, transparent);
+}
+
+/* phosphor / Amber */
+:root[data-theme="phosphor"][data-palette="amber"] {
+  --bg-color: #0d0700;
+  --text-primary: #ffd9a3;
+  --text-muted: #b08d57;
+  --accent-green: #b7ff4d;
+  --accent-amber: #ffb000;
+  --accent-magenta: #8a6d1b;
+  --accent-cyan: #ffb000;
+  --accent-purple: color-mix(in srgb, #8a6d1b 55%, #ffb000);
+  --amber-bg: #2e2104;
+  --border-highlight: color-mix(in srgb, #ffb000 40%, transparent);
+  --border-subtle: color-mix(in srgb, #3d2708 65%, transparent);
+  --dim: #b08d57;
+  --green-bg: #2e1f04;
+  --line: #3d2708;
+  --line-strong: #6b4d16;
+  --on-cyan: #0d0700;
+  --on-green: #0d0700;
+  --on-pink: #ffd9a3;
+  --red: #ff6b4a;
+  --separator: #3d2708;
+  --surface: #170d02;
+  --surface-2: #140c02;
+  --surface-3: #241a05;
+  --surface-card: color-mix(in srgb, #140c02 88%, transparent);
+  --surface-panel: color-mix(in srgb, #170d02 94%, transparent);
+}
+
+/* phosphor / White */
+:root[data-theme="phosphor"][data-palette="white"] {
+  --bg-color: #060606;
+  --text-primary: #f0f0ea;
+  --text-muted: #9a9a92;
+  --accent-green: #7dff9a;
+  --accent-amber: #ffd97d;
+  --accent-magenta: #6b6b52;
+  --accent-cyan: #ffffff;
+  --accent-purple: color-mix(in srgb, #6b6b52 55%, #ffffff);
+  --amber-bg: #26261c;
+  --border-highlight: color-mix(in srgb, #ffffff 40%, transparent);
+  --border-subtle: color-mix(in srgb, #2a2a28 65%, transparent);
+  --dim: #9a9a92;
+  --green-bg: #1e1e1e;
+  --line: #2a2a28;
+  --line-strong: #3d3d38;
+  --on-cyan: #060606;
+  --on-green: #060606;
+  --on-pink: #f0f0ea;
+  --red: #ff8f8f;
+  --separator: #2a2a28;
+  --surface: #101010;
+  --surface-2: #0d0d0d;
+  --surface-3: #1c1e1a;
+  --surface-card: color-mix(in srgb, #0d0d0d 88%, transparent);
+  --surface-panel: color-mix(in srgb, #101010 94%, transparent);
+}
+
+/* phosphor structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="phosphor"] {
+  color-scheme: dark;
+  --theme-radius-card: 8px;
+  --theme-radius-control: 5px;
+  --theme-radius-sheet: 8px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: glow;
+  --theme-shadow-value: 0 0 18px rgba(0,255,102,.13);
+  --theme-overlay-kind: scanlines;
+  --theme-overlay-intensity: 0.5;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: glow;
+  --theme-typography-line-height: 1.55;
+  --theme-markers-section: "> ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: positive;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 8px;
+  --radius-control: 5px;
+  --radius-sheet: 8px;
+  --shadow: 0 0 18px rgba(0,255,102,.13);
+}
+
+:root[data-theme="phosphor"] ::selection{background: var(--accent-green);color: var(--bg-color)}
+:root[data-theme="phosphor"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+
+/* terminal theme — generated from ozmos343/themes
+   (themes/terminal.json). regenerate, don't hand-edit:
+   python3 generate.py themes/terminal.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: mononoki). */
+
+/* terminal: Classic terminal colour schemes. */
+:root[data-theme="terminal"] {
+  --bg-color: #002b36;
+  --text-primary: #94a3a4;
+  --text-muted: #a6b4b7;
+  --accent-green: #a0b700;
+  --accent-amber: #dea800;
+  --accent-magenta: #1a4049;
+  --accent-cyan: #2eb1a8;
+  --accent-purple: color-mix(in srgb, #1a4049 55%, #2eb1a8);
+  --amber-bg: #113942;
+  --border-highlight: color-mix(in srgb, #2eb1a8 40%, transparent);
+  --border-subtle: color-mix(in srgb, #002b36 65%, transparent);
+  --dim: #a6b4b7;
+  --green-bg: #113942;
+  --line: #002b36;
+  --line-strong: #1a4049;
+  --on-cyan: #002b36;
+  --on-green: #002b36;
+  --on-pink: #94a3a4;
+  --red: #ec918f;
+  --separator: #002b36;
+  --surface: #09323d;
+  --surface-2: #113942;
+  --surface-3: #113942;
+  --surface-card: color-mix(in srgb, #113942 88%, transparent);
+  --surface-panel: color-mix(in srgb, #09323d 94%, transparent);
+}
+
+/* terminal / Afterglow */
+:root[data-theme="terminal"][data-palette="afterglow"] {
+  --bg-color: #212121;
+  --text-primary: #d0d0d0;
+  --text-muted: #b5b5b5;
+  --accent-green: #a5b57b;
+  --accent-amber: #e5b567;
+  --accent-magenta: #444444;
+  --accent-cyan: #7dd6cf;
+  --accent-purple: color-mix(in srgb, #444444 55%, #7dd6cf);
+  --amber-bg: #383838;
+  --border-highlight: color-mix(in srgb, #7dd6cf 40%, transparent);
+  --border-subtle: color-mix(in srgb, #505050 65%, transparent);
+  --dim: #b5b5b5;
+  --green-bg: #383838;
+  --line: #505050;
+  --line-strong: #444444;
+  --on-cyan: #212121;
+  --on-green: #212121;
+  --on-pink: #d0d0d0;
+  --red: #dba1a1;
+  --separator: #505050;
+  --surface: #2d2d2d;
+  --surface-2: #383838;
+  --surface-3: #383838;
+  --surface-card: color-mix(in srgb, #383838 88%, transparent);
+  --surface-panel: color-mix(in srgb, #2d2d2d 94%, transparent);
+}
+
+/* terminal / Argonaut */
+:root[data-theme="terminal"][data-palette="argonaut"] {
+  --bg-color: #0e1019;
+  --text-primary: #fffaf4;
+  --text-muted: #b7b4b2;
+  --accent-green: #8ce10b;
+  --accent-amber: #ffb900;
+  --accent-magenta: #3e3f45;
+  --accent-cyan: #00d8eb;
+  --accent-purple: color-mix(in srgb, #3e3f45 55%, #00d8eb);
+  --amber-bg: #2d2e35;
+  --border-highlight: color-mix(in srgb, #00d8eb 40%, transparent);
+  --border-subtle: color-mix(in srgb, #444444 65%, transparent);
+  --dim: #b7b4b2;
+  --green-bg: #2d2e35;
+  --line: #444444;
+  --line-strong: #3e3f45;
+  --on-cyan: #0e1019;
+  --on-green: #0e1019;
+  --on-pink: #fffaf4;
+  --red: #ff666f;
+  --separator: #444444;
+  --surface: #1f2028;
+  --surface-2: #2d2e35;
+  --surface-3: #2d2e35;
+  --surface-card: color-mix(in srgb, #2d2e35 88%, transparent);
+  --surface-panel: color-mix(in srgb, #1f2028 94%, transparent);
+}
+
+/* terminal / Atom */
+:root[data-theme="terminal"][data-palette="atom"] {
+  --bg-color: #161719;
+  --text-primary: #c5c8c6;
+  --text-muted: #a5a7a6;
+  --accent-green: #87c38a;
+  --accent-amber: #ffd7b1;
+  --accent-magenta: #393a3c;
+  --accent-cyan: #85befd;
+  --accent-purple: color-mix(in srgb, #393a3c 55%, #85befd);
+  --amber-bg: #2d2e2f;
+  --border-highlight: color-mix(in srgb, #85befd 40%, transparent);
+  --border-subtle: color-mix(in srgb, #000000 65%, transparent);
+  --dim: #a5a7a6;
+  --green-bg: #2d2e2f;
+  --line: #000000;
+  --line-strong: #393a3c;
+  --on-cyan: #161719;
+  --on-green: #161719;
+  --on-pink: #c5c8c6;
+  --red: #fd5ff1;
+  --separator: #000000;
+  --surface: #222325;
+  --surface-2: #2d2e2f;
+  --surface-3: #2d2e2f;
+  --surface-card: color-mix(in srgb, #2d2e2f 88%, transparent);
+  --surface-panel: color-mix(in srgb, #222325 94%, transparent);
+}
+
+/* terminal / Ayu Dark */
+:root[data-theme="terminal"][data-palette="ayu-dark"] {
+  --bg-color: #0b0e14;
+  --text-primary: #bfbdb6;
+  --text-muted: #9d9c9a;
+  --accent-green: #7fd962;
+  --accent-amber: #f9af4f;
+  --accent-magenta: #2f3134;
+  --accent-cyan: #90e1c6;
+  --accent-purple: color-mix(in srgb, #2f3134 55%, #90e1c6);
+  --amber-bg: #222529;
+  --border-highlight: color-mix(in srgb, #90e1c6 40%, transparent);
+  --border-subtle: color-mix(in srgb, #686868 65%, transparent);
+  --dim: #9d9c9a;
+  --green-bg: #222529;
+  --line: #686868;
+  --line-strong: #2f3134;
+  --on-cyan: #0b0e14;
+  --on-green: #0b0e14;
+  --on-pink: #bfbdb6;
+  --red: #eb757b;
+  --separator: #686868;
+  --surface: #181a1f;
+  --surface-2: #222529;
+  --surface-3: #222529;
+  --surface-card: color-mix(in srgb, #222529 88%, transparent);
+  --surface-panel: color-mix(in srgb, #181a1f 94%, transparent);
+}
+
+/* terminal / Ayu Light */
+:root[data-theme="terminal"][data-palette="ayu-light"] {
+  color-scheme: light;
+  --bg-color: #f8f9fa;
+  --text-primary: #5c6166;
+  --text-muted: #535759;
+  --accent-green: #396523;
+  --accent-amber: #764c0c;
+  --accent-magenta: #d9dbdc;
+  --accent-cyan: #2a7159;
+  --accent-purple: color-mix(in srgb, #d9dbdc 55%, #2a7159);
+  --amber-bg: #e4e5e7;
+  --border-highlight: color-mix(in srgb, #2a7159 40%, transparent);
+  --border-subtle: color-mix(in srgb, #686868 65%, transparent);
+  --dim: #535759;
+  --green-bg: #e4e5e7;
+  --line: #686868;
+  --line-strong: #d9dbdc;
+  --on-cyan: #f8f9fa;
+  --on-green: #f8f9fa;
+  --on-pink: #5c6166;
+  --red: #ae191a;
+  --separator: #686868;
+  --surface: #edeef0;
+  --surface-2: #e4e5e7;
+  --surface-3: #e4e5e7;
+  --surface-card: color-mix(in srgb, #e4e5e7 88%, transparent);
+  --surface-panel: color-mix(in srgb, #edeef0 94%, transparent);
+}
+
+/* terminal / Ayu Mirage */
+:root[data-theme="terminal"][data-palette="ayu-mirage"] {
+  --bg-color: #1f2430;
+  --text-primary: #cccac2;
+  --text-muted: #b6b6b4;
+  --accent-green: #87d96c;
+  --accent-amber: #facc6e;
+  --accent-magenta: #42454d;
+  --accent-cyan: #90e1c6;
+  --accent-purple: color-mix(in srgb, #42454d 55%, #90e1c6);
+  --amber-bg: #353a43;
+  --border-highlight: color-mix(in srgb, #90e1c6 40%, transparent);
+  --border-subtle: color-mix(in srgb, #686868 65%, transparent);
+  --dim: #b6b6b4;
+  --green-bg: #353a43;
+  --line: #686868;
+  --line-strong: #42454d;
+  --on-cyan: #1f2430;
+  --on-green: #1f2430;
+  --on-pink: #cccac2;
+  --red: #f2a298;
+  --separator: #686868;
+  --surface: #2b303a;
+  --surface-2: #353a43;
+  --surface-3: #353a43;
+  --surface-card: color-mix(in srgb, #353a43 88%, transparent);
+  --surface-panel: color-mix(in srgb, #2b303a 94%, transparent);
+}
+
+/* terminal / Batman */
+:root[data-theme="terminal"][data-palette="batman"] {
+  --bg-color: #1b1d1e;
+  --text-primary: #939393;
+  --text-muted: #a2a2a2;
+  --accent-green: #c8be46;
+  --accent-amber: #f4fd22;
+  --accent-magenta: #2c2d2e;
+  --accent-cyan: #959391;
+  --accent-purple: color-mix(in srgb, #2c2d2e 55%, #959391);
+  --amber-bg: #262829;
+  --border-highlight: color-mix(in srgb, #959391 40%, transparent);
+  --border-subtle: color-mix(in srgb, #505354 65%, transparent);
+  --dim: #a2a2a2;
+  --green-bg: #262829;
+  --line: #505354;
+  --line-strong: #2c2d2e;
+  --on-cyan: #1b1d1e;
+  --on-green: #1b1d1e;
+  --on-pink: #939393;
+  --red: #e6dc44;
+  --separator: #505354;
+  --surface: #212324;
+  --surface-2: #262829;
+  --surface-3: #262829;
+  --surface-card: color-mix(in srgb, #262829 88%, transparent);
+  --surface-panel: color-mix(in srgb, #212324 94%, transparent);
+}
+
+/* terminal / Catppuccin Frappe */
+:root[data-theme="terminal"][data-palette="catppuccin-frappe"] {
+  --bg-color: #303446;
+  --text-primary: #c6d0f5;
+  --text-muted: #ccd0e0;
+  --accent-green: #b7da9f;
+  --accent-amber: #edd8b1;
+  --accent-magenta: #4e5369;
+  --accent-cyan: #81c8be;
+  --accent-purple: color-mix(in srgb, #4e5369 55%, #81c8be);
+  --amber-bg: #44485d;
+  --border-highlight: color-mix(in srgb, #81c8be 40%, transparent);
+  --border-subtle: color-mix(in srgb, #626880 65%, transparent);
+  --dim: #ccd0e0;
+  --green-bg: #44485d;
+  --line: #626880;
+  --line-strong: #4e5369;
+  --on-cyan: #303446;
+  --on-green: #303446;
+  --on-pink: #c6d0f5;
+  --red: #f3bebf;
+  --separator: #626880;
+  --surface: #3a3f52;
+  --surface-2: #44485d;
+  --surface-3: #44485d;
+  --surface-card: color-mix(in srgb, #44485d 88%, transparent);
+  --surface-panel: color-mix(in srgb, #3a3f52 94%, transparent);
+}
+
+/* terminal / Catppuccin Latte */
+:root[data-theme="terminal"][data-palette="catppuccin-latte"] {
+  color-scheme: light;
+  --bg-color: #eff1f5;
+  --text-primary: #4c4f69;
+  --text-muted: #50515f;
+  --accent-green: #27601a;
+  --accent-amber: #73490f;
+  --accent-magenta: #ced1d9;
+  --accent-cyan: #11686d;
+  --accent-purple: color-mix(in srgb, #ced1d9 55%, #11686d);
+  --amber-bg: #dadce3;
+  --border-highlight: color-mix(in srgb, #11686d 40%, transparent);
+  --border-subtle: color-mix(in srgb, #acb0be 65%, transparent);
+  --dim: #50515f;
+  --green-bg: #dadce3;
+  --line: #acb0be;
+  --line-strong: #ced1d9;
+  --on-cyan: #eff1f5;
+  --on-green: #eff1f5;
+  --on-pink: #4c4f69;
+  --red: #a20b2c;
+  --separator: #acb0be;
+  --surface: #e4e6eb;
+  --surface-2: #dadce3;
+  --surface-3: #dadce3;
+  --surface-card: color-mix(in srgb, #dadce3 88%, transparent);
+  --surface-panel: color-mix(in srgb, #e4e6eb 94%, transparent);
+}
+
+/* terminal / Catppuccin Macchiato */
+:root[data-theme="terminal"][data-palette="catppuccin-macchiato"] {
+  --bg-color: #24273a;
+  --text-primary: #cad3f5;
+  --text-muted: #bdc2d5;
+  --accent-green: #a6da95;
+  --accent-amber: #eed49f;
+  --accent-magenta: #45495f;
+  --accent-cyan: #8bd5ca;
+  --accent-purple: color-mix(in srgb, #45495f 55%, #8bd5ca);
+  --amber-bg: #3a3d52;
+  --border-highlight: color-mix(in srgb, #8bd5ca 40%, transparent);
+  --border-subtle: color-mix(in srgb, #5b6078 65%, transparent);
+  --dim: #bdc2d5;
+  --green-bg: #3a3d52;
+  --line: #5b6078;
+  --line-strong: #45495f;
+  --on-cyan: #24273a;
+  --on-green: #24273a;
+  --on-pink: #cad3f5;
+  --red: #f2abb5;
+  --separator: #5b6078;
+  --surface: #303347;
+  --surface-2: #3a3d52;
+  --surface-3: #3a3d52;
+  --surface-card: color-mix(in srgb, #3a3d52 88%, transparent);
+  --surface-panel: color-mix(in srgb, #303347 94%, transparent);
+}
+
+/* terminal / Catppuccin Mocha */
+:root[data-theme="terminal"][data-palette="catppuccin-mocha"] {
+  --bg-color: #1e1e2e;
+  --text-primary: #cdd6f4;
+  --text-muted: #b0b6c9;
+  --accent-green: #a6e3a1;
+  --accent-amber: #f9e2af;
+  --accent-magenta: #414356;
+  --accent-cyan: #94e2d5;
+  --accent-purple: color-mix(in srgb, #414356 55%, #94e2d5);
+  --amber-bg: #353648;
+  --border-highlight: color-mix(in srgb, #94e2d5 40%, transparent);
+  --border-subtle: color-mix(in srgb, #585b70 65%, transparent);
+  --dim: #b0b6c9;
+  --green-bg: #353648;
+  --line: #585b70;
+  --line-strong: #414356;
+  --on-cyan: #1e1e2e;
+  --on-green: #1e1e2e;
+  --on-pink: #cdd6f4;
+  --red: #f494af;
+  --separator: #585b70;
+  --surface: #2a2b3c;
+  --surface-2: #353648;
+  --surface-3: #353648;
+  --surface-card: color-mix(in srgb, #353648 88%, transparent);
+  --surface-panel: color-mix(in srgb, #2a2b3c 94%, transparent);
+}
+
+/* terminal / Dracula */
+:root[data-theme="terminal"][data-palette="dracula"] {
+  --bg-color: #282a36;
+  --text-primary: #f8f8f2;
+  --text-muted: #c9c9c9;
+  --accent-green: #50fa7b;
+  --accent-amber: #f1fa8c;
+  --accent-magenta: #52535c;
+  --accent-cyan: #8be9fd;
+  --accent-purple: color-mix(in srgb, #52535c 55%, #8be9fd);
+  --amber-bg: #43454e;
+  --border-highlight: color-mix(in srgb, #8be9fd 40%, transparent);
+  --border-subtle: color-mix(in srgb, #6272a4 65%, transparent);
+  --dim: #c9c9c9;
+  --green-bg: #43454e;
+  --line: #6272a4;
+  --line-strong: #52535c;
+  --on-cyan: #282a36;
+  --on-green: #282a36;
+  --on-pink: #f8f8f2;
+  --red: #ffa7a7;
+  --separator: #6272a4;
+  --surface: #373843;
+  --surface-2: #43454e;
+  --surface-3: #43454e;
+  --surface-card: color-mix(in srgb, #43454e 88%, transparent);
+  --surface-panel: color-mix(in srgb, #373843 94%, transparent);
+}
+
+/* terminal / Everforest Dark */
+:root[data-theme="terminal"][data-palette="everforest-dark"] {
+  --bg-color: #232a2e;
+  --text-primary: #d3c6aa;
+  --text-muted: #c2beb2;
+  --accent-green: #acc387;
+  --accent-amber: #dfc48f;
+  --accent-magenta: #464947;
+  --accent-cyan: #83c092;
+  --accent-purple: color-mix(in srgb, #464947 55%, #83c092);
+  --amber-bg: #3a3e3e;
+  --border-highlight: color-mix(in srgb, #83c092 40%, transparent);
+  --border-subtle: color-mix(in srgb, #a6b0a0 65%, transparent);
+  --dim: #c2beb2;
+  --green-bg: #3a3e3e;
+  --line: #a6b0a0;
+  --line-strong: #464947;
+  --on-cyan: #232a2e;
+  --on-green: #232a2e;
+  --on-pink: #d3c6aa;
+  --red: #eda1a1;
+  --separator: #a6b0a0;
+  --surface: #2f3537;
+  --surface-2: #3a3e3e;
+  --surface-3: #3a3e3e;
+  --surface-card: color-mix(in srgb, #3a3e3e 88%, transparent);
+  --surface-panel: color-mix(in srgb, #2f3537 94%, transparent);
+}
+
+/* terminal / Everforest Light */
+:root[data-theme="terminal"][data-palette="everforest-light"] {
+  color-scheme: light;
+  --bg-color: #efebd4;
+  --text-primary: #526066;
+  --text-muted: #4b5356;
+  --accent-green: #495b2d;
+  --accent-amber: #674e1d;
+  --accent-magenta: #d2d1c0;
+  --accent-cyan: #33633f;
+  --accent-purple: color-mix(in srgb, #d2d1c0 55%, #33633f);
+  --amber-bg: #dcdac7;
+  --border-highlight: color-mix(in srgb, #33633f 40%, transparent);
+  --border-subtle: color-mix(in srgb, #a6b0a0 65%, transparent);
+  --dim: #4b5356;
+  --green-bg: #dcdac7;
+  --line: #a6b0a0;
+  --line-strong: #d2d1c0;
+  --on-cyan: #efebd4;
+  --on-green: #efebd4;
+  --on-pink: #526066;
+  --red: #a11f22;
+  --separator: #a6b0a0;
+  --surface: #e5e2cd;
+  --surface-2: #dcdac7;
+  --surface-3: #dcdac7;
+  --surface-card: color-mix(in srgb, #dcdac7 88%, transparent);
+  --surface-panel: color-mix(in srgb, #e5e2cd 94%, transparent);
+}
+
+/* terminal / Gruvbox Dark */
+:root[data-theme="terminal"][data-palette="gruvbox-dark"] {
+  --bg-color: #282828;
+  --text-primary: #ebdbb2;
+  --text-muted: #c8c1ae;
+  --accent-green: #c3c221;
+  --accent-amber: #e9be6c;
+  --accent-magenta: #4f4c44;
+  --accent-cyan: #94b994;
+  --accent-purple: color-mix(in srgb, #4f4c44 55%, #94b994);
+  --amber-bg: #413f3a;
+  --border-highlight: color-mix(in srgb, #94b994 40%, transparent);
+  --border-subtle: color-mix(in srgb, #928374 65%, transparent);
+  --dim: #c8c1ae;
+  --green-bg: #413f3a;
+  --line: #928374;
+  --line-strong: #4f4c44;
+  --on-cyan: #282828;
+  --on-green: #282828;
+  --on-pink: #ebdbb2;
+  --red: #f2a8a5;
+  --separator: #928374;
+  --surface: #363532;
+  --surface-2: #413f3a;
+  --surface-3: #413f3a;
+  --surface-card: color-mix(in srgb, #413f3a 88%, transparent);
+  --surface-panel: color-mix(in srgb, #363532 94%, transparent);
+}
+
+/* terminal / Gruvbox Light */
+:root[data-theme="terminal"][data-palette="gruvbox-light"] {
+  color-scheme: light;
+  --bg-color: #fbf1c7;
+  --text-primary: #3c3836;
+  --text-muted: #535046;
+  --accent-green: #53520e;
+  --accent-amber: #6d4d10;
+  --accent-magenta: #d5ccaa;
+  --accent-cyan: #3f6140;
+  --accent-purple: color-mix(in srgb, #d5ccaa 55%, #3f6140);
+  --amber-bg: #e2d9b4;
+  --border-highlight: color-mix(in srgb, #3f6140 40%, transparent);
+  --border-subtle: color-mix(in srgb, #928374 65%, transparent);
+  --dim: #535046;
+  --green-bg: #e2d9b4;
+  --line: #928374;
+  --line-strong: #d5ccaa;
+  --on-cyan: #fbf1c7;
+  --on-green: #fbf1c7;
+  --on-pink: #3c3836;
+  --red: #9f1c17;
+  --separator: #928374;
+  --surface: #eee4bd;
+  --surface-2: #e2d9b4;
+  --surface-3: #e2d9b4;
+  --surface-card: color-mix(in srgb, #e2d9b4 88%, transparent);
+  --surface-panel: color-mix(in srgb, #eee4bd 94%, transparent);
+}
+
+/* terminal / Kanagawa */
+:root[data-theme="terminal"][data-palette="kanagawa"] {
+  --bg-color: #1f1f28;
+  --text-primary: #dcd7ba;
+  --text-muted: #bab8aa;
+  --accent-green: #9cb294;
+  --accent-amber: #ccb58a;
+  --accent-magenta: #454445;
+  --accent-cyan: #88aaa0;
+  --accent-purple: color-mix(in srgb, #454445 55%, #88aaa0);
+  --amber-bg: #38373b;
+  --border-highlight: color-mix(in srgb, #88aaa0 40%, transparent);
+  --border-subtle: color-mix(in srgb, #727169 65%, transparent);
+  --dim: #bab8aa;
+  --green-bg: #38373b;
+  --line: #727169;
+  --line-strong: #454445;
+  --on-cyan: #1f1f28;
+  --on-green: #1f1f28;
+  --on-pink: #dcd7ba;
+  --red: #de9597;
+  --separator: #727169;
+  --surface: #2c2c32;
+  --surface-2: #38373b;
+  --surface-3: #38373b;
+  --surface-card: color-mix(in srgb, #38373b 88%, transparent);
+  --surface-panel: color-mix(in srgb, #2c2c32 94%, transparent);
+}
+
+/* terminal / Kanagawa Lotus */
+:root[data-theme="terminal"][data-palette="kanagawa-lotus"] {
+  color-scheme: light;
+  --bg-color: #f2ecbc;
+  --text-primary: #545464;
+  --text-muted: #535252;
+  --accent-green: #455531;
+  --accent-amber: #56512d;
+  --accent-magenta: #d2ceaa;
+  --accent-cyan: #445d58;
+  --accent-purple: color-mix(in srgb, #d2ceaa 55%, #445d58);
+  --amber-bg: #ddd8b1;
+  --border-highlight: color-mix(in srgb, #445d58 40%, transparent);
+  --border-subtle: color-mix(in srgb, #8a8980 65%, transparent);
+  --dim: #535252;
+  --green-bg: #ddd8b1;
+  --line: #8a8980;
+  --line-strong: #d2ceaa;
+  --on-cyan: #f2ecbc;
+  --on-green: #f2ecbc;
+  --on-pink: #545464;
+  --red: #952b3a;
+  --separator: #8a8980;
+  --surface: #e7e1b6;
+  --surface-2: #ddd8b1;
+  --surface-3: #ddd8b1;
+  --surface-card: color-mix(in srgb, #ddd8b1 88%, transparent);
+  --surface-panel: color-mix(in srgb, #e7e1b6 94%, transparent);
+}
+
+/* terminal / Monokai */
+:root[data-theme="terminal"][data-palette="monokai"] {
+  --bg-color: #272822;
+  --text-primary: #fdfff1;
+  --text-muted: #c7c8be;
+  --accent-green: #a6e22e;
+  --accent-amber: #e6db74;
+  --accent-magenta: #52534b;
+  --accent-cyan: #66d9ef;
+  --accent-purple: color-mix(in srgb, #52534b 55%, #66d9ef);
+  --amber-bg: #43443d;
+  --border-highlight: color-mix(in srgb, #66d9ef 40%, transparent);
+  --border-subtle: color-mix(in srgb, #6e7066 65%, transparent);
+  --dim: #c7c8be;
+  --green-bg: #43443d;
+  --line: #6e7066;
+  --line-strong: #52534b;
+  --on-cyan: #272822;
+  --on-green: #272822;
+  --on-pink: #fdfff1;
+  --red: #fc9dc0;
+  --separator: #6e7066;
+  --surface: #363730;
+  --surface-2: #43443d;
+  --surface-3: #43443d;
+  --surface-card: color-mix(in srgb, #43443d 88%, transparent);
+  --surface-panel: color-mix(in srgb, #363730 94%, transparent);
+}
+
+/* terminal / Night Owl */
+:root[data-theme="terminal"][data-palette="night-owl"] {
+  --bg-color: #011627;
+  --text-primary: #d6deeb;
+  --text-muted: #9ca7b4;
+  --accent-green: #22da6e;
+  --accent-amber: #addb67;
+  --accent-magenta: #2c3e4e;
+  --accent-cyan: #21c7a8;
+  --accent-purple: color-mix(in srgb, #2c3e4e 55%, #21c7a8);
+  --amber-bg: #1d3040;
+  --border-highlight: color-mix(in srgb, #21c7a8 40%, transparent);
+  --border-subtle: color-mix(in srgb, #575656 65%, transparent);
+  --dim: #9ca7b4;
+  --green-bg: #1d3040;
+  --line: #575656;
+  --line-strong: #2c3e4e;
+  --on-cyan: #011627;
+  --on-green: #011627;
+  --on-pink: #d6deeb;
+  --red: #f37875;
+  --separator: #575656;
+  --surface: #102435;
+  --surface-2: #1d3040;
+  --surface-3: #1d3040;
+  --surface-card: color-mix(in srgb, #1d3040 88%, transparent);
+  --surface-panel: color-mix(in srgb, #102435 94%, transparent);
+}
+
+/* terminal / Nord */
+:root[data-theme="terminal"][data-palette="nord"] {
+  --bg-color: #2e3440;
+  --text-primary: #d8dee9;
+  --text-muted: #cdd0d6;
+  --accent-green: #c2d4b3;
+  --accent-amber: #f1dbae;
+  --accent-magenta: #505662;
+  --accent-cyan: #8fc4d3;
+  --accent-purple: color-mix(in srgb, #505662 55%, #8fc4d3);
+  --amber-bg: #444a56;
+  --border-highlight: color-mix(in srgb, #8fc4d3 40%, transparent);
+  --border-subtle: color-mix(in srgb, #4c566a 65%, transparent);
+  --dim: #cdd0d6;
+  --green-bg: #444a56;
+  --line: #4c566a;
+  --line-strong: #505662;
+  --on-cyan: #2e3440;
+  --on-green: #2e3440;
+  --on-pink: #d8dee9;
+  --red: #e5bfc3;
+  --separator: #4c566a;
+  --surface: #3a404c;
+  --surface-2: #444a56;
+  --surface-3: #444a56;
+  --surface-card: color-mix(in srgb, #444a56 88%, transparent);
+  --surface-panel: color-mix(in srgb, #3a404c 94%, transparent);
+}
+
+/* terminal / One Dark */
+:root[data-theme="terminal"][data-palette="one-dark"] {
+  --bg-color: #21252b;
+  --text-primary: #abb2bf;
+  --text-muted: #b3b6bd;
+  --accent-green: #98c379;
+  --accent-amber: #e5c07b;
+  --accent-magenta: #3d4149;
+  --accent-cyan: #56b6c2;
+  --accent-purple: color-mix(in srgb, #3d4149 55%, #56b6c2);
+  --amber-bg: #33373e;
+  --border-highlight: color-mix(in srgb, #56b6c2 40%, transparent);
+  --border-subtle: color-mix(in srgb, #767676 65%, transparent);
+  --dim: #b3b6bd;
+  --green-bg: #33373e;
+  --line: #767676;
+  --line-strong: #3d4149;
+  --on-cyan: #21252b;
+  --on-green: #21252b;
+  --on-pink: #abb2bf;
+  --red: #e9969d;
+  --separator: #767676;
+  --surface: #2b2f35;
+  --surface-2: #33373e;
+  --surface-3: #33373e;
+  --surface-card: color-mix(in srgb, #33373e 88%, transparent);
+  --surface-panel: color-mix(in srgb, #2b2f35 94%, transparent);
+}
+
+/* terminal / One Light */
+:root[data-theme="terminal"][data-palette="one-light"] {
+  color-scheme: light;
+  --bg-color: #fafafa;
+  --text-primary: #383a42;
+  --text-muted: #545659;
+  --accent-green: #2a6226;
+  --accent-amber: #685224;
+  --accent-magenta: #d3d4d5;
+  --accent-cyan: #016894;
+  --accent-purple: color-mix(in srgb, #d3d4d5 55%, #016894);
+  --amber-bg: #e1e1e2;
+  --border-highlight: color-mix(in srgb, #016894 40%, transparent);
+  --border-subtle: color-mix(in srgb, #000000 65%, transparent);
+  --dim: #545659;
+  --green-bg: #e1e1e2;
+  --line: #000000;
+  --line-strong: #d3d4d5;
+  --on-cyan: #fafafa;
+  --on-green: #fafafa;
+  --on-pink: #383a42;
+  --red: #a6231b;
+  --separator: #000000;
+  --surface: #eceded;
+  --surface-2: #e1e1e2;
+  --surface-3: #e1e1e2;
+  --surface-card: color-mix(in srgb, #e1e1e2 88%, transparent);
+  --surface-panel: color-mix(in srgb, #eceded 94%, transparent);
+}
+
+/* terminal / Oxocarbon */
+:root[data-theme="terminal"][data-palette="oxocarbon"] {
+  --bg-color: #161616;
+  --text-primary: #f2f4f8;
+  --text-muted: #b0b1b4;
+  --accent-green: #33b1ff;
+  --accent-amber: #f381b3;
+  --accent-magenta: #424243;
+  --accent-cyan: #ff7eb6;
+  --accent-purple: color-mix(in srgb, #424243 55%, #ff7eb6);
+  --amber-bg: #333333;
+  --border-highlight: color-mix(in srgb, #ff7eb6 40%, transparent);
+  --border-subtle: color-mix(in srgb, #585858 65%, transparent);
+  --dim: #b0b1b4;
+  --green-bg: #333333;
+  --line: #585858;
+  --line-strong: #424243;
+  --on-cyan: #161616;
+  --on-green: #161616;
+  --on-pink: #f2f4f8;
+  --red: #3ddbd9;
+  --separator: #585858;
+  --surface: #252626;
+  --surface-2: #333333;
+  --surface-3: #333333;
+  --surface-card: color-mix(in srgb, #333333 88%, transparent);
+  --surface-panel: color-mix(in srgb, #252626 94%, transparent);
+}
+
+/* terminal / Rose Pine */
+:root[data-theme="terminal"][data-palette="rose-pine"] {
+  --bg-color: #191724;
+  --text-primary: #e0def4;
+  --text-muted: #b0aebf;
+  --accent-green: #66adcb;
+  --accent-amber: #f6c177;
+  --accent-magenta: #413f4e;
+  --accent-cyan: #ebbcba;
+  --accent-purple: color-mix(in srgb, #413f4e 55%, #ebbcba);
+  --amber-bg: #33313f;
+  --border-highlight: color-mix(in srgb, #ebbcba 40%, transparent);
+  --border-subtle: color-mix(in srgb, #6e6a86 65%, transparent);
+  --dim: #b0aebf;
+  --green-bg: #33313f;
+  --line: #6e6a86;
+  --line-strong: #413f4e;
+  --on-cyan: #191724;
+  --on-green: #191724;
+  --on-pink: #e0def4;
+  --red: #ee8aa7;
+  --separator: #6e6a86;
+  --surface: #272533;
+  --surface-2: #33313f;
+  --surface-3: #33313f;
+  --surface-card: color-mix(in srgb, #33313f 88%, transparent);
+  --surface-panel: color-mix(in srgb, #272533 94%, transparent);
+}
+
+/* terminal / Rose Pine Dawn */
+:root[data-theme="terminal"][data-palette="rose-pine-dawn"] {
+  color-scheme: light;
+  --bg-color: #faf4ed;
+  --text-primary: #575279;
+  --text-muted: #59546b;
+  --accent-green: #235c73;
+  --accent-amber: #784b0c;
+  --accent-magenta: #d9d4d6;
+  --accent-cyan: #a63934;
+  --accent-purple: color-mix(in srgb, #d9d4d6 55%, #a63934);
+  --amber-bg: #e5dfde;
+  --border-highlight: color-mix(in srgb, #a63934 40%, transparent);
+  --border-subtle: color-mix(in srgb, #9893a5 65%, transparent);
+  --dim: #59546b;
+  --green-bg: #e5dfde;
+  --line: #9893a5;
+  --line-strong: #d9d4d6;
+  --on-cyan: #faf4ed;
+  --on-green: #faf4ed;
+  --on-pink: #575279;
+  --red: #8c4358;
+  --separator: #9893a5;
+  --surface: #efe9e5;
+  --surface-2: #e5dfde;
+  --surface-3: #e5dfde;
+  --surface-card: color-mix(in srgb, #e5dfde 88%, transparent);
+  --surface-panel: color-mix(in srgb, #efe9e5 94%, transparent);
+}
+
+/* terminal / Rose Pine Moon */
+:root[data-theme="terminal"][data-palette="rose-pine-moon"] {
+  --bg-color: #232136;
+  --text-primary: #e0def4;
+  --text-muted: #bebccc;
+  --accent-green: #7ab7d0;
+  --accent-amber: #f6c177;
+  --accent-magenta: #49475c;
+  --accent-cyan: #ea9a97;
+  --accent-purple: color-mix(in srgb, #49475c 55%, #ea9a97);
+  --amber-bg: #3c3a4f;
+  --border-highlight: color-mix(in srgb, #ea9a97 40%, transparent);
+  --border-subtle: color-mix(in srgb, #6e6a86 65%, transparent);
+  --dim: #bebccc;
+  --green-bg: #3c3a4f;
+  --line: #6e6a86;
+  --line-strong: #49475c;
+  --on-cyan: #232136;
+  --on-green: #232136;
+  --on-pink: #e0def4;
+  --red: #f093ad;
+  --separator: #6e6a86;
+  --surface: #302e43;
+  --surface-2: #3c3a4f;
+  --surface-3: #3c3a4f;
+  --surface-card: color-mix(in srgb, #3c3a4f 88%, transparent);
+  --surface-panel: color-mix(in srgb, #302e43 94%, transparent);
+}
+
+/* terminal / Solarized Dark */
+:root[data-theme="terminal"][data-palette="solarized-dark"] {
+  --bg-color: #002b36;
+  --text-primary: #94a3a4;
+  --text-muted: #a6b4b7;
+  --accent-green: #a0b700;
+  --accent-amber: #dea800;
+  --accent-magenta: #1a4049;
+  --accent-cyan: #2eb1a8;
+  --accent-purple: color-mix(in srgb, #1a4049 55%, #2eb1a8);
+  --amber-bg: #113942;
+  --border-highlight: color-mix(in srgb, #2eb1a8 40%, transparent);
+  --border-subtle: color-mix(in srgb, #002b36 65%, transparent);
+  --dim: #a6b4b7;
+  --green-bg: #113942;
+  --line: #002b36;
+  --line-strong: #1a4049;
+  --on-cyan: #002b36;
+  --on-green: #002b36;
+  --on-pink: #94a3a4;
+  --red: #ec918f;
+  --separator: #002b36;
+  --surface: #09323d;
+  --surface-2: #113942;
+  --surface-3: #113942;
+  --surface-card: color-mix(in srgb, #113942 88%, transparent);
+  --surface-panel: color-mix(in srgb, #09323d 94%, transparent);
+}
+
+/* terminal / Solarized Light */
+:root[data-theme="terminal"][data-palette="solarized-light"] {
+  color-scheme: light;
+  --bg-color: #fdf6e3;
+  --text-primary: #54666b;
+  --text-muted: #4c5c60;
+  --accent-green: #505c00;
+  --accent-amber: #6e5300;
+  --accent-magenta: #dfddd0;
+  --accent-cyan: #1d716a;
+  --accent-purple: color-mix(in srgb, #dfddd0 55%, #1d716a);
+  --amber-bg: #e9e6d7;
+  --border-highlight: color-mix(in srgb, #1d716a 40%, transparent);
+  --border-subtle: color-mix(in srgb, #002b36 65%, transparent);
+  --dim: #4c5c60;
+  --green-bg: #e9e6d7;
+  --line: #002b36;
+  --line-strong: #dfddd0;
+  --on-cyan: #fdf6e3;
+  --on-green: #fdf6e3;
+  --on-pink: #54666b;
+  --red: #a71f1c;
+  --separator: #002b36;
+  --surface: #f2eddc;
+  --surface-2: #e9e6d7;
+  --surface-3: #e9e6d7;
+  --surface-card: color-mix(in srgb, #e9e6d7 88%, transparent);
+  --surface-panel: color-mix(in srgb, #f2eddc 94%, transparent);
+}
+
+/* terminal / Tango Dark */
+:root[data-theme="terminal"][data-palette="tango-dark"] {
+  --bg-color: #000000;
+  --text-primary: #ffffff;
+  --text-muted: #b2b2b2;
+  --accent-green: #53a406;
+  --accent-amber: #c4a000;
+  --accent-magenta: #333333;
+  --accent-cyan: #06a2a4;
+  --accent-purple: color-mix(in srgb, #333333 55%, #06a2a4);
+  --amber-bg: #212121;
+  --border-highlight: color-mix(in srgb, #06a2a4 40%, transparent);
+  --border-subtle: color-mix(in srgb, #555753 65%, transparent);
+  --dim: #b2b2b2;
+  --green-bg: #212121;
+  --line: #555753;
+  --line-strong: #333333;
+  --on-cyan: #000000;
+  --on-green: #000000;
+  --on-pink: #ffffff;
+  --red: #ff3333;
+  --separator: #555753;
+  --surface: #121212;
+  --surface-2: #212121;
+  --surface-3: #212121;
+  --surface-card: color-mix(in srgb, #212121 88%, transparent);
+  --surface-panel: color-mix(in srgb, #121212 94%, transparent);
+}
+
+/* terminal / Tokyo Night */
+:root[data-theme="terminal"][data-palette="tokyo-night"] {
+  --bg-color: #1a1b26;
+  --text-primary: #c0caf5;
+  --text-muted: #a7adc7;
+  --accent-green: #9ece6a;
+  --accent-amber: #e0af68;
+  --accent-magenta: #3b3e4f;
+  --accent-cyan: #7dcfff;
+  --accent-purple: color-mix(in srgb, #3b3e4f 55%, #7dcfff);
+  --amber-bg: #303241;
+  --border-highlight: color-mix(in srgb, #7dcfff 40%, transparent);
+  --border-subtle: color-mix(in srgb, #414868 65%, transparent);
+  --dim: #a7adc7;
+  --green-bg: #303241;
+  --line: #414868;
+  --line-strong: #3b3e4f;
+  --on-cyan: #1a1b26;
+  --on-green: #1a1b26;
+  --on-pink: #c0caf5;
+  --red: #f98a9e;
+  --separator: #414868;
+  --surface: #262734;
+  --surface-2: #303241;
+  --surface-3: #303241;
+  --surface-card: color-mix(in srgb, #303241 88%, transparent);
+  --surface-panel: color-mix(in srgb, #262734 94%, transparent);
+}
+
+/* terminal / Tomorrow Night */
+:root[data-theme="terminal"][data-palette="tomorrow-night"] {
+  --bg-color: #1d1f21;
+  --text-primary: #c5c8c6;
+  --text-muted: #b2b3b2;
+  --accent-green: #b5bd68;
+  --accent-amber: #f0c674;
+  --accent-magenta: #3f4142;
+  --accent-cyan: #8abeb7;
+  --accent-purple: color-mix(in srgb, #3f4142 55%, #8abeb7);
+  --amber-bg: #333536;
+  --border-highlight: color-mix(in srgb, #8abeb7 40%, transparent);
+  --border-subtle: color-mix(in srgb, #000000 65%, transparent);
+  --dim: #b2b3b2;
+  --green-bg: #333536;
+  --line: #000000;
+  --line-strong: #3f4142;
+  --on-cyan: #1d1f21;
+  --on-green: #1d1f21;
+  --on-pink: #c5c8c6;
+  --red: #dc9494;
+  --separator: #000000;
+  --surface: #292b2d;
+  --surface-2: #333536;
+  --surface-3: #333536;
+  --surface-card: color-mix(in srgb, #333536 88%, transparent);
+  --surface-panel: color-mix(in srgb, #292b2d 94%, transparent);
+}
+
+/* terminal / Tomorrow Night Bright */
+:root[data-theme="terminal"][data-palette="tomorrow-night-bright"] {
+  --bg-color: #000000;
+  --text-primary: #eaeaea;
+  --text-muted: #a4a4a4;
+  --accent-green: #b9ca4a;
+  --accent-amber: #e7c547;
+  --accent-magenta: #2f2f2f;
+  --accent-cyan: #70c0b1;
+  --accent-purple: color-mix(in srgb, #2f2f2f 55%, #70c0b1);
+  --amber-bg: #1e1e1e;
+  --border-highlight: color-mix(in srgb, #70c0b1 40%, transparent);
+  --border-subtle: color-mix(in srgb, #000000 65%, transparent);
+  --dim: #a4a4a4;
+  --green-bg: #1e1e1e;
+  --line: #000000;
+  --line-strong: #2f2f2f;
+  --on-cyan: #000000;
+  --on-green: #000000;
+  --on-pink: #eaeaea;
+  --red: #db666b;
+  --separator: #000000;
+  --surface: #101010;
+  --surface-2: #1e1e1e;
+  --surface-3: #1e1e1e;
+  --surface-card: color-mix(in srgb, #1e1e1e 88%, transparent);
+  --surface-panel: color-mix(in srgb, #101010 94%, transparent);
+}
+
+/* terminal / Ubuntu */
+:root[data-theme="terminal"][data-palette="ubuntu"] {
+  --bg-color: #300a24;
+  --text-primary: #eeeeec;
+  --text-muted: #b5aab0;
+  --accent-green: #5db807;
+  --accent-amber: #cea800;
+  --accent-magenta: #56384c;
+  --accent-cyan: #07b5b8;
+  --accent-purple: color-mix(in srgb, #56384c 55%, #07b5b8);
+  --amber-bg: #49283e;
+  --border-highlight: color-mix(in srgb, #07b5b8 40%, transparent);
+  --border-subtle: color-mix(in srgb, #555753 65%, transparent);
+  --dim: #b5aab0;
+  --green-bg: #49283e;
+  --line: #555753;
+  --line-strong: #56384c;
+  --on-cyan: #300a24;
+  --on-green: #300a24;
+  --on-pink: #eeeeec;
+  --red: #ff7b7b;
+  --separator: #555753;
+  --surface: #3d1a32;
+  --surface-2: #49283e;
+  --surface-3: #49283e;
+  --surface-card: color-mix(in srgb, #49283e 88%, transparent);
+  --surface-panel: color-mix(in srgb, #3d1a32 94%, transparent);
+}
+
+/* terminal structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="terminal"] {
+  color-scheme: dark;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: none;
+  --theme-shadow-value: none;
+  --theme-overlay-kind: scanlines;
+  --theme-overlay-intensity: 0.15;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.45;
+  --theme-markers-section: "$ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: block-blink;
+  --theme-selection-background: positive;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 8px;
+  --theme-chrome-topbar: pane;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 0px;
+  --radius-control: 0px;
+  --radius-sheet: 0px;
+  --shadow: none;
+}
+
+:root[data-theme="terminal"] ::selection{background: var(--accent-green);color: var(--bg-color)}
+:root[data-theme="terminal"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+
+/* bbs theme — generated from ozmos343/themes
+   (themes/bbs.json). regenerate, don't hand-edit:
+   python3 generate.py themes/bbs.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: bigblueterm). */
+
+/* bbs: Old-school ANSI board colours. */
+:root[data-theme="bbs"] {
+  --bg-color: #00002b;
+  --text-primary: #e8e8d0;
+  --text-muted: #8a8ab8;
+  --accent-green: #00ff66;
+  --accent-amber: #ffd700;
+  --accent-magenta: #ffd700;
+  --accent-cyan: #00ffff;
+  --accent-purple: color-mix(in srgb, #ffd700 55%, #00ffff);
+  --amber-bg: #3a3a05;
+  --border-highlight: color-mix(in srgb, #00ffff 40%, transparent);
+  --border-subtle: color-mix(in srgb, #2a2a8a 65%, transparent);
+  --dim: #8a8ab8;
+  --green-bg: #0a0a55;
+  --line: #2a2a8a;
+  --line-strong: #3a3a9a;
+  --on-cyan: #00002b;
+  --on-green: #00002b;
+  --on-pink: #e8e8d0;
+  --red: #ff5555;
+  --separator: #2a2a8a;
+  --surface: #000040;
+  --surface-2: #0a0a55;
+  --surface-3: #0a2b12;
+  --surface-card: color-mix(in srgb, #0a0a55 88%, transparent);
+  --surface-panel: color-mix(in srgb, #000040 94%, transparent);
+}
+
+/* bbs / ANSI Blue */
+:root[data-theme="bbs"][data-palette="ansi"] {
+  color-scheme: dark;
+  --bg-color: #00002b;
+  --text-primary: #e8e8d0;
+  --text-muted: #8a8ab8;
+  --accent-green: #00ff66;
+  --accent-amber: #ffd700;
+  --accent-magenta: #ffd700;
+  --accent-cyan: #00ffff;
+  --accent-purple: color-mix(in srgb, #ffd700 55%, #00ffff);
+  --amber-bg: #3a3a05;
+  --border-highlight: color-mix(in srgb, #00ffff 40%, transparent);
+  --border-subtle: color-mix(in srgb, #2a2a8a 65%, transparent);
+  --dim: #8a8ab8;
+  --green-bg: #0a0a55;
+  --line: #2a2a8a;
+  --line-strong: #3a3a9a;
+  --on-cyan: #00002b;
+  --on-green: #00002b;
+  --on-pink: #e8e8d0;
+  --red: #ff5555;
+  --separator: #2a2a8a;
+  --surface: #000040;
+  --surface-2: #0a0a55;
+  --surface-3: #0a2b12;
+  --surface-card: color-mix(in srgb, #0a0a55 88%, transparent);
+  --surface-panel: color-mix(in srgb, #000040 94%, transparent);
+}
+
+/* bbs / Teal */
+:root[data-theme="bbs"][data-palette="teal"] {
+  --bg-color: #00181c;
+  --text-primary: #d0f4f0;
+  --text-muted: #7fb3ad;
+  --accent-green: #00ff9d;
+  --accent-amber: #ffd94d;
+  --accent-magenta: #c9a227;
+  --accent-cyan: #00e5d0;
+  --accent-purple: color-mix(in srgb, #c9a227 55%, #00e5d0);
+  --amber-bg: #2e2b08;
+  --border-highlight: color-mix(in srgb, #00e5d0 40%, transparent);
+  --border-subtle: color-mix(in srgb, #0f4c52 65%, transparent);
+  --dim: #7fb3ad;
+  --green-bg: #06333d;
+  --line: #0f4c52;
+  --line-strong: #14606a;
+  --on-cyan: #00181c;
+  --on-green: #00181c;
+  --on-pink: #d0f4f0;
+  --red: #ff6b81;
+  --separator: #0f4c52;
+  --surface: #00262b;
+  --surface-2: #00202b;
+  --surface-3: #06331f;
+  --surface-card: color-mix(in srgb, #00202b 88%, transparent);
+  --surface-panel: color-mix(in srgb, #00262b 94%, transparent);
+}
+
+/* bbs / Magenta */
+:root[data-theme="bbs"][data-palette="magenta"] {
+  --bg-color: #1c002b;
+  --text-primary: #f4d0f7;
+  --text-muted: #b88ac4;
+  --accent-green: #00ff66;
+  --accent-amber: #ffd700;
+  --accent-magenta: #ffd700;
+  --accent-cyan: #ff00ff;
+  --accent-purple: color-mix(in srgb, #ffd700 55%, #ff00ff);
+  --amber-bg: #3a2b05;
+  --border-highlight: color-mix(in srgb, #ff00ff 40%, transparent);
+  --border-subtle: color-mix(in srgb, #5c2a8a 65%, transparent);
+  --dim: #b88ac4;
+  --green-bg: #3d0a55;
+  --line: #5c2a8a;
+  --line-strong: #7a3aa8;
+  --on-cyan: #1c002b;
+  --on-green: #1c002b;
+  --on-pink: #f4d0f7;
+  --red: #ff5f5f;
+  --separator: #5c2a8a;
+  --surface: #2b0040;
+  --surface-2: #33004d;
+  --surface-3: #0a2b12;
+  --surface-card: color-mix(in srgb, #33004d 88%, transparent);
+  --surface-panel: color-mix(in srgb, #2b0040 94%, transparent);
+}
+
+/* bbs / Mono */
+:root[data-theme="bbs"][data-palette="mono"] {
+  --bg-color: #0a0a0a;
+  --text-primary: #e8e8e8;
+  --text-muted: #949494;
+  --accent-green: #b7ffb7;
+  --accent-amber: #ffe98f;
+  --accent-magenta: #a8a86b;
+  --accent-cyan: #ffffff;
+  --accent-purple: color-mix(in srgb, #a8a86b 55%, #ffffff);
+  --amber-bg: #2b2b1c;
+  --border-highlight: color-mix(in srgb, #ffffff 40%, transparent);
+  --border-subtle: color-mix(in srgb, #333333 65%, transparent);
+  --dim: #949494;
+  --green-bg: #222222;
+  --line: #333333;
+  --line-strong: #444444;
+  --on-cyan: #0a0a0a;
+  --on-green: #0a0a0a;
+  --on-pink: #e8e8e8;
+  --red: #ff9f9f;
+  --separator: #333333;
+  --surface: #141414;
+  --surface-2: #101010;
+  --surface-3: #1c2018;
+  --surface-card: color-mix(in srgb, #101010 88%, transparent);
+  --surface-panel: color-mix(in srgb, #141414 94%, transparent);
+}
+
+/* bbs / Amber Phosphor */
+:root[data-theme="bbs"][data-palette="amber"] {
+  color-scheme: dark;
+  --bg-color: #120b00;
+  --text-primary: #ffb000;
+  --text-muted: #b87e00;
+  --accent-green: #ffc21a;
+  --accent-amber: #ffb000;
+  --accent-magenta: #ff8c00;
+  --accent-cyan: #ffe08a;
+  --accent-purple: color-mix(in srgb, #ff8c00 55%, #ffe08a);
+  --amber-bg: #3a2805;
+  --border-highlight: color-mix(in srgb, #ffe08a 40%, transparent);
+  --border-subtle: color-mix(in srgb, #6b4a00 65%, transparent);
+  --dim: #654500;
+  --green-bg: #312000;
+  --line: #6b4a00;
+  --line-strong: #412c00;
+  --on-cyan: #04140a;
+  --on-green: #04140a;
+  --on-pink: #ffb000;
+  --red: #ff5c00;
+  --separator: #1e1300;
+  --surface: #231700;
+  --surface-2: #312000;
+  --surface-3: #2e2103;
+  --surface-card: color-mix(in srgb, #312000 88%, transparent);
+  --surface-panel: color-mix(in srgb, #231700 94%, transparent);
+}
+
+/* bbs / Green Phosphor */
+:root[data-theme="bbs"][data-palette="green"] {
+  color-scheme: dark;
+  --bg-color: #001203;
+  --text-primary: #33ff66;
+  --text-muted: #24b848;
+  --accent-green: #33ff66;
+  --accent-amber: #b6ff5c;
+  --accent-magenta: #7dffb0;
+  --accent-cyan: #a8ffce;
+  --accent-purple: color-mix(in srgb, #7dffb0 55%, #a8ffce);
+  --amber-bg: #0a2b12;
+  --border-highlight: color-mix(in srgb, #a8ffce 40%, transparent);
+  --border-subtle: color-mix(in srgb, #145c22 65%, transparent);
+  --dim: #126526;
+  --green-bg: #073110;
+  --line: #145c22;
+  --line-strong: #0a4117;
+  --on-cyan: #04140a;
+  --on-green: #04140a;
+  --on-pink: #33ff66;
+  --red: #ff6b4a;
+  --separator: #031e08;
+  --surface: #04230a;
+  --surface-2: #073110;
+  --surface-3: #062e0f;
+  --surface-card: color-mix(in srgb, #073110 88%, transparent);
+  --surface-panel: color-mix(in srgb, #04230a 94%, transparent);
+}
+
+/* bbs / White Phosphor */
+:root[data-theme="bbs"][data-palette="white"] {
+  color-scheme: dark;
+  --bg-color: #0a0a0a;
+  --text-primary: #f2f2e8;
+  --text-muted: #acaca5;
+  --accent-green: #e8e8d0;
+  --accent-amber: #fff2b0;
+  --accent-magenta: #ffffff;
+  --accent-cyan: #d8d8d8;
+  --accent-purple: color-mix(in srgb, #ffffff 55%, #d8d8d8);
+  --amber-bg: #2b2b24;
+  --border-highlight: color-mix(in srgb, #d8d8d8 40%, transparent);
+  --border-subtle: color-mix(in srgb, #4a4a4a 65%, transparent);
+  --dim: #5b5b58;
+  --green-bg: #282827;
+  --line: #4a4a4a;
+  --line-strong: #383836;
+  --on-cyan: #04140a;
+  --on-green: #04140a;
+  --on-pink: #f2f2e8;
+  --red: #ff9a8a;
+  --separator: #161615;
+  --surface: #1a1a1a;
+  --surface-2: #282827;
+  --surface-3: #252522;
+  --surface-card: color-mix(in srgb, #282827 88%, transparent);
+  --surface-panel: color-mix(in srgb, #1a1a1a 94%, transparent);
+}
+
+/* bbs / Commodore 64 */
+:root[data-theme="bbs"][data-palette="c64"] {
+  color-scheme: dark;
+  --bg-color: #40318d;
+  --text-primary: #ccc4ff;
+  --text-muted: #b8afff;
+  --accent-green: #55a049;
+  --accent-amber: #bfce72;
+  --accent-magenta: #8b3f96;
+  --accent-cyan: #67b6bd;
+  --accent-purple: color-mix(in srgb, #8b3f96 55%, #67b6bd);
+  --amber-bg: #5547a4;
+  --border-highlight: color-mix(in srgb, #67b6bd 40%, transparent);
+  --border-subtle: color-mix(in srgb, #505050 65%, transparent);
+  --dim: #6457b5;
+  --green-bg: #4e3f9c;
+  --line: #505050;
+  --line-strong: #5547a4;
+  --on-cyan: #04140a;
+  --on-green: #04140a;
+  --on-pink: #f8f8f2;
+  --red: #883932;
+  --separator: #453693;
+  --surface: #473995;
+  --surface-2: #4e3f9c;
+  --surface-3: #433e85;
+  --surface-card: color-mix(in srgb, #4e3f9c 88%, transparent);
+  --surface-panel: color-mix(in srgb, #473995 94%, transparent);
+}
+
+/* bbs structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="bbs"] {
+  color-scheme: dark;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 3px;
+  --theme-border-style: double;
+  --theme-border-emphasis-width: 3px;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 4px 4px 0 rgba(0,0,0,.6);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .07em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.45;
+  --theme-markers-section: "── ";
+  --theme-markers-group-closed: "[+] ";
+  --theme-markers-group-open: "[-] ";
+  --theme-markers-cursor: none;
+  --theme-selection-background: text;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 10px;
+  --theme-chrome-topbar: pane;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 0px;
+  --radius-control: 0px;
+  --radius-sheet: 0px;
+  --shadow: 4px 4px 0 rgba(0,0,0,.6);
+}
+
+:root[data-theme="bbs"] ::selection{background: var(--text-primary);color: var(--bg-color)}
+:root[data-theme="bbs"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+:root[data-theme="bbs"] h1,:root[data-theme="bbs"] h2{text-transform:uppercase;letter-spacing:.07em}
+
+/* classic theme — generated from ozmos343/themes
+   (themes/classic.json). regenerate, don't hand-edit:
+   python3 generate.py themes/classic.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: system). */
+
+/* classic: The original dashboard look, light and dark. */
+:root[data-theme="classic"] {
+  --bg-color: #f6f7f3;
+  --text-primary: #242722;
+  --text-muted: #5e615b;
+  --accent-green: #2e7d32;
+  --accent-amber: #8a6d1b;
+  --accent-magenta: #eadf9f;
+  --accent-cyan: #315bea;
+  --accent-purple: color-mix(in srgb, #eadf9f 55%, #315bea);
+  --amber-bg: #f5e9a6;
+  --border-highlight: color-mix(in srgb, #315bea 40%, transparent);
+  --border-subtle: color-mix(in srgb, #e8eae2 65%, transparent);
+  --dim: #5e615b;
+  --green-bg: #eef2ff;
+  --line: #e8eae2;
+  --line-strong: #e1e5da;
+  --on-cyan: #f6f7f3;
+  --on-green: #f6f7f3;
+  --on-pink: #242722;
+  --red: #c2274b;
+  --separator: #e8eae2;
+  --surface: #fff;
+  --surface-2: #eff1e6;
+  --surface-3: #eff3e8;
+  --surface-card: color-mix(in srgb, #eff1e6 88%, transparent);
+  --surface-panel: color-mix(in srgb, #fff 94%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+/* classic dark (scheme auto) */
+:root[data-theme="classic"] {
+  --bg-color: #1c1e1a;
+  --text-primary: #eceee8;
+  --text-muted: #a9afa6;
+  --accent-green: #41ff70;
+  --accent-amber: #e8d488;
+  --accent-magenta: #6b622f;
+  --accent-cyan: #859ef3;
+  --accent-purple: color-mix(in srgb, #6b622f 55%, #859ef3);
+  --amber-bg: #4a4423;
+  --border-highlight: color-mix(in srgb, #859ef3 40%, transparent);
+  --border-subtle: color-mix(in srgb, #3a3d36 65%, transparent);
+  --dim: #a9afa6;
+  --green-bg: #26315e;
+  --line: #3a3d36;
+  --line-strong: #3a3d36;
+  --on-cyan: #1c1e1a;
+  --on-green: #1c1e1a;
+  --on-pink: #eceee8;
+  --red: #ff2e88;
+  --separator: #3a3d36;
+  --surface: #262824;
+  --surface-2: #2c3325;
+  --surface-3: #2c3325;
+  --surface-card: color-mix(in srgb, #2c3325 88%, transparent);
+  --surface-panel: color-mix(in srgb, #262824 94%, transparent);
+}
+
+}
+
+/* classic structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="classic"] {
+  --theme-radius-card: 16px;
+  --theme-radius-control: 10px;
+  --theme-radius-sheet: 16px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: soft;
+  --theme-shadow-value: 0 6px 24px #28302104;
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: default;
+  --theme-selection-color: default;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: roomy;
+  --theme-density-row-padding-y: 11px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 16px;
+  --radius-control: 10px;
+  --radius-sheet: 16px;
+  --shadow: 0 6px 24px #28302104;
+}
+
+:root[data-theme="classic"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+
+/* gameboy theme — generated from ozmos343/themes
+   (themes/gameboy.json). regenerate, don't hand-edit:
+   python3 generate.py themes/gameboy.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: proggyclean). */
+
+/* gameboy: DMG greens, chunky pixels. */
+:root[data-theme="gameboy"] {
+  --bg-color: #9bbc0f;
+  --text-primary: #0f380f;
+  --text-muted: #122412;
+  --accent-green: #0b280b;
+  --accent-amber: #122412;
+  --accent-magenta: #0f380f;
+  --accent-cyan: #0f380f;
+  --accent-purple: color-mix(in srgb, #0f380f 55%, #0f380f);
+  --amber-bg: #306230;
+  --border-highlight: color-mix(in srgb, #0f380f 40%, transparent);
+  --border-subtle: color-mix(in srgb, #306230 65%, transparent);
+  --dim: #122412;
+  --green-bg: #9bbc0f;
+  --line: #306230;
+  --line-strong: #0f380f;
+  --on-cyan: #9bbc0f;
+  --on-green: #9bbc0f;
+  --on-pink: #bae212;
+  --red: #0b280b;
+  --separator: #306230;
+  --surface: #8bac0f;
+  --surface-2: #8bac0f;
+  --surface-3: #8bac0f;
+  --surface-card: color-mix(in srgb, #8bac0f 88%, transparent);
+  --surface-panel: color-mix(in srgb, #8bac0f 94%, transparent);
+}
+
+/* gameboy structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="gameboy"] {
+  color-scheme: light;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 3px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 3px;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 4px 4px 0 #0f380f;
+  --theme-overlay-kind: halftone;
+  --theme-overlay-intensity: 0.25;
+  --theme-background-kind: halftone;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .05em;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .04em;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.45;
+  --theme-markers-section: "▶ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: text;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 9px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 0px;
+  --radius-control: 0px;
+  --radius-sheet: 0px;
+  --shadow: 4px 4px 0 #0f380f;
+}
+
+:root[data-theme="gameboy"] ::selection{background: var(--text-primary);color: var(--bg-color)}
+:root[data-theme="gameboy"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+:root[data-theme="gameboy"] h1,:root[data-theme="gameboy"] h2{text-transform:uppercase;letter-spacing:.05em}
+:root[data-theme="gameboy"] button{text-transform:uppercase;letter-spacing:.04em}
+
+/* c64 theme — generated from ozmos343/themes
+   (themes/c64.json). regenerate, don't hand-edit:
+   python3 generate.py themes/c64.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: shuretechmono). */
+
+/* c64: Commodore blue, screen frame and all. */
+:root[data-theme="c64"] {
+  --bg-color: #352879;
+  --text-primary: #b8b0e8;
+  --text-muted: #c9c5e7;
+  --accent-green: #6ee86e;
+  --accent-amber: #e8e06e;
+  --accent-magenta: #b8b0e8;
+  --accent-cyan: #b2aae5;
+  --accent-purple: color-mix(in srgb, #b8b0e8 55%, #b2aae5);
+  --amber-bg: #7c70da;
+  --border-highlight: color-mix(in srgb, #b2aae5 40%, transparent);
+  --border-subtle: color-mix(in srgb, #7c70da 65%, transparent);
+  --dim: #c9c5e7;
+  --green-bg: #2a2070;
+  --line: #7c70da;
+  --line-strong: #7c70da;
+  --on-cyan: #352879;
+  --on-green: #352879;
+  --on-pink: #100c25;
+  --red: #ffb8b8;
+  --separator: #7c70da;
+  --surface: #3a2f8f;
+  --surface-2: #2a2070;
+  --surface-3: #2a2070;
+  --surface-card: color-mix(in srgb, #2a2070 88%, transparent);
+  --surface-panel: color-mix(in srgb, #3a2f8f 94%, transparent);
+}
+
+/* c64 structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="c64"] {
+  color-scheme: dark;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 2px;
+  --theme-border-style: double;
+  --theme-border-emphasis-width: 2px;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 4px 4px 0 rgba(0,0,0,.35);
+  --theme-overlay-kind: frame;
+  --theme-overlay-intensity: 1;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .06em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "█ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: boxed-sections;
+  --theme-chrome-card-blur: 0;
+  --radius: 0px;
+  --radius-control: 0px;
+  --radius-sheet: 0px;
+  --shadow: 4px 4px 0 rgba(0,0,0,.35);
+}
+
+:root[data-theme="c64"] ::selection{background: var(--accent-magenta);color: var(--bg-color)}
+:root[data-theme="c64"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+:root[data-theme="c64"] h1,:root[data-theme="c64"] h2{text-transform:uppercase;letter-spacing:.06em}
+
+/* vhs theme — generated from ozmos343/themes
+   (themes/vhs.json). regenerate, don't hand-edit:
+   python3 generate.py themes/vhs.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: hack). */
+
+/* vhs: Tracking lines, neon pink and cyan. */
+:root[data-theme="vhs"] {
+  --bg-color: #0d0d12;
+  --text-primary: #f2f0fa;
+  --text-muted: #9a97ad;
+  --accent-green: #00ff9d;
+  --accent-amber: #ffe14d;
+  --accent-magenta: #ff2fb3;
+  --accent-cyan: #00e5ff;
+  --accent-purple: color-mix(in srgb, #ff2fb3 55%, #00e5ff);
+  --amber-bg: #2e1030;
+  --border-highlight: color-mix(in srgb, #00e5ff 40%, transparent);
+  --border-subtle: color-mix(in srgb, #2c2c3d 65%, transparent);
+  --dim: #9a97ad;
+  --green-bg: #122b36;
+  --line: #2c2c3d;
+  --line-strong: #3d3d55;
+  --on-cyan: #0d0d12;
+  --on-green: #0d0d12;
+  --on-pink: #f2f0fa;
+  --red: #ff2fb3;
+  --separator: #2c2c3d;
+  --surface: #14141d;
+  --surface-2: #10101a;
+  --surface-3: #0f2b26;
+  --surface-card: color-mix(in srgb, #10101a 88%, transparent);
+  --surface-panel: color-mix(in srgb, #14141d 94%, transparent);
+}
+
+/* vhs structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="vhs"] {
+  color-scheme: dark;
+  --theme-radius-card: 6px;
+  --theme-radius-control: 4px;
+  --theme-radius-sheet: 6px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: glow;
+  --theme-shadow-value: 0 0 16px rgba(255,47,179,.15);
+  --theme-overlay-kind: scanlines;
+  --theme-overlay-intensity: 0.35;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: chroma;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "▶ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: boxed-sections;
+  --theme-chrome-card-blur: 0;
+  --radius: 6px;
+  --radius-control: 4px;
+  --radius-sheet: 6px;
+  --shadow: 0 0 16px rgba(255,47,179,.15);
+}
+
+:root[data-theme="vhs"] ::selection{background: var(--accent-magenta);color: var(--bg-color)}
+:root[data-theme="vhs"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+
+/* paper theme — generated from ozmos343/themes
+   (themes/paper.json). regenerate, don't hand-edit:
+   python3 generate.py themes/paper.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: daddytimemono). */
+
+/* paper: Typewriter ink on a ruled sheet. */
+:root[data-theme="paper"] {
+  --bg-color: #f7f2e7;
+  --text-primary: #26221a;
+  --text-muted: #625e4e;
+  --accent-green: #366c2d;
+  --accent-amber: #705916;
+  --accent-magenta: #d9c586;
+  --accent-cyan: #2f4d8a;
+  --accent-purple: color-mix(in srgb, #d9c586 55%, #2f4d8a);
+  --amber-bg: #f3e5bb;
+  --border-highlight: color-mix(in srgb, #2f4d8a 40%, transparent);
+  --border-subtle: color-mix(in srgb, #ddd3bd 65%, transparent);
+  --dim: #625e4e;
+  --green-bg: #ece5d3;
+  --line: #ddd3bd;
+  --line-strong: #cfc4a6;
+  --on-cyan: #f7f2e7;
+  --on-green: #f7f2e7;
+  --on-pink: #26221a;
+  --red: #b03a2e;
+  --separator: #ddd3bd;
+  --surface: #fffdf4;
+  --surface-2: #f1ead8;
+  --surface-3: #e9ecd9;
+  --surface-card: color-mix(in srgb, #f1ead8 88%, transparent);
+  --surface-panel: color-mix(in srgb, #fffdf4 94%, transparent);
+}
+
+/* paper structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="paper"] {
+  color-scheme: light;
+  --theme-radius-card: 2px;
+  --theme-radius-control: 1px;
+  --theme-radius-sheet: 2px;
+  --theme-border-width: 1px;
+  --theme-border-style: dashed;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 0 2px 0 rgba(38,34,26,.1);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: .01em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.65;
+  --theme-markers-section: "§ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: warning;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: roomy;
+  --theme-density-row-padding-y: 14px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 2px;
+  --radius-control: 1px;
+  --radius-sheet: 2px;
+  --shadow: 0 2px 0 rgba(38,34,26,.1);
+}
+
+:root[data-theme="paper"] ::selection{background: var(--accent-amber);color: var(--bg-color)}
+:root[data-theme="paper"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+:root[data-theme="paper"] h1,:root[data-theme="paper"] h2{letter-spacing:.01em}
+
+/* midnight theme — generated from ozmos343/themes
+   (themes/midnight.json). regenerate, don't hand-edit:
+   python3 generate.py themes/midnight.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: lekton). */
+
+/* midnight: Dark and minimal, almost no chrome. */
+:root[data-theme="midnight"] {
+  --bg-color: #0b0e13;
+  --text-primary: #d7dde6;
+  --text-muted: #8e96a2;
+  --accent-green: #4caf7d;
+  --accent-amber: #c9a227;
+  --accent-magenta: #4a4020;
+  --accent-cyan: #7aa2f7;
+  --accent-purple: color-mix(in srgb, #4a4020 55%, #7aa2f7);
+  --amber-bg: #1d1a10;
+  --border-highlight: color-mix(in srgb, #7aa2f7 40%, transparent);
+  --border-subtle: color-mix(in srgb, #1e242e 65%, transparent);
+  --dim: #8e96a2;
+  --green-bg: #16203a;
+  --line: #1e242e;
+  --line-strong: #232a36;
+  --on-cyan: #0b0e13;
+  --on-green: #0b0e13;
+  --on-pink: #d7dde6;
+  --red: #dd6f7d;
+  --separator: #1e242e;
+  --surface: #10141b;
+  --surface-2: #0e1219;
+  --surface-3: #121c16;
+  --surface-card: color-mix(in srgb, #0e1219 88%, transparent);
+  --surface-panel: color-mix(in srgb, #10141b 94%, transparent);
+}
+
+/* midnight structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="midnight"] {
+  color-scheme: dark;
+  --theme-radius-card: 14px;
+  --theme-radius-control: 8px;
+  --theme-radius-sheet: 14px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: none;
+  --theme-shadow-value: none;
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: lowercase;
+  --theme-typography-heading-letter-spacing: .02em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.6;
+  --theme-markers-section: "";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: info;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: roomy;
+  --theme-density-row-padding-y: 14px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 14px;
+  --radius-control: 8px;
+  --radius-sheet: 14px;
+  --shadow: none;
+}
+
+:root[data-theme="midnight"] ::selection{background: var(--accent-cyan);color: var(--bg-color)}
+:root[data-theme="midnight"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+:root[data-theme="midnight"] h1,:root[data-theme="midnight"] h2{text-transform:lowercase;letter-spacing:.02em}
+
+/* synthwave theme — generated from ozmos343/themes
+   (themes/synthwave.json). regenerate, don't hand-edit:
+   python3 generate.py themes/synthwave.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: fantasquesansm). */
+
+/* synthwave: Pink and cyan over a grid sunset. */
+:root[data-theme="synthwave"] {
+  --bg-color: #160a2e;
+  --text-primary: #f5e9ff;
+  --text-muted: #a58fd0;
+  --accent-green: #00ffa3;
+  --accent-amber: #ffd319;
+  --accent-magenta: #ff2fb3;
+  --accent-cyan: #00e5ff;
+  --accent-purple: color-mix(in srgb, #ff2fb3 55%, #00e5ff);
+  --amber-bg: #33103d;
+  --border-highlight: color-mix(in srgb, #00e5ff 40%, transparent);
+  --border-subtle: color-mix(in srgb, #3a2166 65%, transparent);
+  --dim: #a58fd0;
+  --green-bg: #122a4a;
+  --line: #3a2166;
+  --line-strong: #4a2a7a;
+  --on-cyan: #160a2e;
+  --on-green: #160a2e;
+  --on-pink: #f5e9ff;
+  --red: #ff5c96;
+  --separator: #3a2166;
+  --surface: #1f1140;
+  --surface-2: #1a0d33;
+  --surface-3: #0f2b3a;
+  --surface-card: color-mix(in srgb, #1a0d33 88%, transparent);
+  --surface-panel: color-mix(in srgb, #1f1140 94%, transparent);
+}
+
+/* synthwave structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="synthwave"] {
+  color-scheme: dark;
+  --theme-radius-card: 10px;
+  --theme-radius-control: 6px;
+  --theme-radius-sheet: 10px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: glow;
+  --theme-shadow-value: 0 0 18px rgba(0,229,255,.13);
+  --theme-overlay-kind: grid-floor;
+  --theme-overlay-intensity: 0.5;
+  --theme-background-kind: gradient;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: glow;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "◆ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 10px;
+  --radius-control: 6px;
+  --radius-sheet: 10px;
+  --shadow: 0 0 18px rgba(0,229,255,.13);
+}
+
+:root[data-theme="synthwave"] ::selection{background: var(--accent-magenta);color: var(--bg-color)}
+:root[data-theme="synthwave"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+
+/* studio theme — generated from ozmos343/themes
+   (themes/studio.json). regenerate, don't hand-edit:
+   python3 generate.py themes/studio.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: hack). */
+
+/* studio: DAW / mixing console — channel strips, faders, VU meters. */
+:root[data-theme="studio"] {
+  --bg-color: #17181a;
+  --text-primary: #e8e6e1;
+  --text-muted: #a9a69f;
+  --accent-green: #7ac74f;
+  --accent-amber: #ffb000;
+  --accent-magenta: #8a6d1b;
+  --accent-cyan: #ffb000;
+  --accent-purple: color-mix(in srgb, #8a6d1b 55%, #ffb000);
+  --amber-bg: #2b2110;
+  --border-highlight: color-mix(in srgb, #ffb000 40%, transparent);
+  --border-subtle: color-mix(in srgb, #2e2f33 65%, transparent);
+  --dim: #a9a69f;
+  --green-bg: #33270a;
+  --line: #2e2f33;
+  --line-strong: #3a3b40;
+  --on-cyan: #17181a;
+  --on-green: #17181a;
+  --on-pink: #e8e6e1;
+  --red: #ec7578;
+  --separator: #2e2f33;
+  --surface: #1f2023;
+  --surface-2: #1a1b1e;
+  --surface-3: #14260f;
+  --surface-card: color-mix(in srgb, #1a1b1e 88%, transparent);
+  --surface-panel: color-mix(in srgb, #1f2023 94%, transparent);
+}
+
+/* studio structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="studio"] {
+  color-scheme: dark;
+  --theme-radius-card: 6px;
+  --theme-radius-control: 4px;
+  --theme-radius-sheet: 6px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 6px;
+  --theme-shadow-style: inset;
+  --theme-shadow-value: 0 4px 0 rgba(0,0,0,.45);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .09em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "● ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: warning;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 10px;
+  --theme-chrome-topbar: boxed;
+  --theme-chrome-card: accent-edge;
+  --theme-chrome-card-blur: 0;
+  --radius: 6px;
+  --radius-control: 4px;
+  --radius-sheet: 6px;
+  --shadow: 0 4px 0 rgba(0,0,0,.45);
+}
+
+:root[data-theme="studio"] ::selection{background: var(--accent-amber);color: var(--bg-color)}
+:root[data-theme="studio"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+:root[data-theme="studio"] h1,:root[data-theme="studio"] h2{text-transform:uppercase;letter-spacing:.09em}
+
+/* helm theme — generated from ozmos343/themes
+   (themes/helm.json). regenerate, don't hand-edit:
+   python3 generate.py themes/helm.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: 3270). */
+
+/* helm: Futuristic control surface — HUD glass and glowing readouts. */
+:root[data-theme="helm"] {
+  --bg-color: #04090f;
+  --text-primary: #d6f4ff;
+  --text-muted: #7ca0b5;
+  --accent-green: #00ff9d;
+  --accent-amber: #ffc400;
+  --accent-magenta: #00b3cc;
+  --accent-cyan: #00e5ff;
+  --accent-purple: color-mix(in srgb, #00b3cc 55%, #00e5ff);
+  --amber-bg: #0d2436;
+  --border-highlight: color-mix(in srgb, #00e5ff 40%, transparent);
+  --border-subtle: color-mix(in srgb, #14405c 65%, transparent);
+  --dim: #7ca0b5;
+  --green-bg: #082a3d;
+  --line: #14405c;
+  --line-strong: #1a5a7a;
+  --on-cyan: #04090f;
+  --on-green: #04090f;
+  --on-pink: #d6f4ff;
+  --red: #ff4778;
+  --separator: #14405c;
+  --surface: #0a1926;
+  --surface-2: #071522;
+  --surface-3: #07271f;
+  --surface-card: color-mix(in srgb, #071522 88%, transparent);
+  --surface-panel: color-mix(in srgb, #0a1926 94%, transparent);
+}
+
+/* helm structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="helm"] {
+  color-scheme: dark;
+  --theme-radius-card: 4px;
+  --theme-radius-control: 2px;
+  --theme-radius-sheet: 4px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: glow;
+  --theme-shadow-value: 0 0 14px rgba(0,229,255,.14);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .11em;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .06em;
+  --theme-typography-heading-shadow: glow;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "◈ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: info;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: glass;
+  --theme-chrome-card-blur: 5px;
+  --radius: 4px;
+  --radius-control: 2px;
+  --radius-sheet: 4px;
+  --shadow: 0 0 14px rgba(0,229,255,.14);
+}
+
+:root[data-theme="helm"] ::selection{background: var(--accent-cyan);color: var(--bg-color)}
+:root[data-theme="helm"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}
+:root[data-theme="helm"] h1,:root[data-theme="helm"] h2{text-transform:uppercase;letter-spacing:.11em}
+:root[data-theme="helm"] button{text-transform:uppercase;letter-spacing:.06em}
+
+/* playa theme — generated from ozmos343/themes
+   (themes/playa.json). regenerate, don't hand-edit:
+   python3 generate.py themes/playa.json --adapter ozmos-343 --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: gohu). */
+
+/* playa: la.playa's current look, kept exactly: true black, pale mint text, phosphor green + teal cyan + hot pink. the default before themes existed. */
+:root[data-theme="playa"] {
+  --bg-color: #050505;
+  --text-primary: #d8ffe9;
+  --text-muted: #9aa79f;
+  --accent-green: #00ff66;
+  --accent-amber: #ffb000;
+  --accent-magenta: #ff00c8;
+  --accent-cyan: #00e5d0;
+  --accent-purple: color-mix(in srgb, #ff00c8 55%, #00e5d0);
+  --amber-bg: #241a02;
+  --border-highlight: color-mix(in srgb, #00e5d0 40%, transparent);
+  --border-subtle: color-mix(in srgb, #222222 65%, transparent);
+  --dim: #555555;
+  --green-bg: #131a13;
+  --line: #222222;
+  --line-strong: #333333;
+  --on-cyan: #050505;
+  --on-green: #050505;
+  --on-pink: #050505;
+  --red: #ff5d8f;
+  --separator: #111111;
+  --surface: #0a0a0a;
+  --surface-2: #111111;
+  --surface-3: #0d2b18;
+  --surface-card: color-mix(in srgb, #111111 88%, transparent);
+  --surface-panel: color-mix(in srgb, #0a0a0a 94%, transparent);
+}
+
+/* playa structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="playa"] {
+  color-scheme: dark;
+  --theme-radius-card: 8px;
+  --theme-radius-control: 8px;
+  --theme-radius-sheet: 14px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: soft;
+  --theme-shadow-value: 0 8px 28px rgba(0,0,0,.65);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: default;
+  --theme-selection-color: default;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 8px;
+  --radius-control: 8px;
+  --radius-sheet: 14px;
+  --shadow: 0 8px 28px rgba(0,0,0,.65);
+}
+
+:root[data-theme="playa"] :focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}

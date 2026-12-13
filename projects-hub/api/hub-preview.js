@@ -20,9 +20,16 @@ const R = require('./_hub-render');
 const seed = require('./_hub-seed.json');
 const snapshot = require('./_hub-repos-snapshot.json');
 
-/** Read the live page shell from wherever the bundle put it. */
+/** Read the live page shell from wherever the bundle put it.
+ * dec 13 2026 switch onboarding: index.html left the vercel
+ * shell deploy set (canonical page traffic rewrites to the ssr
+ * router), so the template rides as api/_hub-shell.html via
+ * includeFiles; the manifest build refreshes it from the
+ * rendered index.html on every deploy. */
 function readShell() {
   const candidates = [
+    path.join(__dirname, '_hub-shell.html'),
+    path.join(process.cwd(), 'api', '_hub-shell.html'),
     path.join(process.cwd(), 'index.html'),
     path.join(__dirname, '..', 'index.html'),
     path.join(__dirname, 'index.html'),

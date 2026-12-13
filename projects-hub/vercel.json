@@ -152,6 +152,14 @@
           "value": "iop.casuconsulto.click"
         }
       ]
+    },
+    {
+      "source": "/",
+      "destination": "https://api.casuconsulto.click/ssr/projects-hub/"
+    },
+    {
+      "source": "/:path((?!api/).*)",
+      "destination": "https://api.casuconsulto.click/ssr/projects-hub/:path"
     }
   ],
   "redirects": [
@@ -169,7 +177,7 @@
   ],
   "functions": {
     "api/hub-preview.js": {
-      "includeFiles": "index.html"
+      "includeFiles": "api/_hub-shell.html"
     }
   }
 }

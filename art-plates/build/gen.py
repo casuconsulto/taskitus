@@ -103,12 +103,12 @@ def render_meta(md):
 
 # ---------------------------------------------------------------- plates
 # Shared engine tags emitted by every static plate page (same tags as
-# index.html): glyph field + living background + theme toggle from
+# index.html): glyph field + living background + theme selector from
 # assets/shared/, measured-glitch ticker from assets/site.js.
 PLATES_QUIET_SEL = ".mat, .panel, .thumb, .gap-cell, .nav, .plate-head, .index-top"
 SHARED_TAGS = f"""<script src="/assets/shared/js/glyph-field.js" data-quiet-sel="{PLATES_QUIET_SEL}"></script>
     <script src="/assets/shared/js/living-background.js"></script>
-    <script src="/assets/shared/js/theme-toggle.js"></script>
+    <script src="/assets/shared/js/theme-selector.js" data-host="plates" data-default-theme="hub" defer></script>
     <script src="/assets/site.js"></script>"""
 
 def build_plates():
@@ -126,8 +126,9 @@ def build_plates():
     scripts = script_blocks(html)
     # index.html now loads the shared engines + site.js by <script src>;
     # static pages emit the same tags (SHARED_TAGS above). Only the
-    # head-theme guard (scripts[0]) is still copied verbatim.
-    head_theme = scripts[0][1]
+    # casu themes boot snippet (scripts[0]) copied verbatim, attrs included
+    # (data-host/data-default-theme/data-fonts ride on the tag; dec 13 2026).
+    head_theme = "<script" + scripts[0][0] + ">" + scripts[0][1] + "</script>"
 
     plates = ["01","02","03","04","05","07","08","09","10","11","12","13",
               "14","15","16","17","18","19","20","21","23","24","25","26","27",
@@ -147,7 +148,7 @@ def build_plates():
         return f"""<!doctype html>
 <html lang="en">
   <head>
-<script>{head_theme}</script>
+{head_theme}
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
@@ -157,6 +158,9 @@ def build_plates():
     <link rel="stylesheet" href="/assets/shared/css/living-background.css" />
     <link rel="stylesheet" href="/assets/site.css" />
     <style>{style}{extra_css}</style>
+<link rel="stylesheet" href="/assets/shared/css/themes-hub.css">
+<link rel="stylesheet" href="https://themes.casuconsulto.click/selector.css">
+<script src="https://themes.casuconsulto.click/selector.js" defer></script>
   </head>
   <body>
     {chrome}
@@ -281,7 +285,7 @@ def build_lyrics():
     style = extract_style(html)
     chrome = extract_chrome(html)
     scripts = script_blocks(html)
-    head_theme = scripts[0][1]
+    head_theme = "<script" + scripts[0][0] + ">" + scripts[0][1] + "</script>"
     # scripts[1] is <script src="app.js"> (empty); scripts[2]=living, scripts[3]=glyph
     assert scripts[1][0].strip().startswith("src="), scripts[1][0]
     living, glyph = scripts[2][1], scripts[3][1]
@@ -332,12 +336,15 @@ main.static{grid-template-columns:1fr;max-width:920px;margin:0 auto;width:100%}
         return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
-<script>{head_theme}</script>
+{head_theme}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>{esc_q(title)}</title>
 <style>{style}{extra_css}</style>
+<link rel="stylesheet" href="/assets/shared/css/themes-hub.css">
+<link rel="stylesheet" href="https://themes.casuconsulto.click/selector.css">
+<script src="https://themes.casuconsulto.click/selector.js" defer></script>
 </head>
 <body>
 {chrome}
@@ -354,9 +361,9 @@ main.static{grid-template-columns:1fr;max-width:920px;margin:0 auto;width:100%}
   252 drive lyrics (161 ozmos + 91 cito-nihil-old) + 8 audio seeds with playback. dumps, mashups, edits, finished marks, descriptions, review prompts, and recorded seeds you save here live in this browser (localStorage) only &mdash; nothing is sent anywhere.
   hard rule: this app never writes lyrics. it retrieves, searches, and juxtaposes oz's own fragments. audio seed files are bundled; the 250 guitar-recording seeds live in the Suno corpus, not here.
 </footer>
-<script>{theme_glitch}</script>
 <script>{living}</script>
 <script>{glyph}</script>
+<script src="/assets/shared/js/theme-selector.js" data-host="lyrics" data-default-theme="hub" defer></script>
 </body>
 </html>
 """

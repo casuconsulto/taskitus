@@ -116,7 +116,7 @@ button,select,input,textarea{border-radius:var(--radius-control,2px);}
 .casu-theme-panel .casu-unavailable{color:var(--ink-dim);font-size:.9rem;}
 /* hub easter egg: the pet mini-glitch, upper left. poking it
    (theme-selector.js counts) reveals the selector button. */
-.casu-pet{position:fixed;top:.35rem;left:.5rem;z-index:9998;background:none;border:0;color:var(--green);font-family:var(--font-mono,monospace);font-size:1rem;line-height:1;padding:.35rem;cursor:pointer;opacity:.85;}
+.casu-pet{position:fixed;top:10px;left:10px;width:40px;height:40px;display:grid;place-items:center;z-index:9998;background:none;border:0;color:var(--green);font-family:var(--font-mono,monospace);font-size:1rem;line-height:1;padding:0;cursor:pointer;opacity:.85;}
 .casu-pet:hover{opacity:1;}
 """
 

@@ -2,10 +2,32 @@
    plate page). Tokens stay inline per page (:root, --green:#41ff70);
    living-background layers come from /assets/shared/css/living-background.css;
    per-property living overrides live in the tiny inline <style>.
-   No Google Fonts, system stacks only. */
+   No Google Fonts, system stacks only.
+   material pilot (dec 13 2026, oz approved): plates is the first
+   hub-language adopter of the material layer. themes-hub.css (linked
+   after this file) carries material.css at its tail, binding the
+   --theme-* material vars to generic roles; the rules below bind
+   plates' own components to the same vars explicitly (this file's
+   selectors out-specify material.css's one-class-deep rules, so
+   hardcoded solid/999px here would silently veto the theme's
+   material). fallbacks reproduce the pre-pilot look when no theme
+   css loads.
+   layering, ground up: html/body ground -> body::before material
+   texture (fixed, z-index:-1, pointer-events:none; paints above
+   body's own background, below all content) -> living-background
+   weather at z-index:0 (.pulse/#matrixLayer/#pockets/#fx) ->
+   content (.viewer/.index-view, z-index:1) -> living overlays
+   (glyph field/scan/tracking/edge, z 56-65) -> body::after
+   scanlines (z 200, plates identity, always on). the texture and
+   the living background compose: texture is the theme's ground
+   material, living layers are weather above it; neither renders
+   the other. body carries no transform/filter/will-change, so the
+   fixed texture covers the viewport on scroll (CONTRACT.md). the
+   living-background toggle stills the weather only; the theme's
+   texture stays, same as its borders do. */
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
-      html { overflow-x: clip; }
+      html { overflow-x: clip; background: var(--wall); }
       body { overflow-x: hidden; }
       body {
         background: var(--wall);
@@ -52,8 +74,11 @@
         font-weight: 400;
         font-size: clamp(1.6rem, 5vw, 2.4rem);
         margin: 0;
-        letter-spacing: 0.01em;
-        text-transform: uppercase;
+        /* heading treatment is the theme's material (case, spacing,
+           chroma/offset shadow), not hardcoded uppercase */
+        letter-spacing: var(--theme-typography-heading-letter-spacing, 0.01em);
+        text-transform: var(--theme-typography-heading-case, uppercase);
+        text-shadow: var(--theme-heading-text-shadow, none);
         /* halftone-faded display type: the heading is a glitched object */
         color: transparent;
         background-image:
@@ -84,10 +109,14 @@
         min-height: 0;
       }
       .mat {
-        background: var(--mat);
-        border: var(--border);
+        /* panel role: the plate's mat is a card */
+        background: var(--theme-card-background, var(--mat));
+        border: var(--theme-card-border-width, 2px) var(--theme-border-panel-style, solid) var(--theme-card-border-color, var(--line-strong));
+        border-radius: var(--theme-radius-card, 0);
         padding: clamp(0.6rem, 2.5vw, 1.4rem);
-        box-shadow: var(--shadow);
+        box-shadow: var(--theme-card-shadow, var(--shadow));
+        backdrop-filter: var(--theme-card-backdrop-filter, none);
+        -webkit-backdrop-filter: var(--theme-card-backdrop-filter, none);
         max-width: 100%;
         line-height: 0;
       }
@@ -107,10 +136,13 @@
         justify-content: center;
       }
       .nav button {
-        border: 1px solid var(--line);
+        /* control role (was hardcoded 1px solid pill) */
+        border: var(--theme-border-width, 1px) var(--theme-border-control-style, solid) var(--theme-control-border-color, var(--line));
         background: var(--btn-bg);
         color: var(--ink);
-        border-radius: 999px;
+        border-radius: var(--theme-radius-control, 999px);
+        text-transform: var(--theme-typography-button-case, none);
+        letter-spacing: var(--theme-typography-button-letter-spacing, 0);
         padding: 0.55rem 1.25rem;
         font-size: 1rem;
         min-width: 7.5rem;
@@ -119,8 +151,8 @@
       .nav button:disabled { opacity: 0.35; cursor: default; }
       .nav .index-btn { min-width: 0; }
       .nav button:focus-visible, .thumb:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
+        outline: var(--theme-focus-outline-width, 2px) solid var(--theme-focus-color, var(--accent));
+        outline-offset: var(--theme-focus-outline-offset, 2px);
       }
 
       /* ---------- index ---------- */
@@ -149,13 +181,17 @@
         font-weight: 400;
         font-size: 1.5rem;
         margin: 0.5rem 0 0;
-        text-transform: uppercase;
+        text-transform: var(--theme-typography-heading-case, uppercase);
+        letter-spacing: var(--theme-typography-heading-letter-spacing, 0);
+        text-shadow: var(--theme-heading-text-shadow, none);
       }
       .index-top button {
-        border: 1px solid var(--line);
+        border: var(--theme-border-width, 1px) var(--theme-border-control-style, solid) var(--theme-control-border-color, var(--line));
         background: var(--btn-bg);
         color: var(--ink);
-        border-radius: 999px;
+        border-radius: var(--theme-radius-control, 999px);
+        text-transform: var(--theme-typography-button-case, none);
+        letter-spacing: var(--theme-typography-button-letter-spacing, 0);
         padding: 0.55rem 1.25rem;
       }
       .index-top button:hover { background: var(--btn-bg-hover); }
@@ -165,8 +201,11 @@
         gap: 0.9rem;
       }
       .thumb {
-        border: 1px solid var(--line);
-        background: var(--mat);
+        /* card role, same material as .mat/.panel */
+        border: var(--theme-card-border-width, 1px) var(--theme-border-panel-style, solid) var(--theme-card-border-color, var(--line));
+        border-radius: var(--theme-radius-card, 0);
+        box-shadow: var(--theme-card-shadow, none);
+        background: var(--theme-card-background, var(--mat));
         padding: 0.45rem;
         text-align: center;
         color: var(--ink);
@@ -186,7 +225,10 @@
       .thumb.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
       .thumb.group img { height: 110px; }
       .gap-cell {
-        border: 1px dashed var(--line);
+        /* dashed is the meaning here (missing plate), so the style
+           stays; width/color/radius still follow the panel role */
+        border: var(--theme-card-border-width, 1px) dashed var(--theme-card-border-color, var(--line));
+        border-radius: var(--theme-radius-card, 0);
         color: var(--ink-soft);
         display: flex;
         flex-direction: column;
@@ -207,9 +249,14 @@
       .gap-cell .g-note { font-size: 0.78rem; font-style: italic; }
       /* ---------- analysis panel ---------- */
       .panel {
-        background: var(--mat);
-        border: var(--border);
-        box-shadow: var(--shadow);
+        /* panel role; material.css binds .panel too, explicit here
+           so the fallback look survives without themes-hub.css */
+        background: var(--theme-card-background, var(--mat));
+        border: var(--theme-card-border-width, 2px) var(--theme-border-panel-style, solid) var(--theme-card-border-color, var(--line-strong));
+        border-radius: var(--theme-radius-card, 0);
+        box-shadow: var(--theme-card-shadow, var(--shadow));
+        backdrop-filter: var(--theme-card-backdrop-filter, none);
+        -webkit-backdrop-filter: var(--theme-card-backdrop-filter, none);
         width: 100%;
         max-width: 780px;
         padding: clamp(1.1rem, 3.5vw, 1.8rem) clamp(1.1rem, 4vw, 2rem);
@@ -221,7 +268,9 @@
         font-weight: 400;
         font-size: 1.3rem;
         margin: 0 0 0.6rem;
-        text-transform: uppercase;
+        text-transform: var(--theme-typography-heading-case, uppercase);
+        letter-spacing: var(--theme-typography-heading-letter-spacing, 0);
+        text-shadow: var(--theme-heading-text-shadow, none);
       }
       .panel .meta-kv {
         margin: 0.15rem 0;
@@ -230,13 +279,17 @@
       }
       .panel .meta-kv .k { color: var(--ink); font-weight: 600; }
       .panel h4.meta-h {
+        /* h4 is below material.css's h1-h3 heading binding, so bind
+           heading + separator roles explicitly */
         font-family: var(--font-display);
         font-weight: 400;
         font-size: 1.08rem;
         margin: 1.25rem 0 0.45rem;
         padding-bottom: 0.3rem;
-        border-bottom: 1px solid var(--line);
-        text-transform: uppercase;
+        border-bottom: var(--theme-border-width, 1px) var(--theme-border-separator-style, solid) var(--theme-separator-color, var(--line));
+        text-transform: var(--theme-typography-heading-case, uppercase);
+        letter-spacing: var(--theme-typography-heading-letter-spacing, 0);
+        text-shadow: var(--theme-heading-text-shadow, none);
       }
       /* ocular cores as section markers */
       .panel h4.meta-h::before {
@@ -252,9 +305,10 @@
         margin-top: 0.6rem;
       }
       .panel .cue {
-        border: 1px solid var(--line);
+        /* chip = control role */
+        border: var(--theme-border-width, 1px) var(--theme-border-control-style, solid) var(--theme-control-border-color, var(--line));
         background: var(--btn-bg);
-        border-radius: 999px;
+        border-radius: var(--theme-radius-control, 999px);
         padding: 0.2rem 0.7rem;
         font-size: 0.88rem;
       }
@@ -268,16 +322,16 @@
     
 /* ---- shared phase-2 chrome: scanlines, selection, links, focus ---- */
 body::after{content:"";position:fixed;inset:0;z-index:200;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,var(--scan) 3px 4px)}
-::selection{background:#FF00C8;color:#050505}
+::selection{background:var(--theme-selection-bg,#FF00C8);color:var(--theme-selection-fg,#050505)}
 a{color:var(--green)} a:hover{color:var(--pink)}
-:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+:focus-visible{outline:var(--theme-focus-outline-width,2px) solid var(--theme-focus-color,var(--cyan));outline-offset:var(--theme-focus-outline-offset,2px)}
 /* ---- measured glitch engine ---- */
 .fx-rgb{text-shadow:2px 0 0 var(--chroma-p),-2px 0 0 var(--chroma-c)!important}
 .fx-jitter{transform:translate(1px,-1px) skewX(-3deg)}
 .fx-band{background-image:linear-gradient(180deg,transparent 40%,rgba(65,255,112,.13) 40%,rgba(65,255,112,.13) 60%,transparent 60%)!important}
 .glitching{transition:none!important}
-/* ---- direction 04: ruled notebook lines on the paper register ---- */
-:root[data-theme="light"] .mat, :root[data-theme="light"] .panel {
-  background-image: repeating-linear-gradient(180deg, transparent 0 27px, rgba(31,78,216,.14) 27px 28px);
-}
+/* direction 04 ruled notebook lines on .mat/.panel under the old
+   data-theme="light" register: retired dec 13 2026 — paper's ruled
+   texture now renders page-wide via material.css body::before, and
+   data-theme="light" is never set since the selector adoption. */
 @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{animation:none!important;transition:none!important} }

@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
 <!-- casu themes boot snippet: paste inline in <head>, before theme css. contract: CONTRACT.md in ozmos343/themes. regenerate when definitions change. -->
-<script data-host="plates" data-default-theme="hub" data-fonts="gohu,bigblueterm,shuretechmono,system,proggyclean,3270,lekton,daddytimemono,hack,fantasquesansm,mononoki">
+<script data-host="plates" data-default-theme="hub" data-fonts="gohu,bigblueterm,shuretechmono,system,proggyclean,3270,lekton,daddytimemono,hack,fantasquesansm,mononoki,heavydata">
 /* casu themes — pre-paint boot snippet. paste inline in <head>,
  * before any stylesheet that cares about the theme. reads the
  * casu-theme cookie (CONTRACT.md, ozmos343/themes) and sets
@@ -23,7 +23,7 @@
  */
 (function () {
   'use strict';
-  var BOOT = {"hub":{"font":"gohu","palettes":[],"defaultPalette":null},"phosphor":{"font":"gohu","palettes":["green","amber","white"],"defaultPalette":"green"},"terminal":{"font":"mononoki","palettes":["afterglow","argonaut","atom","ayu-dark","ayu-light","ayu-mirage","batman","catppuccin-frappe","catppuccin-latte","catppuccin-macchiato","catppuccin-mocha","dracula","everforest-dark","everforest-light","gruvbox-dark","gruvbox-light","kanagawa","kanagawa-lotus","monokai","night-owl","nord","one-dark","one-light","oxocarbon","rose-pine","rose-pine-dawn","rose-pine-moon","solarized-dark","solarized-light","tango-dark","tokyo-night","tomorrow-night","tomorrow-night-bright","ubuntu"],"defaultPalette":"solarized-dark"},"bbs":{"font":"bigblueterm","palettes":["ansi","teal","magenta","mono","amber","green","white","c64"],"defaultPalette":"ansi"},"classic":{"font":"system","palettes":[],"defaultPalette":null},"gameboy":{"font":"proggyclean","palettes":[],"defaultPalette":null},"c64":{"font":"shuretechmono","palettes":[],"defaultPalette":null},"vhs":{"font":"hack","palettes":[],"defaultPalette":null},"paper":{"font":"daddytimemono","palettes":[],"defaultPalette":null},"midnight":{"font":"lekton","palettes":[],"defaultPalette":null},"synthwave":{"font":"fantasquesansm","palettes":[],"defaultPalette":null},"studio":{"font":"hack","palettes":[],"defaultPalette":null},"helm":{"font":"3270","palettes":[],"defaultPalette":null},"playa":{"font":"gohu","palettes":[],"defaultPalette":null}};
+  var BOOT = {"hub":{"font":"gohu","palettes":[],"defaultPalette":null},"phosphor":{"font":"gohu","palettes":["green","amber","white"],"defaultPalette":"green"},"terminal":{"font":"mononoki","palettes":["afterglow","argonaut","atom","ayu-dark","ayu-light","ayu-mirage","batman","catppuccin-frappe","catppuccin-latte","catppuccin-macchiato","catppuccin-mocha","dracula","everforest-dark","everforest-light","gruvbox-dark","gruvbox-light","kanagawa","kanagawa-lotus","monokai","night-owl","nord","one-dark","one-light","oxocarbon","rose-pine","rose-pine-dawn","rose-pine-moon","solarized-dark","solarized-light","tango-dark","tokyo-night","tomorrow-night","tomorrow-night-bright","ubuntu"],"defaultPalette":"solarized-dark"},"bbs":{"font":"bigblueterm","palettes":["ansi","teal","magenta","mono","amber","green","white","c64"],"defaultPalette":"ansi"},"classic":{"font":"system","palettes":[],"defaultPalette":null},"gameboy":{"font":"proggyclean","palettes":[],"defaultPalette":null},"c64":{"font":"shuretechmono","palettes":[],"defaultPalette":null},"vhs":{"font":"hack","palettes":[],"defaultPalette":null},"paper":{"font":"daddytimemono","palettes":[],"defaultPalette":null},"midnight":{"font":"lekton","palettes":[],"defaultPalette":null},"synthwave":{"font":"fantasquesansm","palettes":[],"defaultPalette":null},"studio":{"font":"hack","palettes":[],"defaultPalette":null},"helm":{"font":"3270","palettes":[],"defaultPalette":null},"playa":{"font":"gohu","palettes":[],"defaultPalette":null},"lsdj":{"font":"heavydata","palettes":[],"defaultPalette":null},"nanoloop":{"font":"gohu","palettes":[],"defaultPalette":null}};
   if (!BOOT) return;
   var script = document.currentScript;
   var cfg = (script && script.dataset) || {};
@@ -201,7 +201,8 @@ body.vhs-flash .viewer, body.vhs-flash .index-view{ animation:vhsjump .34s steps
 /* hub link + plain-link nav (viewer prev/next are real links to plates/NN.html) */
 .hub-link{display:inline-block;margin:0 0 10px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:inherit;opacity:.75;text-decoration:none}
 .hub-link:hover{opacity:1;text-decoration:underline}
-.nav a{display:inline-flex;align-items:center;justify-content:center;min-height:2.75rem;border:1px solid var(--line);background:var(--btn-bg);color:var(--ink);border-radius:999px;padding:.55rem 1.25rem;font-size:1rem;min-width:7.5rem;text-decoration:none}
+/* nav links are controls: material control role, not hardcoded pill */
+.nav a{display:inline-flex;align-items:center;justify-content:center;min-height:2.75rem;border:var(--theme-border-width,1px) var(--theme-border-control-style,solid) var(--theme-control-border-color,var(--line));background:var(--btn-bg);color:var(--ink);border-radius:var(--theme-radius-control,999px);text-transform:var(--theme-typography-button-case,none);letter-spacing:var(--theme-typography-button-letter-spacing,0);padding:.55rem 1.25rem;font-size:1rem;min-width:7.5rem;text-decoration:none}
 .nav a:hover{background:var(--btn-bg-hover)}
 .nav a[aria-disabled="true"]{opacity:.35;pointer-events:none}
 a.thumb,a.gap-cell{text-decoration:none}

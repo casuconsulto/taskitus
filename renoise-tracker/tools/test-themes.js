@@ -285,13 +285,15 @@ check('cache: css/js version bumped from player-1 and consistent, 11 refs',
       versions[0] !== 'player-boot-align-1' &&
       versions[0] !== 'player-share-identity-1' &&
       versions[0] !== 'player-toast-1' &&
-      versions[0] !== 'player-shortid-1';
+      versions[0] !== 'player-shortid-1' &&
+      versions[0] !== 'player-repeat-off-1';
   })());
-check('player: /player rewrite + no-cache, pre-paint mode, toggle + view markup',
+check('player: shell rewrites (/player/:id api, catch-all ssr) + no-cache, pre-paint mode, toggle + view markup',
   (() => {
     const v = JSON.parse(read('vercel.json'));
     const playerJs = read('js/player.js');
-    return v.rewrites.some((r) => r.source === '/player' && r.destination === '/index.html') &&
+    return v.rewrites.some((r) => r.source === '/player/:id' && r.destination === '/api/song?mode=player&id=:id') &&
+      v.rewrites.some((r) => r.destination.includes('api.casuconsulto.click/ssr/trackist')) &&
       v.headers.some((h) => h.source === '/player' && h.headers[0].value.includes('no-cache')) &&
       indexHtml.includes("barePath === '/player'") &&
       indexHtml.includes('data-mode="tracker"') &&
@@ -325,6 +327,21 @@ check('piano scales: root/scale/custom controls in sheet, no autocomplete=off',
     .every((id) => indexHtml.includes(id)) &&
   !/id="piano-custom-name"[^>]*autocomplete/.test(indexHtml) &&
   /\.piano-pad \{[^}]*min-height: 44px/.test(styleCss));
+check('keys badge: footer button right of REC badge, theme tokens, truncates on phone, hidden in player',
+  indexHtml.indexOf('id="edit-badge"') < indexHtml.indexOf('id="btn-piano-toggle"') &&
+  indexHtml.indexOf('id="btn-piano-toggle"') < indexHtml.indexOf('id="keys-badge"') &&
+  indexHtml.indexOf('id="keys-badge"') < indexHtml.indexOf('id="status-pos"') &&
+  /\.keys-badge \{[^}]*background: var\(--bg-surface\)[^}]*text-overflow: ellipsis[^}]*max-width: 46vw/.test(styleCss) &&
+  /\.keys-badge\.keys-armed \{[^}]*var\(--accent-amber\)/.test(styleCss) &&
+  styleCss.includes('html[data-mode="player"] #keys-badge'));
+check('keys hint: footer describes scale rows, arm toggle, keypad (lowercase)',
+  indexHtml.includes('keys: scale rows zaq1 / regular piano z-/ + q-p') &&
+  indexHtml.includes('kp2/kp8 octave') && indexHtml.includes('kp4/kp6 transpose'));
+check('keyboard.js: app imports classifier, backquote + badge wiring present',
+  read('js/app.js').includes("from './keyboard.js?v=scale-keys-1'") &&
+  read('js/app.js').includes("'Backquote'") &&
+  read('js/app.js').includes('updateKeysBadge') &&
+  pianoJs.includes('trackist-scale-change'));
 check('piano scales: scales.js is cents-based, microtonal-later documented',
   scalesJs.includes('cents') && /microtonal/.test(scalesJs) &&
   pianoJs.includes("from './scales.js'"));
@@ -956,9 +973,11 @@ setTimeout(() => {
   const byId = (id) => scaleLib.find((s) => s.id === id);
   const degreesOf = (id) => byId(id).notes.map((n) => n.degree).join(' ');
   const centsOf = (id) => byId(id).notes.map((n) => n.cents).join(',');
-  check('piano scales: library is chromatic + 48 named scales, ids unique, all cents 12-tone',
-    scaleLib.length === 49 && scaleLib[0].id === 'chromatic' &&
-    new Set(scaleLib.map((s) => s.id)).size === 49 &&
+  check('piano scales: library is regular piano + flat chromatic + 48 named scales, ids unique, all cents 12-tone',
+    scaleLib.length === 50 && scaleLib[0].id === 'chromatic' &&
+    scaleLib[0].name === 'regular piano' &&
+    scaleLib[1].id === 'chromatic-flat' && scaleLib[1].name === 'chromatic (flat)' &&
+    new Set(scaleLib.map((s) => s.id)).size === 50 &&
     scaleLib.every((s) => s.notes.every((n) => n.cents % 100 === 0)));
   check('piano scales: spot-check degree/cents sets (phrygian, hungarian minor, whole tone, bebop dominant)',
     degreesOf('phrygian') === '1 b2 b3 4 5 b6 b7' &&
@@ -983,11 +1002,13 @@ setTimeout(() => {
     sel.value = value;
     sel.dispatchEvent(new window.Event('change', { bubbles: true }));
   };
-  check('piano scales: dropdowns built (12 roots, 49 scales + new custom, optgroups), chromatic default, root disabled',
+  check('piano scales: dropdowns built (12 roots, 50 scales + new custom, optgroups), regular piano default, root live as typing base',
     rootSel.options.length === 12 &&
-    scaleSel.options.length === 50 &&
+    scaleSel.options.length === 51 &&
     scaleSel.querySelectorAll('optgroup').length >= 6 &&
-    scaleSel.value === 'chromatic' && rootSel.disabled === true &&
+    scaleSel.value === 'chromatic' && rootSel.disabled === false &&
+    [...scaleSel.options].some((o) => o.value === 'chromatic' && o.textContent === 'regular piano') &&
+    [...scaleSel.options].some((o) => o.value === 'chromatic-flat' && o.textContent === 'chromatic (flat)') &&
     pianoKeys().length === 13);
   // F# phrygian: pads are exactly the scale, two octaves + top root
   setSelect(scaleSel, 'phrygian');
@@ -1021,8 +1042,22 @@ setTimeout(() => {
     fakeSong.patterns[0].tracks[0].lines[2].noteColumns[0].note === 'B-4');
   // chromatic layout unchanged when reselected
   setSelect(scaleSel, 'chromatic');
-  check('piano scales: chromatic reselect restores 13-key piano, root disabled again',
-    pianoKeys().length === 13 && pads().length === 0 && rootSel.disabled === true);
+  check('piano scales: regular piano reselect restores 13-key piano, root stays live',
+    pianoKeys().length === 13 && pads().length === 0 && rootSel.disabled === false);
+  // flat chromatic: a real scale — 25 pads, root live (F# here),
+  // degrees in order
+  setSelect(scaleSel, 'chromatic-flat');
+  check('piano scales: chromatic (flat) board is 25 pads, 12 degrees x2 + top root, root live',
+    pads().length === 25 && rootSel.disabled === false &&
+    pads().slice(0, 12).map((p) => p.dataset.degree).join(' ') ===
+      '1 b2 2 b3 3 4 b5 5 b6 6 b7 7' &&
+    pads().slice(0, 8).map((p) => p.querySelector('.piano-pad-note').textContent).join(' ') ===
+      'F# G G# A A# B C C#' &&
+    pads()[24].dataset.degree === '1' &&
+    /zaq1/.test(doc.getElementById('piano-hint').textContent));
+  setSelect(scaleSel, 'chromatic');
+  check('piano scales: hint describes regular piano typing rows in regular mode',
+    /regular piano \(z-\/ \+ q-p\)/.test(doc.getElementById('piano-hint').textContent));
   // custom scale: draft from chromatic, toggle down to minor pentatonic
   setSelect(scaleSel, '__new_custom__');
   const toggles = () => [...doc.querySelectorAll('.piano-degree-toggle')];

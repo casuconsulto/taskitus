@@ -97,9 +97,9 @@
       d.dataset.font = font;
     })();
   </script>
-  <link rel="stylesheet" href="./style.css?v=player-repeat-off-1">
-  <link rel="stylesheet" href="./fonts.css?v=player-repeat-off-1">
-  <link rel="stylesheet" href="./themes.css?v=player-repeat-off-1">
+  <link rel="stylesheet" href="./style.css?v=scale-keys-1">
+  <link rel="stylesheet" href="./fonts.css?v=scale-keys-1">
+  <link rel="stylesheet" href="./themes.css?v=scale-keys-1">
 </head>
 <body>
   <!-- hub living-background layers (js/hub-bg.js): paint only under
@@ -629,7 +629,10 @@
   <!-- On-screen piano (js/piano.js + js/scales.js): audition
        always; writes only in REC mode (pattern cursor) or onto a
        selected NANO step. root + scale turn the board into scale
-       pads; chromatic keeps the classic piano layout. -->
+       pads; regular piano keeps the classic layout, chromatic
+       (flat) is a 12-degree scale with pads. the typing keyboard
+       follows the same selection (js/keyboard.js): scale rows
+       zaq1 in scale mode, regular piano rows otherwise. -->
   <section id="piano-sheet" hidden aria-label="On-screen piano">
     <div class="piano-header">
       <span class="piano-title">PIANO</span>
@@ -681,10 +684,12 @@
     <div class="status-left">
       <span class="edit-mode-badge edit-off" id="edit-badge">REC OFF</span>
       <button id="btn-piano-toggle" class="footer-piano-btn" title="Toggle on-screen piano" aria-pressed="false" aria-controls="piano-sheet">🎹 PIANO</button>
+      <button type="button" class="keys-badge" id="keys-badge" aria-pressed="false"
+        title="typing / audio keyboard — backquote toggles, kp2/kp8 octave, kp4/kp6 transpose">keys: typing</button>
       <span id="status-pos">TRACK: 00 | LINE: 00 | COL: note</span>
     </div>
     <div class="status-right">
-      <span>Keys: Z-M (oct 4), Q-U (oct 5) | Space: Play/Pause | Esc: Rec | A: Note OFF | Del: Clear</span>
+      <span>keys: scale rows zaq1 / regular piano z-/ + q-p | ` audio keys | kp2/kp8 octave | kp4/kp6 transpose | space play | esc rec | \ note off | del clear</span>
       <span>.xrns &middot; .mod &middot; .xm &middot; .s3m</span>
     </div>
   </footer>
@@ -1397,13 +1402,13 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=player-repeat-off-1"></script>
-  <script type="module" src="./js/themes.js?v=player-repeat-off-1"></script>
-  <script type="module" src="./js/nano.js?v=player-repeat-off-1"></script>
-  <script type="module" src="./js/chrome.js?v=player-repeat-off-1"></script>
-  <script type="module" src="./js/piano.js?v=player-repeat-off-1"></script>
-  <script type="module" src="./js/fields.js?v=player-repeat-off-1"></script>
-  <script type="module" src="./js/player.js?v=player-repeat-off-1"></script>
-  <script src="./js/hub-bg.js?v=player-repeat-off-1"></script>
+  <script type="module" src="./js/app.js?v=scale-keys-1"></script>
+  <script type="module" src="./js/themes.js?v=scale-keys-1"></script>
+  <script type="module" src="./js/nano.js?v=scale-keys-1"></script>
+  <script type="module" src="./js/chrome.js?v=scale-keys-1"></script>
+  <script type="module" src="./js/piano.js?v=scale-keys-1"></script>
+  <script type="module" src="./js/fields.js?v=scale-keys-1"></script>
+  <script type="module" src="./js/player.js?v=scale-keys-1"></script>
+  <script src="./js/hub-bg.js?v=scale-keys-1"></script>
 </body>
 </html>

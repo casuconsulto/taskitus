@@ -1,8 +1,10 @@
 // trackist on-screen piano — touch note input, with scales.
 //
-// chromatic board: one octave plus the top c (13 keys): at phone
-// width that keeps white keys around 48px instead of squeezing
-// two octaves into unusable slivers.
+// regular piano board (the no-scale 'chromatic' selection):
+// one octave plus the top c (13 keys): at phone width that
+// keeps white keys around 48px instead of squeezing two
+// octaves into unusable slivers. the flat chromatic scale is
+// a different selection: 12 degrees, pad board, root live.
 //
 // scale board: picking a root + a named scale (js/scales.js)
 // replaces the piano layout with equal pads in scale order —
@@ -31,11 +33,17 @@
 //
 // octave shift stays in sync with the existing octave setting
 // (#input-octave in the drawer / app.currentOctave), the same
-// octave keyboard entry (z-m / q-u) uses: midi = octave * 12 +
-// semitone, so oct 4 c is midi 48 / C-4. on the scale board the
-// root sits at that octave (root F# at oct 4 = F#4 = midi 54)
-// and the board ascends two octaves from there; pads past midi
-// 119 (only reachable at oct 7-8) render disabled.
+// octave the typing keyboard (js/keyboard.js) uses: midi =
+// octave * 12 + semitone, so oct 4 c is midi 48 / C-4. on the
+// scale board the root sits at that octave (root F# at oct 4 =
+// F#4 = midi 54) and the board ascends two octaves from there;
+// pads past midi 119 (only reachable at oct 7-8) render
+// disabled. root is one shared state with the typing
+// keyboard: in scale mode it is the scale root, in regular
+// piano mode it is the typing base note (z sounds it) while
+// this board still starts on c — the selector stays live in
+// both, kp4/kp6 transpose it, and every change fires
+// 'trackist-scale-change' so the footer keys badge stays true.
 //
 // write rules (also shown in the sheet hint, never silent),
 // identical for chromatic keys and scale pads:
@@ -103,6 +111,12 @@ function loadState() {
   syncDraftFromSelection();
 }
 
+function emitScaleChange() {
+  document.dispatchEvent(new CustomEvent('trackist-scale-change', {
+    detail: getScaleState(),
+  }));
+}
+
 function persistSelection() {
   lsSet(LS_ROOT, String(rootSemi));
   // an unsaved new-custom draft does not survive reload; persist
@@ -159,6 +173,7 @@ function setOctave(oct) {
   }
   renderKeys();
   updateHint();
+  emitScaleChange();
 }
 
 function writeNote(midi) {
@@ -179,22 +194,32 @@ function writeNote(midi) {
   return 'audition';
 }
 
+function keyboardHintText() {
+  return scaleId === 'chromatic'
+    ? 'typing rows are a regular piano (z-/ + q-p); ` arms audio keys everywhere, kp2/kp8 octave, kp4/kp6 transpose base.'
+    : 'typing rows zaq1 play scale degrees; ` arms audio keys everywhere, kp2/kp8 octave, kp4/kp6 transpose root.';
+}
+
 export function pianoHintText() {
   const a = app();
   if (a && a.activeSidebarTab === 'nano') {
     const nano = window.TrackistNano;
     const selected = nano && nano.getState().selectedStep !== null;
-    return selected
-      ? 'NANO: keys write onto the selected step.'
-      : 'NANO audition only — tap a step to select it, then keys write there.';
+    return (selected
+      ? 'NANO: keys write onto the selected step. '
+      : 'NANO audition only — tap a step to select it, then keys write there. ') +
+      keyboardHintText();
   }
   if (a && a.editMode && a.cursor && a.cursor.colType === 'note') {
-    return 'REC on: keys write at the pattern cursor and advance.';
+    return 'REC on: keys write at the pattern cursor and advance. ' +
+      keyboardHintText();
   }
   if (a && a.editMode) {
-    return 'Audition only — move the cursor to a note column to write.';
+    return 'Audition only — move the cursor to a note column to write. ' +
+      keyboardHintText();
   }
-  return 'Audition only — turn REC on to write notes, or select a NANO step.';
+  return 'Audition only — turn REC on to write notes, or select a NANO step. ' +
+    keyboardHintText();
 }
 
 function updateHint() {
@@ -328,18 +353,17 @@ function buildRootOptions() {
     sel.appendChild(opt);
   });
   sel.value = String(rootSemi);
-  // root does nothing on the chromatic board, which always
-  // starts on c — say so by disabling rather than ignoring.
-  sel.disabled = scaleId === 'chromatic';
-  // explicit attribute sync: a stale disabled attribute leaves the
-  // options marked disabled in the accessibility tree even when the
-  // select is visually enabled and working.
-  if (sel.disabled) sel.setAttribute('disabled', '');
-  else sel.removeAttribute('disabled');
-  sel.setAttribute('aria-disabled', String(sel.disabled));
-  sel.title = sel.disabled
-    ? 'Root applies to scales; the chromatic board starts on C'
-    : 'Scale root note';
+  // root is live in both modes now: scale root in scale mode,
+  // typing-keyboard base note in regular piano mode (this
+  // board still starts on c). explicit attribute sync: a stale
+  // disabled attribute leaves the options marked disabled in
+  // the accessibility tree even when the select works.
+  sel.disabled = false;
+  sel.removeAttribute('disabled');
+  sel.setAttribute('aria-disabled', 'false');
+  sel.title = scaleId === 'chromatic'
+    ? 'typing keyboard base note; piano board starts on c'
+    : 'scale root note';
 }
 
 function buildScaleOptions() {
@@ -408,6 +432,7 @@ function renderCustomEditor() {
           .map((d) => d.degree).filter((d) => set.has(d));
         renderCustomEditor();
         renderKeys(); // live board update, before any save
+        emitScaleChange(); // typing rows follow the draft too
       });
       row.appendChild(btn);
     }
@@ -429,6 +454,7 @@ function setRoot(semi) {
   persistSelection();
   buildRootOptions();
   renderKeys();
+  emitScaleChange();
 }
 
 function setScale(id) {
@@ -451,6 +477,7 @@ function setScale(id) {
   persistSelection();
   refreshScaleControls();
   renderKeys();
+  emitScaleChange();
 }
 
 function saveCustom() {
@@ -474,6 +501,7 @@ function saveCustom() {
   persistSelection();
   refreshScaleControls();
   renderKeys();
+  emitScaleChange();
   return true;
 }
 
@@ -488,6 +516,7 @@ function deleteCustom() {
   persistSelection();
   refreshScaleControls();
   renderKeys();
+  emitScaleChange();
   return true;
 }
 
@@ -554,7 +583,7 @@ function init() {
 
 window.TrackistPiano = {
   setPianoOpen, isPianoOpen, pressKey, pianoHintText,
-  getScaleState, setRoot, setScale, saveCustom, deleteCustom,
+  getScaleState, setRoot, setScale, setOctave, saveCustom, deleteCustom,
   scales: SCALES,
 };
 init();

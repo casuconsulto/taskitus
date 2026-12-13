@@ -67,3 +67,36 @@ index.html change (body must stay identical; tests assert it) and
 `python3 tools/make-player-assets.py` for og/icons. Deploy staging
 must include `player.html`, both manifests, and `assets/` — never
 hand-copy `index.html` over `player.html`.
+
+## typing keyboard (scale playing mode)
+
+the computer keyboard is an instrument whose geometry follows
+the scale selection in the piano sheet (oz, dec 13 2026;
+`js/keyboard.js` is the pure mapping + classifier,
+`tests/spec/typing-keyboard.ptest` the cases,
+`tools/test-keyboard.js` the translated suite):
+
+- **scale selected** (any named/custom scale, incl.
+  `chromatic (flat)`): scale playing mode, regular piano
+  geometry does not apply. whole keyboard is straight degree
+  rows, `zaq1` = root of successive octaves (`zxcvbnm,./`
+  root at the current octave, `asdfghjkl;'` +1,
+  `qwertyuiop[]` +2, `1234567890-=` +3), each key right the
+  next degree, wrapping past the scale length.
+- **regular piano** (no-scale selection): piano geometry with
+  accidentals, two octaves, `z-/` lower + `q-p` upper.
+- backquote (or tapping the footer keys badge) toggles
+  typing <-> audio: armed, audio keys audition from any field
+  and never write outside the note field; disarmed is plain
+  typing/hex entry. note field always plays; writes only with
+  REC on. space = play/pause, esc = REC, `l` loops while
+  typing and is a degree while armed.
+- keypad (armed or note field): KP2/KP8 octave down/up,
+  KP4/KP6 transpose root/base -1/+1 in both modes (one shared
+  root state; wrapping B->C bumps the octave). note OFF is
+  backslash + KP0, plus legacy `a`/`1` in regular mode only.
+- player mode never writes; note keys audition there as before.
+
+tests: `node tools/test-keyboard.js` (mapping/classifier) and
+`node tools/test-themes.js` (jsdom: dropdown, board, badge,
+hints, themes). real keypad/feel is a device check.

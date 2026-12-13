@@ -6,6 +6,7 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
+import { classifyKey, badgeText, transposeRoot, clampOctave } from './keyboard.js?v=scale-keys-1';
 
 // IndexedDB persistence for module autosave & session restore
 const AUTOSAVE_DB_NAME = 'TrackerAutosaveDB';
@@ -142,6 +143,9 @@ class WebTrackerApp {
     this.editMode = false;
     this.editStep = 1;
     this.currentOctave = 4;
+    // typing -> audio keyboard armed state (backquote toggles;
+    // js/keyboard.js decides what keys mean in each state)
+    this.audioKeysArmed = false;
     this.currentInstrumentIdx = 0;
     this.currentSampleIdx = 0;
     this.followPlayback = true;
@@ -175,6 +179,7 @@ class WebTrackerApp {
       patternScroll: document.getElementById('pattern-scroll'),
       statusPos: document.getElementById('status-pos'),
       editBadge: document.getElementById('edit-badge'),
+      keysBadge: document.getElementById('keys-badge'),
       fileInput: document.getElementById('file-input'),
       btnOpen: document.getElementById('btn-open'),
       btnNew: document.getElementById('btn-new'),
@@ -454,6 +459,7 @@ class WebTrackerApp {
     if (this.dom.inputOctave) {
       sanitizeNum(this.dom.inputOctave, 0, 8, 4, (val) => {
         this.currentOctave = val;
+        this.updateKeysBadge();
       });
     }
 
@@ -655,6 +661,17 @@ class WebTrackerApp {
     // Keyboard navigation and editing
     window.addEventListener('keydown', (e) => this.handleKeyDown(e));
     window.addEventListener('keyup', (e) => this.handleKeyUp(e));
+    // root/scale/octave changes from the piano sheet keep the
+    // footer keys badge honest
+    document.addEventListener('trackist-scale-change', () => this.updateKeysBadge());
+    if (this.dom.keysBadge) {
+      this.dom.keysBadge.addEventListener('click', () => {
+        if (this.isPlayerMode()) return;
+        this.audioKeysArmed = !this.audioKeysArmed;
+        this.updateKeysBadge();
+      });
+    }
+    this.updateKeysBadge();
 
     // Audio unlock on user gesture
     const unlockAudio = async () => {
@@ -877,6 +894,38 @@ class WebTrackerApp {
     this.dom.editBadge.classList.toggle('edit-on', this.editMode);
     this.dom.editBadge.classList.toggle('edit-off', !this.editMode);
     this.dom.editBadge.textContent = this.editMode ? 'REC ON' : 'REC OFF';
+  }
+
+  isPlayerMode() {
+    return document.documentElement.dataset.mode === 'player';
+  }
+
+  // footer badge: armed/typing + root/scale/octave context, so
+  // which keyboard you are holding is never a guess.
+  updateKeysBadge() {
+    const badge = this.dom && this.dom.keysBadge;
+    if (!badge) return;
+    const state = window.TrackistPiano && window.TrackistPiano.getScaleState
+      ? window.TrackistPiano.getScaleState() : null;
+    badge.textContent = badgeText({
+      armed: this.audioKeysArmed,
+      rootName: state ? state.rootName : 'C',
+      scaleName: state && state.scale ? state.scale.name : 'regular piano',
+      octave: this.currentOctave,
+    });
+    badge.classList.toggle('keys-armed', this.audioKeysArmed);
+    badge.setAttribute('aria-pressed', String(this.audioKeysArmed));
+  }
+
+  setOctaveValue(octave) {
+    const value = clampOctave(octave);
+    this.currentOctave = value;
+    if (this.dom.inputOctave && String(this.dom.inputOctave.value) !== String(value)) {
+      this.dom.inputOctave.value = String(value);
+      // piano.js hears this and re-renders board + octave label
+      this.dom.inputOctave.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    this.updateKeysBadge();
   }
 
   switchSidebarTab(tab) {
@@ -2500,6 +2549,14 @@ class WebTrackerApp {
     this.dom.posIndicator.textContent = `${String(seq).padStart(2, '0')}.${String(line).padStart(2, '0')}`;
   }
 
+  // typing -> audio keyboard (js/keyboard.js has the mapping
+  // and classification; this executes the decision). order:
+  // esc, input bypass, backquote arm toggle, space, navigation,
+  // delete, then classifyKey for notes/off/keypad/loop/hex.
+  // rec force-arms the note field in effect: note keys there
+  // always play, and write only with rec on. armed extends
+  // audition everywhere else and never writes. player mode
+  // auditions from the note field only and writes nothing.
   handleKeyDown(e) {
     if (e.code === 'Escape') {
       if (this.dom.saveModal && this.dom.saveModal.style.display !== 'none') {
@@ -2510,12 +2567,23 @@ class WebTrackerApp {
         this.closeSynthLab();
         return;
       }
-      this.toggleEditMode();
+      if (!this.isPlayerMode()) this.toggleEditMode();
       return;
     }
 
     // If typing in an input or select, don't hijack keys
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+      return;
+    }
+
+    // backquote toggles typing <-> audio keyboard
+    if (e.code === 'Backquote') {
+      if (this.isPlayerMode()) return;
+      e.preventDefault();
+      if (!e.repeat) {
+        this.audioKeysArmed = !this.audioKeysArmed;
+        this.updateKeysBadge();
+      }
       return;
     }
 
@@ -2529,11 +2597,6 @@ class WebTrackerApp {
       } else {
         this.audio.play();
       }
-      return;
-    }
-
-    if (e.code === 'KeyL') {
-      this.cycleLoopMode();
       return;
     }
 
@@ -2587,97 +2650,117 @@ class WebTrackerApp {
       return;
     }
 
-    // Tracker note entry (QWERTY layout)
-    const noteMap = {
-      'KeyZ': 0, 'KeyS': 1, 'KeyX': 2, 'KeyD': 3, 'KeyC': 4, 'KeyV': 5,
-      'KeyG': 6, 'KeyB': 7, 'KeyH': 8, 'KeyN': 9, 'KeyJ': 10, 'KeyM': 11,
-      'KeyQ': 12, 'Digit2': 13, 'KeyW': 14, 'Digit3': 15, 'KeyE': 16, 'KeyR': 17,
-      'Digit5': 18, 'KeyT': 19, 'Digit6': 20, 'KeyY': 21, 'Digit7': 22, 'KeyU': 23
-    };
-
-    if (this.cursor.colType === 'note') {
-      if (noteMap[e.code] !== undefined) {
-        if (!this.editMode && e.repeat) return; // In play mode (REC OFF), hold sustains; in REC ON, repeat stamps beats!
-        const semitone = noteMap[e.code];
-        const midiNote = this.currentOctave * 12 + semitone;
-        this.startAudition(e.code, this.currentInstrumentIdx, midiNote);
-
-        if (this.editMode) {
-          const noteStr = midiNoteToString(midiNote);
-          this.setCellData('note', noteStr);
-          this.setCellData('inst', String(this.currentInstrumentIdx).padStart(2, '0'));
-          this.advanceEditCursor();
-        }
-        return;
-      }
-
-      // Note OFF key
-      if (e.code === 'KeyA' || e.code === 'Digit1') {
-        if (this.editMode) {
-          this.setCellData('note', 'OFF');
-          this.advanceEditCursor();
-        }
-        return;
-      }
-
-      // Delete / Backspace: Clear cell
-      if (e.code === 'Delete' || e.code === 'Backspace') {
-        if (this.editMode) {
+    // Delete / Backspace: clear cell (rec only, never player)
+    if (e.code === 'Delete' || e.code === 'Backspace') {
+      if (this.editMode && !this.isPlayerMode()) {
+        if (this.cursor.colType === 'note') {
           this.setCellData('note', '---');
           this.setCellData('inst', '..');
           this.setCellData('vol', '..');
           this.setCellData('pan', '..');
           this.setCellData('del', '..');
-          this.advanceEditCursor();
-        }
-        return;
-      }
-    } else {
-      // Non-note columns: inst, vol, pan, del, fxNum, fxVal
-      if (e.code === 'Delete' || e.code === 'Backspace') {
-        if (this.editMode) {
+        } else {
           const targetLen = (this.cursor.colType === 'fxVal' && this.fxDigitsMode === 4) ? 4 : 2;
           const resetVal = ['fxNum', 'fxVal'].includes(this.cursor.colType) ? '0'.repeat(targetLen) : '..';
           this.setCellData(this.cursor.colType, resetVal);
           this.cursor.subCol = 0;
-          this.advanceEditCursor();
         }
-        return;
+        this.advanceEditCursor();
       }
+      return;
+    }
 
-      if (this.editMode) {
-        const col = this.cursor.colType;
-        let isMatch = false;
-        if (col === 'fxNum' || col === 'fxVal') {
-          isMatch = /^[0-9a-zA-Z]$/.test(e.key);
-        } else if (['inst', 'vol', 'pan', 'del'].includes(col)) {
-          isMatch = /^[0-9a-fA-F]$/.test(e.key);
+    const scaleState = window.TrackistPiano && window.TrackistPiano.getScaleState
+      ? window.TrackistPiano.getScaleState()
+      : { scaleId: 'chromatic', scale: null, root: 0 };
+    const action = classifyKey({
+      code: e.code,
+      key: e.key,
+      repeat: e.repeat,
+      armed: this.audioKeysArmed,
+      editMode: this.editMode,
+      colType: this.cursor.colType,
+      scaleId: scaleState.scaleId,
+      scale: scaleState.scale,
+      root: scaleState.root,
+      octave: this.currentOctave,
+      player: this.isPlayerMode(),
+    });
+    if (!action) return;
+
+    if (action.type === 'ignore') {
+      // mapped but out of range / held repeat / player guard:
+      // swallow it so e.g. slash never opens quick-find.
+      e.preventDefault();
+      return;
+    }
+    if (action.type === 'loop') {
+      this.cycleLoopMode();
+      return;
+    }
+    if (action.type === 'octave') {
+      e.preventDefault();
+      if (!e.repeat) this.setOctaveValue(this.currentOctave + action.delta);
+      return;
+    }
+    if (action.type === 'transpose') {
+      e.preventDefault();
+      if (!e.repeat) {
+        const next = transposeRoot(scaleState.root, this.currentOctave, action.delta);
+        this.setOctaveValue(next.octave);
+        if (window.TrackistPiano && window.TrackistPiano.setRoot) {
+          // persists root, updates selector + board, fires
+          // trackist-scale-change for the badge
+          window.TrackistPiano.setRoot(next.root);
         }
+        this.updateKeysBadge();
+      }
+      return;
+    }
+    if (action.type === 'off') {
+      e.preventDefault();
+      if (action.write) {
+        this.setCellData('note', 'OFF');
+        this.advanceEditCursor();
+      }
+      return;
+    }
+    if (action.type === 'note') {
+      e.preventDefault();
+      // rec off (or armed outside the note field): audition
+      // only, hold sustains. rec on in the note field: write
+      // + advance, repeats stamp beats (classifyKey decides).
+      this.startAudition(e.code, this.currentInstrumentIdx, action.midi);
+      if (action.write) {
+        this.setCellData('note', midiNoteToString(action.midi));
+        this.setCellData('inst', String(this.currentInstrumentIdx).padStart(2, '0'));
+        this.advanceEditCursor();
+      }
+      return;
+    }
+    if (action.type === 'hex' && this.editMode) {
+      // typing into inst/vol/pan/del/fx fields, as before
+      const col = this.cursor.colType;
+      const char = e.key.toUpperCase();
+      let cur = this.getCellData(col);
+      const targetLen = (col === 'fxVal' && this.fxDigitsMode === 4) ? 4 : 2;
+      const defaultPad = col.startsWith('fx') ? '0' : '.';
+      if (!cur || cur === '..') cur = defaultPad.repeat(targetLen);
+      cur = cur.padStart(targetLen, defaultPad).slice(-targetLen);
 
-        if (isMatch) {
-          const char = e.key.toUpperCase();
-          let cur = this.getCellData(col);
-          const targetLen = (col === 'fxVal' && this.fxDigitsMode === 4) ? 4 : 2;
-          const defaultPad = col.startsWith('fx') ? '0' : '.';
-          if (!cur || cur === '..') cur = defaultPad.repeat(targetLen);
-          cur = cur.padStart(targetLen, defaultPad).slice(-targetLen);
+      const maxSub = targetLen - 1;
+      const arr = cur.split('');
+      const sub = Math.min(maxSub, this.cursor.subCol || 0);
+      arr[sub] = char;
+      const newVal = arr.join('');
+      this.setCellData(col, newVal);
 
-          const maxSub = targetLen - 1;
-          const arr = cur.split('');
-          const sub = Math.min(maxSub, this.cursor.subCol || 0);
-          arr[sub] = char;
-          const newVal = arr.join('');
-          this.setCellData(col, newVal);
-
-          if (sub < maxSub) {
-            this.cursor.subCol = sub + 1;
-            this.updateCursorVisual();
-          } else {
-            this.cursor.subCol = 0;
-            this.advanceEditCursor();
-          }
-          return;
-        }
+      if (sub < maxSub) {
+        this.cursor.subCol = sub + 1;
+        this.updateCursorVisual();
+      } else {
+        this.cursor.subCol = 0;
+        this.advanceEditCursor();
       }
     }
   }

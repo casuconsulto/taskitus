@@ -258,11 +258,21 @@ function renderGithubRows(rows) {
     ].join('\n');
   }).join('\n');
   if (pages < 2) return body;
+  // numbered selector (oz dec 13 13:52): jump to any page, not
+  // just prev/next. current page carries aria-current + pressed.
+  const numbers = [];
+  for (let p = 0; p < pages; p++) {
+    numbers.push('        <button type="button" class="chip-btn" data-github-page="' + p +
+      '" style="min-height:44px;min-width:44px;padding:0 0.6rem" aria-label="go to page ' +
+      (p + 1) + ' of github projects"' + (p === 0 ? ' aria-current="page" aria-pressed="true"' : ' aria-pressed="false"') +
+      '>' + (p + 1) + '</button>');
+  }
   const pager = [
     '      <div data-github-pager style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;margin-top:1rem">',
     '        <button type="button" class="chip-btn" data-github-prev style="min-height:44px;padding:0 1.1rem" aria-label="previous page of github projects">&larr; prev</button>',
-    '        <span data-github-page-label aria-live="polite">page 1 of ' + pages + '</span>',
+  ].concat(numbers).concat([
     '        <button type="button" class="chip-btn" data-github-next style="min-height:44px;padding:0 1.1rem" aria-label="next page of github projects">next &rarr;</button>',
+    '        <span data-github-page-label aria-live="polite">page 1 of ' + pages + '</span>',
     '      </div>',
     '      <script data-github-pager-script>',
     '      (function () {',
@@ -271,22 +281,34 @@ function renderGithubRows(rows) {
     '        var prev = document.querySelector("[data-github-prev]");',
     '        var next = document.querySelector("[data-github-next]");',
     '        var label = document.querySelector("[data-github-page-label]");',
+    '        var nums = Array.prototype.slice.call(document.querySelectorAll("[data-github-page]"));',
     '        if (!rows.length || !prev || !next || !label) return;',
     '        var pages = Math.ceil(rows.length / SIZE), page = 0;',
     '        function show() {',
     '          rows.forEach(function (r, i) {',
-    '            r.hidden = i < page * SIZE || i >= (page + 1) * SIZE;',
+    '            var off = i < page * SIZE || i >= (page + 1) * SIZE;',
+    // hidden alone is not enough: .row{display:grid} overrides
+    // the UA [hidden] rule in real browsers (oz dec 13 13:52,
+    // all rows showed live while jsdom passed). set display too;
+    // site.css carries the [hidden] guard as the other brace.
+    '            r.hidden = off;',
+    '            r.style.display = off ? "none" : "";',
     '          });',
     '          label.textContent = "page " + (page + 1) + " of " + pages;',
     '          prev.disabled = page === 0;',
     '          next.disabled = page === pages - 1;',
+    '          nums.forEach(function (b, i) {',
+    '            if (i === page) { b.setAttribute("aria-current", "page"); b.setAttribute("aria-pressed", "true"); }',
+    '            else { b.removeAttribute("aria-current"); b.setAttribute("aria-pressed", "false"); }',
+    '          });',
     '        }',
     '        prev.addEventListener("click", function () { if (page > 0) { page--; show(); } });',
     '        next.addEventListener("click", function () { if (page < pages - 1) { page++; show(); } });',
+    '        nums.forEach(function (b, i) { b.addEventListener("click", function () { page = i; show(); }); });',
     '        show();',
     '      })();',
     '      </scr' + 'ipt>',
-  ].join('\n');
+  ]).join('\n');
   return body + '\n' + pager;
 }
 

@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+/**
+ * jsdom proof for the dec 13 13:52 fixes: github paging actually
+ * hides rows (computed display, not just hidden), numbered page
+ * selector jumps, pet easter egg counts 7 pokes and reveals.
+ * Run: node test-hub-pager-pet.js (jsdom from ~/workspace/jsdom-test)
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('/home/hatch/workspace/jsdom-test/node_modules/jsdom');
+const R = require('./api/_hub-render');
+
+const here = __dirname;
+const seed = JSON.parse(fs.readFileSync(path.join(here, 'registry-seed.json'), 'utf8'));
+const snap = JSON.parse(fs.readFileSync(path.join(here, 'api', '_hub-repos-snapshot.json'), 'utf8'));
+const shell = fs.readFileSync(path.join(here, 'index.html'), 'utf8');
+const page = R.renderPage(R.extractTemplate(shell), seed, snap.repos);
+const siteCss = fs.readFileSync(path.join(here, 'assets', 'site.css'), 'utf8');
+const themesCss = fs.readFileSync(path.join(here, 'assets', 'shared', 'css', 'themes-hub.css'), 'utf8');
+const selectorJs = fs.readFileSync(path.join(here, 'assets', 'shared', 'js', 'theme-selector.js'), 'utf8');
+
+let passed = 0, failed = 0;
+function check(name, cond, detail) {
+  if (cond) passed++; else { failed++; console.error('FAIL: ' + name + (detail ? ' — ' + detail : '')); }
+}
+
+const dom = new JSDOM(page, { url: 'https://hub.preview.casuconsulto.click/', runScripts: 'dangerously', pretendToBeVisual: true });
+const { window } = dom;
+const { document } = window;
+// desktop viewport
+Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
+// real css so computed display reflects the cascade
+const style = document.createElement('style');
+style.textContent = siteCss + '\n' + themesCss;
+document.head.appendChild(style);
+
+const rows = [...document.querySelectorAll('[data-github-row]')];
+const visible = () => rows.filter(r => window.getComputedStyle(r).display !== 'none');
+check('33 github rows', rows.length === 33, String(rows.length));
+check('page 1 shows exactly 5 (computed)', visible().length === 5, String(visible().length));
+
+const nums = [...document.querySelectorAll('[data-github-page]')];
+check('7 numbered buttons', nums.length === 7, String(nums.length));
+nums[6].click();
+check('jump to page 7 shows 3 rows', visible().length === 3, String(visible().length));
+check('page 7 marked current', nums[6].getAttribute('aria-current') === 'page');
+check('label says page 7 of 7', document.querySelector('[data-github-page-label]').textContent === 'page 7 of 7');
+nums[2].click();
+check('jump back to page 3 shows 5', visible().length === 5);
+check('page 3 first row is 11th overall', visible()[0] === rows[10]);
+document.querySelector('[data-github-next]').click();
+check('next arrow to page 4', document.querySelector('[data-github-page-label]').textContent === 'page 4 of 7');
+document.querySelector('[data-github-prev]').click();
+check('prev arrow back to page 3', document.querySelector('[data-github-page-label]').textContent === 'page 3 of 7');
+
+// easter egg: stub hosted selector, run theme-selector with gate
+window.CasuThemes = { mount: () => ({ destroy() {} }) };
+const script = document.createElement('script');
+script.dataset.host = 'hub'; script.dataset.defaultTheme = 'hub';
+script.dataset.gate = 'pet'; script.dataset.pokes = '7';
+script.textContent = selectorJs;
+document.body.appendChild(script);
+document.dispatchEvent(new window.Event('DOMContentLoaded'));
+
+const pet = document.querySelector('.casu-pet');
+check('pet exists', !!pet);
+const petStyle = window.getComputedStyle(pet);
+check('pet covers sysmark box 40x40 at 10,10',
+  petStyle.width === '40px' && petStyle.height === '40px' &&
+  petStyle.top === '10px' && petStyle.left === '10px',
+  [petStyle.width, petStyle.height, petStyle.top, petStyle.left].join(' '));
+const btn = document.getElementById('themeToggle');
+check('theme button hidden before pokes', btn.hidden === true);
+for (let i = 0; i < 6; i++) pet.click();
+check('still hidden at 6 pokes', btn.hidden === true);
+pet.click();
+check('revealed at 7 pokes', btn.hidden === false);
+const panel = document.querySelector('.casu-theme-panel');
+check('panel opened at 7 pokes', !!panel && panel.hidden === false);
+
+console.log(passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);

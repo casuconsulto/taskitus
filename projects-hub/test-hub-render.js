@@ -188,5 +188,29 @@ if (fs.existsSync(snapPath)) {
   check('repo snapshot exists (run build-hub-preview.js)', false);
 }
 
+// --- paging actually hides rows in a browser (oz dec 13 13:52) ---
+// .row{display:grid} in site.css overrides the UA [hidden] rule,
+// so setting r.hidden alone left all rows visible live while
+// jsdom (no cascade) passed. the css must carry the guard.
+const siteCss = fs.readFileSync(path.join(here, 'assets', 'site.css'), 'utf8');
+check('site.css hides [hidden] github rows despite .row grid',
+  /\[data-github-row\]\[hidden\]\s*\{[^}]*display\s*:\s*none/.test(siteCss));
+check('pager script sets display too (belt and braces)',
+  paged.includes('style.display'));
+// numbered page selector: jump to any page (oz dec 13 13:52)
+eq('numbered page buttons 1..3', (paged.match(/data-github-page="/g) || []).length, 3);
+check('page buttons labelled', paged.includes('aria-label="go to page 2 of github projects"'));
+check('current page marked in markup', /data-github-page="0"[^>]*aria-current="page"/.test(paged));
+check('page buttons 44px targets', /data-github-page="0"[^>]*min-height:44px/.test(paged));
+
+// --- easter egg pet covers the sysmark box (oz dec 13 13:52) ---
+// desktop: .sysmark is a 40x40 pointer-events:none box at
+// top:10px;left:10px. the pet glyph alone was ~27px offset from
+// it, so pokes on the mark fell through. pet must be the box.
+const themesCss = fs.readFileSync(path.join(here, 'assets', 'shared', 'css', 'themes-hub.css'), 'utf8');
+const petRule = (themesCss.match(/\.casu-pet\{[^}]*\}/) || [''])[0];
+check('pet positioned over sysmark', /top:10px/.test(petRule) && /left:10px/.test(petRule), petRule);
+check('pet is 40x40 poke target', /width:40px/.test(petRule) && /height:40px/.test(petRule), petRule);
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

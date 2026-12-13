@@ -35,3 +35,22 @@ expect overrides carry description/language only, never order
 expect ~5 rows per page with pager controls
 expect pager usable at phone width and by keyboard
 never rows hidden when javascript is off
+
+# fixes (oz dec 13 13:52 cst: paging broken live, easter egg
+# broken on desktop, wants numbered page selector)
+given the rendered github section with javascript on
+when page 1 shows
+expect only 5 rows visible in a real browser (computed display,
+  not just the hidden property — .row display:grid must not
+  override [hidden])
+expect numbered page buttons 1..N beside prev/next arrows
+when a numbered button is clicked
+expect that page shows, button marked current (aria-current)
+never paging depends on the hidden attribute alone
+
+given the hub on desktop width
+when oz pokes the mini-glitch mark upper left 7 times
+expect the theme selector reveals and opens
+expect the whole 40x40 sysmark box is the poke target, not
+  just the glyph (sysmark is pointer-events:none; pokes beside
+  the glyph must still count)

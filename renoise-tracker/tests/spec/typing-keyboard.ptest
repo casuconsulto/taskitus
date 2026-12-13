@@ -1,0 +1,63 @@
+# typing -> audio keyboard, scale playing mode (oz, dec 13 2026)
+# translated to tools/test-keyboard.js (pure mapping/classifier)
+# + tools/test-themes.js (dropdown, board, badge, hints).
+# notation: tests/spec/*.ptest per ~/workspace/tdd-process/SPEC.md
+
+feature: scale playing mode rows
+  given a named or custom scale is selected
+  when a key in zxcvbnm,./ asdfghjkl;' qwertyuiop[] 1234567890-= is pressed
+  expect it plays the next scale degree rightward from the row root
+  and zaq1 are roots of successive octaves (z current, a +1, q +2, 1 +3)
+  and degrees wrap into the next octave past the scale length
+  never does the regular piano geometry apply in scale mode
+
+feature: regular piano keyboard
+  given the regular piano (no-scale) selection
+  when z-/ or q-p keys with their accidentals are pressed
+  expect two octaves of piano geometry from the shared base note
+
+feature: flat chromatic scale
+  given the chromatic (flat) scale at root c
+  when zxcvbnm, is pressed
+  expect c c# d d# e f f# g g# in order
+  and the root selector is live and the board is 25 labelled pads
+  and the old chromatic selection keeps its id and piano geometry,
+      relabelled regular piano, so saved selections do not flip
+
+feature: arm toggle
+  given the typing keyboard
+  when backquote is pressed
+  expect the audio keyboard arms (badge shows armed + root/scale/octave)
+  and audio keys audition from any field, never writing outside note
+  and hex typing and the l loop toggle yield while armed
+  when backquote is pressed again
+  expect typing behavior is exactly as before
+  always space plays/pauses and esc toggles rec
+  always inputs/selects/textareas are never hijacked
+
+feature: record write rule
+  given cursor in the note field
+  when a note key is pressed with rec on
+  expect note + instrument write at cursor and advance by edit step
+  when rec is off
+  expect audition only, held keys sustain, repeats do not retrigger
+  never does player mode write anything
+
+feature: keypad
+  given armed, or cursor in the note field
+  when kp2/kp8 is pressed expect octave down/up, synced everywhere, clamped
+  when kp4/kp6 is pressed expect root/base transpose -1/+1 in both modes
+  and wrapping b->c bumps the octave, c->b drops it
+  given disarmed in a numeric field
+  expect numpad digits still type hex
+  never do / and . shift octave; they are degrees
+
+feature: note off
+  given either geometry
+  when backslash or kp0 is pressed in rec + note field
+  expect OFF writes and advances
+  and legacy a and 1 are OFF in regular mode only (roots in scale mode)
+
+feature: range guard
+  given a mapped key whose note is outside midi 0..119
+  expect no sound, no write, no clamping to a wrong pitch

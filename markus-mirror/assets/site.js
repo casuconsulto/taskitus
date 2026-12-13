@@ -2,8 +2,9 @@
    The measured-glitch loop (verbatim from the old inline scripts) plus the
    theme-redraw hook: the old inline theme toggle redrew the glyph field
    after flipping data-theme so its pale glyphs re-tint for paper. The
-   shared theme-toggle.js does not redraw, so this listener — attached
-   after the shared toggle's, since site.js loads last — preserves it. */
+   the shared theme-selector.js (dec 13 2026) opens the selector panel
+   from the same button and does not redraw, so this listener — attached
+   after the selector helper's, since site.js loads last — preserves it. */
 /* measured glitch: one brief effect on one chrome element every ~18-40s.
    Never on body text, never on the element under the cursor or holding focus,
    never while the tab is hidden, fully off under prefers-reduced-motion. */
@@ -27,8 +28,8 @@
   }
 })();
 
-/* theme toggle redraw (see header): runs after the shared toggle flips
-   data-theme, so window.__glyph.redraw() reads the new theme. */
+/* theme redraw (see header): runs when the selector button is clicked,
+   so window.__glyph.redraw() reads the current theme. */
 (function(){
   var btn = document.getElementById("themeToggle");
   if(!btn) return;

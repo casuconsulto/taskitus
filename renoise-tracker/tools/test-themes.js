@@ -338,7 +338,7 @@ check('keys hint: footer describes scale rows, arm toggle, keypad (lowercase)',
   indexHtml.includes('keys: scale rows zaq1 / regular piano z-/ + q-p') &&
   indexHtml.includes('kp2/kp8 octave') && indexHtml.includes('kp4/kp6 transpose'));
 check('keyboard.js: app imports classifier, backquote + badge wiring present',
-  read('js/app.js').includes("from './keyboard.js?v=material-pilot-1'") &&
+  read('js/app.js').includes("from './keyboard.js?v=material-batch-1'") &&
   read('js/app.js').includes("'Backquote'") &&
   read('js/app.js').includes('updateKeysBadge') &&
   pianoJs.includes('trackist-scale-change'));

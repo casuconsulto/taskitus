@@ -6,7 +6,7 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, badgeText, transposeRoot, clampOctave } from './keyboard.js?v=material-pilot-1';
+import { classifyKey, badgeText, transposeRoot, clampOctave } from './keyboard.js?v=material-batch-1';
 
 // IndexedDB persistence for module autosave & session restore
 const AUTOSAVE_DB_NAME = 'TrackerAutosaveDB';

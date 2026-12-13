@@ -41,9 +41,17 @@ eliminated; a fix in one place must propagate, not require editing 480 files).
 - `css/themes-hub.css` + `js/theme-selector.js` — unified theme +
   palette + font selector adoption for hub-language properties
   (dec 13 2026 rollout, contract in ozmos343/themes CONTRACT.md):
-  all 14 catalogue themes vendored via the hub-language adapter,
-  canonical `--theme-*` aliases, vendored font faces/stacks, panel
-  styles, hub pet-mini-glitch easter-egg gate. regenerate with
+  all 16 catalogue themes vendored via the hub-language adapter
+  (lsdj/nanoloop extracted from trackist dec 13 2026), canonical
+  `--theme-*` aliases, vendored font faces/stacks, panel styles,
+  hub pet-mini-glitch easter-egg gate, and the material layer:
+  `material.css` from the themes repo appended verbatim at the
+  tail of themes-hub.css, binding the `--theme-*` material vars
+  (border roles, texture/motion, heading shadow, card chrome) to
+  panels/controls/separators/headings so themes feel different,
+  not palette swaps (CONTRACT.md, "the material layer"; plates is
+  the pilot adopter, other adopters pick it up on their next
+  sync). regenerate with
   `build-themes-hub.py`, propagate with `sync-themes.py` (opted-in
   adopters only; also copies the font set to `assets/fonts/`).
   pages link themes-hub.css after their own site.css, paste the

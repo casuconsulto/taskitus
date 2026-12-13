@@ -17,6 +17,7 @@ cookie, the files stay per-project.
 | hack | hack-regular.woff2, hack-bold.woff2 | studio, vhs |
 | fantasquesansm | fantasquesansm-regular.woff2, fantasquesansm-bold.woff2 | synthwave |
 | mononoki | mononoki-regular.woff2, mononoki-bold.woff2 | terminal |
+| heavydata | heavydata-regular.woff2 | lsdj (copied from dashboard/assets/fonts dec 13 2026, material pilot; family "HeavyData Nerd Font") |
 | system | (no file — Arial/Helvetica stack) | classic |
 | — | symbols-regular.woff2 | fallback only, never selectable |
 

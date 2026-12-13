@@ -137,6 +137,8 @@ github — everything else public
 
 deploy-budget (PYTHON) — a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers
   https://github.com/ozmos343/deploy-budget
+taskitus (JAVASCRIPT) — The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.
+  https://github.com/ozmos343/taskitus
 euthymia () — a mobile-first, touch-first, multimodal daw in a box of peculiar gadgets; euthymia is curiosity and intrigue
   https://github.com/ozmos343/euthymia
 docs-site (HTML) — docs + wiki, two sites one system — the operators manual and the living wiki for casuconsulto.click
@@ -145,8 +147,6 @@ specs () — every spec tacitus has written for oz, verbatim and unedited, so fu
   https://github.com/ozmos343/specs
 casu-mcp (PYTHON) — one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl
   https://github.com/ozmos343/casu-mcp
-taskitus (JAVASCRIPT) — The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.
-  https://github.com/ozmos343/taskitus
 themes (PYTHON) — The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.
   https://github.com/ozmos343/themes
 roland-in-the-deep (PYTHON) — private nightmare fuel remix engine — songs decomposed into layers, re-performed by gm instruments and a haunted formant voice

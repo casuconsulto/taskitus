@@ -1068,7 +1068,14 @@
       "language": "PYTHON",
       "description": "a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers",
       "url": "https://github.com/ozmos343/deploy-budget",
-      "pushedAt": "2026-12-13T19:06:13Z"
+      "pushedAt": "2026-12-13T19:36:36Z"
+    },
+    {
+      "name": "taskitus",
+      "language": "JAVASCRIPT",
+      "description": "The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.",
+      "url": "https://github.com/ozmos343/taskitus",
+      "pushedAt": "2026-12-13T19:36:28Z"
     },
     {
       "name": "euthymia",
@@ -1097,13 +1104,6 @@
       "description": "one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl",
       "url": "https://github.com/ozmos343/casu-mcp",
       "pushedAt": "2026-12-13T11:45:28Z"
-    },
-    {
-      "name": "taskitus",
-      "language": "JAVASCRIPT",
-      "description": "The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.",
-      "url": "https://github.com/ozmos343/taskitus",
-      "pushedAt": "2026-12-13T10:32:13Z"
     },
     {
       "name": "themes",

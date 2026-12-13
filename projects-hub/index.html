@@ -981,6 +981,13 @@
         </div>
       </div>
       <div class="row" data-github-row>
+        <div class="when">JAVASCRIPT</div>
+        <div>
+          <h3><a href="https://github.com/ozmos343/taskitus" target="_blank" rel="noopener">taskitus</a></h3>
+          <p>The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.</p>
+        </div>
+      </div>
+      <div class="row" data-github-row>
         <div class="when"></div>
         <div>
           <h3><a href="https://github.com/ozmos343/euthymia" target="_blank" rel="noopener">euthymia</a></h3>
@@ -1006,13 +1013,6 @@
         <div>
           <h3><a href="https://github.com/ozmos343/casu-mcp" target="_blank" rel="noopener">casu-mcp</a></h3>
           <p>one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl</p>
-        </div>
-      </div>
-      <div class="row" data-github-row>
-        <div class="when">JAVASCRIPT</div>
-        <div>
-          <h3><a href="https://github.com/ozmos343/taskitus" target="_blank" rel="noopener">taskitus</a></h3>
-          <p>The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.</p>
         </div>
       </div>
       <div class="row" data-github-row>
@@ -1206,8 +1206,15 @@
       </div>
       <div data-github-pager style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;margin-top:1rem">
         <button type="button" class="chip-btn" data-github-prev style="min-height:44px;padding:0 1.1rem" aria-label="previous page of github projects">&larr; prev</button>
-        <span data-github-page-label aria-live="polite">page 1 of 7</span>
+        <button type="button" class="chip-btn" data-github-page="0" style="min-height:44px;min-width:44px;padding:0 0.6rem" aria-label="go to page 1 of github projects" aria-current="page" aria-pressed="true">1</button>
+        <button type="button" class="chip-btn" data-github-page="1" style="min-height:44px;min-width:44px;padding:0 0.6rem" aria-label="go to page 2 of github projects" aria-pressed="false">2</button>
+        <button type="button" class="chip-btn" data-github-page="2" style="min-height:44px;min-width:44px;padding:0 0.6rem" aria-label="go to page 3 of github projects" aria-pressed="false">3</button>
+        <button type="button" class="chip-btn" data-github-page="3" style="min-height:44px;min-width:44px;padding:0 0.6rem" aria-label="go to page 4 of github projects" aria-pressed="false">4</button>
+        <button type="button" class="chip-btn" data-github-page="4" style="min-height:44px;min-width:44px;padding:0 0.6rem" aria-label="go to page 5 of github projects" aria-pressed="false">5</button>
+        <button type="button" class="chip-btn" data-github-page="5" style="min-height:44px;min-width:44px;padding:0 0.6rem" aria-label="go to page 6 of github projects" aria-pressed="false">6</button>
+        <button type="button" class="chip-btn" data-github-page="6" style="min-height:44px;min-width:44px;padding:0 0.6rem" aria-label="go to page 7 of github projects" aria-pressed="false">7</button>
         <button type="button" class="chip-btn" data-github-next style="min-height:44px;padding:0 1.1rem" aria-label="next page of github projects">next &rarr;</button>
+        <span data-github-page-label aria-live="polite">page 1 of 7</span>
       </div>
       <script data-github-pager-script>
       (function () {
@@ -1216,18 +1223,26 @@
         var prev = document.querySelector("[data-github-prev]");
         var next = document.querySelector("[data-github-next]");
         var label = document.querySelector("[data-github-page-label]");
+        var nums = Array.prototype.slice.call(document.querySelectorAll("[data-github-page]"));
         if (!rows.length || !prev || !next || !label) return;
         var pages = Math.ceil(rows.length / SIZE), page = 0;
         function show() {
           rows.forEach(function (r, i) {
-            r.hidden = i < page * SIZE || i >= (page + 1) * SIZE;
+            var off = i < page * SIZE || i >= (page + 1) * SIZE;
+            r.hidden = off;
+            r.style.display = off ? "none" : "";
           });
           label.textContent = "page " + (page + 1) + " of " + pages;
           prev.disabled = page === 0;
           next.disabled = page === pages - 1;
+          nums.forEach(function (b, i) {
+            if (i === page) { b.setAttribute("aria-current", "page"); b.setAttribute("aria-pressed", "true"); }
+            else { b.removeAttribute("aria-current"); b.setAttribute("aria-pressed", "false"); }
+          });
         }
         prev.addEventListener("click", function () { if (page > 0) { page--; show(); } });
         next.addEventListener("click", function () { if (page < pages - 1) { page++; show(); } });
+        nums.forEach(function (b, i) { b.addEventListener("click", function () { page = i; show(); }); });
         show();
       })();
       </script>

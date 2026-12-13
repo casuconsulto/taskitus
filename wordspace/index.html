@@ -1,6 +1,150 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!-- casu themes boot snippet: paste inline in <head>, before theme css. contract: CONTRACT.md in ozmos343/themes. regenerate when definitions change. -->
+<script data-host="wordspace" data-default-theme="hub" data-fonts="gohu,system">
+/* casu themes — pre-paint boot snippet. paste inline in <head>,
+ * before any stylesheet that cares about the theme. reads the
+ * casu-theme cookie (CONTRACT.md, ozmos343/themes) and sets
+ * data-theme / data-palette / data-font on <html> before first
+ * paint. local and synchronous on purpose: it must never wait on
+ * the network. it never writes the cookie.
+ *
+ * config rides on the script tag itself:
+ *   <script data-host="dashboard" data-default-theme="hub"
+ *           data-themes="hub,playa,terminal"
+ *           data-fonts="gohu,mononoki"> ...this snippet...
+ * (no closing tag in this comment on purpose: a literal one would
+ * terminate the script element the snippet is pasted into.)
+ * data-themes / data-fonts optional (default: whole catalogue).
+ * the boot map below is injected at generation time; regenerate
+ * when definitions change (build-vendored.mjs, or fetch
+ * /boot-snippet.txt from themes.casuconsulto.click and paste).
+ */
+(function () {
+  'use strict';
+  var BOOT = {"hub":{"font":"gohu","palettes":[],"defaultPalette":null},"phosphor":{"font":"gohu","palettes":["green","amber","white"],"defaultPalette":"green"},"terminal":{"font":"mononoki","palettes":["afterglow","argonaut","atom","ayu-dark","ayu-light","ayu-mirage","batman","catppuccin-frappe","catppuccin-latte","catppuccin-macchiato","catppuccin-mocha","dracula","everforest-dark","everforest-light","gruvbox-dark","gruvbox-light","kanagawa","kanagawa-lotus","monokai","night-owl","nord","one-dark","one-light","oxocarbon","rose-pine","rose-pine-dawn","rose-pine-moon","solarized-dark","solarized-light","tango-dark","tokyo-night","tomorrow-night","tomorrow-night-bright","ubuntu"],"defaultPalette":"solarized-dark"},"bbs":{"font":"bigblueterm","palettes":["ansi","teal","magenta","mono","amber","green","white","c64"],"defaultPalette":"ansi"},"classic":{"font":"system","palettes":[],"defaultPalette":null},"gameboy":{"font":"proggyclean","palettes":[],"defaultPalette":null},"c64":{"font":"shuretechmono","palettes":[],"defaultPalette":null},"vhs":{"font":"hack","palettes":[],"defaultPalette":null},"paper":{"font":"daddytimemono","palettes":[],"defaultPalette":null},"midnight":{"font":"lekton","palettes":[],"defaultPalette":null},"synthwave":{"font":"fantasquesansm","palettes":[],"defaultPalette":null},"studio":{"font":"hack","palettes":[],"defaultPalette":null},"helm":{"font":"3270","palettes":[],"defaultPalette":null},"playa":{"font":"gohu","palettes":[],"defaultPalette":null}};
+  if (!BOOT) return;
+  var script = document.currentScript;
+  var cfg = (script && script.dataset) || {};
+  var offered = cfg.themes
+    ? cfg.themes.split(',').filter(function (id) { return BOOT[id]; })
+    : Object.keys(BOOT);
+  var fonts = cfg.fonts ? cfg.fonts.split(',') : null;
+  var fallback = (cfg.defaultTheme && BOOT[cfg.defaultTheme])
+    ? cfg.defaultTheme : offered[0];
+
+  var cookiePresent = false;
+  function readCookie() {
+    var prefix = 'casu-theme=';
+    var parts = document.cookie ? document.cookie.split(';') : [];
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i].trim();
+      if (part.indexOf(prefix) === 0) {
+        cookiePresent = true;
+        try {
+          var state = JSON.parse(
+            decodeURIComponent(part.slice(prefix.length)));
+          return (state && state.v === 1) ? state : null;
+        } catch (e) {
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+
+  // legacy prefs, applied for paint only when no cookie exists
+  // yet; the component adopts them into the cookie on mount. two
+  // shapes exist in the wild: dashboard localStorage
+  // muse-dash-prefs, and the older site-wide toggle key
+  // casuconsulto-theme ("light" / "dark" — gigglebitch and the
+  // hub-language properties; light maps to paper, dark to hub).
+  // the host's own shape wins: dashboard reads its prefs first,
+  // everyone else reads the toggle key first.
+  function readLegacyDash() {
+    try {
+      var raw = window.localStorage &&
+        window.localStorage.getItem('muse-dash-prefs');
+      if (!raw) return null;
+      var prefs = JSON.parse(raw);
+      if (!prefs || typeof prefs !== 'object') return null;
+      var state = { theme: null, palettes: {}, font: null,
+                    fontLock: false };
+      if (prefs.theme === 'random') {
+        // legacy random has no recorded roll: roll one for paint.
+        // the component adopts this same painted theme on mount,
+        // so paint and adopted state agree (no flash, no switch).
+        state.theme = offered[Math.floor(
+          Math.random() * offered.length)];
+      } else if (typeof prefs.theme === 'string' && BOOT[prefs.theme]) {
+        state.theme = prefs.theme;
+        if (typeof prefs.palette === 'string') {
+          state.palettes[prefs.theme] = prefs.palette;
+        }
+      }
+      if (prefs.fontOverride && typeof prefs.font === 'string') {
+        state.font = prefs.font;
+        state.fontLock = true;
+      }
+      return (state.theme || state.font) ? state : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function readLegacyCasu() {
+    try {
+      var raw = window.localStorage &&
+        window.localStorage.getItem('casuconsulto-theme');
+      var theme = raw === 'light' ? 'paper'
+        : raw === 'dark' ? 'hub' : null;
+      if (!theme || offered.indexOf(theme) < 0) return null;
+      return { theme: theme, palettes: {}, font: null,
+               fontLock: false };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function readLegacy() {
+    return cfg.host === 'dashboard'
+      ? (readLegacyDash() || readLegacyCasu())
+      : (readLegacyCasu() || readLegacyDash());
+  }
+
+  var cookieState = readCookie();
+  var state = cookieState ||
+    (cookiePresent ? null : readLegacy()) ||
+    { theme: null, palettes: {}, font: null, fontLock: false };
+
+  var themeId = (state.theme && offered.indexOf(state.theme) >= 0)
+    ? state.theme : fallback;
+  var theme = BOOT[themeId];
+  var root = document.documentElement;
+  if (themeId) root.dataset.theme = themeId;
+
+  if (theme && theme.palettes.length) {
+    var wanted = state.palettes && state.palettes[themeId];
+    root.dataset.palette =
+      (theme.palettes.indexOf(wanted) >= 0)
+        ? wanted : theme.defaultPalette;
+  } else {
+    delete root.dataset.palette;
+  }
+
+  var font = null;
+  if (state.fontLock && state.font &&
+      (!fonts || fonts.indexOf(state.font) >= 0)) {
+    font = state.font;
+  } else if (theme && (!fonts || fonts.indexOf(theme.font) >= 0)) {
+    font = theme.font;
+  }
+  if (font) root.dataset.font = font;
+  else delete root.dataset.font;
+})();
+
+</script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
@@ -248,6 +392,2412 @@
 <meta name="twitter:description" content="Start at a modern word, work back to its roots, and explore laterally - PIE roots, families and descendants, and the word pieces they are made of." />
 <meta name="twitter:image" content="https://wordspace.casuconsulto.clickog-image.png" />
 <!-- wordspace-builder:end -->
+<!-- vendored theme css, inline: wordspace ships as one file
+     with no assets/ in its preview_set (see build-themes.py) -->
+<style id="casu-themes">
+/* casu-themes-css:start — generated by build-themes.py, do not hand-edit */
+/* wordspace themes — vendored from ozmos343/themes (central
+   repo ~/workspace/themes, github.com/ozmos343/themes). all 14
+   catalogue themes, generated with the wordspace adapter.
+   regenerate, don't hand-edit:
+   python3 build-themes.py   (in wordspace/)
+   inline because wordspace ships as one file with no assets/
+   in its preview_set. model: theme = reskin, palette = color
+   scheme inside a theme, font follows theme. contract:
+   CONTRACT.md in the themes repo. */
+
+
+/* hub theme — generated from ozmos343/themes
+   (themes/hub.json). regenerate, don't hand-edit:
+   python3 generate.py themes/hub.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: gohu). */
+
+/* hub: The site language — halftone, hard shadows. */
+:root[data-theme="hub"] {
+  --bg: #050505;
+  --panel: #0b0b0a;
+  --panel2: #0e0e0c;
+  --line: #33332a;
+  --line2: #3d3d33;
+  --ink3: #a3a294;
+  --ink: #eceade;
+  --ink2: #a3a294;
+  --good: #00ff66;
+  --accent: #ffb000;
+  --accent-bg: #3a2c07;
+  --warn: #ff5d5d;
+  --accent-ink: color-mix(in srgb, #ffb000 72%, #eceade);
+  --bg2: color-mix(in srgb, #0b0b0a 55%, #050505);
+  --c-affix: #a3a294;
+  --c-anatolian: color-mix(in srgb, #ffb000 55%, #a3a294);
+  --c-germanic: #00ff66;
+  --c-hellenic: #00e5d0;
+  --c-indo-aryan: #e8a020;
+  --c-indo-european: #ffb000;
+  --c-italic: #ff5d5d;
+  --edge: color-mix(in srgb, #eceade 42%, transparent);
+  --edge-dim: color-mix(in srgb, #eceade 7%, transparent);
+  --node-stroke: #0b0b0a;
+}
+
+/* hub structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="hub"] {
+  color-scheme: dark;
+  --theme-radius-card: 3px;
+  --theme-radius-control: 2px;
+  --theme-radius-sheet: 3px;
+  --theme-border-width: 2px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 2px;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 6px 6px 0 rgba(0,0,0,.9);
+  --theme-overlay-kind: halftone;
+  --theme-overlay-intensity: 0.3;
+  --theme-background-kind: halftone;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .04em;
+  --theme-typography-heading-shadow: chroma;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "▸ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: block-blink;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 3px;
+  --shadow: 6px 6px 0 rgba(0,0,0,.9);
+}
+
+:root[data-theme="hub"] ::selection{background: var(--theme-highlight);color: var(--bg)}
+:root[data-theme="hub"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="hub"] button{text-transform:uppercase;letter-spacing:.04em}
+
+/* phosphor theme — generated from ozmos343/themes
+   (themes/phosphor.json). regenerate, don't hand-edit:
+   python3 generate.py themes/phosphor.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: gohu). */
+
+/* phosphor: CRT glow in green, amber or white. */
+:root[data-theme="phosphor"] {
+  --bg: #020a04;
+  --panel: #04150a;
+  --panel2: #03130a;
+  --line: #123d20;
+  --line2: #1d5c33;
+  --ink3: #5da873;
+  --ink: #b9ffc9;
+  --ink2: #5da873;
+  --good: #00ff66;
+  --accent: #ffb000;
+  --accent-bg: #2a2103;
+  --warn: #ff5d5d;
+  --accent-ink: color-mix(in srgb, #ffb000 72%, #b9ffc9);
+  --bg2: color-mix(in srgb, #04150a 55%, #020a04);
+  --c-affix: #5da873;
+  --c-anatolian: color-mix(in srgb, #ffb000 55%, #5da873);
+  --c-germanic: #00ff66;
+  --c-hellenic: #00e5a0;
+  --c-indo-aryan: #8a6d1b;
+  --c-indo-european: #ffb000;
+  --c-italic: #ff5d5d;
+  --edge: color-mix(in srgb, #b9ffc9 42%, transparent);
+  --edge-dim: color-mix(in srgb, #b9ffc9 7%, transparent);
+  --node-stroke: #04150a;
+}
+
+/* phosphor / Green */
+:root[data-theme="phosphor"][data-palette="green"] {
+  color-scheme: dark;
+  --bg: #020a04;
+  --panel: #04150a;
+  --panel2: #03130a;
+  --line: #123d20;
+  --line2: #1d5c33;
+  --ink3: #5da873;
+  --ink: #b9ffc9;
+  --ink2: #5da873;
+  --good: #00ff66;
+  --accent: #ffb000;
+  --accent-bg: #2a2103;
+  --warn: #ff5d5d;
+  --accent-ink: color-mix(in srgb, #ffb000 72%, #b9ffc9);
+  --bg2: color-mix(in srgb, #04150a 55%, #020a04);
+  --c-affix: #5da873;
+  --c-anatolian: color-mix(in srgb, #ffb000 55%, #5da873);
+  --c-germanic: #00ff66;
+  --c-hellenic: #00e5a0;
+  --c-indo-aryan: #8a6d1b;
+  --c-indo-european: #ffb000;
+  --c-italic: #ff5d5d;
+  --edge: color-mix(in srgb, #b9ffc9 42%, transparent);
+  --edge-dim: color-mix(in srgb, #b9ffc9 7%, transparent);
+  --node-stroke: #04150a;
+}
+
+/* phosphor / Amber */
+:root[data-theme="phosphor"][data-palette="amber"] {
+  --bg: #0d0700;
+  --panel: #170d02;
+  --panel2: #140c02;
+  --line: #3d2708;
+  --line2: #6b4d16;
+  --ink3: #b08d57;
+  --ink: #ffd9a3;
+  --ink2: #b08d57;
+  --good: #b7ff4d;
+  --accent: #ffb000;
+  --accent-bg: #2e2104;
+  --warn: #ff6b4a;
+  --accent-ink: color-mix(in srgb, #ffb000 72%, #ffd9a3);
+  --bg2: color-mix(in srgb, #170d02 55%, #0d0700);
+  --c-affix: #b08d57;
+  --c-anatolian: color-mix(in srgb, #ffb000 55%, #b08d57);
+  --c-germanic: #b7ff4d;
+  --c-hellenic: #ffb000;
+  --c-indo-aryan: #8a6d1b;
+  --c-indo-european: #ffb000;
+  --c-italic: #ff6b4a;
+  --edge: color-mix(in srgb, #ffd9a3 42%, transparent);
+  --edge-dim: color-mix(in srgb, #ffd9a3 7%, transparent);
+  --node-stroke: #170d02;
+}
+
+/* phosphor / White */
+:root[data-theme="phosphor"][data-palette="white"] {
+  --bg: #060606;
+  --panel: #101010;
+  --panel2: #0d0d0d;
+  --line: #2a2a28;
+  --line2: #3d3d38;
+  --ink3: #9a9a92;
+  --ink: #f0f0ea;
+  --ink2: #9a9a92;
+  --good: #7dff9a;
+  --accent: #ffd97d;
+  --accent-bg: #26261c;
+  --warn: #ff8f8f;
+  --accent-ink: color-mix(in srgb, #ffd97d 72%, #f0f0ea);
+  --bg2: color-mix(in srgb, #101010 55%, #060606);
+  --c-affix: #9a9a92;
+  --c-anatolian: color-mix(in srgb, #ffd97d 55%, #9a9a92);
+  --c-germanic: #7dff9a;
+  --c-hellenic: #ffffff;
+  --c-indo-aryan: #6b6b52;
+  --c-indo-european: #ffd97d;
+  --c-italic: #ff8f8f;
+  --edge: color-mix(in srgb, #f0f0ea 42%, transparent);
+  --edge-dim: color-mix(in srgb, #f0f0ea 7%, transparent);
+  --node-stroke: #101010;
+}
+
+/* phosphor structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="phosphor"] {
+  color-scheme: dark;
+  --theme-radius-card: 8px;
+  --theme-radius-control: 5px;
+  --theme-radius-sheet: 8px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: glow;
+  --theme-shadow-value: 0 0 18px rgba(0,255,102,.13);
+  --theme-overlay-kind: scanlines;
+  --theme-overlay-intensity: 0.5;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: glow;
+  --theme-typography-line-height: 1.55;
+  --theme-markers-section: "> ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: positive;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 8px;
+  --shadow: 0 0 18px rgba(0,255,102,.13);
+}
+
+:root[data-theme="phosphor"] ::selection{background: var(--good);color: var(--bg)}
+:root[data-theme="phosphor"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+
+/* terminal theme — generated from ozmos343/themes
+   (themes/terminal.json). regenerate, don't hand-edit:
+   python3 generate.py themes/terminal.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: mononoki). */
+
+/* terminal: Classic terminal colour schemes. */
+:root[data-theme="terminal"] {
+  --bg: #002b36;
+  --panel: #09323d;
+  --panel2: #113942;
+  --line: #002b36;
+  --line2: #1a4049;
+  --ink3: #a6b4b7;
+  --ink: #94a3a4;
+  --ink2: #a6b4b7;
+  --good: #a0b700;
+  --accent: #dea800;
+  --accent-bg: #113942;
+  --warn: #ec918f;
+  --accent-ink: color-mix(in srgb, #dea800 72%, #94a3a4);
+  --bg2: color-mix(in srgb, #09323d 55%, #002b36);
+  --c-affix: #a6b4b7;
+  --c-anatolian: color-mix(in srgb, #dea800 55%, #a6b4b7);
+  --c-germanic: #a0b700;
+  --c-hellenic: #2eb1a8;
+  --c-indo-aryan: #1a4049;
+  --c-indo-european: #dea800;
+  --c-italic: #ec918f;
+  --edge: color-mix(in srgb, #94a3a4 42%, transparent);
+  --edge-dim: color-mix(in srgb, #94a3a4 7%, transparent);
+  --node-stroke: #09323d;
+}
+
+/* terminal / Afterglow */
+:root[data-theme="terminal"][data-palette="afterglow"] {
+  --bg: #212121;
+  --panel: #2d2d2d;
+  --panel2: #383838;
+  --line: #505050;
+  --line2: #444444;
+  --ink3: #b5b5b5;
+  --ink: #d0d0d0;
+  --ink2: #b5b5b5;
+  --good: #a5b57b;
+  --accent: #e5b567;
+  --accent-bg: #383838;
+  --warn: #dba1a1;
+  --accent-ink: color-mix(in srgb, #e5b567 72%, #d0d0d0);
+  --bg2: color-mix(in srgb, #2d2d2d 55%, #212121);
+  --c-affix: #b5b5b5;
+  --c-anatolian: color-mix(in srgb, #e5b567 55%, #b5b5b5);
+  --c-germanic: #a5b57b;
+  --c-hellenic: #7dd6cf;
+  --c-indo-aryan: #444444;
+  --c-indo-european: #e5b567;
+  --c-italic: #dba1a1;
+  --edge: color-mix(in srgb, #d0d0d0 42%, transparent);
+  --edge-dim: color-mix(in srgb, #d0d0d0 7%, transparent);
+  --node-stroke: #2d2d2d;
+}
+
+/* terminal / Argonaut */
+:root[data-theme="terminal"][data-palette="argonaut"] {
+  --bg: #0e1019;
+  --panel: #1f2028;
+  --panel2: #2d2e35;
+  --line: #444444;
+  --line2: #3e3f45;
+  --ink3: #b7b4b2;
+  --ink: #fffaf4;
+  --ink2: #b7b4b2;
+  --good: #8ce10b;
+  --accent: #ffb900;
+  --accent-bg: #2d2e35;
+  --warn: #ff666f;
+  --accent-ink: color-mix(in srgb, #ffb900 72%, #fffaf4);
+  --bg2: color-mix(in srgb, #1f2028 55%, #0e1019);
+  --c-affix: #b7b4b2;
+  --c-anatolian: color-mix(in srgb, #ffb900 55%, #b7b4b2);
+  --c-germanic: #8ce10b;
+  --c-hellenic: #00d8eb;
+  --c-indo-aryan: #3e3f45;
+  --c-indo-european: #ffb900;
+  --c-italic: #ff666f;
+  --edge: color-mix(in srgb, #fffaf4 42%, transparent);
+  --edge-dim: color-mix(in srgb, #fffaf4 7%, transparent);
+  --node-stroke: #1f2028;
+}
+
+/* terminal / Atom */
+:root[data-theme="terminal"][data-palette="atom"] {
+  --bg: #161719;
+  --panel: #222325;
+  --panel2: #2d2e2f;
+  --line: #000000;
+  --line2: #393a3c;
+  --ink3: #a5a7a6;
+  --ink: #c5c8c6;
+  --ink2: #a5a7a6;
+  --good: #87c38a;
+  --accent: #ffd7b1;
+  --accent-bg: #2d2e2f;
+  --warn: #fd5ff1;
+  --accent-ink: color-mix(in srgb, #ffd7b1 72%, #c5c8c6);
+  --bg2: color-mix(in srgb, #222325 55%, #161719);
+  --c-affix: #a5a7a6;
+  --c-anatolian: color-mix(in srgb, #ffd7b1 55%, #a5a7a6);
+  --c-germanic: #87c38a;
+  --c-hellenic: #85befd;
+  --c-indo-aryan: #393a3c;
+  --c-indo-european: #ffd7b1;
+  --c-italic: #fd5ff1;
+  --edge: color-mix(in srgb, #c5c8c6 42%, transparent);
+  --edge-dim: color-mix(in srgb, #c5c8c6 7%, transparent);
+  --node-stroke: #222325;
+}
+
+/* terminal / Ayu Dark */
+:root[data-theme="terminal"][data-palette="ayu-dark"] {
+  --bg: #0b0e14;
+  --panel: #181a1f;
+  --panel2: #222529;
+  --line: #686868;
+  --line2: #2f3134;
+  --ink3: #9d9c9a;
+  --ink: #bfbdb6;
+  --ink2: #9d9c9a;
+  --good: #7fd962;
+  --accent: #f9af4f;
+  --accent-bg: #222529;
+  --warn: #eb757b;
+  --accent-ink: color-mix(in srgb, #f9af4f 72%, #bfbdb6);
+  --bg2: color-mix(in srgb, #181a1f 55%, #0b0e14);
+  --c-affix: #9d9c9a;
+  --c-anatolian: color-mix(in srgb, #f9af4f 55%, #9d9c9a);
+  --c-germanic: #7fd962;
+  --c-hellenic: #90e1c6;
+  --c-indo-aryan: #2f3134;
+  --c-indo-european: #f9af4f;
+  --c-italic: #eb757b;
+  --edge: color-mix(in srgb, #bfbdb6 42%, transparent);
+  --edge-dim: color-mix(in srgb, #bfbdb6 7%, transparent);
+  --node-stroke: #181a1f;
+}
+
+/* terminal / Ayu Light */
+:root[data-theme="terminal"][data-palette="ayu-light"] {
+  color-scheme: light;
+  --bg: #f8f9fa;
+  --panel: #edeef0;
+  --panel2: #e4e5e7;
+  --line: #686868;
+  --line2: #d9dbdc;
+  --ink3: #535759;
+  --ink: #5c6166;
+  --ink2: #535759;
+  --good: #396523;
+  --accent: #764c0c;
+  --accent-bg: #e4e5e7;
+  --warn: #ae191a;
+  --accent-ink: color-mix(in srgb, #764c0c 72%, #5c6166);
+  --bg2: color-mix(in srgb, #edeef0 55%, #f8f9fa);
+  --c-affix: #535759;
+  --c-anatolian: color-mix(in srgb, #764c0c 55%, #535759);
+  --c-germanic: #396523;
+  --c-hellenic: #2a7159;
+  --c-indo-aryan: #d9dbdc;
+  --c-indo-european: #764c0c;
+  --c-italic: #ae191a;
+  --edge: color-mix(in srgb, #5c6166 42%, transparent);
+  --edge-dim: color-mix(in srgb, #5c6166 7%, transparent);
+  --node-stroke: #edeef0;
+}
+
+/* terminal / Ayu Mirage */
+:root[data-theme="terminal"][data-palette="ayu-mirage"] {
+  --bg: #1f2430;
+  --panel: #2b303a;
+  --panel2: #353a43;
+  --line: #686868;
+  --line2: #42454d;
+  --ink3: #b6b6b4;
+  --ink: #cccac2;
+  --ink2: #b6b6b4;
+  --good: #87d96c;
+  --accent: #facc6e;
+  --accent-bg: #353a43;
+  --warn: #f2a298;
+  --accent-ink: color-mix(in srgb, #facc6e 72%, #cccac2);
+  --bg2: color-mix(in srgb, #2b303a 55%, #1f2430);
+  --c-affix: #b6b6b4;
+  --c-anatolian: color-mix(in srgb, #facc6e 55%, #b6b6b4);
+  --c-germanic: #87d96c;
+  --c-hellenic: #90e1c6;
+  --c-indo-aryan: #42454d;
+  --c-indo-european: #facc6e;
+  --c-italic: #f2a298;
+  --edge: color-mix(in srgb, #cccac2 42%, transparent);
+  --edge-dim: color-mix(in srgb, #cccac2 7%, transparent);
+  --node-stroke: #2b303a;
+}
+
+/* terminal / Batman */
+:root[data-theme="terminal"][data-palette="batman"] {
+  --bg: #1b1d1e;
+  --panel: #212324;
+  --panel2: #262829;
+  --line: #505354;
+  --line2: #2c2d2e;
+  --ink3: #a2a2a2;
+  --ink: #939393;
+  --ink2: #a2a2a2;
+  --good: #c8be46;
+  --accent: #f4fd22;
+  --accent-bg: #262829;
+  --warn: #e6dc44;
+  --accent-ink: color-mix(in srgb, #f4fd22 72%, #939393);
+  --bg2: color-mix(in srgb, #212324 55%, #1b1d1e);
+  --c-affix: #a2a2a2;
+  --c-anatolian: color-mix(in srgb, #f4fd22 55%, #a2a2a2);
+  --c-germanic: #c8be46;
+  --c-hellenic: #959391;
+  --c-indo-aryan: #2c2d2e;
+  --c-indo-european: #f4fd22;
+  --c-italic: #e6dc44;
+  --edge: color-mix(in srgb, #939393 42%, transparent);
+  --edge-dim: color-mix(in srgb, #939393 7%, transparent);
+  --node-stroke: #212324;
+}
+
+/* terminal / Catppuccin Frappe */
+:root[data-theme="terminal"][data-palette="catppuccin-frappe"] {
+  --bg: #303446;
+  --panel: #3a3f52;
+  --panel2: #44485d;
+  --line: #626880;
+  --line2: #4e5369;
+  --ink3: #ccd0e0;
+  --ink: #c6d0f5;
+  --ink2: #ccd0e0;
+  --good: #b7da9f;
+  --accent: #edd8b1;
+  --accent-bg: #44485d;
+  --warn: #f3bebf;
+  --accent-ink: color-mix(in srgb, #edd8b1 72%, #c6d0f5);
+  --bg2: color-mix(in srgb, #3a3f52 55%, #303446);
+  --c-affix: #ccd0e0;
+  --c-anatolian: color-mix(in srgb, #edd8b1 55%, #ccd0e0);
+  --c-germanic: #b7da9f;
+  --c-hellenic: #81c8be;
+  --c-indo-aryan: #4e5369;
+  --c-indo-european: #edd8b1;
+  --c-italic: #f3bebf;
+  --edge: color-mix(in srgb, #c6d0f5 42%, transparent);
+  --edge-dim: color-mix(in srgb, #c6d0f5 7%, transparent);
+  --node-stroke: #3a3f52;
+}
+
+/* terminal / Catppuccin Latte */
+:root[data-theme="terminal"][data-palette="catppuccin-latte"] {
+  color-scheme: light;
+  --bg: #eff1f5;
+  --panel: #e4e6eb;
+  --panel2: #dadce3;
+  --line: #acb0be;
+  --line2: #ced1d9;
+  --ink3: #50515f;
+  --ink: #4c4f69;
+  --ink2: #50515f;
+  --good: #27601a;
+  --accent: #73490f;
+  --accent-bg: #dadce3;
+  --warn: #a20b2c;
+  --accent-ink: color-mix(in srgb, #73490f 72%, #4c4f69);
+  --bg2: color-mix(in srgb, #e4e6eb 55%, #eff1f5);
+  --c-affix: #50515f;
+  --c-anatolian: color-mix(in srgb, #73490f 55%, #50515f);
+  --c-germanic: #27601a;
+  --c-hellenic: #11686d;
+  --c-indo-aryan: #ced1d9;
+  --c-indo-european: #73490f;
+  --c-italic: #a20b2c;
+  --edge: color-mix(in srgb, #4c4f69 42%, transparent);
+  --edge-dim: color-mix(in srgb, #4c4f69 7%, transparent);
+  --node-stroke: #e4e6eb;
+}
+
+/* terminal / Catppuccin Macchiato */
+:root[data-theme="terminal"][data-palette="catppuccin-macchiato"] {
+  --bg: #24273a;
+  --panel: #303347;
+  --panel2: #3a3d52;
+  --line: #5b6078;
+  --line2: #45495f;
+  --ink3: #bdc2d5;
+  --ink: #cad3f5;
+  --ink2: #bdc2d5;
+  --good: #a6da95;
+  --accent: #eed49f;
+  --accent-bg: #3a3d52;
+  --warn: #f2abb5;
+  --accent-ink: color-mix(in srgb, #eed49f 72%, #cad3f5);
+  --bg2: color-mix(in srgb, #303347 55%, #24273a);
+  --c-affix: #bdc2d5;
+  --c-anatolian: color-mix(in srgb, #eed49f 55%, #bdc2d5);
+  --c-germanic: #a6da95;
+  --c-hellenic: #8bd5ca;
+  --c-indo-aryan: #45495f;
+  --c-indo-european: #eed49f;
+  --c-italic: #f2abb5;
+  --edge: color-mix(in srgb, #cad3f5 42%, transparent);
+  --edge-dim: color-mix(in srgb, #cad3f5 7%, transparent);
+  --node-stroke: #303347;
+}
+
+/* terminal / Catppuccin Mocha */
+:root[data-theme="terminal"][data-palette="catppuccin-mocha"] {
+  --bg: #1e1e2e;
+  --panel: #2a2b3c;
+  --panel2: #353648;
+  --line: #585b70;
+  --line2: #414356;
+  --ink3: #b0b6c9;
+  --ink: #cdd6f4;
+  --ink2: #b0b6c9;
+  --good: #a6e3a1;
+  --accent: #f9e2af;
+  --accent-bg: #353648;
+  --warn: #f494af;
+  --accent-ink: color-mix(in srgb, #f9e2af 72%, #cdd6f4);
+  --bg2: color-mix(in srgb, #2a2b3c 55%, #1e1e2e);
+  --c-affix: #b0b6c9;
+  --c-anatolian: color-mix(in srgb, #f9e2af 55%, #b0b6c9);
+  --c-germanic: #a6e3a1;
+  --c-hellenic: #94e2d5;
+  --c-indo-aryan: #414356;
+  --c-indo-european: #f9e2af;
+  --c-italic: #f494af;
+  --edge: color-mix(in srgb, #cdd6f4 42%, transparent);
+  --edge-dim: color-mix(in srgb, #cdd6f4 7%, transparent);
+  --node-stroke: #2a2b3c;
+}
+
+/* terminal / Dracula */
+:root[data-theme="terminal"][data-palette="dracula"] {
+  --bg: #282a36;
+  --panel: #373843;
+  --panel2: #43454e;
+  --line: #6272a4;
+  --line2: #52535c;
+  --ink3: #c9c9c9;
+  --ink: #f8f8f2;
+  --ink2: #c9c9c9;
+  --good: #50fa7b;
+  --accent: #f1fa8c;
+  --accent-bg: #43454e;
+  --warn: #ffa7a7;
+  --accent-ink: color-mix(in srgb, #f1fa8c 72%, #f8f8f2);
+  --bg2: color-mix(in srgb, #373843 55%, #282a36);
+  --c-affix: #c9c9c9;
+  --c-anatolian: color-mix(in srgb, #f1fa8c 55%, #c9c9c9);
+  --c-germanic: #50fa7b;
+  --c-hellenic: #8be9fd;
+  --c-indo-aryan: #52535c;
+  --c-indo-european: #f1fa8c;
+  --c-italic: #ffa7a7;
+  --edge: color-mix(in srgb, #f8f8f2 42%, transparent);
+  --edge-dim: color-mix(in srgb, #f8f8f2 7%, transparent);
+  --node-stroke: #373843;
+}
+
+/* terminal / Everforest Dark */
+:root[data-theme="terminal"][data-palette="everforest-dark"] {
+  --bg: #232a2e;
+  --panel: #2f3537;
+  --panel2: #3a3e3e;
+  --line: #a6b0a0;
+  --line2: #464947;
+  --ink3: #c2beb2;
+  --ink: #d3c6aa;
+  --ink2: #c2beb2;
+  --good: #acc387;
+  --accent: #dfc48f;
+  --accent-bg: #3a3e3e;
+  --warn: #eda1a1;
+  --accent-ink: color-mix(in srgb, #dfc48f 72%, #d3c6aa);
+  --bg2: color-mix(in srgb, #2f3537 55%, #232a2e);
+  --c-affix: #c2beb2;
+  --c-anatolian: color-mix(in srgb, #dfc48f 55%, #c2beb2);
+  --c-germanic: #acc387;
+  --c-hellenic: #83c092;
+  --c-indo-aryan: #464947;
+  --c-indo-european: #dfc48f;
+  --c-italic: #eda1a1;
+  --edge: color-mix(in srgb, #d3c6aa 42%, transparent);
+  --edge-dim: color-mix(in srgb, #d3c6aa 7%, transparent);
+  --node-stroke: #2f3537;
+}
+
+/* terminal / Everforest Light */
+:root[data-theme="terminal"][data-palette="everforest-light"] {
+  color-scheme: light;
+  --bg: #efebd4;
+  --panel: #e5e2cd;
+  --panel2: #dcdac7;
+  --line: #a6b0a0;
+  --line2: #d2d1c0;
+  --ink3: #4b5356;
+  --ink: #526066;
+  --ink2: #4b5356;
+  --good: #495b2d;
+  --accent: #674e1d;
+  --accent-bg: #dcdac7;
+  --warn: #a11f22;
+  --accent-ink: color-mix(in srgb, #674e1d 72%, #526066);
+  --bg2: color-mix(in srgb, #e5e2cd 55%, #efebd4);
+  --c-affix: #4b5356;
+  --c-anatolian: color-mix(in srgb, #674e1d 55%, #4b5356);
+  --c-germanic: #495b2d;
+  --c-hellenic: #33633f;
+  --c-indo-aryan: #d2d1c0;
+  --c-indo-european: #674e1d;
+  --c-italic: #a11f22;
+  --edge: color-mix(in srgb, #526066 42%, transparent);
+  --edge-dim: color-mix(in srgb, #526066 7%, transparent);
+  --node-stroke: #e5e2cd;
+}
+
+/* terminal / Gruvbox Dark */
+:root[data-theme="terminal"][data-palette="gruvbox-dark"] {
+  --bg: #282828;
+  --panel: #363532;
+  --panel2: #413f3a;
+  --line: #928374;
+  --line2: #4f4c44;
+  --ink3: #c8c1ae;
+  --ink: #ebdbb2;
+  --ink2: #c8c1ae;
+  --good: #c3c221;
+  --accent: #e9be6c;
+  --accent-bg: #413f3a;
+  --warn: #f2a8a5;
+  --accent-ink: color-mix(in srgb, #e9be6c 72%, #ebdbb2);
+  --bg2: color-mix(in srgb, #363532 55%, #282828);
+  --c-affix: #c8c1ae;
+  --c-anatolian: color-mix(in srgb, #e9be6c 55%, #c8c1ae);
+  --c-germanic: #c3c221;
+  --c-hellenic: #94b994;
+  --c-indo-aryan: #4f4c44;
+  --c-indo-european: #e9be6c;
+  --c-italic: #f2a8a5;
+  --edge: color-mix(in srgb, #ebdbb2 42%, transparent);
+  --edge-dim: color-mix(in srgb, #ebdbb2 7%, transparent);
+  --node-stroke: #363532;
+}
+
+/* terminal / Gruvbox Light */
+:root[data-theme="terminal"][data-palette="gruvbox-light"] {
+  color-scheme: light;
+  --bg: #fbf1c7;
+  --panel: #eee4bd;
+  --panel2: #e2d9b4;
+  --line: #928374;
+  --line2: #d5ccaa;
+  --ink3: #535046;
+  --ink: #3c3836;
+  --ink2: #535046;
+  --good: #53520e;
+  --accent: #6d4d10;
+  --accent-bg: #e2d9b4;
+  --warn: #9f1c17;
+  --accent-ink: color-mix(in srgb, #6d4d10 72%, #3c3836);
+  --bg2: color-mix(in srgb, #eee4bd 55%, #fbf1c7);
+  --c-affix: #535046;
+  --c-anatolian: color-mix(in srgb, #6d4d10 55%, #535046);
+  --c-germanic: #53520e;
+  --c-hellenic: #3f6140;
+  --c-indo-aryan: #d5ccaa;
+  --c-indo-european: #6d4d10;
+  --c-italic: #9f1c17;
+  --edge: color-mix(in srgb, #3c3836 42%, transparent);
+  --edge-dim: color-mix(in srgb, #3c3836 7%, transparent);
+  --node-stroke: #eee4bd;
+}
+
+/* terminal / Kanagawa */
+:root[data-theme="terminal"][data-palette="kanagawa"] {
+  --bg: #1f1f28;
+  --panel: #2c2c32;
+  --panel2: #38373b;
+  --line: #727169;
+  --line2: #454445;
+  --ink3: #bab8aa;
+  --ink: #dcd7ba;
+  --ink2: #bab8aa;
+  --good: #9cb294;
+  --accent: #ccb58a;
+  --accent-bg: #38373b;
+  --warn: #de9597;
+  --accent-ink: color-mix(in srgb, #ccb58a 72%, #dcd7ba);
+  --bg2: color-mix(in srgb, #2c2c32 55%, #1f1f28);
+  --c-affix: #bab8aa;
+  --c-anatolian: color-mix(in srgb, #ccb58a 55%, #bab8aa);
+  --c-germanic: #9cb294;
+  --c-hellenic: #88aaa0;
+  --c-indo-aryan: #454445;
+  --c-indo-european: #ccb58a;
+  --c-italic: #de9597;
+  --edge: color-mix(in srgb, #dcd7ba 42%, transparent);
+  --edge-dim: color-mix(in srgb, #dcd7ba 7%, transparent);
+  --node-stroke: #2c2c32;
+}
+
+/* terminal / Kanagawa Lotus */
+:root[data-theme="terminal"][data-palette="kanagawa-lotus"] {
+  color-scheme: light;
+  --bg: #f2ecbc;
+  --panel: #e7e1b6;
+  --panel2: #ddd8b1;
+  --line: #8a8980;
+  --line2: #d2ceaa;
+  --ink3: #535252;
+  --ink: #545464;
+  --ink2: #535252;
+  --good: #455531;
+  --accent: #56512d;
+  --accent-bg: #ddd8b1;
+  --warn: #952b3a;
+  --accent-ink: color-mix(in srgb, #56512d 72%, #545464);
+  --bg2: color-mix(in srgb, #e7e1b6 55%, #f2ecbc);
+  --c-affix: #535252;
+  --c-anatolian: color-mix(in srgb, #56512d 55%, #535252);
+  --c-germanic: #455531;
+  --c-hellenic: #445d58;
+  --c-indo-aryan: #d2ceaa;
+  --c-indo-european: #56512d;
+  --c-italic: #952b3a;
+  --edge: color-mix(in srgb, #545464 42%, transparent);
+  --edge-dim: color-mix(in srgb, #545464 7%, transparent);
+  --node-stroke: #e7e1b6;
+}
+
+/* terminal / Monokai */
+:root[data-theme="terminal"][data-palette="monokai"] {
+  --bg: #272822;
+  --panel: #363730;
+  --panel2: #43443d;
+  --line: #6e7066;
+  --line2: #52534b;
+  --ink3: #c7c8be;
+  --ink: #fdfff1;
+  --ink2: #c7c8be;
+  --good: #a6e22e;
+  --accent: #e6db74;
+  --accent-bg: #43443d;
+  --warn: #fc9dc0;
+  --accent-ink: color-mix(in srgb, #e6db74 72%, #fdfff1);
+  --bg2: color-mix(in srgb, #363730 55%, #272822);
+  --c-affix: #c7c8be;
+  --c-anatolian: color-mix(in srgb, #e6db74 55%, #c7c8be);
+  --c-germanic: #a6e22e;
+  --c-hellenic: #66d9ef;
+  --c-indo-aryan: #52534b;
+  --c-indo-european: #e6db74;
+  --c-italic: #fc9dc0;
+  --edge: color-mix(in srgb, #fdfff1 42%, transparent);
+  --edge-dim: color-mix(in srgb, #fdfff1 7%, transparent);
+  --node-stroke: #363730;
+}
+
+/* terminal / Night Owl */
+:root[data-theme="terminal"][data-palette="night-owl"] {
+  --bg: #011627;
+  --panel: #102435;
+  --panel2: #1d3040;
+  --line: #575656;
+  --line2: #2c3e4e;
+  --ink3: #9ca7b4;
+  --ink: #d6deeb;
+  --ink2: #9ca7b4;
+  --good: #22da6e;
+  --accent: #addb67;
+  --accent-bg: #1d3040;
+  --warn: #f37875;
+  --accent-ink: color-mix(in srgb, #addb67 72%, #d6deeb);
+  --bg2: color-mix(in srgb, #102435 55%, #011627);
+  --c-affix: #9ca7b4;
+  --c-anatolian: color-mix(in srgb, #addb67 55%, #9ca7b4);
+  --c-germanic: #22da6e;
+  --c-hellenic: #21c7a8;
+  --c-indo-aryan: #2c3e4e;
+  --c-indo-european: #addb67;
+  --c-italic: #f37875;
+  --edge: color-mix(in srgb, #d6deeb 42%, transparent);
+  --edge-dim: color-mix(in srgb, #d6deeb 7%, transparent);
+  --node-stroke: #102435;
+}
+
+/* terminal / Nord */
+:root[data-theme="terminal"][data-palette="nord"] {
+  --bg: #2e3440;
+  --panel: #3a404c;
+  --panel2: #444a56;
+  --line: #4c566a;
+  --line2: #505662;
+  --ink3: #cdd0d6;
+  --ink: #d8dee9;
+  --ink2: #cdd0d6;
+  --good: #c2d4b3;
+  --accent: #f1dbae;
+  --accent-bg: #444a56;
+  --warn: #e5bfc3;
+  --accent-ink: color-mix(in srgb, #f1dbae 72%, #d8dee9);
+  --bg2: color-mix(in srgb, #3a404c 55%, #2e3440);
+  --c-affix: #cdd0d6;
+  --c-anatolian: color-mix(in srgb, #f1dbae 55%, #cdd0d6);
+  --c-germanic: #c2d4b3;
+  --c-hellenic: #8fc4d3;
+  --c-indo-aryan: #505662;
+  --c-indo-european: #f1dbae;
+  --c-italic: #e5bfc3;
+  --edge: color-mix(in srgb, #d8dee9 42%, transparent);
+  --edge-dim: color-mix(in srgb, #d8dee9 7%, transparent);
+  --node-stroke: #3a404c;
+}
+
+/* terminal / One Dark */
+:root[data-theme="terminal"][data-palette="one-dark"] {
+  --bg: #21252b;
+  --panel: #2b2f35;
+  --panel2: #33373e;
+  --line: #767676;
+  --line2: #3d4149;
+  --ink3: #b3b6bd;
+  --ink: #abb2bf;
+  --ink2: #b3b6bd;
+  --good: #98c379;
+  --accent: #e5c07b;
+  --accent-bg: #33373e;
+  --warn: #e9969d;
+  --accent-ink: color-mix(in srgb, #e5c07b 72%, #abb2bf);
+  --bg2: color-mix(in srgb, #2b2f35 55%, #21252b);
+  --c-affix: #b3b6bd;
+  --c-anatolian: color-mix(in srgb, #e5c07b 55%, #b3b6bd);
+  --c-germanic: #98c379;
+  --c-hellenic: #56b6c2;
+  --c-indo-aryan: #3d4149;
+  --c-indo-european: #e5c07b;
+  --c-italic: #e9969d;
+  --edge: color-mix(in srgb, #abb2bf 42%, transparent);
+  --edge-dim: color-mix(in srgb, #abb2bf 7%, transparent);
+  --node-stroke: #2b2f35;
+}
+
+/* terminal / One Light */
+:root[data-theme="terminal"][data-palette="one-light"] {
+  color-scheme: light;
+  --bg: #fafafa;
+  --panel: #eceded;
+  --panel2: #e1e1e2;
+  --line: #000000;
+  --line2: #d3d4d5;
+  --ink3: #545659;
+  --ink: #383a42;
+  --ink2: #545659;
+  --good: #2a6226;
+  --accent: #685224;
+  --accent-bg: #e1e1e2;
+  --warn: #a6231b;
+  --accent-ink: color-mix(in srgb, #685224 72%, #383a42);
+  --bg2: color-mix(in srgb, #eceded 55%, #fafafa);
+  --c-affix: #545659;
+  --c-anatolian: color-mix(in srgb, #685224 55%, #545659);
+  --c-germanic: #2a6226;
+  --c-hellenic: #016894;
+  --c-indo-aryan: #d3d4d5;
+  --c-indo-european: #685224;
+  --c-italic: #a6231b;
+  --edge: color-mix(in srgb, #383a42 42%, transparent);
+  --edge-dim: color-mix(in srgb, #383a42 7%, transparent);
+  --node-stroke: #eceded;
+}
+
+/* terminal / Oxocarbon */
+:root[data-theme="terminal"][data-palette="oxocarbon"] {
+  --bg: #161616;
+  --panel: #252626;
+  --panel2: #333333;
+  --line: #585858;
+  --line2: #424243;
+  --ink3: #b0b1b4;
+  --ink: #f2f4f8;
+  --ink2: #b0b1b4;
+  --good: #33b1ff;
+  --accent: #f381b3;
+  --accent-bg: #333333;
+  --warn: #3ddbd9;
+  --accent-ink: color-mix(in srgb, #f381b3 72%, #f2f4f8);
+  --bg2: color-mix(in srgb, #252626 55%, #161616);
+  --c-affix: #b0b1b4;
+  --c-anatolian: color-mix(in srgb, #f381b3 55%, #b0b1b4);
+  --c-germanic: #33b1ff;
+  --c-hellenic: #ff7eb6;
+  --c-indo-aryan: #424243;
+  --c-indo-european: #f381b3;
+  --c-italic: #3ddbd9;
+  --edge: color-mix(in srgb, #f2f4f8 42%, transparent);
+  --edge-dim: color-mix(in srgb, #f2f4f8 7%, transparent);
+  --node-stroke: #252626;
+}
+
+/* terminal / Rose Pine */
+:root[data-theme="terminal"][data-palette="rose-pine"] {
+  --bg: #191724;
+  --panel: #272533;
+  --panel2: #33313f;
+  --line: #6e6a86;
+  --line2: #413f4e;
+  --ink3: #b0aebf;
+  --ink: #e0def4;
+  --ink2: #b0aebf;
+  --good: #66adcb;
+  --accent: #f6c177;
+  --accent-bg: #33313f;
+  --warn: #ee8aa7;
+  --accent-ink: color-mix(in srgb, #f6c177 72%, #e0def4);
+  --bg2: color-mix(in srgb, #272533 55%, #191724);
+  --c-affix: #b0aebf;
+  --c-anatolian: color-mix(in srgb, #f6c177 55%, #b0aebf);
+  --c-germanic: #66adcb;
+  --c-hellenic: #ebbcba;
+  --c-indo-aryan: #413f4e;
+  --c-indo-european: #f6c177;
+  --c-italic: #ee8aa7;
+  --edge: color-mix(in srgb, #e0def4 42%, transparent);
+  --edge-dim: color-mix(in srgb, #e0def4 7%, transparent);
+  --node-stroke: #272533;
+}
+
+/* terminal / Rose Pine Dawn */
+:root[data-theme="terminal"][data-palette="rose-pine-dawn"] {
+  color-scheme: light;
+  --bg: #faf4ed;
+  --panel: #efe9e5;
+  --panel2: #e5dfde;
+  --line: #9893a5;
+  --line2: #d9d4d6;
+  --ink3: #59546b;
+  --ink: #575279;
+  --ink2: #59546b;
+  --good: #235c73;
+  --accent: #784b0c;
+  --accent-bg: #e5dfde;
+  --warn: #8c4358;
+  --accent-ink: color-mix(in srgb, #784b0c 72%, #575279);
+  --bg2: color-mix(in srgb, #efe9e5 55%, #faf4ed);
+  --c-affix: #59546b;
+  --c-anatolian: color-mix(in srgb, #784b0c 55%, #59546b);
+  --c-germanic: #235c73;
+  --c-hellenic: #a63934;
+  --c-indo-aryan: #d9d4d6;
+  --c-indo-european: #784b0c;
+  --c-italic: #8c4358;
+  --edge: color-mix(in srgb, #575279 42%, transparent);
+  --edge-dim: color-mix(in srgb, #575279 7%, transparent);
+  --node-stroke: #efe9e5;
+}
+
+/* terminal / Rose Pine Moon */
+:root[data-theme="terminal"][data-palette="rose-pine-moon"] {
+  --bg: #232136;
+  --panel: #302e43;
+  --panel2: #3c3a4f;
+  --line: #6e6a86;
+  --line2: #49475c;
+  --ink3: #bebccc;
+  --ink: #e0def4;
+  --ink2: #bebccc;
+  --good: #7ab7d0;
+  --accent: #f6c177;
+  --accent-bg: #3c3a4f;
+  --warn: #f093ad;
+  --accent-ink: color-mix(in srgb, #f6c177 72%, #e0def4);
+  --bg2: color-mix(in srgb, #302e43 55%, #232136);
+  --c-affix: #bebccc;
+  --c-anatolian: color-mix(in srgb, #f6c177 55%, #bebccc);
+  --c-germanic: #7ab7d0;
+  --c-hellenic: #ea9a97;
+  --c-indo-aryan: #49475c;
+  --c-indo-european: #f6c177;
+  --c-italic: #f093ad;
+  --edge: color-mix(in srgb, #e0def4 42%, transparent);
+  --edge-dim: color-mix(in srgb, #e0def4 7%, transparent);
+  --node-stroke: #302e43;
+}
+
+/* terminal / Solarized Dark */
+:root[data-theme="terminal"][data-palette="solarized-dark"] {
+  --bg: #002b36;
+  --panel: #09323d;
+  --panel2: #113942;
+  --line: #002b36;
+  --line2: #1a4049;
+  --ink3: #a6b4b7;
+  --ink: #94a3a4;
+  --ink2: #a6b4b7;
+  --good: #a0b700;
+  --accent: #dea800;
+  --accent-bg: #113942;
+  --warn: #ec918f;
+  --accent-ink: color-mix(in srgb, #dea800 72%, #94a3a4);
+  --bg2: color-mix(in srgb, #09323d 55%, #002b36);
+  --c-affix: #a6b4b7;
+  --c-anatolian: color-mix(in srgb, #dea800 55%, #a6b4b7);
+  --c-germanic: #a0b700;
+  --c-hellenic: #2eb1a8;
+  --c-indo-aryan: #1a4049;
+  --c-indo-european: #dea800;
+  --c-italic: #ec918f;
+  --edge: color-mix(in srgb, #94a3a4 42%, transparent);
+  --edge-dim: color-mix(in srgb, #94a3a4 7%, transparent);
+  --node-stroke: #09323d;
+}
+
+/* terminal / Solarized Light */
+:root[data-theme="terminal"][data-palette="solarized-light"] {
+  color-scheme: light;
+  --bg: #fdf6e3;
+  --panel: #f2eddc;
+  --panel2: #e9e6d7;
+  --line: #002b36;
+  --line2: #dfddd0;
+  --ink3: #4c5c60;
+  --ink: #54666b;
+  --ink2: #4c5c60;
+  --good: #505c00;
+  --accent: #6e5300;
+  --accent-bg: #e9e6d7;
+  --warn: #a71f1c;
+  --accent-ink: color-mix(in srgb, #6e5300 72%, #54666b);
+  --bg2: color-mix(in srgb, #f2eddc 55%, #fdf6e3);
+  --c-affix: #4c5c60;
+  --c-anatolian: color-mix(in srgb, #6e5300 55%, #4c5c60);
+  --c-germanic: #505c00;
+  --c-hellenic: #1d716a;
+  --c-indo-aryan: #dfddd0;
+  --c-indo-european: #6e5300;
+  --c-italic: #a71f1c;
+  --edge: color-mix(in srgb, #54666b 42%, transparent);
+  --edge-dim: color-mix(in srgb, #54666b 7%, transparent);
+  --node-stroke: #f2eddc;
+}
+
+/* terminal / Tango Dark */
+:root[data-theme="terminal"][data-palette="tango-dark"] {
+  --bg: #000000;
+  --panel: #121212;
+  --panel2: #212121;
+  --line: #555753;
+  --line2: #333333;
+  --ink3: #b2b2b2;
+  --ink: #ffffff;
+  --ink2: #b2b2b2;
+  --good: #53a406;
+  --accent: #c4a000;
+  --accent-bg: #212121;
+  --warn: #ff3333;
+  --accent-ink: color-mix(in srgb, #c4a000 72%, #ffffff);
+  --bg2: color-mix(in srgb, #121212 55%, #000000);
+  --c-affix: #b2b2b2;
+  --c-anatolian: color-mix(in srgb, #c4a000 55%, #b2b2b2);
+  --c-germanic: #53a406;
+  --c-hellenic: #06a2a4;
+  --c-indo-aryan: #333333;
+  --c-indo-european: #c4a000;
+  --c-italic: #ff3333;
+  --edge: color-mix(in srgb, #ffffff 42%, transparent);
+  --edge-dim: color-mix(in srgb, #ffffff 7%, transparent);
+  --node-stroke: #121212;
+}
+
+/* terminal / Tokyo Night */
+:root[data-theme="terminal"][data-palette="tokyo-night"] {
+  --bg: #1a1b26;
+  --panel: #262734;
+  --panel2: #303241;
+  --line: #414868;
+  --line2: #3b3e4f;
+  --ink3: #a7adc7;
+  --ink: #c0caf5;
+  --ink2: #a7adc7;
+  --good: #9ece6a;
+  --accent: #e0af68;
+  --accent-bg: #303241;
+  --warn: #f98a9e;
+  --accent-ink: color-mix(in srgb, #e0af68 72%, #c0caf5);
+  --bg2: color-mix(in srgb, #262734 55%, #1a1b26);
+  --c-affix: #a7adc7;
+  --c-anatolian: color-mix(in srgb, #e0af68 55%, #a7adc7);
+  --c-germanic: #9ece6a;
+  --c-hellenic: #7dcfff;
+  --c-indo-aryan: #3b3e4f;
+  --c-indo-european: #e0af68;
+  --c-italic: #f98a9e;
+  --edge: color-mix(in srgb, #c0caf5 42%, transparent);
+  --edge-dim: color-mix(in srgb, #c0caf5 7%, transparent);
+  --node-stroke: #262734;
+}
+
+/* terminal / Tomorrow Night */
+:root[data-theme="terminal"][data-palette="tomorrow-night"] {
+  --bg: #1d1f21;
+  --panel: #292b2d;
+  --panel2: #333536;
+  --line: #000000;
+  --line2: #3f4142;
+  --ink3: #b2b3b2;
+  --ink: #c5c8c6;
+  --ink2: #b2b3b2;
+  --good: #b5bd68;
+  --accent: #f0c674;
+  --accent-bg: #333536;
+  --warn: #dc9494;
+  --accent-ink: color-mix(in srgb, #f0c674 72%, #c5c8c6);
+  --bg2: color-mix(in srgb, #292b2d 55%, #1d1f21);
+  --c-affix: #b2b3b2;
+  --c-anatolian: color-mix(in srgb, #f0c674 55%, #b2b3b2);
+  --c-germanic: #b5bd68;
+  --c-hellenic: #8abeb7;
+  --c-indo-aryan: #3f4142;
+  --c-indo-european: #f0c674;
+  --c-italic: #dc9494;
+  --edge: color-mix(in srgb, #c5c8c6 42%, transparent);
+  --edge-dim: color-mix(in srgb, #c5c8c6 7%, transparent);
+  --node-stroke: #292b2d;
+}
+
+/* terminal / Tomorrow Night Bright */
+:root[data-theme="terminal"][data-palette="tomorrow-night-bright"] {
+  --bg: #000000;
+  --panel: #101010;
+  --panel2: #1e1e1e;
+  --line: #000000;
+  --line2: #2f2f2f;
+  --ink3: #a4a4a4;
+  --ink: #eaeaea;
+  --ink2: #a4a4a4;
+  --good: #b9ca4a;
+  --accent: #e7c547;
+  --accent-bg: #1e1e1e;
+  --warn: #db666b;
+  --accent-ink: color-mix(in srgb, #e7c547 72%, #eaeaea);
+  --bg2: color-mix(in srgb, #101010 55%, #000000);
+  --c-affix: #a4a4a4;
+  --c-anatolian: color-mix(in srgb, #e7c547 55%, #a4a4a4);
+  --c-germanic: #b9ca4a;
+  --c-hellenic: #70c0b1;
+  --c-indo-aryan: #2f2f2f;
+  --c-indo-european: #e7c547;
+  --c-italic: #db666b;
+  --edge: color-mix(in srgb, #eaeaea 42%, transparent);
+  --edge-dim: color-mix(in srgb, #eaeaea 7%, transparent);
+  --node-stroke: #101010;
+}
+
+/* terminal / Ubuntu */
+:root[data-theme="terminal"][data-palette="ubuntu"] {
+  --bg: #300a24;
+  --panel: #3d1a32;
+  --panel2: #49283e;
+  --line: #555753;
+  --line2: #56384c;
+  --ink3: #b5aab0;
+  --ink: #eeeeec;
+  --ink2: #b5aab0;
+  --good: #5db807;
+  --accent: #cea800;
+  --accent-bg: #49283e;
+  --warn: #ff7b7b;
+  --accent-ink: color-mix(in srgb, #cea800 72%, #eeeeec);
+  --bg2: color-mix(in srgb, #3d1a32 55%, #300a24);
+  --c-affix: #b5aab0;
+  --c-anatolian: color-mix(in srgb, #cea800 55%, #b5aab0);
+  --c-germanic: #5db807;
+  --c-hellenic: #07b5b8;
+  --c-indo-aryan: #56384c;
+  --c-indo-european: #cea800;
+  --c-italic: #ff7b7b;
+  --edge: color-mix(in srgb, #eeeeec 42%, transparent);
+  --edge-dim: color-mix(in srgb, #eeeeec 7%, transparent);
+  --node-stroke: #3d1a32;
+}
+
+/* terminal structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="terminal"] {
+  color-scheme: dark;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: none;
+  --theme-shadow-value: none;
+  --theme-overlay-kind: scanlines;
+  --theme-overlay-intensity: 0.15;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.45;
+  --theme-markers-section: "$ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: block-blink;
+  --theme-selection-background: positive;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 8px;
+  --theme-chrome-topbar: pane;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 0px;
+  --shadow: none;
+}
+
+:root[data-theme="terminal"] ::selection{background: var(--good);color: var(--bg)}
+:root[data-theme="terminal"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+
+/* bbs theme — generated from ozmos343/themes
+   (themes/bbs.json). regenerate, don't hand-edit:
+   python3 generate.py themes/bbs.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: bigblueterm). */
+
+/* bbs: Old-school ANSI board colours. */
+:root[data-theme="bbs"] {
+  --bg: #00002b;
+  --panel: #000040;
+  --panel2: #0a0a55;
+  --line: #2a2a8a;
+  --line2: #3a3a9a;
+  --ink3: #8a8ab8;
+  --ink: #e8e8d0;
+  --ink2: #8a8ab8;
+  --good: #00ff66;
+  --accent: #ffd700;
+  --accent-bg: #3a3a05;
+  --warn: #ff5555;
+  --accent-ink: color-mix(in srgb, #ffd700 72%, #e8e8d0);
+  --bg2: color-mix(in srgb, #000040 55%, #00002b);
+  --c-affix: #8a8ab8;
+  --c-anatolian: color-mix(in srgb, #ffd700 55%, #8a8ab8);
+  --c-germanic: #00ff66;
+  --c-hellenic: #00ffff;
+  --c-indo-aryan: #ffd700;
+  --c-indo-european: #ffd700;
+  --c-italic: #ff5555;
+  --edge: color-mix(in srgb, #e8e8d0 42%, transparent);
+  --edge-dim: color-mix(in srgb, #e8e8d0 7%, transparent);
+  --node-stroke: #000040;
+}
+
+/* bbs / ANSI Blue */
+:root[data-theme="bbs"][data-palette="ansi"] {
+  color-scheme: dark;
+  --bg: #00002b;
+  --panel: #000040;
+  --panel2: #0a0a55;
+  --line: #2a2a8a;
+  --line2: #3a3a9a;
+  --ink3: #8a8ab8;
+  --ink: #e8e8d0;
+  --ink2: #8a8ab8;
+  --good: #00ff66;
+  --accent: #ffd700;
+  --accent-bg: #3a3a05;
+  --warn: #ff5555;
+  --accent-ink: color-mix(in srgb, #ffd700 72%, #e8e8d0);
+  --bg2: color-mix(in srgb, #000040 55%, #00002b);
+  --c-affix: #8a8ab8;
+  --c-anatolian: color-mix(in srgb, #ffd700 55%, #8a8ab8);
+  --c-germanic: #00ff66;
+  --c-hellenic: #00ffff;
+  --c-indo-aryan: #ffd700;
+  --c-indo-european: #ffd700;
+  --c-italic: #ff5555;
+  --edge: color-mix(in srgb, #e8e8d0 42%, transparent);
+  --edge-dim: color-mix(in srgb, #e8e8d0 7%, transparent);
+  --node-stroke: #000040;
+}
+
+/* bbs / Teal */
+:root[data-theme="bbs"][data-palette="teal"] {
+  --bg: #00181c;
+  --panel: #00262b;
+  --panel2: #00202b;
+  --line: #0f4c52;
+  --line2: #14606a;
+  --ink3: #7fb3ad;
+  --ink: #d0f4f0;
+  --ink2: #7fb3ad;
+  --good: #00ff9d;
+  --accent: #ffd94d;
+  --accent-bg: #2e2b08;
+  --warn: #ff6b81;
+  --accent-ink: color-mix(in srgb, #ffd94d 72%, #d0f4f0);
+  --bg2: color-mix(in srgb, #00262b 55%, #00181c);
+  --c-affix: #7fb3ad;
+  --c-anatolian: color-mix(in srgb, #ffd94d 55%, #7fb3ad);
+  --c-germanic: #00ff9d;
+  --c-hellenic: #00e5d0;
+  --c-indo-aryan: #c9a227;
+  --c-indo-european: #ffd94d;
+  --c-italic: #ff6b81;
+  --edge: color-mix(in srgb, #d0f4f0 42%, transparent);
+  --edge-dim: color-mix(in srgb, #d0f4f0 7%, transparent);
+  --node-stroke: #00262b;
+}
+
+/* bbs / Magenta */
+:root[data-theme="bbs"][data-palette="magenta"] {
+  --bg: #1c002b;
+  --panel: #2b0040;
+  --panel2: #33004d;
+  --line: #5c2a8a;
+  --line2: #7a3aa8;
+  --ink3: #b88ac4;
+  --ink: #f4d0f7;
+  --ink2: #b88ac4;
+  --good: #00ff66;
+  --accent: #ffd700;
+  --accent-bg: #3a2b05;
+  --warn: #ff5f5f;
+  --accent-ink: color-mix(in srgb, #ffd700 72%, #f4d0f7);
+  --bg2: color-mix(in srgb, #2b0040 55%, #1c002b);
+  --c-affix: #b88ac4;
+  --c-anatolian: color-mix(in srgb, #ffd700 55%, #b88ac4);
+  --c-germanic: #00ff66;
+  --c-hellenic: #ff00ff;
+  --c-indo-aryan: #ffd700;
+  --c-indo-european: #ffd700;
+  --c-italic: #ff5f5f;
+  --edge: color-mix(in srgb, #f4d0f7 42%, transparent);
+  --edge-dim: color-mix(in srgb, #f4d0f7 7%, transparent);
+  --node-stroke: #2b0040;
+}
+
+/* bbs / Mono */
+:root[data-theme="bbs"][data-palette="mono"] {
+  --bg: #0a0a0a;
+  --panel: #141414;
+  --panel2: #101010;
+  --line: #333333;
+  --line2: #444444;
+  --ink3: #949494;
+  --ink: #e8e8e8;
+  --ink2: #949494;
+  --good: #b7ffb7;
+  --accent: #ffe98f;
+  --accent-bg: #2b2b1c;
+  --warn: #ff9f9f;
+  --accent-ink: color-mix(in srgb, #ffe98f 72%, #e8e8e8);
+  --bg2: color-mix(in srgb, #141414 55%, #0a0a0a);
+  --c-affix: #949494;
+  --c-anatolian: color-mix(in srgb, #ffe98f 55%, #949494);
+  --c-germanic: #b7ffb7;
+  --c-hellenic: #ffffff;
+  --c-indo-aryan: #a8a86b;
+  --c-indo-european: #ffe98f;
+  --c-italic: #ff9f9f;
+  --edge: color-mix(in srgb, #e8e8e8 42%, transparent);
+  --edge-dim: color-mix(in srgb, #e8e8e8 7%, transparent);
+  --node-stroke: #141414;
+}
+
+/* bbs / Amber Phosphor */
+:root[data-theme="bbs"][data-palette="amber"] {
+  color-scheme: dark;
+  --bg: #120b00;
+  --panel: #231700;
+  --panel2: #312000;
+  --line: #6b4a00;
+  --line2: #412c00;
+  --ink3: #654500;
+  --ink: #ffb000;
+  --ink2: #b87e00;
+  --good: #ffc21a;
+  --accent: #ffb000;
+  --accent-bg: #3a2805;
+  --warn: #ff5c00;
+  --accent-ink: color-mix(in srgb, #ffb000 72%, #ffb000);
+  --bg2: color-mix(in srgb, #231700 55%, #120b00);
+  --c-affix: #b87e00;
+  --c-anatolian: color-mix(in srgb, #ffb000 55%, #b87e00);
+  --c-germanic: #ffc21a;
+  --c-hellenic: #ffe08a;
+  --c-indo-aryan: #ff8c00;
+  --c-indo-european: #ffb000;
+  --c-italic: #ff5c00;
+  --edge: color-mix(in srgb, #ffb000 42%, transparent);
+  --edge-dim: color-mix(in srgb, #ffb000 7%, transparent);
+  --node-stroke: #231700;
+}
+
+/* bbs / Green Phosphor */
+:root[data-theme="bbs"][data-palette="green"] {
+  color-scheme: dark;
+  --bg: #001203;
+  --panel: #04230a;
+  --panel2: #073110;
+  --line: #145c22;
+  --line2: #0a4117;
+  --ink3: #126526;
+  --ink: #33ff66;
+  --ink2: #24b848;
+  --good: #33ff66;
+  --accent: #b6ff5c;
+  --accent-bg: #0a2b12;
+  --warn: #ff6b4a;
+  --accent-ink: color-mix(in srgb, #b6ff5c 72%, #33ff66);
+  --bg2: color-mix(in srgb, #04230a 55%, #001203);
+  --c-affix: #24b848;
+  --c-anatolian: color-mix(in srgb, #b6ff5c 55%, #24b848);
+  --c-germanic: #33ff66;
+  --c-hellenic: #a8ffce;
+  --c-indo-aryan: #7dffb0;
+  --c-indo-european: #b6ff5c;
+  --c-italic: #ff6b4a;
+  --edge: color-mix(in srgb, #33ff66 42%, transparent);
+  --edge-dim: color-mix(in srgb, #33ff66 7%, transparent);
+  --node-stroke: #04230a;
+}
+
+/* bbs / White Phosphor */
+:root[data-theme="bbs"][data-palette="white"] {
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --panel: #1a1a1a;
+  --panel2: #282827;
+  --line: #4a4a4a;
+  --line2: #383836;
+  --ink3: #5b5b58;
+  --ink: #f2f2e8;
+  --ink2: #acaca5;
+  --good: #e8e8d0;
+  --accent: #fff2b0;
+  --accent-bg: #2b2b24;
+  --warn: #ff9a8a;
+  --accent-ink: color-mix(in srgb, #fff2b0 72%, #f2f2e8);
+  --bg2: color-mix(in srgb, #1a1a1a 55%, #0a0a0a);
+  --c-affix: #acaca5;
+  --c-anatolian: color-mix(in srgb, #fff2b0 55%, #acaca5);
+  --c-germanic: #e8e8d0;
+  --c-hellenic: #d8d8d8;
+  --c-indo-aryan: #ffffff;
+  --c-indo-european: #fff2b0;
+  --c-italic: #ff9a8a;
+  --edge: color-mix(in srgb, #f2f2e8 42%, transparent);
+  --edge-dim: color-mix(in srgb, #f2f2e8 7%, transparent);
+  --node-stroke: #1a1a1a;
+}
+
+/* bbs / Commodore 64 */
+:root[data-theme="bbs"][data-palette="c64"] {
+  color-scheme: dark;
+  --bg: #40318d;
+  --panel: #473995;
+  --panel2: #4e3f9c;
+  --line: #505050;
+  --line2: #5547a4;
+  --ink3: #6457b5;
+  --ink: #ccc4ff;
+  --ink2: #b8afff;
+  --good: #55a049;
+  --accent: #bfce72;
+  --accent-bg: #5547a4;
+  --warn: #883932;
+  --accent-ink: color-mix(in srgb, #bfce72 72%, #ccc4ff);
+  --bg2: color-mix(in srgb, #473995 55%, #40318d);
+  --c-affix: #b8afff;
+  --c-anatolian: color-mix(in srgb, #bfce72 55%, #b8afff);
+  --c-germanic: #55a049;
+  --c-hellenic: #67b6bd;
+  --c-indo-aryan: #8b3f96;
+  --c-indo-european: #bfce72;
+  --c-italic: #883932;
+  --edge: color-mix(in srgb, #ccc4ff 42%, transparent);
+  --edge-dim: color-mix(in srgb, #ccc4ff 7%, transparent);
+  --node-stroke: #473995;
+}
+
+/* bbs structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="bbs"] {
+  color-scheme: dark;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 3px;
+  --theme-border-style: double;
+  --theme-border-emphasis-width: 3px;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 4px 4px 0 rgba(0,0,0,.6);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .07em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.45;
+  --theme-markers-section: "── ";
+  --theme-markers-group-closed: "[+] ";
+  --theme-markers-group-open: "[-] ";
+  --theme-markers-cursor: none;
+  --theme-selection-background: text;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 10px;
+  --theme-chrome-topbar: pane;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 0px;
+  --shadow: 4px 4px 0 rgba(0,0,0,.6);
+}
+
+:root[data-theme="bbs"] ::selection{background: var(--ink);color: var(--bg)}
+:root[data-theme="bbs"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="bbs"] h1,:root[data-theme="bbs"] h2{text-transform:uppercase;letter-spacing:.07em}
+
+/* classic theme — generated from ozmos343/themes
+   (themes/classic.json). regenerate, don't hand-edit:
+   python3 generate.py themes/classic.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: system). */
+
+/* classic: The original dashboard look, light and dark. */
+:root[data-theme="classic"] {
+  --bg: #f6f7f3;
+  --panel: #fff;
+  --panel2: #eff1e6;
+  --line: #e8eae2;
+  --line2: #e1e5da;
+  --ink3: #5e615b;
+  --ink: #242722;
+  --ink2: #5e615b;
+  --good: #2e7d32;
+  --accent: #8a6d1b;
+  --accent-bg: #f5e9a6;
+  --warn: #c2274b;
+  --accent-ink: color-mix(in srgb, #8a6d1b 72%, #242722);
+  --bg2: color-mix(in srgb, #fff 55%, #f6f7f3);
+  --c-affix: #5e615b;
+  --c-anatolian: color-mix(in srgb, #8a6d1b 55%, #5e615b);
+  --c-germanic: #2e7d32;
+  --c-hellenic: #315bea;
+  --c-indo-aryan: #eadf9f;
+  --c-indo-european: #8a6d1b;
+  --c-italic: #c2274b;
+  --edge: color-mix(in srgb, #242722 42%, transparent);
+  --edge-dim: color-mix(in srgb, #242722 7%, transparent);
+  --node-stroke: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+/* classic dark (scheme auto) */
+:root[data-theme="classic"] {
+  --bg: #1c1e1a;
+  --panel: #262824;
+  --panel2: #2c3325;
+  --line: #3a3d36;
+  --line2: #3a3d36;
+  --ink3: #a9afa6;
+  --ink: #eceee8;
+  --ink2: #a9afa6;
+  --good: #41ff70;
+  --accent: #e8d488;
+  --accent-bg: #4a4423;
+  --warn: #ff2e88;
+  --accent-ink: color-mix(in srgb, #e8d488 72%, #eceee8);
+  --bg2: color-mix(in srgb, #262824 55%, #1c1e1a);
+  --c-affix: #a9afa6;
+  --c-anatolian: color-mix(in srgb, #e8d488 55%, #a9afa6);
+  --c-germanic: #41ff70;
+  --c-hellenic: #859ef3;
+  --c-indo-aryan: #6b622f;
+  --c-indo-european: #e8d488;
+  --c-italic: #ff2e88;
+  --edge: color-mix(in srgb, #eceee8 42%, transparent);
+  --edge-dim: color-mix(in srgb, #eceee8 7%, transparent);
+  --node-stroke: #262824;
+}
+
+}
+
+/* classic structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="classic"] {
+  --theme-radius-card: 16px;
+  --theme-radius-control: 10px;
+  --theme-radius-sheet: 16px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: soft;
+  --theme-shadow-value: 0 6px 24px #28302104;
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: default;
+  --theme-selection-color: default;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: roomy;
+  --theme-density-row-padding-y: 11px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 16px;
+  --shadow: 0 6px 24px #28302104;
+}
+
+:root[data-theme="classic"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+
+/* gameboy theme — generated from ozmos343/themes
+   (themes/gameboy.json). regenerate, don't hand-edit:
+   python3 generate.py themes/gameboy.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: proggyclean). */
+
+/* gameboy: DMG greens, chunky pixels. */
+:root[data-theme="gameboy"] {
+  --bg: #9bbc0f;
+  --panel: #8bac0f;
+  --panel2: #8bac0f;
+  --line: #306230;
+  --line2: #0f380f;
+  --ink3: #122412;
+  --ink: #0f380f;
+  --ink2: #122412;
+  --good: #0b280b;
+  --accent: #122412;
+  --accent-bg: #306230;
+  --warn: #0b280b;
+  --accent-ink: color-mix(in srgb, #122412 72%, #0f380f);
+  --bg2: color-mix(in srgb, #8bac0f 55%, #9bbc0f);
+  --c-affix: #122412;
+  --c-anatolian: color-mix(in srgb, #122412 55%, #122412);
+  --c-germanic: #0b280b;
+  --c-hellenic: #0f380f;
+  --c-indo-aryan: #0f380f;
+  --c-indo-european: #122412;
+  --c-italic: #0b280b;
+  --edge: color-mix(in srgb, #0f380f 42%, transparent);
+  --edge-dim: color-mix(in srgb, #0f380f 7%, transparent);
+  --node-stroke: #8bac0f;
+}
+
+/* gameboy structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="gameboy"] {
+  color-scheme: light;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 3px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 3px;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 4px 4px 0 #0f380f;
+  --theme-overlay-kind: halftone;
+  --theme-overlay-intensity: 0.25;
+  --theme-background-kind: halftone;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .05em;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .04em;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.45;
+  --theme-markers-section: "▶ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: text;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 9px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 0px;
+  --shadow: 4px 4px 0 #0f380f;
+}
+
+:root[data-theme="gameboy"] ::selection{background: var(--ink);color: var(--bg)}
+:root[data-theme="gameboy"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="gameboy"] h1,:root[data-theme="gameboy"] h2{text-transform:uppercase;letter-spacing:.05em}
+:root[data-theme="gameboy"] button{text-transform:uppercase;letter-spacing:.04em}
+
+/* c64 theme — generated from ozmos343/themes
+   (themes/c64.json). regenerate, don't hand-edit:
+   python3 generate.py themes/c64.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: shuretechmono). */
+
+/* c64: Commodore blue, screen frame and all. */
+:root[data-theme="c64"] {
+  --bg: #352879;
+  --panel: #3a2f8f;
+  --panel2: #2a2070;
+  --line: #7c70da;
+  --line2: #7c70da;
+  --ink3: #c9c5e7;
+  --ink: #b8b0e8;
+  --ink2: #c9c5e7;
+  --good: #6ee86e;
+  --accent: #e8e06e;
+  --accent-bg: #7c70da;
+  --warn: #ffb8b8;
+  --accent-ink: color-mix(in srgb, #e8e06e 72%, #b8b0e8);
+  --bg2: color-mix(in srgb, #3a2f8f 55%, #352879);
+  --c-affix: #c9c5e7;
+  --c-anatolian: color-mix(in srgb, #e8e06e 55%, #c9c5e7);
+  --c-germanic: #6ee86e;
+  --c-hellenic: #b2aae5;
+  --c-indo-aryan: #b8b0e8;
+  --c-indo-european: #e8e06e;
+  --c-italic: #ffb8b8;
+  --edge: color-mix(in srgb, #b8b0e8 42%, transparent);
+  --edge-dim: color-mix(in srgb, #b8b0e8 7%, transparent);
+  --node-stroke: #3a2f8f;
+}
+
+/* c64 structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="c64"] {
+  color-scheme: dark;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 2px;
+  --theme-border-style: double;
+  --theme-border-emphasis-width: 2px;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 4px 4px 0 rgba(0,0,0,.35);
+  --theme-overlay-kind: frame;
+  --theme-overlay-intensity: 1;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .06em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "█ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: boxed-sections;
+  --theme-chrome-card-blur: 0;
+  --radius: 0px;
+  --shadow: 4px 4px 0 rgba(0,0,0,.35);
+}
+
+:root[data-theme="c64"] ::selection{background: var(--theme-highlight);color: var(--bg)}
+:root[data-theme="c64"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="c64"] h1,:root[data-theme="c64"] h2{text-transform:uppercase;letter-spacing:.06em}
+
+/* vhs theme — generated from ozmos343/themes
+   (themes/vhs.json). regenerate, don't hand-edit:
+   python3 generate.py themes/vhs.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: hack). */
+
+/* vhs: Tracking lines, neon pink and cyan. */
+:root[data-theme="vhs"] {
+  --bg: #0d0d12;
+  --panel: #14141d;
+  --panel2: #10101a;
+  --line: #2c2c3d;
+  --line2: #3d3d55;
+  --ink3: #9a97ad;
+  --ink: #f2f0fa;
+  --ink2: #9a97ad;
+  --good: #00ff9d;
+  --accent: #ffe14d;
+  --accent-bg: #2e1030;
+  --warn: #ff2fb3;
+  --accent-ink: color-mix(in srgb, #ffe14d 72%, #f2f0fa);
+  --bg2: color-mix(in srgb, #14141d 55%, #0d0d12);
+  --c-affix: #9a97ad;
+  --c-anatolian: color-mix(in srgb, #ffe14d 55%, #9a97ad);
+  --c-germanic: #00ff9d;
+  --c-hellenic: #00e5ff;
+  --c-indo-aryan: #ff2fb3;
+  --c-indo-european: #ffe14d;
+  --c-italic: #ff2fb3;
+  --edge: color-mix(in srgb, #f2f0fa 42%, transparent);
+  --edge-dim: color-mix(in srgb, #f2f0fa 7%, transparent);
+  --node-stroke: #14141d;
+}
+
+/* vhs structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="vhs"] {
+  color-scheme: dark;
+  --theme-radius-card: 6px;
+  --theme-radius-control: 4px;
+  --theme-radius-sheet: 6px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: glow;
+  --theme-shadow-value: 0 0 16px rgba(255,47,179,.15);
+  --theme-overlay-kind: scanlines;
+  --theme-overlay-intensity: 0.35;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: chroma;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "▶ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: boxed-sections;
+  --theme-chrome-card-blur: 0;
+  --radius: 6px;
+  --shadow: 0 0 16px rgba(255,47,179,.15);
+}
+
+:root[data-theme="vhs"] ::selection{background: var(--theme-highlight);color: var(--bg)}
+:root[data-theme="vhs"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+
+/* paper theme — generated from ozmos343/themes
+   (themes/paper.json). regenerate, don't hand-edit:
+   python3 generate.py themes/paper.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: daddytimemono). */
+
+/* paper: Typewriter ink on a ruled sheet. */
+:root[data-theme="paper"] {
+  --bg: #f7f2e7;
+  --panel: #fffdf4;
+  --panel2: #f1ead8;
+  --line: #ddd3bd;
+  --line2: #cfc4a6;
+  --ink3: #625e4e;
+  --ink: #26221a;
+  --ink2: #625e4e;
+  --good: #366c2d;
+  --accent: #705916;
+  --accent-bg: #f3e5bb;
+  --warn: #b03a2e;
+  --accent-ink: color-mix(in srgb, #705916 72%, #26221a);
+  --bg2: color-mix(in srgb, #fffdf4 55%, #f7f2e7);
+  --c-affix: #625e4e;
+  --c-anatolian: color-mix(in srgb, #705916 55%, #625e4e);
+  --c-germanic: #366c2d;
+  --c-hellenic: #2f4d8a;
+  --c-indo-aryan: #d9c586;
+  --c-indo-european: #705916;
+  --c-italic: #b03a2e;
+  --edge: color-mix(in srgb, #26221a 42%, transparent);
+  --edge-dim: color-mix(in srgb, #26221a 7%, transparent);
+  --node-stroke: #fffdf4;
+}
+
+/* paper structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="paper"] {
+  color-scheme: light;
+  --theme-radius-card: 2px;
+  --theme-radius-control: 1px;
+  --theme-radius-sheet: 2px;
+  --theme-border-width: 1px;
+  --theme-border-style: dashed;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 0 2px 0 rgba(38,34,26,.1);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: .01em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.65;
+  --theme-markers-section: "§ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: warning;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: roomy;
+  --theme-density-row-padding-y: 14px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 2px;
+  --shadow: 0 2px 0 rgba(38,34,26,.1);
+}
+
+:root[data-theme="paper"] ::selection{background: var(--accent);color: var(--bg)}
+:root[data-theme="paper"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="paper"] h1,:root[data-theme="paper"] h2{letter-spacing:.01em}
+
+/* midnight theme — generated from ozmos343/themes
+   (themes/midnight.json). regenerate, don't hand-edit:
+   python3 generate.py themes/midnight.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: lekton). */
+
+/* midnight: Dark and minimal, almost no chrome. */
+:root[data-theme="midnight"] {
+  --bg: #0b0e13;
+  --panel: #10141b;
+  --panel2: #0e1219;
+  --line: #1e242e;
+  --line2: #232a36;
+  --ink3: #8e96a2;
+  --ink: #d7dde6;
+  --ink2: #8e96a2;
+  --good: #4caf7d;
+  --accent: #c9a227;
+  --accent-bg: #1d1a10;
+  --warn: #dd6f7d;
+  --accent-ink: color-mix(in srgb, #c9a227 72%, #d7dde6);
+  --bg2: color-mix(in srgb, #10141b 55%, #0b0e13);
+  --c-affix: #8e96a2;
+  --c-anatolian: color-mix(in srgb, #c9a227 55%, #8e96a2);
+  --c-germanic: #4caf7d;
+  --c-hellenic: #7aa2f7;
+  --c-indo-aryan: #4a4020;
+  --c-indo-european: #c9a227;
+  --c-italic: #dd6f7d;
+  --edge: color-mix(in srgb, #d7dde6 42%, transparent);
+  --edge-dim: color-mix(in srgb, #d7dde6 7%, transparent);
+  --node-stroke: #10141b;
+}
+
+/* midnight structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="midnight"] {
+  color-scheme: dark;
+  --theme-radius-card: 14px;
+  --theme-radius-control: 8px;
+  --theme-radius-sheet: 14px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: none;
+  --theme-shadow-value: none;
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: lowercase;
+  --theme-typography-heading-letter-spacing: .02em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.6;
+  --theme-markers-section: "";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: info;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: roomy;
+  --theme-density-row-padding-y: 14px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 14px;
+  --shadow: none;
+}
+
+:root[data-theme="midnight"] ::selection{background: var(--theme-info);color: var(--bg)}
+:root[data-theme="midnight"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="midnight"] h1,:root[data-theme="midnight"] h2{text-transform:lowercase;letter-spacing:.02em}
+
+/* synthwave theme — generated from ozmos343/themes
+   (themes/synthwave.json). regenerate, don't hand-edit:
+   python3 generate.py themes/synthwave.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: fantasquesansm). */
+
+/* synthwave: Pink and cyan over a grid sunset. */
+:root[data-theme="synthwave"] {
+  --bg: #160a2e;
+  --panel: #1f1140;
+  --panel2: #1a0d33;
+  --line: #3a2166;
+  --line2: #4a2a7a;
+  --ink3: #a58fd0;
+  --ink: #f5e9ff;
+  --ink2: #a58fd0;
+  --good: #00ffa3;
+  --accent: #ffd319;
+  --accent-bg: #33103d;
+  --warn: #ff5c96;
+  --accent-ink: color-mix(in srgb, #ffd319 72%, #f5e9ff);
+  --bg2: color-mix(in srgb, #1f1140 55%, #160a2e);
+  --c-affix: #a58fd0;
+  --c-anatolian: color-mix(in srgb, #ffd319 55%, #a58fd0);
+  --c-germanic: #00ffa3;
+  --c-hellenic: #00e5ff;
+  --c-indo-aryan: #ff2fb3;
+  --c-indo-european: #ffd319;
+  --c-italic: #ff5c96;
+  --edge: color-mix(in srgb, #f5e9ff 42%, transparent);
+  --edge-dim: color-mix(in srgb, #f5e9ff 7%, transparent);
+  --node-stroke: #1f1140;
+}
+
+/* synthwave structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="synthwave"] {
+  color-scheme: dark;
+  --theme-radius-card: 10px;
+  --theme-radius-control: 6px;
+  --theme-radius-sheet: 10px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: glow;
+  --theme-shadow-value: 0 0 18px rgba(0,229,255,.13);
+  --theme-overlay-kind: grid-floor;
+  --theme-overlay-intensity: 0.5;
+  --theme-background-kind: gradient;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: glow;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "◆ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 10px;
+  --shadow: 0 0 18px rgba(0,229,255,.13);
+}
+
+:root[data-theme="synthwave"] ::selection{background: var(--theme-highlight);color: var(--bg)}
+:root[data-theme="synthwave"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+
+/* studio theme — generated from ozmos343/themes
+   (themes/studio.json). regenerate, don't hand-edit:
+   python3 generate.py themes/studio.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: hack). */
+
+/* studio: DAW / mixing console — channel strips, faders, VU meters. */
+:root[data-theme="studio"] {
+  --bg: #17181a;
+  --panel: #1f2023;
+  --panel2: #1a1b1e;
+  --line: #2e2f33;
+  --line2: #3a3b40;
+  --ink3: #a9a69f;
+  --ink: #e8e6e1;
+  --ink2: #a9a69f;
+  --good: #7ac74f;
+  --accent: #ffb000;
+  --accent-bg: #2b2110;
+  --warn: #ec7578;
+  --accent-ink: color-mix(in srgb, #ffb000 72%, #e8e6e1);
+  --bg2: color-mix(in srgb, #1f2023 55%, #17181a);
+  --c-affix: #a9a69f;
+  --c-anatolian: color-mix(in srgb, #ffb000 55%, #a9a69f);
+  --c-germanic: #7ac74f;
+  --c-hellenic: #ffb000;
+  --c-indo-aryan: #8a6d1b;
+  --c-indo-european: #ffb000;
+  --c-italic: #ec7578;
+  --edge: color-mix(in srgb, #e8e6e1 42%, transparent);
+  --edge-dim: color-mix(in srgb, #e8e6e1 7%, transparent);
+  --node-stroke: #1f2023;
+}
+
+/* studio structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="studio"] {
+  color-scheme: dark;
+  --theme-radius-card: 6px;
+  --theme-radius-control: 4px;
+  --theme-radius-sheet: 6px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 6px;
+  --theme-shadow-style: inset;
+  --theme-shadow-value: 0 4px 0 rgba(0,0,0,.45);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .09em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "● ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: warning;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 10px;
+  --theme-chrome-topbar: boxed;
+  --theme-chrome-card: accent-edge;
+  --theme-chrome-card-blur: 0;
+  --radius: 6px;
+  --shadow: 0 4px 0 rgba(0,0,0,.45);
+}
+
+:root[data-theme="studio"] ::selection{background: var(--accent);color: var(--bg)}
+:root[data-theme="studio"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="studio"] h1,:root[data-theme="studio"] h2{text-transform:uppercase;letter-spacing:.09em}
+
+/* helm theme — generated from ozmos343/themes
+   (themes/helm.json). regenerate, don't hand-edit:
+   python3 generate.py themes/helm.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: 3270). */
+
+/* helm: Futuristic control surface — HUD glass and glowing readouts. */
+:root[data-theme="helm"] {
+  --bg: #04090f;
+  --panel: #0a1926;
+  --panel2: #071522;
+  --line: #14405c;
+  --line2: #1a5a7a;
+  --ink3: #7ca0b5;
+  --ink: #d6f4ff;
+  --ink2: #7ca0b5;
+  --good: #00ff9d;
+  --accent: #ffc400;
+  --accent-bg: #0d2436;
+  --warn: #ff4778;
+  --accent-ink: color-mix(in srgb, #ffc400 72%, #d6f4ff);
+  --bg2: color-mix(in srgb, #0a1926 55%, #04090f);
+  --c-affix: #7ca0b5;
+  --c-anatolian: color-mix(in srgb, #ffc400 55%, #7ca0b5);
+  --c-germanic: #00ff9d;
+  --c-hellenic: #00e5ff;
+  --c-indo-aryan: #00b3cc;
+  --c-indo-european: #ffc400;
+  --c-italic: #ff4778;
+  --edge: color-mix(in srgb, #d6f4ff 42%, transparent);
+  --edge-dim: color-mix(in srgb, #d6f4ff 7%, transparent);
+  --node-stroke: #0a1926;
+}
+
+/* helm structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="helm"] {
+  color-scheme: dark;
+  --theme-radius-card: 4px;
+  --theme-radius-control: 2px;
+  --theme-radius-sheet: 4px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: glow;
+  --theme-shadow-value: 0 0 14px rgba(0,229,255,.14);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .11em;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .06em;
+  --theme-typography-heading-shadow: glow;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "◈ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: info;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: glass;
+  --theme-chrome-card-blur: 5px;
+  --radius: 4px;
+  --shadow: 0 0 14px rgba(0,229,255,.14);
+}
+
+:root[data-theme="helm"] ::selection{background: var(--theme-info);color: var(--bg)}
+:root[data-theme="helm"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="helm"] h1,:root[data-theme="helm"] h2{text-transform:uppercase;letter-spacing:.11em}
+:root[data-theme="helm"] button{text-transform:uppercase;letter-spacing:.06em}
+
+/* playa theme — generated from ozmos343/themes
+   (themes/playa.json). regenerate, don't hand-edit:
+   python3 generate.py themes/playa.json --adapter wordspace --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: gohu). */
+
+/* playa: la.playa's current look, kept exactly: true black, pale mint text, phosphor green + teal cyan + hot pink. the default before themes existed. */
+:root[data-theme="playa"] {
+  --bg: #050505;
+  --panel: #0a0a0a;
+  --panel2: #111111;
+  --line: #222222;
+  --line2: #333333;
+  --ink3: #555555;
+  --ink: #d8ffe9;
+  --ink2: #9aa79f;
+  --good: #00ff66;
+  --accent: #ffb000;
+  --accent-bg: #241a02;
+  --warn: #ff5d8f;
+  --accent-ink: color-mix(in srgb, #ffb000 72%, #d8ffe9);
+  --bg2: color-mix(in srgb, #0a0a0a 55%, #050505);
+  --c-affix: #9aa79f;
+  --c-anatolian: color-mix(in srgb, #ffb000 55%, #9aa79f);
+  --c-germanic: #00ff66;
+  --c-hellenic: #00e5d0;
+  --c-indo-aryan: #ff00c8;
+  --c-indo-european: #ffb000;
+  --c-italic: #ff5d8f;
+  --edge: color-mix(in srgb, #d8ffe9 42%, transparent);
+  --edge-dim: color-mix(in srgb, #d8ffe9 7%, transparent);
+  --node-stroke: #0a0a0a;
+}
+
+/* playa structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="playa"] {
+  color-scheme: dark;
+  --theme-radius-card: 8px;
+  --theme-radius-control: 8px;
+  --theme-radius-sheet: 14px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-shadow-style: soft;
+  --theme-shadow-value: 0 8px 28px rgba(0,0,0,.65);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: default;
+  --theme-selection-color: default;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --radius: 8px;
+  --shadow: 0 8px 28px rgba(0,0,0,.65);
+}
+
+:root[data-theme="playa"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+
+/* casu-themes-css:end */
+</style>
+<link rel="stylesheet" href="https://themes.casuconsulto.click/selector.css" />
+<script src="https://themes.casuconsulto.click/selector.js" defer></script>
+<style id="casu-theme-adoption">
+/* canonical --theme-* aliases: selector.css tints itself from
+   canonical tokens only, and the wordspace adapter speaks this
+   project's var names (the dashboard-adoption lesson,
+   CONTRACT.md in ozmos343/themes). tokens with no project var
+   are derived from the ones that exist. */
+:root{--theme-background:var(--bg);--theme-surface:var(--panel);--theme-surface-raised:var(--panel2);--theme-separator:var(--line);--theme-border:var(--line);--theme-border-strong:var(--line2);--theme-dim:var(--ink3);--theme-text:var(--ink);--theme-muted:var(--ink2);--theme-positive:var(--good);--theme-warning:var(--accent);--theme-attention:var(--accent-bg);--theme-highlight:var(--c-indo-aryan);--theme-info:var(--c-hellenic);--theme-danger:var(--warn);--theme-tint:color-mix(in srgb,var(--accent) 14%,var(--panel));--theme-tint-active:var(--accent-bg);--theme-on-positive:var(--panel);--theme-on-info:var(--panel);--theme-on-highlight:var(--panel);}
+/* fonts: gohu embedded as base64 woff2 (wordspace has no
+   assets/ to ship font files in — see build-themes.py);
+   system is the only other offered slug. no cdn fonts ever. data-font is the
+   resolved slug — locked cookie font, else the theme's
+   preferred (CONTRACT.md resolution order). */
+@font-face{font-family:"GohuFont";font-style:normal;font-weight:400;font-display:swap;src:url(data:font/woff2;base64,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) format("woff2");}
+:root[data-font="gohu"]{--casu-font:"GohuFont","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="system"]{--casu-font:Arial,Helvetica,sans-serif;}
+#themePanel{position:fixed;inset:3.5rem .75rem auto .75rem;z-index:400;max-width:44rem;margin:0 auto;max-height:calc(100dvh - 5rem);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:var(--theme-radius-card,10px);padding:1rem;box-shadow:0 18px 50px rgba(0,0,0,.45);font-size:15px;line-height:1.45;text-align:left}
+#themePanel .casu-head{display:flex;align-items:center;gap:1rem}
+#themePanel h2{margin:0;font-size:1.1rem}
+#themePanel .casu-spacer{flex:1}
+#themePanel button{min-height:2.75rem;cursor:pointer;font:inherit}
+#themePanel .casu-note{color:var(--ink);opacity:.78;font-size:.9rem;margin:.6rem 0}
+#themePanel .casu-unavailable{font-size:.9rem;margin:.6rem 0}
+html[data-font] body{font-family:var(--casu-font)}
+#btnTheme{min-height:2.75rem;padding:.5rem .9rem;background:var(--panel2);color:var(--ink);border:1px solid var(--line2);border-radius:999px;cursor:pointer}
+</style>
 </head>
 <body>
 <div class="layout">
@@ -260,7 +2810,7 @@
 
     <div class="searchwrap">
       <span class="mag" aria-hidden="true">⌕</span>
-      <input id="search" type="search" placeholder="Search a word — bear, transfer, pedigree…" autocomplete="off" aria-label="Search words" />
+      <input id="search" type="search" placeholder="Search a word — bear, transfer, pedigree…" aria-label="Search words" />
       <div class="results" id="results" role="listbox" aria-label="Search results"></div>
     </div>
 
@@ -286,6 +2836,7 @@
     </button>
 
     <div class="stats" id="stats" aria-live="polite"></div>
+    <button id="btnTheme" type="button" aria-haspopup="true" aria-expanded="false" title="theme, palette and font — remembered across casuconsulto.click">◐ theme</button>
   </header>
 
   <div class="main">
@@ -1805,6 +4356,84 @@ fetch("data:application/json;base64,ewogICJlZGdlcyI6IFsKICAgIHsKICAgICAgImNvbmZp
   var el=document.getElementById("loading");
   el.innerHTML='<p class="big">The database did not load.</p><p>'+esc(err.message)+'</p>';
 });
+})();
+</script>
+<!-- theme selector (dec 13, 2026 rollout): the shared component
+     from themes.casuconsulto.click, mounted on open and destroyed
+     on close (destroying reverts an unapplied draft — the
+     contract). -->
+<section id="themePanel" hidden aria-label="theme">
+  <div class="casu-head">
+    <h2>theme</h2>
+    <span class="casu-spacer"></span>
+    <button id="btnThemeClose" type="button" title="close the theme selector">× close</button>
+  </div>
+  <p class="casu-note">a theme is a reskin, a palette is a color scheme inside it, and the font follows the theme unless you lock it. your pick is remembered across casuconsulto.click.</p>
+  <div id="themeSelector"></div>
+</section>
+<script>
+/* casu themes selector wiring (dec 13, 2026 rollout): hosted
+   component, mode both, Apply closes, closing destroys the mount
+   so an unapplied draft reverts. a legacy casuconsulto-theme pick
+   is adopted into the casu-theme cookie on load via a throwaway
+   mount (the contract's one non-Apply write); if the endpoint is
+   down this is a no-op and the boot snippet keeps painting. */
+(function () {
+  var CASU_FONTS = ["gohu","system"];
+  function casuMountConfig() {
+    return { host: "wordspace", defaultTheme: "hub",
+             fonts: CASU_FONTS.slice(), mode: "both" };
+  }
+  var themeSelectorMount = null;
+  function mountThemeSelector(el) {
+    if (!window.CasuThemes) {
+      el.innerHTML = '<p class="casu-unavailable">theme selector ' +
+        'unavailable right now — your current theme still applies.</p>';
+      return null;
+    }
+    return window.CasuThemes.mount(el, Object.assign(
+      casuMountConfig(),
+      { onApply: function () { themeTogglePanel(false); } }));
+  }
+  function themeTogglePanel(force) {
+    var panel = document.getElementById("themePanel");
+    var open = (typeof force === "boolean") ? force : panel.hidden;
+    if (open && panel.hidden) {
+      panel.hidden = false;
+      if (!themeSelectorMount) {
+        themeSelectorMount = mountThemeSelector(
+          document.getElementById("themeSelector"));
+      }
+    } else if (!open && !panel.hidden) {
+      panel.hidden = true;
+      if (themeSelectorMount) {
+        themeSelectorMount.destroy();
+        themeSelectorMount = null;
+      }
+    }
+    document.getElementById("btnTheme")
+      .setAttribute("aria-expanded", String(open));
+  }
+  function adoptLegacyTheme() {
+    if (!window.CasuThemes || themeSelectorMount) return;
+    var legacy = null;
+    try { legacy = window.localStorage.getItem("casuconsulto-theme"); }
+    catch (e) {}
+    if (!legacy) return;
+    var tmp = document.createElement("div");
+    var m = window.CasuThemes.mount(tmp, Object.assign(
+      casuMountConfig(), { mode: "themes" }));
+    if (m) m.destroy();
+  }
+  document.getElementById("btnTheme")
+    .addEventListener("click", function () { themeTogglePanel(); });
+  document.getElementById("btnThemeClose")
+    .addEventListener("click", function () { themeTogglePanel(false); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") themeTogglePanel(false);
+  });
+  if (document.readyState === "complete") adoptLegacyTheme();
+  else window.addEventListener("load", adoptLegacyTheme);
 })();
 </script>
 </body>

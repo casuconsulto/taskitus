@@ -20,9 +20,12 @@ function check(name, cond, detail) {
   if (!cond) failures++;
 }
 const THEMES = ['hub','phosphor','terminal','bbs','classic','gameboy','c64',
-  'vhs','paper','midnight','synthwave','studio','helm','playa'];
+  'vhs','paper','midnight','synthwave','studio','helm','playa',
+  'lsdj','nanoloop','renoise','fasttracker2','impulse','protracker',
+  'milky','famitracker','deflemask','sunvox'];
 const FONTS = ['gohu','bigblueterm','shuretechmono','system','proggyclean',
-  '3270','lekton','daddytimemono','hack','fantasquesansm','mononoki'];
+  '3270','lekton','daddytimemono','hack','fantasquesansm','mononoki',
+  'heavydata','departuremono','monoid'];
 
 function themeVars(css, id) {
   const m = css.match(new RegExp(

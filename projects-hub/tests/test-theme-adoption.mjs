@@ -13,7 +13,7 @@ let pass = 0, fail = 0;
 function ok(cond, name) {
   if (cond) { pass++; } else { fail++; console.log('FAIL', name); }
 }
-const FONTS = 'gohu,bigblueterm,shuretechmono,system,proggyclean,3270,lekton,daddytimemono,hack,fantasquesansm,mononoki';
+const FONTS = 'gohu,bigblueterm,shuretechmono,system,proggyclean,3270,lekton,daddytimemono,hack,fantasquesansm,mononoki,heavydata,departuremono,monoid';
 let pages = [...CFG.pages];
 if (CFG.glob) {
   const [sub] = CFG.glob.split('/');
@@ -45,7 +45,7 @@ for (const page of pages) {
 // vendored assets: 14 themes, selector helper, fonts
 const css = readFileSync(join(DIR, 'assets/shared/css/themes-hub.css'), 'utf8');
 const themes = new Set([...css.matchAll(/:root\[data-theme="([\w-]+)"\]/g)].map(m => m[1]));
-ok(themes.size === 14, `14 themes vendored (got ${themes.size})`);
+ok(themes.size === 24, `24 themes vendored (got ${themes.size})`);
 for (const t of ['hub', 'paper', 'bbs']) ok(themes.has(t), `theme ${t} present`);
 const bg = (t) => (css.match(new RegExp(`:root\\[data-theme="${t}"\\] \\{[^}]*--bg: ([^;]+);`)) || [])[1];
 ok(bg('hub') && bg('paper') && bg('bbs') && new Set([bg('hub'), bg('paper'), bg('bbs')]).size === 3,

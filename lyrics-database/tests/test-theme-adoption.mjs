@@ -43,12 +43,12 @@ for (const rel of PAGES) {
 // vendored theme css: all 14 catalogue themes + panel + fonts
 const css = readFileSync(join(ROOT, 'assets/shared/css/themes-hub.css'), 'utf8');
 const themes = new Set([...css.matchAll(/:root\[data-theme="([^"]+)"\]/g)].map(m => m[1]));
-ok(themes.size === 14, 'vendored css offers 14 themes (got ' + themes.size + ')');
+ok(themes.size === 24, 'vendored css offers 24 themes (got ' + themes.size + ')');
 for (const t of ['hub', 'paper', 'terminal']) ok(themes.has(t), 'theme present: ' + t);
 ok(css.includes('.casu-theme-panel{position:fixed'), 'panel css vendored (phone: bottom sheet)');
 ok(existsSync(join(ROOT, 'assets/shared/js/theme-selector.js')), 'theme-selector.js vendored');
 const fonts = readdirSync(join(ROOT, 'assets/fonts')).filter(f => f.endsWith('.woff2'));
-ok(fonts.length === 15, '15 vendored font files (got ' + fonts.length + ')');
+ok(fonts.length === 19, '19 vendored font files (got ' + fonts.length + ')');
 
 // reskin proof: hub vs paper vs terminal --bg/--ink all differ,
 // and the project body actually paints from those vars.

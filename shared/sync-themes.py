@@ -32,6 +32,8 @@ FONTS = [
     "fantasquesansm-bold.woff2", "mononoki-regular.woff2",
     "mononoki-bold.woff2", "symbols-regular.woff2",
     "heavydata-regular.woff2",  # lsdj preferred (dec 13 2026)
+    "departuremono-regular.woff2", "monoid-regular.woff2",
+    "monoid-bold.woff2",  # famitracker/sunvox preferred (batch)
 ]
 
 def md5(path):

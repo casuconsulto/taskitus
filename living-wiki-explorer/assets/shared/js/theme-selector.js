@@ -30,9 +30,14 @@
   'use strict';
   var script = document.currentScript;
   var cfg = (script && script.dataset) || {};
+  /* no hardcoded theme list: the hosted component's catalogue is
+     the list (24 since the material batch dec 13 2026,
+     origin trackist, grouped by origin there). fonts are ours to
+     declare — the slugs this pattern vendors. */
   var FONTS = ['gohu', 'bigblueterm', 'shuretechmono', 'system',
     'proggyclean', '3270', 'lekton', 'daddytimemono', 'hack',
-    'fantasquesansm', 'mononoki'];
+    'fantasquesansm', 'mononoki', 'heavydata', 'departuremono',
+    'monoid'];
 
   function mountOptions() {
     var opts = {

@@ -32,6 +32,9 @@ ORDER = [
     # ids everywhere, so a trackist pick is the same cookie value
     # here (CONTRACT.md, material layer).
     "lsdj", "nanoloop",
+    # remaining trackist themes, material batch dec 13 2026.
+    "renoise", "fasttracker2", "impulse", "protracker",
+    "milky", "famitracker", "deflemask", "sunvox",
 ]
 
 # font slugs vendored per adopter (assets/fonts/, copied by
@@ -41,12 +44,12 @@ ORDER = [
 FONTS = [
     "gohu", "bigblueterm", "shuretechmono", "system", "proggyclean",
     "3270", "lekton", "daddytimemono", "hack", "fantasquesansm",
-    "mononoki", "heavydata",
+    "mononoki", "heavydata", "departuremono", "monoid",
 ]
 
 HEADER = """/* themes-hub.css — vendored from ozmos343/themes (central repo
    ~/workspace/themes) with the hub-language adapter, dec 13 2026
-   rollout. all 16 catalogue themes for every hub-language
+   rollout. all 24 catalogue themes for every hub-language
    property, plus the material layer (material.css from the
    themes repo, appended verbatim at the tail: it binds the
    --theme-* material vars to panels/controls/separators/
@@ -97,6 +100,9 @@ TAIL = """
 @font-face{font-family:"Mononoki Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/mononoki-regular.woff2") format("woff2");}
 @font-face{font-family:"Mononoki Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/mononoki-bold.woff2") format("woff2");}
 @font-face{font-family:"HeavyData Nerd Font";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/heavydata-regular.woff2") format("woff2");}
+@font-face{font-family:"DepartureMono Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/departuremono-regular.woff2") format("woff2");}
+@font-face{font-family:"Monoid Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/monoid-regular.woff2") format("woff2");}
+@font-face{font-family:"Monoid Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/monoid-bold.woff2") format("woff2");}
 @font-face{font-family:"Symbols Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/symbols-regular.woff2") format("woff2");}
 /* font follows theme: data-font is the resolved slug (locked
    cookie font, else theme-preferred). symbols fallback-only.
@@ -114,6 +120,8 @@ TAIL = """
 :root[data-font="fantasquesansm"]{--font-mono:"FantasqueSansM Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
 :root[data-font="mononoki"]{--font-mono:"Mononoki Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
 :root[data-font="heavydata"]{--font-mono:"HeavyData Nerd Font","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-font="departuremono"]{--font-mono:"DepartureMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-font="monoid"]{--font-mono:"Monoid Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
 :root[data-font="system"]{--font-mono:Arial,Helvetica,sans-serif;}
 /* structure layer: a theme is a reskin, so structure tokens land
    on the shared chrome, not just colors. --border is the legacy

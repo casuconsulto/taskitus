@@ -44,7 +44,7 @@ for (const rel of PAGES) {
 // (lsdj/nanoloop extracted from trackist dec 13 2026, material pilot)
 const css = readFileSync(join(ROOT, 'assets/shared/css/themes-hub.css'), 'utf8');
 const themes = new Set([...css.matchAll(/:root\[data-theme="([^"]+)"\]/g)].map(m => m[1]));
-ok(themes.size === 16, 'vendored css offers 16 themes (got ' + themes.size + ')');
+ok(themes.size === 24, 'vendored css offers 24 themes (got ' + themes.size + ')');
 for (const t of ['hub', 'paper', 'terminal', 'lsdj', 'nanoloop']) ok(themes.has(t), 'theme present: ' + t);
 // material layer rides at the tail of themes-hub.css, verbatim from
 // the themes repo: texture layer + role bindings present.
@@ -59,7 +59,7 @@ const helper = readFileSync(join(ROOT, 'assets/shared/js/theme-selector.js'), 'u
 ok(helper.includes('opts.onApply = closePanel'), 'apply closes panel');
 ok(helper.includes('opts.onCancel = closePanel'), 'cancel reverts and closes panel');
 const fonts = readdirSync(join(ROOT, 'assets/fonts')).filter(f => f.endsWith('.woff2'));
-ok(fonts.length === 16, '16 vendored font files (got ' + fonts.length + ')');
+ok(fonts.length === 19, '19 vendored font files (got ' + fonts.length + ')');
 ok(fonts.includes('heavydata-regular.woff2'), 'heavydata font file vendored (lsdj preferred)');
 // boot snippet knows the whole catalogue + heavydata, on every page:
 // a lsdj pick must not fall back to hub on plates/NN.html.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark light" />
 <!-- casu themes boot snippet: paste inline in <head>, before theme css. contract: CONTRACT.md in ozmos343/themes. regenerate when definitions change. -->
-<script data-host="hub" data-default-theme="hub" data-fonts="gohu,bigblueterm,shuretechmono,system,proggyclean,3270,lekton,daddytimemono,hack,fantasquesansm,mononoki">
+<script data-host="hub" data-default-theme="hub" data-fonts="gohu,bigblueterm,shuretechmono,system,proggyclean,3270,lekton,daddytimemono,hack,fantasquesansm,mononoki,heavydata,departuremono,monoid">
 /* casu themes — pre-paint boot snippet. paste inline in <head>,
  * before any stylesheet that cares about the theme. reads the
  * casu-theme cookie (CONTRACT.md, ozmos343/themes) and sets
@@ -26,7 +26,7 @@
  */
 (function () {
   'use strict';
-  var BOOT = {"hub":{"font":"gohu","palettes":[],"defaultPalette":null},"phosphor":{"font":"gohu","palettes":["green","amber","white"],"defaultPalette":"green"},"terminal":{"font":"mononoki","palettes":["afterglow","argonaut","atom","ayu-dark","ayu-light","ayu-mirage","batman","catppuccin-frappe","catppuccin-latte","catppuccin-macchiato","catppuccin-mocha","dracula","everforest-dark","everforest-light","gruvbox-dark","gruvbox-light","kanagawa","kanagawa-lotus","monokai","night-owl","nord","one-dark","one-light","oxocarbon","rose-pine","rose-pine-dawn","rose-pine-moon","solarized-dark","solarized-light","tango-dark","tokyo-night","tomorrow-night","tomorrow-night-bright","ubuntu"],"defaultPalette":"solarized-dark"},"bbs":{"font":"bigblueterm","palettes":["ansi","teal","magenta","mono","amber","green","white","c64"],"defaultPalette":"ansi"},"classic":{"font":"system","palettes":[],"defaultPalette":null},"gameboy":{"font":"proggyclean","palettes":[],"defaultPalette":null},"c64":{"font":"shuretechmono","palettes":[],"defaultPalette":null},"vhs":{"font":"hack","palettes":[],"defaultPalette":null},"paper":{"font":"daddytimemono","palettes":[],"defaultPalette":null},"midnight":{"font":"lekton","palettes":[],"defaultPalette":null},"synthwave":{"font":"fantasquesansm","palettes":[],"defaultPalette":null},"studio":{"font":"hack","palettes":[],"defaultPalette":null},"helm":{"font":"3270","palettes":[],"defaultPalette":null},"playa":{"font":"gohu","palettes":[],"defaultPalette":null}};
+  var BOOT = {"hub":{"font":"gohu","palettes":[],"defaultPalette":null},"phosphor":{"font":"gohu","palettes":["green","amber","white"],"defaultPalette":"green"},"terminal":{"font":"mononoki","palettes":["afterglow","argonaut","atom","ayu-dark","ayu-light","ayu-mirage","batman","catppuccin-frappe","catppuccin-latte","catppuccin-macchiato","catppuccin-mocha","dracula","everforest-dark","everforest-light","gruvbox-dark","gruvbox-light","kanagawa","kanagawa-lotus","monokai","night-owl","nord","one-dark","one-light","oxocarbon","rose-pine","rose-pine-dawn","rose-pine-moon","solarized-dark","solarized-light","tango-dark","tokyo-night","tomorrow-night","tomorrow-night-bright","ubuntu"],"defaultPalette":"solarized-dark"},"bbs":{"font":"bigblueterm","palettes":["ansi","teal","magenta","mono","amber","green","white","c64"],"defaultPalette":"ansi"},"classic":{"font":"system","palettes":[],"defaultPalette":null},"gameboy":{"font":"proggyclean","palettes":[],"defaultPalette":null},"c64":{"font":"shuretechmono","palettes":[],"defaultPalette":null},"vhs":{"font":"hack","palettes":[],"defaultPalette":null},"paper":{"font":"daddytimemono","palettes":[],"defaultPalette":null},"midnight":{"font":"lekton","palettes":[],"defaultPalette":null},"synthwave":{"font":"fantasquesansm","palettes":[],"defaultPalette":null},"studio":{"font":"hack","palettes":[],"defaultPalette":null},"helm":{"font":"3270","palettes":[],"defaultPalette":null},"playa":{"font":"gohu","palettes":[],"defaultPalette":null},"lsdj":{"font":"heavydata","palettes":[],"defaultPalette":null},"nanoloop":{"font":"gohu","palettes":[],"defaultPalette":null},"renoise":{"font":"gohu","palettes":[],"defaultPalette":null},"fasttracker2":{"font":"proggyclean","palettes":[],"defaultPalette":null},"impulse":{"font":"3270","palettes":[],"defaultPalette":null},"protracker":{"font":"bigblueterm","palettes":[],"defaultPalette":null},"milky":{"font":"mononoki","palettes":[],"defaultPalette":null},"famitracker":{"font":"departuremono","palettes":[],"defaultPalette":null},"deflemask":{"font":"hack","palettes":[],"defaultPalette":null},"sunvox":{"font":"monoid","palettes":[],"defaultPalette":null}};
   if (!BOOT) return;
   var script = document.currentScript;
   var cfg = (script && script.dataset) || {};
@@ -974,17 +974,10 @@
     </div>
     <div class="rows">
       <div class="row" data-github-row>
-        <div class="when">JAVASCRIPT</div>
+        <div class="when">PYTHON</div>
         <div>
-          <h3><a href="https://github.com/ozmos343/taskitus" target="_blank" rel="noopener">taskitus</a></h3>
-          <p>The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.</p>
-        </div>
-      </div>
-      <div class="row" data-github-row>
-        <div class="when">AUTOHOTKEY</div>
-        <div>
-          <h3><a href="https://github.com/ozmos343/laplaya-remote" target="_blank" rel="noopener">laplaya-remote</a></h3>
-          <p>global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required</p>
+          <h3><a href="https://github.com/ozmos343/deploy-budget" target="_blank" rel="noopener">deploy-budget</a></h3>
+          <p>a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers</p>
         </div>
       </div>
       <div class="row" data-github-row>
@@ -995,24 +988,10 @@
         </div>
       </div>
       <div class="row" data-github-row>
-        <div class="when"></div>
+        <div class="when">JAVASCRIPT</div>
         <div>
-          <h3><a href="https://github.com/ozmos343/metapoiesis" target="_blank" rel="noopener">metapoiesis</a></h3>
-          <p>audio equivalent of HUD sunglasses: dumb puck, open ear, cloud agent, system that grows by conversation</p>
-        </div>
-      </div>
-      <div class="row" data-github-row>
-        <div class="when">PYTHON</div>
-        <div>
-          <h3><a href="https://github.com/ozmos343/themes" target="_blank" rel="noopener">themes</a></h3>
-          <p>The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.</p>
-        </div>
-      </div>
-      <div class="row" data-github-row>
-        <div class="when">PYTHON</div>
-        <div>
-          <h3><a href="https://github.com/ozmos343/casu-mcp" target="_blank" rel="noopener">casu-mcp</a></h3>
-          <p>one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl</p>
+          <h3><a href="https://github.com/ozmos343/taskitus" target="_blank" rel="noopener">taskitus</a></h3>
+          <p>The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.</p>
         </div>
       </div>
       <div class="row" data-github-row>
@@ -1025,8 +1004,15 @@
       <div class="row" data-github-row>
         <div class="when">PYTHON</div>
         <div>
-          <h3><a href="https://github.com/ozmos343/deploy-budget" target="_blank" rel="noopener">deploy-budget</a></h3>
-          <p>a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers</p>
+          <h3><a href="https://github.com/ozmos343/themes" target="_blank" rel="noopener">themes</a></h3>
+          <p>The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.</p>
+        </div>
+      </div>
+      <div class="row" data-github-row>
+        <div class="when">POWERSHELL</div>
+        <div>
+          <h3><a href="https://github.com/ozmos343/laplaya-remote" target="_blank" rel="noopener">laplaya-remote</a></h3>
+          <p>global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required</p>
         </div>
       </div>
       <div class="row" data-github-row>
@@ -1034,6 +1020,27 @@
         <div>
           <h3><a href="https://github.com/ozmos343/ssr-kit" target="_blank" rel="noopener">ssr-kit</a></h3>
           <p>the shared server-rendering kit — no prebaked assets, entries plus manifest rendered on demand, prebaking is the cdn's job</p>
+        </div>
+      </div>
+      <div class="row" data-github-row>
+        <div class="when">JAVASCRIPT</div>
+        <div>
+          <h3><a href="https://github.com/ozmos343/hardchats" target="_blank" rel="noopener">hardchats</a></h3>
+          <p>hardchats — irc, held open while you're away. web ui + kv api for the bouncer daemon.</p>
+        </div>
+      </div>
+      <div class="row" data-github-row>
+        <div class="when"></div>
+        <div>
+          <h3><a href="https://github.com/ozmos343/metapoiesis" target="_blank" rel="noopener">metapoiesis</a></h3>
+          <p>audio equivalent of HUD sunglasses: dumb puck, open ear, cloud agent, system that grows by conversation</p>
+        </div>
+      </div>
+      <div class="row" data-github-row>
+        <div class="when">PYTHON</div>
+        <div>
+          <h3><a href="https://github.com/ozmos343/casu-mcp" target="_blank" rel="noopener">casu-mcp</a></h3>
+          <p>one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl</p>
         </div>
       </div>
       <div class="row" data-github-row>
@@ -1227,8 +1234,9 @@
         <button type="button" class="chip-btn" data-github-page="4" style="min-height:44px;min-width:44px;padding:0 0.6rem" aria-label="go to page 5 of github projects" aria-pressed="false">5</button>
         <button type="button" class="chip-btn" data-github-page="5" style="min-height:44px;min-width:44px;padding:0 0.6rem" aria-label="go to page 6 of github projects" aria-pressed="false">6</button>
         <button type="button" class="chip-btn" data-github-page="6" style="min-height:44px;min-width:44px;padding:0 0.6rem" aria-label="go to page 7 of github projects" aria-pressed="false">7</button>
+        <button type="button" class="chip-btn" data-github-page="7" style="min-height:44px;min-width:44px;padding:0 0.6rem" aria-label="go to page 8 of github projects" aria-pressed="false">8</button>
         <button type="button" class="chip-btn" data-github-next style="min-height:44px;padding:0 1.1rem" aria-label="next page of github projects">next &rarr;</button>
-        <span data-github-page-label aria-live="polite">page 1 of 7</span>
+        <span data-github-page-label aria-live="polite">page 1 of 8</span>
       </div>
       <script data-github-pager-script>
       (function () {

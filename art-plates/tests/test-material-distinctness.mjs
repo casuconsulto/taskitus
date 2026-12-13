@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const THEMES = ['vhs', 'gameboy', 'paper', 'lsdj', 'playa', 'hub'];
+const THEMES = ['hub','phosphor','terminal','bbs','classic','gameboy','c64','vhs','paper','midnight','synthwave','studio','helm','playa','lsdj','nanoloop','renoise','fasttracker2','impulse','protracker','milky','famitracker','deflemask','sunvox']; // catalogue 24, material batch
 const MIN_DIFF = 4;
 
 const chrome = process.env.CHROME_BIN ||

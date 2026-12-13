@@ -1,0 +1,28 @@
+# hub programmatic preview (oz dec 13 2026: programmatic cutover at
+# hub.preview.casuconsulto.click; canonical flip is a later call)
+
+given the registry seed and a repo snapshot
+when the hub page renders
+expect counts computed from the seed, never hardcoded
+expect updated date is the seed's updated value
+expect every card in the seed renders exactly once
+
+given a public repo not linked from any card
+when github rows compute
+expect it appears with api description and language
+never private repos, card-linked repos, or exclusions appear
+
+given a github override record for a repo
+when github rows compute
+expect override description/language/sort win over api values
+expect repos without overrides still appear on their own
+
+given the rendered page
+when it renders again from the same seed and snapshot
+expect byte-identical output (render is idempotent, build-safe)
+
+given projects shipped since dec 11 2026 with live surfaces
+when the seed is read
+expect aohell, audio ransom note, discourse, the casuconsulto.click
+  game, and totp-vault have cards with repo links
+expect spec-stage projects ride the computed github rows

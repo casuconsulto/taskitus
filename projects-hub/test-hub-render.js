@@ -43,7 +43,15 @@ check('badge amber', R.badgeFor({ tone: 'amber', status: 'WIP' }, '').includes('
 check('badge plain', R.badgeFor({ tone: 'plain', status: 'Idea' }, '').includes('class="badge plain">◇ Idea'));
 
 // --- cards from the real seed ---
-eq('seed project count', seed.projects.length, 31);
+check('seed project count sane', seed.projects.length >= 31, String(seed.projects.length));
+const N = seed.projects.length;
+// dec 13 2026: live-surface projects since dec 11 carry cards
+['aohell','audio-ransom-note','discourse','casuconsulto-game','totp-vault'].forEach(id => {
+  const p = seed.projects.find(x => x.id === id);
+  check('card exists: ' + id, !!p);
+  if (p) check('card repo link: ' + id, R.cardLinks(p).some(l => /github\.com\/ozmos343\//.test(l.url)));
+});
+eq('seed updated is dec 13 2026', seed.updated, 'Dec 13, 2026');
 const featured = seed.projects.find(p => p.featured);
 check('featured exists', !!featured);
 const featHtml = R.renderFeatured(seed, featured);
@@ -63,7 +71,7 @@ check('searchText override honored', !!yung.searchText && R.searchText(seed, yun
 check('cardLinks falls back to link+repo', R.cardLinks(trackist).length === 2);
 
 // --- stats / chips / count ---
-check('stats computes project count', R.renderStats(seed).includes('<b>31</b>'));
+check('stats computes project count', R.renderStats(seed).includes('<b>' + N + '</b>'));
 check('stats keeps other values', R.renderStats(seed).includes('<b>252</b>'));
 const chips = R.renderChips(seed);
 eq('chip count (all + 6 categories)', (chips.match(/chip-btn/g) || []).length, 7);
@@ -105,10 +113,10 @@ if (template) {
 // --- full page render from seed + synthetic repos ---
 if (template) {
   const page = R.renderPage(template, seed, syntheticRepos);
-  eq('rendered card articles', (page.match(/<article class="card"/g) || []).length, 30);
+  eq('rendered card articles', (page.match(/<article class="card"/g) || []).length, N - 1);
   eq('rendered featured articles', (page.match(/<article class="featured"/g) || []).length, 1);
-  check('count line computed', page.includes('Showing all 31 projects'));
-  eq('meta count computed x3', (page.match(/— 31 projects and works in progress/g) || []).length, 3);
+  check('count line computed', page.includes('Showing all ' + N + ' projects'));
+  eq('meta count computed x3', (page.match(new RegExp('— ' + N + ' projects and works in progress', 'g')) || []).length, 3);
   check('updated tag filled', page.includes('updated ' + seed.updated));
   check('now tag filled', page.includes('as of ' + seed.updated));
   check('github rows computed in page', page.includes('>newer-repo</a>') && !page.includes('secret-thing'));
@@ -116,12 +124,31 @@ if (template) {
   check('HUB_DATA injected as json', page.includes('var HUB_DATA = {"updated"'));
   // injected JS must parse: extract the HUB_DATA script's first statement
   const m = page.match(/var HUB_DATA = (\{.*?\});\n/s);
-  check('injected HUB_DATA parses', !!m && JSON.parse(m[1]).projects.length === 31);
+  check('injected HUB_DATA parses', !!m && JSON.parse(m[1]).projects.length === N);
   // structural balance of the rendered grid region
   const gridStart = page.indexOf('id="gridMount"');
   const gridEnd = page.indexOf('id="emptyState"');
   const grid = page.slice(gridStart, gridEnd);
   eq('grid articles balanced', (grid.match(/<article/g) || []).length, (grid.match(/<\/article>/g) || []).length);
+}
+
+// --- github overrides (registry override table, PROGRAMMATIC.md) ---
+const overrideSeed = Object.assign({}, seed, { githubOverrides: {
+  'older-repo': { description: 'hand copy wins', language: 'HTML', sort: 1 },
+  'newer-repo': { sort: 2 },
+}});
+const orows = R.computeGithubRows(overrideSeed, syntheticRepos);
+eq('override sort wins over pushedAt', orows.map(r => r.name).join(','), 'older-repo,newer-repo');
+eq('override description wins', orows[0].description, 'hand copy wins');
+eq('override language wins', orows[0].language, 'HTML');
+eq('no override keeps api values', orows[1].language, 'RUST');
+check('seed carries github overrides', !!seed.githubOverrides && Object.keys(seed.githubOverrides).length >= 17);
+
+// --- render idempotence: build step may re-render its own output ---
+if (template) {
+  const once = R.renderPage(template, seed, syntheticRepos);
+  const twice = R.renderPage(R.extractTemplate(once), seed, syntheticRepos);
+  eq('render idempotent', twice, once);
 }
 
 // --- bundled preview data stays in sync (build-hub-preview.js) ---

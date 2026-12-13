@@ -11,7 +11,7 @@
  * not regenerated, offline players keep the old build and new players
  * get a worker that 404s on the old hashed files.
  */
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2"; // v2: theme selector adoption (dec 13, 2026)
 const CACHE_NAME = "cybergnosis-" + CACHE_VERSION;
 
 // Files saved for offline play. index.html is in here so the game boots
@@ -22,6 +22,7 @@ const PRECACHE = [
   "manifest.webmanifest",
   "assets/index-B5uJnMn8.js",
   "assets/index-Cnz-duo7.css",
+  "assets/themes-cybergnosis.css",
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/icon-512-maskable.png",

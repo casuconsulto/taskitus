@@ -334,7 +334,7 @@ async function main() {
         rootDisabled: document.getElementById('piano-root').disabled };
     })()`);
     check('piano scales: F# phrygian renders 15 labelled pads, pad tap writes A-4 with REC',
-      pianoScales && pianoScales.scaleOptions === 50 &&
+      pianoScales && pianoScales.scaleOptions === 51 &&
       pianoScales.padCount === 15 &&
       pianoScales.firstOctave.join(' ') === 'F#/1 G/b2 A/b3 B/4 C#/5 D/b6 E/b7' &&
       pianoScales.padH >= 44 && pianoScales.written === 'A-4' &&
@@ -342,6 +342,60 @@ async function main() {
       JSON.stringify(pianoScales));
     check('piano scales: bebop dominant board is 17 pads (8-note scale x2 + top root)',
       pianoScales && pianoScales.bebopPads === 17, JSON.stringify(pianoScales));
+
+    // typing keyboard in the real browser: badge, backquote arm,
+    // scale-row REC writes, OFF, keypad transpose/octave
+    const typingKeys = await evalJs(`(() => {
+      const app = window.trackerApp;
+      const setSelect = (id, value) => {
+        const sel = document.getElementById(id);
+        sel.value = value;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      const key = (code, k) => window.dispatchEvent(new KeyboardEvent('keydown',
+        { code, key: k || '', bubbles: true, cancelable: true }));
+      const badge = () => document.getElementById('keys-badge').textContent;
+      setSelect('piano-scale', 'phrygian');
+      setSelect('piano-root', '6'); // F#
+      const badgeTyping = badge();
+      key('Backquote', '\`');
+      const badgeArmed = badge();
+      const armed = app.audioKeysArmed;
+      key('Backquote', '\`');
+      const disarmed = !app.audioKeysArmed;
+      app.cursor = { trackIdx: 0, lineIdx: 20, colType: 'note', colIndex: 0, subCol: 0 };
+      if (!app.editMode) document.getElementById('btn-edit').click(); // REC on
+      key('KeyZ', 'z'); // root F#4
+      key('KeyX', 'x'); // degree 2, G4
+      key('Backslash', '\\'); // OFF
+      const lines = app.song.patterns[0].tracks[0].lines;
+      const written = [20, 21, 22].map(i =>
+        lines[i] && lines[i].noteColumns[0].note);
+      const cursorAfter = app.cursor.lineIdx;
+      key('Numpad6', '6'); // transpose root F# -> G
+      const badgeTransposed = badge();
+      key('Numpad8', '8'); // octave 4 -> 5
+      const badgeOctave = badge();
+      // restore state later checks expect
+      key('Numpad2', '2');
+      setSelect('piano-root', '6');
+      setSelect('piano-scale', 'bebop-dominant');
+      if (app.editMode) document.getElementById('btn-edit').click(); // REC off
+      return { badgeTyping, badgeArmed, armed, disarmed, written,
+        cursorAfter, badgeTransposed, badgeOctave };
+    })()`);
+    check('typing keys: badge shows typing/armed + root/scale/octave, backquote toggles',
+      typingKeys && typingKeys.badgeTyping === 'keys: typing · F# phrygian · oct 4' &&
+      typingKeys.badgeArmed === 'keys: audio · F# phrygian · oct 4' &&
+      typingKeys.armed && typingKeys.disarmed,
+      JSON.stringify(typingKeys));
+    check('typing keys: scale rows write F#-4 G-4 OFF under REC and advance',
+      typingKeys && typingKeys.written.join(' ') === 'F#-4 G-4 OFF' &&
+      typingKeys.cursorAfter === 23, JSON.stringify(typingKeys));
+    check('typing keys: kp6 transposes root, kp8 shifts octave, badge follows',
+      typingKeys && typingKeys.badgeTransposed === 'keys: typing · G phrygian · oct 4' &&
+      typingKeys.badgeOctave === 'keys: typing · G phrygian · oct 5',
+      JSON.stringify(typingKeys));
 
     // nano drag in the real browser: opening NANO scopes to the
     // cursor, so put the cursor on line 16 to land in group 2
@@ -613,10 +667,10 @@ async function main() {
     check('sunvox footer: format list has breathing room at right edge',
       deep && deep.sunvoxFooter.fmtRight <= deep.sunvoxFooter.innerW - 12,
       JSON.stringify(deep && deep.sunvoxFooter));
-    check('piano root: enabled in scale mode (no disabled attr/options), disabled in chromatic',
+    check('piano root: enabled in scale mode and regular mode (typing base), no disabled attr/options',
       deep && !deep.rootEnabled.disabled && !deep.rootEnabled.attr &&
-      !deep.rootEnabled.optsDisabled && deep.rootDisabled.disabled &&
-      deep.rootDisabled.attr,
+      !deep.rootEnabled.optsDisabled && !deep.rootDisabled.disabled &&
+      !deep.rootDisabled.attr,
       JSON.stringify(deep && { on: deep.rootEnabled, off: deep.rootDisabled }));
 
 

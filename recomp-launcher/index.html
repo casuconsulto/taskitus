@@ -1,6 +1,150 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<!-- casu themes boot snippet: paste inline in <head>, before theme css. contract: CONTRACT.md in ozmos343/themes. regenerate when definitions change. -->
+<script data-host="recomp-launcher" data-default-theme="hub" data-fonts="gohu,bigblueterm,shuretechmono,system,proggyclean,3270,lekton,daddytimemono,hack,fantasquesansm,mononoki">
+/* casu themes — pre-paint boot snippet. paste inline in <head>,
+ * before any stylesheet that cares about the theme. reads the
+ * casu-theme cookie (CONTRACT.md, ozmos343/themes) and sets
+ * data-theme / data-palette / data-font on <html> before first
+ * paint. local and synchronous on purpose: it must never wait on
+ * the network. it never writes the cookie.
+ *
+ * config rides on the script tag itself:
+ *   <script data-host="dashboard" data-default-theme="hub"
+ *           data-themes="hub,playa,terminal"
+ *           data-fonts="gohu,mononoki"> ...this snippet...
+ * (no closing tag in this comment on purpose: a literal one would
+ * terminate the script element the snippet is pasted into.)
+ * data-themes / data-fonts optional (default: whole catalogue).
+ * the boot map below is injected at generation time; regenerate
+ * when definitions change (build-vendored.mjs, or fetch
+ * /boot-snippet.txt from themes.casuconsulto.click and paste).
+ */
+(function () {
+  'use strict';
+  var BOOT = {"hub":{"font":"gohu","palettes":[],"defaultPalette":null},"phosphor":{"font":"gohu","palettes":["green","amber","white"],"defaultPalette":"green"},"terminal":{"font":"mononoki","palettes":["afterglow","argonaut","atom","ayu-dark","ayu-light","ayu-mirage","batman","catppuccin-frappe","catppuccin-latte","catppuccin-macchiato","catppuccin-mocha","dracula","everforest-dark","everforest-light","gruvbox-dark","gruvbox-light","kanagawa","kanagawa-lotus","monokai","night-owl","nord","one-dark","one-light","oxocarbon","rose-pine","rose-pine-dawn","rose-pine-moon","solarized-dark","solarized-light","tango-dark","tokyo-night","tomorrow-night","tomorrow-night-bright","ubuntu"],"defaultPalette":"solarized-dark"},"bbs":{"font":"bigblueterm","palettes":["ansi","teal","magenta","mono","amber","green","white","c64"],"defaultPalette":"ansi"},"classic":{"font":"system","palettes":[],"defaultPalette":null},"gameboy":{"font":"proggyclean","palettes":[],"defaultPalette":null},"c64":{"font":"shuretechmono","palettes":[],"defaultPalette":null},"vhs":{"font":"hack","palettes":[],"defaultPalette":null},"paper":{"font":"daddytimemono","palettes":[],"defaultPalette":null},"midnight":{"font":"lekton","palettes":[],"defaultPalette":null},"synthwave":{"font":"fantasquesansm","palettes":[],"defaultPalette":null},"studio":{"font":"hack","palettes":[],"defaultPalette":null},"helm":{"font":"3270","palettes":[],"defaultPalette":null},"playa":{"font":"gohu","palettes":[],"defaultPalette":null}};
+  if (!BOOT) return;
+  var script = document.currentScript;
+  var cfg = (script && script.dataset) || {};
+  var offered = cfg.themes
+    ? cfg.themes.split(',').filter(function (id) { return BOOT[id]; })
+    : Object.keys(BOOT);
+  var fonts = cfg.fonts ? cfg.fonts.split(',') : null;
+  var fallback = (cfg.defaultTheme && BOOT[cfg.defaultTheme])
+    ? cfg.defaultTheme : offered[0];
+
+  var cookiePresent = false;
+  function readCookie() {
+    var prefix = 'casu-theme=';
+    var parts = document.cookie ? document.cookie.split(';') : [];
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i].trim();
+      if (part.indexOf(prefix) === 0) {
+        cookiePresent = true;
+        try {
+          var state = JSON.parse(
+            decodeURIComponent(part.slice(prefix.length)));
+          return (state && state.v === 1) ? state : null;
+        } catch (e) {
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+
+  // legacy prefs, applied for paint only when no cookie exists
+  // yet; the component adopts them into the cookie on mount. two
+  // shapes exist in the wild: dashboard localStorage
+  // muse-dash-prefs, and the older site-wide toggle key
+  // casuconsulto-theme ("light" / "dark" — gigglebitch and the
+  // hub-language properties; light maps to paper, dark to hub).
+  // the host's own shape wins: dashboard reads its prefs first,
+  // everyone else reads the toggle key first.
+  function readLegacyDash() {
+    try {
+      var raw = window.localStorage &&
+        window.localStorage.getItem('muse-dash-prefs');
+      if (!raw) return null;
+      var prefs = JSON.parse(raw);
+      if (!prefs || typeof prefs !== 'object') return null;
+      var state = { theme: null, palettes: {}, font: null,
+                    fontLock: false };
+      if (prefs.theme === 'random') {
+        // legacy random has no recorded roll: roll one for paint.
+        // the component adopts this same painted theme on mount,
+        // so paint and adopted state agree (no flash, no switch).
+        state.theme = offered[Math.floor(
+          Math.random() * offered.length)];
+      } else if (typeof prefs.theme === 'string' && BOOT[prefs.theme]) {
+        state.theme = prefs.theme;
+        if (typeof prefs.palette === 'string') {
+          state.palettes[prefs.theme] = prefs.palette;
+        }
+      }
+      if (prefs.fontOverride && typeof prefs.font === 'string') {
+        state.font = prefs.font;
+        state.fontLock = true;
+      }
+      return (state.theme || state.font) ? state : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function readLegacyCasu() {
+    try {
+      var raw = window.localStorage &&
+        window.localStorage.getItem('casuconsulto-theme');
+      var theme = raw === 'light' ? 'paper'
+        : raw === 'dark' ? 'hub' : null;
+      if (!theme || offered.indexOf(theme) < 0) return null;
+      return { theme: theme, palettes: {}, font: null,
+               fontLock: false };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function readLegacy() {
+    return cfg.host === 'dashboard'
+      ? (readLegacyDash() || readLegacyCasu())
+      : (readLegacyCasu() || readLegacyDash());
+  }
+
+  var cookieState = readCookie();
+  var state = cookieState ||
+    (cookiePresent ? null : readLegacy()) ||
+    { theme: null, palettes: {}, font: null, fontLock: false };
+
+  var themeId = (state.theme && offered.indexOf(state.theme) >= 0)
+    ? state.theme : fallback;
+  var theme = BOOT[themeId];
+  var root = document.documentElement;
+  if (themeId) root.dataset.theme = themeId;
+
+  if (theme && theme.palettes.length) {
+    var wanted = state.palettes && state.palettes[themeId];
+    root.dataset.palette =
+      (theme.palettes.indexOf(wanted) >= 0)
+        ? wanted : theme.defaultPalette;
+  } else {
+    delete root.dataset.palette;
+  }
+
+  var font = null;
+  if (state.fontLock && state.font &&
+      (!fonts || fonts.indexOf(state.font) >= 0)) {
+    font = state.font;
+  } else if (theme && (!fonts || fonts.indexOf(theme.font) >= 0)) {
+    font = theme.font;
+  }
+  if (font) root.dataset.font = font;
+  else delete root.dataset.font;
+})();
+
+</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Recomp Vault — Native Decomp & Static Recomp Catalog</title>
@@ -20,6 +164,61 @@
   <meta name="description" content="Curated catalog of native game decompilations and static recompilations for PC. Direct downloads, asset requirements, and Recomp Launcher integration.">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="./style.css">
+<!-- global theme set (dec 13, 2026 rollout): vendored theme
+     css, generated from ozmos343/themes with the recomp-launcher adapter
+     (build-themes.py regenerates it). first paint never waits on
+     the network; the selector is hosted and always fresh, and if
+     that endpoint is down the selector is absent, the theme still
+     applies, and the page is fully usable. -->
+<link rel="stylesheet" href="/assets/themes-recomp-launcher.css" />
+<link rel="stylesheet" href="https://themes.casuconsulto.click/selector.css" />
+<script src="https://themes.casuconsulto.click/selector.js" defer></script>
+<style id="casu-theme-adoption">
+/* canonical --theme-* aliases: selector.css tints itself from
+   canonical tokens only, and the recomp-launcher adapter speaks this
+   project's var names (the dashboard-adoption lesson,
+   CONTRACT.md in ozmos343/themes). tokens with no project var
+   are derived from the ones that exist. */
+:root{--theme-background:var(--bg-main);--theme-surface:var(--bg-card);--theme-surface-raised:var(--bg-surface);--theme-separator:var(--border-subtle);--theme-border:var(--border-subtle);--theme-border-strong:color-mix(in srgb,var(--border-subtle) 55%,var(--text-dim));--theme-dim:var(--text-dim);--theme-text:var(--text-main);--theme-muted:var(--text-muted);--theme-positive:var(--accent-emerald);--theme-warning:var(--accent-amber);--theme-attention:color-mix(in srgb,var(--accent-amber) 18%,var(--bg-main));--theme-highlight:var(--accent-purple);--theme-info:var(--accent-cyan);--theme-danger:color-mix(in srgb,var(--accent-purple) 45%,var(--accent-amber));--theme-tint:color-mix(in srgb,var(--accent-cyan) 12%,var(--bg-main));--theme-tint-active:var(--bg-surface);--theme-on-positive:var(--bg-main);--theme-on-info:var(--bg-main);--theme-on-highlight:var(--text-main);}
+/* vendored fonts (assets/fonts/FONTS.md has the slug table):
+   self-hosted woff2 only, no cdn fonts ever. data-font is the
+   resolved slug — locked cookie font, else the theme's
+   preferred (CONTRACT.md resolution order). */
+@font-face{font-family:"GohuFont";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/gohufont-uni-14.woff2") format("woff2"),url("assets/fonts/gohufont-uni-14.ttf") format("truetype");}
+@font-face{font-family:"BigBlueTerm437 Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/bigblueterm-regular.woff2") format("woff2");}
+@font-face{font-family:"ShureTechMono Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/shuretechmono-regular.woff2") format("woff2");}
+@font-face{font-family:"ProggyClean Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/proggyclean-regular.woff2") format("woff2");}
+@font-face{font-family:"3270 Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/3270-regular.woff2") format("woff2");}
+@font-face{font-family:"Lekton Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/lekton-regular.woff2") format("woff2");}
+@font-face{font-family:"Lekton Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("assets/fonts/lekton-bold.woff2") format("woff2");}
+@font-face{font-family:"DaddyTimeMono Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/daddytimemono-regular.woff2") format("woff2");}
+@font-face{font-family:"Hack Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/hack-regular.woff2") format("woff2");}
+@font-face{font-family:"Hack Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("assets/fonts/hack-bold.woff2") format("woff2");}
+@font-face{font-family:"FantasqueSansM Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/fantasquesansm-regular.woff2") format("woff2");}
+@font-face{font-family:"FantasqueSansM Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("assets/fonts/fantasquesansm-bold.woff2") format("woff2");}
+@font-face{font-family:"Mononoki Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/mononoki-regular.woff2") format("woff2");}
+@font-face{font-family:"Mononoki Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("assets/fonts/mononoki-bold.woff2") format("woff2");}
+@font-face{font-family:"Symbols Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/symbols-regular.woff2") format("woff2");}
+:root[data-font="gohu"]{--font-sans:"GohuFont","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"GohuFont","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="bigblueterm"]{--font-sans:"BigBlueTerm437 Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"BigBlueTerm437 Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="shuretechmono"]{--font-sans:"ShureTechMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"ShureTechMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="system"]{--font-sans:Arial,Helvetica,sans-serif;--font-mono:Arial,Helvetica,sans-serif;}
+:root[data-font="proggyclean"]{--font-sans:"ProggyClean Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"ProggyClean Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="3270"]{--font-sans:"3270 Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"3270 Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="lekton"]{--font-sans:"Lekton Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"Lekton Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="daddytimemono"]{--font-sans:"DaddyTimeMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"DaddyTimeMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="hack"]{--font-sans:"Hack Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"Hack Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="fantasquesansm"]{--font-sans:"FantasqueSansM Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"FantasqueSansM Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="mononoki"]{--font-sans:"Mononoki Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"Mononoki Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+#themePanel{position:fixed;inset:3.5rem .75rem auto .75rem;z-index:400;max-width:44rem;margin:0 auto;max-height:calc(100dvh - 5rem);overflow:auto;background:var(--bg-card);color:var(--text-main);border:1px solid var(--border-subtle);border-radius:var(--theme-radius-card,10px);padding:1rem;box-shadow:0 18px 50px rgba(0,0,0,.45);font-size:15px;line-height:1.45;text-align:left}
+#themePanel .casu-head{display:flex;align-items:center;gap:1rem}
+#themePanel h2{margin:0;font-size:1.1rem}
+#themePanel .casu-spacer{flex:1}
+#themePanel button{min-height:2.75rem;cursor:pointer;font:inherit}
+#themePanel .casu-note{color:var(--text-main);opacity:.78;font-size:.9rem;margin:.6rem 0}
+#themePanel .casu-unavailable{font-size:.9rem;margin:.6rem 0}
+.vault-header{background:linear-gradient(180deg,var(--bg-card) 0%,var(--bg-main) 100%)}
+</style>
 </head>
 <body>
   <header class="vault-header">
@@ -35,6 +234,7 @@
           <span id="catalog-status">Loading Catalog...</span>
         </div>
         <a href="#client-guide" class="btn-outline-client">Launcher Interop (recomp://)</a>
+        <button class="btn-outline-client" id="btnTheme" type="button" aria-haspopup="true" aria-expanded="false" title="theme, palette and font — remembered across casuconsulto.click">◐ theme</button>
       </div>
     </div>
   </header>
@@ -47,7 +247,7 @@
           <circle cx="11" cy="11" r="8"></circle>
           <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
-        <input type="text" id="search-input" placeholder="Search by game title, platform, port type, or tags..." autocomplete="off">
+        <input type="text" id="search-input" placeholder="Search by game title, platform, port type, or tags...">
         <button id="clear-search" class="clear-btn" aria-label="Clear search" style="display:none">&times;</button>
       </div>
 
@@ -128,5 +328,83 @@
   </footer>
 
   <script src="./app.js"></script>
+<!-- theme selector (dec 13, 2026 rollout): the shared component
+     from themes.casuconsulto.click, mounted on open and destroyed
+     on close (destroying reverts an unapplied draft — the
+     contract). -->
+<section id="themePanel" hidden aria-label="theme">
+  <div class="casu-head">
+    <h2>theme</h2>
+    <span class="casu-spacer"></span>
+    <button id="btnThemeClose" type="button" title="close the theme selector">× close</button>
+  </div>
+  <p class="casu-note">a theme is a reskin, a palette is a color scheme inside it, and the font follows the theme unless you lock it. your pick is remembered across casuconsulto.click.</p>
+  <div id="themeSelector"></div>
+</section>
+<script>
+/* casu themes selector wiring (dec 13, 2026 rollout): hosted
+   component, mode both, Apply closes, closing destroys the mount
+   so an unapplied draft reverts. a legacy casuconsulto-theme pick
+   is adopted into the casu-theme cookie on load via a throwaway
+   mount (the contract's one non-Apply write); if the endpoint is
+   down this is a no-op and the boot snippet keeps painting. */
+(function () {
+  var CASU_FONTS = ["gohu","bigblueterm","shuretechmono","system","proggyclean","3270","lekton","daddytimemono","hack","fantasquesansm","mononoki"];
+  function casuMountConfig() {
+    return { host: "recomp-launcher", defaultTheme: "hub",
+             fonts: CASU_FONTS.slice(), mode: "both" };
+  }
+  var themeSelectorMount = null;
+  function mountThemeSelector(el) {
+    if (!window.CasuThemes) {
+      el.innerHTML = '<p class="casu-unavailable">theme selector ' +
+        'unavailable right now — your current theme still applies.</p>';
+      return null;
+    }
+    return window.CasuThemes.mount(el, Object.assign(
+      casuMountConfig(),
+      { onApply: function () { themeTogglePanel(false); } }));
+  }
+  function themeTogglePanel(force) {
+    var panel = document.getElementById("themePanel");
+    var open = (typeof force === "boolean") ? force : panel.hidden;
+    if (open && panel.hidden) {
+      panel.hidden = false;
+      if (!themeSelectorMount) {
+        themeSelectorMount = mountThemeSelector(
+          document.getElementById("themeSelector"));
+      }
+    } else if (!open && !panel.hidden) {
+      panel.hidden = true;
+      if (themeSelectorMount) {
+        themeSelectorMount.destroy();
+        themeSelectorMount = null;
+      }
+    }
+    document.getElementById("btnTheme")
+      .setAttribute("aria-expanded", String(open));
+  }
+  function adoptLegacyTheme() {
+    if (!window.CasuThemes || themeSelectorMount) return;
+    var legacy = null;
+    try { legacy = window.localStorage.getItem("casuconsulto-theme"); }
+    catch (e) {}
+    if (!legacy) return;
+    var tmp = document.createElement("div");
+    var m = window.CasuThemes.mount(tmp, Object.assign(
+      casuMountConfig(), { mode: "themes" }));
+    if (m) m.destroy();
+  }
+  document.getElementById("btnTheme")
+    .addEventListener("click", function () { themeTogglePanel(); });
+  document.getElementById("btnThemeClose")
+    .addEventListener("click", function () { themeTogglePanel(false); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") themeTogglePanel(false);
+  });
+  if (document.readyState === "complete") adoptLegacyTheme();
+  else window.addEventListener("load", adoptLegacyTheme);
+})();
+</script>
 </body>
 </html>

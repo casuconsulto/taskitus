@@ -6,7 +6,11 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=no-arm-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=live-synth-1';
+import {
+  SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
+  createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
+} from './synth.js';
 
 // IndexedDB persistence for module autosave & session restore
 const AUTOSAVE_DB_NAME = 'TrackerAutosaveDB';
@@ -233,6 +237,11 @@ class WebTrackerApp {
       synthLabDest: document.getElementById('synth-lab-dest'),
       btnSynthLabTest: document.getElementById('btn-synth-lab-test'),
       btnSynthLabCommit: document.getElementById('btn-synth-lab-commit'),
+      btnSynthLabCommitLive: document.getElementById('btn-synth-lab-commit-live'),
+      btnAcidDemo: document.getElementById('btn-acid-demo'),
+      liveSynthSection: document.getElementById('live-synth-section'),
+      liveSynthSliders: document.getElementById('live-synth-sliders'),
+      liveSynthTitle: document.getElementById('live-synth-title'),
       // Files & Virtual Filesystem DOM
       tabFiles: document.getElementById('tab-files'),
       panelFiles: document.getElementById('panel-files'),
@@ -1120,7 +1129,13 @@ class WebTrackerApp {
       this.dom.btnSynthLabTest.addEventListener('click', () => this.auditionLabSynth());
     }
     if (this.dom.btnSynthLabCommit) {
-      this.dom.btnSynthLabCommit.addEventListener('click', () => this.commitLabSynth());
+      this.dom.btnSynthLabCommit.addEventListener('click', () => this.commitLabSynth(false));
+    }
+    if (this.dom.btnSynthLabCommitLive) {
+      this.dom.btnSynthLabCommitLive.addEventListener('click', () => this.commitLabSynth(true));
+    }
+    if (this.dom.btnAcidDemo) {
+      this.dom.btnAcidDemo.addEventListener('click', () => this.addAcidDemo());
     }
   }
 
@@ -1573,7 +1588,7 @@ class WebTrackerApp {
     src.start();
   }
 
-  async commitLabSynth() {
+  async commitLabSynth(live = false) {
     this.audio.init();
     if (!this.song) return;
 
@@ -1586,6 +1601,16 @@ class WebTrackerApp {
     if (!inst) return;
 
     const params = this.collectLabParams(this.currentLabEngine);
+    if (live && this.currentLabEngine !== 'subtractive') {
+      // prototype: only the subtractive engine is live; other
+      // engines still bake. switch tabs rather than silently bake.
+      this.switchLabEngine('subtractive');
+      return;
+    }
+    const presetSel = this.dom.synthLabPresetSelect;
+    const presetName = presetSel && presetSel.selectedOptions[0]
+      ? presetSel.selectedOptions[0].textContent : null;
+    if (live && presetName) params.name = presetName;
     const result = generateSampleFromEngine(this.currentLabEngine, params);
 
     let samp = inst.samples[this.currentSampleIdx];
@@ -1594,7 +1619,18 @@ class WebTrackerApp {
     }
 
     inst.name = result.name;
-    samp.name = result.name;
+    if (live) {
+      // live synth: parameters stay alive, baked sample is the
+      // fallback other trackers play (re-baked at every save).
+      inst.kind = 'synth';
+      inst.synth = makeSynthData(params);
+      samp.name = `${result.name} (fallback)`;
+    } else {
+      // baking into an instrument replaces any live synth
+      inst.kind = 'sample';
+      inst.synth = null;
+      samp.name = result.name;
+    }
     samp.data = result.wavBytes;
     samp.baseNote = result.baseNote || 48;
     samp.transpose = 0;
@@ -1614,6 +1650,124 @@ class WebTrackerApp {
     this.triggerAutosave();
   }
 
+  // live synth parameter sliders (sampler view): generated from
+  // the schema, normalized 0..1000 through each param's curve,
+  // bound live to instrument params + ringing voices.
+  renderLiveSynthSliders(inst) {
+    const section = this.dom.liveSynthSection;
+    const box = this.dom.liveSynthSliders;
+    if (!section || !box) return;
+    if (!isSynthInstrument(inst)) {
+      section.style.display = 'none';
+      box.innerHTML = '';
+      return;
+    }
+    section.style.display = 'block';
+    if (this.dom.liveSynthTitle) {
+      this.dom.liveSynthTitle.textContent =
+        `live synth — ${inst.synth.engine} (P/Q commands)`;
+    }
+    box.innerHTML = '';
+    for (const def of SUBTRACTIVE_SCHEMA) {
+      const row = document.createElement('div');
+      row.className = 'param-row live-synth-row';
+      const label = document.createElement('label');
+      label.textContent = def.label.toUpperCase();
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = '0'; input.max = '1000'; input.step = '1';
+      input.dataset.paramId = def.id;
+      input.value = String(Math.round(
+        normalizeValue(def, inst.synth.params[def.id]) * 1000));
+      const val = document.createElement('span');
+      val.className = 'param-badge';
+      const fmt = (v) => def.unit === 'hz' ? `${Math.round(v)}hz`
+        : def.unit === 's' ? `${v.toFixed(2)}s`
+        : def.unit === 'cents' ? `${Math.round(v)}c`
+        : def.unit === 'q' || def.unit === 'x' ? v.toFixed(1)
+        : v.toFixed(2);
+      val.textContent = fmt(inst.synth.params[def.id]);
+      input.addEventListener('input', () => {
+        const n = parseInt(input.value, 10) / 1000;
+        const value = denormalizeValue(def, n);
+        inst.synth.params[def.id] = value;
+        val.textContent = fmt(value);
+        // ringing voices follow the slider live
+        const t = this.audio.ctx ? this.audio.ctx.currentTime : 0;
+        for (const v of this.audio.synthVoices(null, inst.index)) {
+          v.applyParam(def.id, n, t, 0, 1);
+        }
+        this.triggerAutosave();
+      });
+      row.appendChild(label);
+      row.appendChild(input);
+      row.appendChild(val);
+      box.appendChild(row);
+    }
+  }
+
+  // one-click acid demo: new live acid-303 instrument + new
+  // pattern appended to the sequence. nothing overwritten.
+  async addAcidDemo() {
+    if (!this.song) return;
+    await this.audio.init();
+    const preset = (SYNTH_PRESETS.subtractive || [])
+      .find((p) => p.id === 'acid-303') || {};
+    const inst = new Instrument(preset.name || 'Acid 303 Saw',
+      this.song.instruments.length);
+    inst.kind = 'synth';
+    inst.synth = makeSynthData(preset);
+    const result = generateSampleFromEngine('subtractive',
+      { ...preset, name: inst.name });
+    const samp = inst.addSample(new Sample(`${inst.name} (fallback)`, 0));
+    samp.data = result.wavBytes;
+    samp.baseNote = result.baseNote || 48;
+    samp.loopMode = result.loopMode || 'Off';
+    samp.loopStart = result.loopStart || 0;
+    samp.loopEnd = result.loopEnd || 0;
+    try {
+      const copyBuf = result.wavBytes.buffer.slice(
+        result.wavBytes.byteOffset,
+        result.wavBytes.byteOffset + result.wavBytes.byteLength);
+      samp.audioBuffer = await this.audio.ctx.decodeAudioData(copyBuf);
+    } catch (e) {}
+    this.song.instruments.push(inst);
+    this.currentInstrumentIdx = inst.index;
+
+    const pat = new Pattern(16, this.song.patterns.length);
+    pat.name = 'acid demo';
+    this.song.tracks.forEach((track, tIdx) => {
+      const type = track.type === 'SequencerMasterTrack'
+        ? 'PatternMasterTrack' : 'PatternTrack';
+      pat.tracks.push(new PatternTrack(tIdx, type));
+    });
+    const pt = pat.tracks[0];
+    for (const d of acidDemoLines(inst.index)) {
+      const line = pt.getOrCreateLine(d.line);
+      line.noteColumns.push(new NoteColumn(d.note, d.instrument, '..', '..', '..'));
+      for (const fx of d.effects) {
+        line.effectColumns.push(new EffectColumn(fx.number, fx.value));
+      }
+    }
+    // ensure track 1 shows the effect column the commands live in
+    if (this.song.tracks[0]) {
+      this.song.tracks[0].visibleEffectColumns =
+        Math.max(1, this.song.tracks[0].visibleEffectColumns || 1);
+    }
+    pt._dirty = true;
+    this.song.patterns.push(pat);
+    this.song.sequence.push(new SequenceEntry(pat.index));
+    this.song._sequenceDirty = true;
+    this.currentSeqIdx = this.song.sequence.length - 1;
+    this.currentPatIdx = pat.index;
+    this.cursor.trackIdx = 0;
+    this.cursor.lineIdx = 0;
+    this.renderAll();
+    this.syncSamplerUI();
+    this.triggerAutosave();
+    this.auditionInstrument(inst.index, 36);
+  }
+
   syncSamplerUI() {
     const inst = this.getCurrentInstrument();
     const samp = this.getCurrentSample();
@@ -1624,6 +1778,7 @@ class WebTrackerApp {
     }
 
     this.dom.samplerInstTitle.textContent = `[${String(inst.index).padStart(2, '0')}] ${inst.name}`;
+    this.renderLiveSynthSliders(inst);
 
     if (!samp || !samp.audioBuffer) {
       this.dom.waveformInfo.textContent = 'No audio sample loaded';
@@ -2265,7 +2420,8 @@ class WebTrackerApp {
 
       const nameSpan = document.createElement('span');
       nameSpan.className = 'inst-name';
-      nameSpan.textContent = inst.name || `Instrument ${i}`;
+      nameSpan.textContent = (inst.name || `Instrument ${i}`) +
+        (isSynthInstrument(inst) ? ' [synth]' : '');
 
       const playBtn = document.createElement('button');
       playBtn.className = 'btn-mini';
@@ -2882,6 +3038,18 @@ class WebTrackerApp {
     await this.audio.init();
     if (!this.song || !this.song.instruments[instIdx]) return;
     const inst = this.song.instruments[instIdx];
+    if (isSynthInstrument(inst)) {
+      this.stopAudition(code);
+      const voice = createSynthVoice(this.audio.ctx, inst.synth, {
+        midiNote, velocity: 0.9, pan: 0,
+        time: this.audio.ctx.currentTime,
+        destination: this.audio.masterGain,
+        paramOverrides: this.audio.synthRuntime.get(instIdx) || {},
+      });
+      voice.instIdx = instIdx;
+      this.auditionVoices.set(code, voice);
+      return;
+    }
     let sample = null;
     if (inst.splitMap && inst.splitMap.length > 0) {
       const mapping = inst.splitMap.find(m => midiNote >= m.noteStart && midiNote <= m.noteEnd);
@@ -2936,6 +3104,11 @@ class WebTrackerApp {
   stopAudition(code) {
     if (this.auditionVoices && this.auditionVoices.has(code)) {
       const v = this.auditionVoices.get(code);
+      if (v.isSynth) {
+        v.release(this.audio.ctx ? this.audio.ctx.currentTime : 0);
+        this.auditionVoices.delete(code);
+        return;
+      }
       try {
         const t = this.audio.ctx ? this.audio.ctx.currentTime : 0;
         v.gain.gain.setValueAtTime(v.gain.gain.value, t);

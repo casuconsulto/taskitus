@@ -105,6 +105,49 @@ tests: `node tools/test-keyboard.js` (mapping/classifier) and
 `node tools/test-themes.js` (jsdom: dropdown, board, hints,
 themes). real keypad/feel is a device check.
 
+## live synth instruments + parameter commands (prototype)
+
+oz, dec 13 2026: prototype one live synth + parameter commands
+first, then spec the instrument system
+(`docs/instrument-system-SPEC.md`). `js/synth.js` is the core,
+`tests/spec/live-synth.ptest` the cases,
+`tools/test-synth.js` the translated suite.
+
+- **live synth instrument** (kind `synth`, subtractive engine):
+  created from the synth lab via COMMIT AS LIVE SYNTH (or the
+  ACID DEMO button in the sampler view, which appends a demo
+  pattern). parameters stay alive instead of baking into a wav:
+  typed schema with stable ids — cutoff, resonance, filter env,
+  filter decay, drive, osc2 mix/detune, sub level, amp ADSR —
+  each with range, curve (log cutoff/times), default, and scope
+  (per-voice vs per-instrument). sliders in the sampler view
+  bind live to the instrument and ringing voices.
+- **parameter commands** in the effect column: `P<idx>` set,
+  `Q<idx>` slide over the line at tick resolution, value 00-FF
+  normalized through the parameter curve. `P0`/`Q0` is cutoff.
+  the index resolves through the instrument's own stored
+  `paramOrder` of stable ids, so schema reorders/appends cannot
+  silently rewrite old songs. per-voice commands on a note line
+  hit that note's voice; on an empty line, the track's ringing
+  voices. per-instrument commands hit every ringing voice plus
+  runtime state for next notes — playback never mutates song
+  data. nano effect mode and the fields effect picker list the
+  commands by name (cutoff set/slide, ...).
+- **voice**: osc1 + osc2 + sub -> filter (env on cutoff) ->
+  drive -> amp ADSR -> pan. OFF releases, new note on the track
+  cuts (mono track), polyphony across tracks/audition, 32-voice
+  cap with oldest-first stealing. audition works from piano,
+  typing keyboard, nano, and fields like any instrument.
+- **file format**: synth data rides in a `TrackistInstrument`
+  extension element inside the xrns `Instrument` element (JSON:
+  kind/engine/schemaVersion/paramOrder/params/settings), and
+  the instrument carries a baked fallback sample, re-baked from
+  current parameters at every save. renoise/other trackers
+  ignore the extension and the unknown P/Q commands and play
+  the fallback sample — notes sound, automation doesn't.
+  plain xrns import is unaffected. autosave is xrns, so it
+  round-trips the same way.
+
 ## material layer
 
 all ten trackist themes are single shared definitions in

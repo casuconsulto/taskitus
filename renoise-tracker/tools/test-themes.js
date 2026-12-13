@@ -339,10 +339,21 @@ check('keys hint: footer describes scale rows, backquote loop, keypad (lowercase
   indexHtml.includes('kp2/kp8 octave') && indexHtml.includes('kp4/kp6 transpose') &&
   !indexHtml.includes('audio keys'));
 check('keyboard.js: app imports classifier, backquote loop + text-field bypass present',
-  read('js/app.js').includes("from './keyboard.js?v=no-arm-1'") &&
+  read('js/app.js').includes("from './keyboard.js?v=live-synth-1'") &&
   read('js/keyboard.js').includes("'Backquote'") &&
   read('js/app.js').includes('isContentEditable') &&
   read('js/player.js').includes("'Backquote'"));
+check('live synth ui: commit-as-live, acid demo, slider section in index + player',
+  indexHtml.includes('id="btn-synth-lab-commit-live"') &&
+  indexHtml.includes('id="btn-acid-demo"') &&
+  indexHtml.includes('id="live-synth-section"') &&
+  indexHtml.includes('id="live-synth-sliders"') &&
+  read('player.html').includes('id="btn-acid-demo"'));
+check('live synth ui: nano + fields list param commands by name from schema',
+  nanoJs.includes("from './synth.js'") && nanoJs.includes('SUBTRACTIVE_SCHEMA.flatMap') &&
+  fieldsJs.includes("from './synth.js'") && fieldsJs.includes('SUBTRACTIVE_SCHEMA.flatMap') &&
+  read('js/app.js').includes('renderLiveSynthSliders') &&
+  read('js/app.js').includes('addAcidDemo'));
 check('piano scales: scales.js is cents-based, microtonal-later documented',
   scalesJs.includes('cents') && /microtonal/.test(scalesJs) &&
   pianoJs.includes("from './scales.js'"));
@@ -694,8 +705,11 @@ const fakeApp = {
   },
 };
 window.trackerApp = fakeApp;
+window.__synthSchema = ['cutoff','resonance','filter env','filter decay','drive','osc2 mix','osc2 detune','sub level','amp attack','amp decay','amp sustain','amp release']
+  .map((label) => ({ label }));
 const nanoSrc = nanoJs
-  .replace(/^import.*$/m, '')
+  .replace(/^import.*$/gm, '')
+  .replace(/\bSUBTRACTIVE_SCHEMA\b/g, 'window.__synthSchema')
   // the model classes are already top-level bindings in the shared
   // global lexical scope from the injected model script, so a second
   // `const NoteColumn = ...` would redeclare them — reference them
@@ -713,6 +727,7 @@ inject(stripExports(pianoJs.replace(/^import.*$/gm, '')
 // in the shared jsdom global scope — wrap it in an IIFE, which is
 // what module scope does in the real browser anyway.
 inject('(() => {\n' + stripExports(fieldsJs.replace(/^import.*$/gm, '')
+  .replace(/\bSUBTRACTIVE_SCHEMA\b/g, 'window.__synthSchema')
   .replace(/\bstringToMidiNote\b/g, 'window.__model.stringToMidiNote')) + '\n})();');
 
 setTimeout(() => {
@@ -1276,9 +1291,11 @@ setTimeout(() => {
   // ---- effect mode: drag property, no picker ----
   setParam('effect');
   const fxList = window.TrackistNano.effects;
-  check('nano effect: no picker in DOM, 17 named engine effects (04 vibrato, ED note delay, 0R retrigger, no 0B jump)',
+  check('nano effect: no picker in DOM, 17 classic + 24 param commands by name (P0 cutoff set, Q0 cutoff slide, no 0B jump)',
     doc.getElementById('nano-effect') === null &&
-    fxList.length === 17 &&
+    fxList.length === 41 &&
+    fxList.some((e) => e.num === 'P0' && /cutoff set/.test(e.name)) &&
+    fxList.some((e) => e.num === 'Q0' && /cutoff slide/.test(e.name)) &&
     fxList.some((e) => e.num === '04' && /vibrato/.test(e.name)) &&
     fxList.some((e) => e.num === 'ED' && /note delay/.test(e.name)) &&
     fxList.some((e) => e.num === '0R' && /retrigger/.test(e.name)) &&
@@ -1317,14 +1334,14 @@ setTimeout(() => {
   doc.getElementById('nano-fx-down').click();
   check('nano effect: - button cycles selected step back (08/80)',
     fx16().number === '08' && fx16().value === '80');
-  // wrap at both ends of the 17-effect list
-  fx16().number = '0R'; fx16().value = '03';
+  // wrap at both ends of the 41-effect list (17 classic + 24 param)
+  fx16().number = 'QB'; fx16().value = '80';
   dragStep(0, 20);
-  check('nano effect: drag past last effect wraps to first (0R -> 00 arpeggio/37)',
+  check('nano effect: drag past last effect wraps to first (QB -> 00 arpeggio/37)',
     fx16().number === '00' && fx16().value === '37');
   dragStep(0, -20);
-  check('nano effect: drag before first effect wraps to last (00 -> 0R/03)',
-    fx16().number === '0R' && fx16().value === '03');
+  check('nano effect: drag before first effect wraps to last (00 -> QB/80)',
+    fx16().number === 'QB' && fx16().value === '80');
   // dragging out and back within one gesture restores original value
   fx16().number = '04'; fx16().value = '11';
   const btnFx = grid()[0];
@@ -1500,8 +1517,9 @@ setTimeout(() => {
   fakeApp.editStep = 1;
   tapToken(20, 'fxNum');
   const fxBtns = [...doc.querySelectorAll('.field-fx-btn')];
-  check('field effect: 17 named effects listed, ED is note delay, 0R retrigger',
-    fxBtns.length === 17 &&
+  check('field effect: 41 named effects listed (17 classic + 24 param), ED note delay, P0 cutoff set',
+    fxBtns.length === 41 &&
+    fxBtns.find((b) => b.dataset.fx === 'P0').textContent.includes('cutoff set') &&
     fxBtns.find((b) => b.dataset.fx === 'ED').textContent.includes('note delay') &&
     fxBtns.find((b) => b.dataset.fx === '0R').textContent.includes('retrigger'));
   fxBtns.find((b) => b.dataset.fx === 'ED').click();
@@ -1509,14 +1527,14 @@ setTimeout(() => {
   check('field effect: pick ED writes type + default value, REC advances 1',
     line20fx.effectColumns[0].number === 'ED' &&
     line20fx.effectColumns[0].value === '0003' && fakeApp.cursor.lineIdx === 21);
-  // effect scrub wraps: from ED (index 15) up 30px = +3 -> index 1 (01)
+  // effect scrub: from ED (index 15) up 30px = +3 -> index 18 (Q0 cutoff slide)
   tapToken(20, 'fxNum');
   const fxReadout = doc.getElementById('field-readout');
   fxReadout.dispatchEvent(ptr('pointerdown', 100, 200));
   fxReadout.dispatchEvent(ptr('pointermove', 100, 170));
   fxReadout.dispatchEvent(ptr('pointerup', 100, 170));
-  check('field effect: scrub cycles and wraps past end of list (ED -> 01)',
-    line20fx.effectColumns[0].number === '01', line20fx.effectColumns[0].number);
+  check('field effect: scrub cycles into param commands (ED -> Q0 cutoff slide)',
+    line20fx.effectColumns[0].number === 'Q0', line20fx.effectColumns[0].number);
   tapToken(20, 'fxNum'); // scrub release advanced cursor; go back to line 20
   doc.querySelector('.field-clear-btn').click();
   check('field effect: clear empties type + value',

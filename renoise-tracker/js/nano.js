@@ -69,6 +69,7 @@
 // highlightPlayingLine, and owns the NANO tab + panel.
 
 import { NoteColumn, EffectColumn, midiNoteToString, stringToMidiNote } from './model.js';
+import { SUBTRACTIVE_SCHEMA } from './synth.js';
 
 const STEPS = 16;
 
@@ -92,6 +93,15 @@ const EFFECTS = [
   { num: 'EC', name: 'note cut', short: 'CUT', def: '03' },
   { num: 'ED', name: 'note delay', short: 'DLY', def: '03' },
   { num: '0R', name: 'retrigger', short: 'RET', def: '03' },
+  // live synth parameter commands (js/synth.js): P<idx> set /
+  // Q<idx> slide by name, value normalized 00-FF
+  ...SUBTRACTIVE_SCHEMA.flatMap((def, i) => {
+    const idx = i.toString(16).toUpperCase();
+    return [
+      { num: 'P' + idx, name: `${def.label} set`, short: 'P' + idx, def: '80' },
+      { num: 'Q' + idx, name: `${def.label} slide`, short: 'Q' + idx, def: '80' },
+    ];
+  }),
 ];
 // aliases the engine/interop accept for the same effect, so a step
 // holding e.g. E9 counts as retrigger for tap-to-clear

@@ -97,17 +97,17 @@
       d.dataset.font = font;
     })();
   </script>
-  <link rel="stylesheet" href="./style.css?v=no-arm-1">
-  <link rel="stylesheet" href="./fonts.css?v=no-arm-1">
+  <link rel="stylesheet" href="./style.css?v=live-synth-1">
+  <link rel="stylesheet" href="./fonts.css?v=live-synth-1">
   <!-- material layer (dec 13 2026 pilot + batch): central
        material vars for all eleven themes, then local colors,
        then the vendored
        material.css + trackist role bindings. bindings are
        single-class weight so bespoke reskins in style.css win. -->
-  <link rel="stylesheet" href="./themes-material.css?v=no-arm-1">
-  <link rel="stylesheet" href="./themes.css?v=no-arm-1">
-  <link rel="stylesheet" href="./material.css?v=no-arm-1">
-  <link rel="stylesheet" href="./material-bindings.css?v=no-arm-1">
+  <link rel="stylesheet" href="./themes-material.css?v=live-synth-1">
+  <link rel="stylesheet" href="./themes.css?v=live-synth-1">
+  <link rel="stylesheet" href="./material.css?v=live-synth-1">
+  <link rel="stylesheet" href="./material-bindings.css?v=live-synth-1">
 </head>
 <body>
   <!-- hub living-background layers (js/hub-bg.js): paint only under
@@ -464,6 +464,16 @@
               <button id="btn-gen-synth" class="btn-mini">⚡ QUICK</button>
             </div>
             <button id="btn-open-synth-lab" class="btn-block synth-lab-open-btn">🎛 SYNTHESIS ENGINES LAB</button>
+            <button id="btn-acid-demo" class="btn-block">⚡ ACID DEMO — LIVE SYNTH + CUTOFF COMMANDS</button>
+          </div>
+
+          <!-- Live synth instrument parameters (kind=synth only).
+               sliders generated from js/synth.js schema, bound
+               live to the instrument and ringing voices. -->
+          <div id="live-synth-section" style="display: none;">
+            <div class="sampler-header" id="live-synth-title">live synth</div>
+            <div id="live-synth-sliders"></div>
+            <div class="waveform-info">pattern commands: P0 set / Q0 slide cutoff (P/Q + param index, value 00-FF). fallback sample below is what other trackers hear.</div>
           </div>
 
           <!-- Waveform Canvas -->
@@ -1369,6 +1379,7 @@
         </div>
         <div class="footer-right">
           <button id="btn-synth-lab-test" class="btn-action">🔊 AUDITION</button>
+          <button id="btn-synth-lab-commit-live" class="btn-action" title="subtractive engine only: keep parameters alive as a live synth instrument (P/Q pattern commands drive them), with a baked fallback sample for other trackers">🎹 COMMIT AS LIVE SYNTH</button>
           <button id="btn-synth-lab-commit" class="btn-action primary">⚡ GENERATE INTO INSTRUMENT</button>
         </div>
       </div>
@@ -1408,13 +1419,13 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=no-arm-1"></script>
-  <script type="module" src="./js/themes.js?v=no-arm-1"></script>
-  <script type="module" src="./js/nano.js?v=no-arm-1"></script>
-  <script type="module" src="./js/chrome.js?v=no-arm-1"></script>
-  <script type="module" src="./js/piano.js?v=no-arm-1"></script>
-  <script type="module" src="./js/fields.js?v=no-arm-1"></script>
-  <script type="module" src="./js/player.js?v=no-arm-1"></script>
-  <script src="./js/hub-bg.js?v=no-arm-1"></script>
+  <script type="module" src="./js/app.js?v=live-synth-1"></script>
+  <script type="module" src="./js/themes.js?v=live-synth-1"></script>
+  <script type="module" src="./js/nano.js?v=live-synth-1"></script>
+  <script type="module" src="./js/chrome.js?v=live-synth-1"></script>
+  <script type="module" src="./js/piano.js?v=live-synth-1"></script>
+  <script type="module" src="./js/fields.js?v=live-synth-1"></script>
+  <script type="module" src="./js/player.js?v=live-synth-1"></script>
+  <script src="./js/hub-bg.js?v=live-synth-1"></script>
 </body>
 </html>

@@ -4670,3 +4670,8 @@ html[data-mode="player"] .track-subheaders .note-labels {
     padding-bottom: 14px;
   }
 }
+
+/* live synth instrument sliders (sampler view) */
+#live-synth-section { margin: 8px 0; }
+.live-synth-row label { min-width: 92px; }
+.live-synth-row input[type="range"] { flex: 1; }

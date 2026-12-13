@@ -27,6 +27,7 @@
 // on full digits; cancel discards the partial entry unchanged.
 
 import { stringToMidiNote } from './model.js';
+import { SUBTRACTIVE_SCHEMA } from './synth.js';
 
 // named effects the audio engine plays — mirror of js/nano.js
 // FIELD_EFFECTS (source: js/audio.js + js/interop/effects.js). ED is
@@ -49,6 +50,14 @@ const FIELD_EFFECTS = [
   { num: 'EC', name: 'note cut', def: '03' },
   { num: 'ED', name: 'note delay', def: '03' },
   { num: '0R', name: 'retrigger', def: '03' },
+  // live synth parameter commands by name (js/synth.js)
+  ...SUBTRACTIVE_SCHEMA.flatMap((def, i) => {
+    const idx = i.toString(16).toUpperCase();
+    return [
+      { num: 'P' + idx, name: `${def.label} set`, def: '80' },
+      { num: 'Q' + idx, name: `${def.label} slide`, def: '80' },
+    ];
+  }),
 ];
 const FIELD_EFFECT_ALIASES = { E9: '0R', R: '0R', '0J': '00', J: '00' };
 function canonicalFieldEffect(num) {

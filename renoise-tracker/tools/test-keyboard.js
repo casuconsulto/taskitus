@@ -154,7 +154,7 @@ function check(name, cond, extra) {
         act('KeyZ', { ...p, colType: 'vol', armed: true }).type === 'ignore' &&
         act('Numpad8', p).type === 'ignore' &&
         act('Backslash', p).type === 'ignore' &&
-        act('KeyL', p).type === 'ignore';
+        act('KeyL', p).type === 'loop';
     })());
   check('classify: unmapped keys fall through (null) disarmed',
     act('F1', { colType: 'vol' }) === null && act('Tab') === null);

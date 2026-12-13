@@ -60,15 +60,27 @@ const HARMONIC = 'Harmonic major / double harmonic';
 const PENTA = 'Pentatonic / blues / Japanese / folk';
 const SYMMETRIC = 'Symmetric / jazz';
 
-// chromatic is the piano's default board (the classic 13-key
-// layout, handled specially in piano.js); it lives in the list
-// so the dropdown and persistence treat it like any other scale.
+// 'chromatic' is the no-scale selection: the regular piano
+// board (classic 13-key layout, handled specially in piano.js)
+// and regular piano typing geometry (js/keyboard.js). the id
+// stays 'chromatic' so saved selections keep their geometry;
+// only the label changed (dec 13 2026) when flat chromatic
+// became its own scale below.
 export const CHROMATIC = defineScale(
-  'chromatic', 'Chromatic', 'Chromatic',
+  'chromatic', 'regular piano', 'chromatic',
+  '1 b2 2 b3 3 4 b5 5 b6 6 b7 7');
+
+// flat chromatic is a real 12-degree scale: same notes as the
+// regular piano, laid out as straight degree rows on the
+// typing keyboard (zxcvbnm, = c c# d d# e f f# g g# at root c)
+// and as labelled pads on the on-screen board, root live.
+export const CHROMATIC_FLAT = defineScale(
+  'chromatic-flat', 'chromatic (flat)', 'chromatic',
   '1 b2 2 b3 3 4 b5 5 b6 6 b7 7');
 
 export const SCALES = [
   CHROMATIC,
+  CHROMATIC_FLAT,
 
   // modes of major
   defineScale('ionian', 'Ionian / major', MODES, '1 2 3 4 5 6 7'),

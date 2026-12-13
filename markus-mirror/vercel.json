@@ -1,0 +1,13 @@
+{
+ "$schema": "https://openapi.vercel.sh/vercel.json",
+ "rewrites": [
+  {
+   "source": "/",
+   "destination": "https://api.casuconsulto.click/ssr/markus/"
+  },
+  {
+   "source": "/:path((?!api/).*)",
+   "destination": "https://api.casuconsulto.click/ssr/markus/:path"
+  }
+ ]
+}

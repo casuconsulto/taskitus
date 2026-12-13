@@ -1,0 +1,13 @@
+{
+ "$schema": "https://openapi.vercel.sh/vercel.json",
+ "rewrites": [
+  {
+   "source": "/",
+   "destination": "https://api.casuconsulto.click/ssr/barback/"
+  },
+  {
+   "source": "/:path(.*)",
+   "destination": "https://api.casuconsulto.click/ssr/barback/:path"
+  }
+ ]
+}

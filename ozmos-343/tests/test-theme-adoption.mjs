@@ -40,7 +40,9 @@ const CFG = {
   ]
 };
 const THEMES = ['hub','phosphor','terminal','bbs','classic','gameboy',
-  'c64','vhs','paper','midnight','synthwave','studio','helm','playa'];
+  'c64','vhs','paper','midnight','synthwave','studio','helm','playa',
+  'lsdj','nanoloop','renoise','fasttracker2','impulse','protracker',
+  'milky','famitracker','deflemask','sunvox'];
 const FONTS = ['gohu','bigblueterm','shuretechmono','system',
   'proggyclean','3270','lekton','daddytimemono','hack',
   'fantasquesansm','mononoki'];

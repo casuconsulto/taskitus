@@ -25,10 +25,14 @@ ORDER = [
     "hub", "phosphor", "terminal", "bbs", "classic", "gameboy",
     "c64", "vhs", "paper", "midnight", "synthwave", "studio",
     "helm", "playa",
+    # trackist-origin themes extracted dec 13 2026 (material
+    # pilot + batch); same ids everywhere (CONTRACT.md).
+    "lsdj", "nanoloop", "renoise", "fasttracker2", "impulse",
+    "protracker", "milky", "famitracker", "deflemask", "sunvox",
 ]
 
 HEADER = """/* music themes — vendored from ozmos343/themes (central
-   repo ~/workspace/themes, github.com/ozmos343/themes). all 14
+   repo ~/workspace/themes, github.com/ozmos343/themes). all 24
    catalogue themes, generated with the music adapter.
    regenerate, don't hand-edit:
    python3 build-themes.py   (in music/)
@@ -63,6 +67,28 @@ def main():
                   file=sys.stderr)
             return 1
         chunks.append(result.stdout)
+
+    # material layer (dec 13 2026 batch): material.css from the
+    # themes repo, appended verbatim — binds the --theme-*
+    # material vars to panels/controls/separators/headings/
+    # texture so themes feel different, not palette swaps.
+    with open(os.path.join(args.themes_repo, "material.css")) as f:
+        chunks.append(
+            "\n/* ==== material layer: material.css from "
+            "ozmos343/themes, verbatim ==== */\n" + f.read())
+
+    # role binding (dec 13 2026 batch): this project's panels take
+    # the material panel role. material.css (above) binds generic
+    # roles; these selectors are the project-specific panels.
+    chunks.append(
+        "\n/* material role binding: project panels */\n"
+        ".casu-theme-panel,.track,.card{border-width:var(--theme-card-border-width,1px);"
+        "border-style:var(--theme-border-panel-style,solid);"
+        "border-color:var(--theme-card-border-color,currentColor);"
+        "border-radius:var(--theme-radius-card,8px);"
+        "box-shadow:var(--theme-card-shadow,none);"
+        "backdrop-filter:var(--theme-card-backdrop-filter,none);"
+        "-webkit-backdrop-filter:var(--theme-card-backdrop-filter,none);}\n")
     with open(out_path, "w") as f:
         f.write("\n".join(chunks))
     print(f"wrote {out_path} ({len(ORDER)} themes)")

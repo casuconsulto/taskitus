@@ -66,6 +66,10 @@ footer{margin-top:48px;border-top:1px dashed var(--line-strong);padding-top:12px
 @font-face{font-family:"Hack Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("/assets/fonts/hack-bold.woff2") format("woff2");}
 @font-face{font-family:"FantasqueSansM Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/assets/fonts/fantasquesansm-regular.woff2") format("woff2");}
 @font-face{font-family:"FantasqueSansM Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("/assets/fonts/fantasquesansm-bold.woff2") format("woff2");}
+@font-face{font-family:"HeavyData Nerd Font";font-style:normal;font-weight:400;font-display:swap;src:url("/assets/fonts/heavydata-regular.woff2") format("woff2");}
+@font-face{font-family:"DepartureMono Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/assets/fonts/departuremono-regular.woff2") format("woff2");}
+@font-face{font-family:"Monoid Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/assets/fonts/monoid-regular.woff2") format("woff2");}
+@font-face{font-family:"Monoid Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("/assets/fonts/monoid-bold.woff2") format("woff2");}
 @font-face{font-family:"Mononoki Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/assets/fonts/mononoki-regular.woff2") format("woff2");}
 @font-face{font-family:"Mononoki Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("/assets/fonts/mononoki-bold.woff2") format("woff2");}
 @font-face{font-family:"Symbols Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/assets/fonts/symbols-regular.woff2") format("woff2");}
@@ -81,6 +85,9 @@ footer{margin-top:48px;border-top:1px dashed var(--line-strong);padding-top:12px
 :root[data-font="daddytimemono"]{--font-mono:"DaddyTimeMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
 :root[data-font="hack"]{--font-mono:"Hack Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
 :root[data-font="fantasquesansm"]{--font-mono:"FantasqueSansM Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="heavydata"]{--font-mono:"HeavyData Nerd Font","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="departuremono"]{--font-mono:"DepartureMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="monoid"]{--font-mono:"Monoid Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
 :root[data-font="mononoki"]{--font-mono:"Mononoki Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
 /* theme selector panel: fixed sheet, own scroll, phone width. */
 .casu-theme-panel{position:fixed;top:3.5rem;right:1rem;z-index:9999;width:min(44rem,calc(100vw - 2rem));max-height:calc(100dvh - 5rem);overflow:auto;background:var(--surface);color:var(--ink);border:var(--theme-border-width,1px) var(--theme-border-style,solid) var(--line);border-radius:var(--radius-sheet,8px);box-shadow:var(--shadow,0 8px 28px rgba(0,0,0,.65));padding:1rem;box-sizing:border-box;}

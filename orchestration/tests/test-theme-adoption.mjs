@@ -76,7 +76,7 @@ for (const a of ["background","surface","surface-raised","separator",
 
 // fonts: slugs offered in boot + data-font stacks
 const bootFonts = html.match(/data-fonts="([^"]+)"/)[1].split(",");
-check("font slug count", bootFonts.length === 11);
+check("font slug count", bootFonts.length === 14);
 for (const f of bootFonts)
   check(`data-font stack ${f}`, html.includes(`data-font="${f}"`));
 for (const f of ["gohufont-uni-14.woff2","bigblueterm-regular.woff2",

@@ -171,10 +171,17 @@ if (template) {
 // --- bundled preview data stays in sync (build-hub-preview.js) ---
 const seedCopyPath = path.join(here, 'api', '_hub-seed.json');
 if (fs.existsSync(seedCopyPath)) {
-  check('api seed copy identical to registry-seed.json',
-    fs.readFileSync(seedCopyPath).equals(fs.readFileSync(path.join(here, 'registry-seed.json'))));
+  // _hub-seed mirrors whatever the page rendered from: registry
+  // bundle (dec 13 2026) or committed seed fallback. projects
+  // must match one of them, never drift on its own.
+  const copy = JSON.parse(fs.readFileSync(seedCopyPath, 'utf8'));
+  const snapPath2 = path.join(here, 'registry-snapshot.json');
+  const sources = [seed.projects];
+  if (fs.existsSync(snapPath2)) sources.push(JSON.parse(fs.readFileSync(snapPath2, 'utf8')).projects);
+  check('api seed copy projects match seed or registry snapshot',
+    sources.some(p => JSON.stringify(p) === JSON.stringify(copy.projects)));
 } else {
-  check('api seed copy exists (run build-hub-preview.js)', false);
+  check('api seed copy exists (run render-hub.js)', false);
 }
 const snapPath = path.join(here, 'api', '_hub-repos-snapshot.json');
 if (fs.existsSync(snapPath)) {

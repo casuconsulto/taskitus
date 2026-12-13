@@ -9,10 +9,22 @@ recent push first, oz dec 13, paged 5 per page with pager
 controls). `render-hub.js` is the manifest build step: every
 driver deploy re-renders index.html from the seed + live repo
 list, writes hub.json/hub.txt twins; render is idempotent and
-the committed index.html is the last-good snapshot. no registry
-service exists yet on api.casuconsulto.click (checked dec 13:
-404) — the seed file is the data source for this slice; the
-shared-backend registry + ssr-kit contract remain owed, below.
+the committed index.html is the last-good snapshot. registry service live dec 13, 2026 (oz: "let's make a registry
+service", plus paging/easter-egg fixes same hour): site-wide,
+api.casuconsulto.click/registry (preview twin /registry-preview),
+stdlib python + sqlite on ec2, discourse-shaped api-path
+exception. seeded from registry-seed.json on first boot only
+(36 projects, 17 github overrides); writes bearer-gated +
+schema-validated, counts computed, github rows computed
+server-side with 15min cache + last-good snapshot, hub-cards
+fragment at /registry/fragments/hub-cards.html (+ /v1/ alias).
+the hub consumes GET /registry/hub.json at render time with
+registry-snapshot.json last-good fallback, then seed. repo
+ozmos343/registry-api, suite 14/14, both instances
+driver-deployed token-verified. ssr-kit contract honored
+(full html, alternate links, swr cache, escape everything),
+not forked. owed: docs chapter, per-project write tokens +
+self-published fragments, canonical flip (oz's call).
 original dec 11 state: seed extracted, preview renderer at
 /api/hub-preview, structural parity verified.
 registry scope settled dec 11 (oz): site-wide, not hub-local.

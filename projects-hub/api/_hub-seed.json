@@ -1,9 +1,4 @@
 {
-  "_meta": {
-    "source": "projects-hub/index.html HUB_DATA, extracted verbatim",
-    "extracted": "2026-12-11",
-    "note": "seed for the programmatic hub registry; see PROGRAMMATIC.md. brought current dec 13 2026: live-surface cards added, github override table seeded from the dec 11 hand rows."
-  },
   "updated": "Dec 13, 2026",
   "stats": [
     {
@@ -76,7 +71,9 @@
         "url": "https://github.com/ozmos343/orchestration"
       },
       "featured": true,
-      "searchText": "the orchestration system active — my main project a system that lets me give instructions to one computer and have that computer pass tasks on to my other computers and to ai assistants, so work gets done even when i am not sitting at the machine. i have wanted to talk to a computer and have it act on what i say since i was about five years old. this is that idea, working: i decide what needs doing and direct the assistants — i do not write the code myself. ai assistants multiple computers automation systems source github"
+      "searchText": "the orchestration system active — my main project a system that lets me give instructions to one computer and have that computer pass tasks on to my other computers and to ai assistants, so work gets done even when i am not sitting at the machine. i have wanted to talk to a computer and have it act on what i say since i was about five years old. this is that idea, working: i decide what needs doing and direct the assistants — i do not write the code myself. ai assistants multiple computers automation systems source github",
+      "visible": true,
+      "sort": 0
     },
     {
       "id": "essays-viewer",
@@ -104,7 +101,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/essays-reader"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 1
     },
     {
       "id": "markus-mirror",
@@ -131,7 +130,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/markus-mirror"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 2
     },
     {
       "id": "lyrics-database",
@@ -159,7 +160,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/lyrics-database"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 3
     },
     {
       "id": "suno-explorer",
@@ -188,7 +191,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/suno-explorer"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 4
     },
     {
       "id": "barback",
@@ -218,7 +223,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/rhymecrafter"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 5
     },
     {
       "id": "ipa-playground",
@@ -247,7 +254,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/ipa-playground"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 6
     },
     {
       "id": "living-wiki-explorer",
@@ -276,7 +285,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/living-wiki-explorer"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 7
     },
     {
       "id": "journal-viewer",
@@ -304,7 +315,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/journal-reader"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 8
     },
     {
       "id": "plates-viewer",
@@ -333,7 +346,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/art-plates"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 9
     },
     {
       "id": "ozmos-343",
@@ -364,7 +379,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/343-engine"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 10
     },
     {
       "id": "gigglebitch",
@@ -394,7 +411,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/gigglebitch"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 11
     },
     {
       "id": "yung-innanet-archive",
@@ -432,7 +451,9 @@
           "url": "https://github.com/kayos-archive/yung-innanet-archive/"
         }
       ],
-      "searchText": "the yung innanet archive being preserved the collected music of kayos, a rapper and producer i made music with who has since died. he released music under the name yung innanet. the collection holds 193 tracks — about 5.3 gb of audio — spanning full albums, songs he posted online, and recordings that were never released. the goal is simple: this music should not be lost. the collection is now published on the internet archive, a free public library of digital files, where anyone can find it and download it. the songs are also going up as videos on youtube, on a tribute channel called ri% — a work in progress, with more tracks still to be uploaded. 193 tracks preservation a friend's music music internet archive youtube ri%"
+      "searchText": "the yung innanet archive being preserved the collected music of kayos, a rapper and producer i made music with who has since died. he released music under the name yung innanet. the collection holds 193 tracks — about 5.3 gb of audio — spanning full albums, songs he posted online, and recordings that were never released. the goal is simple: this music should not be lost. the collection is now published on the internet archive, a free public library of digital files, where anyone can find it and download it. the songs are also going up as videos on youtube, on a tribute channel called ri% — a work in progress, with more tracks still to be uploaded. 193 tracks preservation a friend's music music internet archive youtube ri%",
+      "visible": true,
+      "sort": 12
     },
     {
       "id": "half-duplex",
@@ -452,7 +473,9 @@
         "message boards"
       ],
       "link": null,
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 13
     },
     {
       "id": "paradox-engine",
@@ -473,7 +496,9 @@
         "two players"
       ],
       "link": null,
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 14
     },
     {
       "id": "watch-dogs-2-radio",
@@ -494,7 +519,9 @@
         "radio"
       ],
       "link": null,
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 15
     },
     {
       "id": "wrench-mask",
@@ -514,7 +541,9 @@
         "electronics"
       ],
       "link": null,
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 16
     },
     {
       "id": "email-without-a-phone",
@@ -534,7 +563,9 @@
         "Austin"
       ],
       "link": null,
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 17
     },
     {
       "id": "trackist",
@@ -564,7 +595,9 @@
         "url": "https://github.com/ozmos343/trackist"
       },
       "featured": false,
-      "searchText": "trackist live — open it and use it a standalone tracker that runs in the web browser and speaks different tracker formats — open a song in .xrns, .mod, .xm, or .s3m, edit its patterns, and export it back. pattern editor, pattern matrix, sampler, mixer, and a synth lab for building sounds from scratch. a demo song is bundled so it plays something right away. it writes .xrns today, and the idea is a tracker that speaks every tracker format, in both directions. live app trackist tracker multi-format xrns mod xm s3m pattern editor synth lab music open trackist source github"
+      "searchText": "trackist live — open it and use it a standalone tracker that runs in the web browser and speaks different tracker formats — open a song in .xrns, .mod, .xm, or .s3m, edit its patterns, and export it back. pattern editor, pattern matrix, sampler, mixer, and a synth lab for building sounds from scratch. a demo song is bundled so it plays something right away. it writes .xrns today, and the idea is a tracker that speaks every tracker format, in both directions. live app trackist tracker multi-format xrns mod xm s3m pattern editor synth lab music open trackist source github",
+      "visible": true,
+      "sort": 18
     },
     {
       "id": "cybergnosis",
@@ -593,7 +626,9 @@
         "url": "https://github.com/ozmos343/cybergnosis"
       },
       "featured": false,
-      "searchText": "cybergnosis live — open it and play it a mobile-first action survival game that runs in the web browser — you are a rogue process fighting hostile programs in a corrupted simulation. survive waves of enemies, collect experience, pick upgrades, and cross from one zone to the next. it works on a phone and on a laptop, with touch controls or keyboard and mouse. live app game roguelite survival three.js ascii cybergnosis open cybergnosis source github"
+      "searchText": "cybergnosis live — open it and play it a mobile-first action survival game that runs in the web browser — you are a rogue process fighting hostile programs in a corrupted simulation. survive waves of enemies, collect experience, pick upgrades, and cross from one zone to the next. it works on a phone and on a laptop, with touch controls or keyboard and mouse. live app game roguelite survival three.js ascii cybergnosis open cybergnosis source github",
+      "visible": true,
+      "sort": 19
     },
     {
       "id": "recomp-vault",
@@ -622,7 +657,9 @@
         "url": "https://github.com/ozmos343/recomp-launcher"
       },
       "featured": false,
-      "searchText": "recomp vault live — open it and use it a catalog of native game decompilations and static recompilations for pc — 10 titles including zelda 64 recompiled, ship of harkinian, 2ship2harkinian, perfect dark, jak and daxter, daggerfall unity, devilutionx, augustus, and the sonic decomps. each entry links the windows and linux downloads, says what original game files you need to supply yourself, and offers a recomp:// install link for the native recomp launcher. live app decomp recomp catalog games open recomp vault source github"
+      "searchText": "recomp vault live — open it and use it a catalog of native game decompilations and static recompilations for pc — 10 titles including zelda 64 recompiled, ship of harkinian, 2ship2harkinian, perfect dark, jak and daxter, daggerfall unity, devilutionx, augustus, and the sonic decomps. each entry links the windows and linux downloads, says what original game files you need to supply yourself, and offers a recomp:// install link for the native recomp launcher. live app decomp recomp catalog games open recomp vault source github",
+      "visible": true,
+      "sort": 20
     },
     {
       "id": "hardchats",
@@ -651,7 +688,9 @@
         "url": "https://github.com/ozmos343/bownser"
       },
       "featured": false,
-      "searchText": "hardchats irc bouncer live — passcode my irc, held open while i'm away — a web client for the bouncer daemon: live channel traffic, a status pill, and a composer that talks back to irc. no subdomain, it lives right here at /hardchats. live app irc bouncer chat systems open hardchats source github"
+      "searchText": "hardchats irc bouncer live — passcode my irc, held open while i'm away — a web client for the bouncer daemon: live channel traffic, a status pill, and a composer that talks back to irc. no subdomain, it lives right here at /hardchats. live app irc bouncer chat systems open hardchats source github",
+      "visible": true,
+      "sort": 21
     },
     {
       "id": "cad-pems-tracker",
@@ -682,7 +721,9 @@
         "url": "https://github.com/ozmos343/daily"
       },
       "featured": false,
-      "searchText": "cad pems tracker live — open it and read it my daily recovery check-in, charted — cravings, anxiety and depression 0–10, plus physical, emotional, mental and spiritual, a line or two each. the daily process-group opening from residential, kept going. live app recovery tracker cad pems transparency open the cad pems tracker source github"
+      "searchText": "cad pems tracker live — open it and read it my daily recovery check-in, charted — cravings, anxiety and depression 0–10, plus physical, emotional, mental and spiritual, a line or two each. the daily process-group opening from residential, kept going. live app recovery tracker cad pems transparency open the cad pems tracker source github",
+      "visible": true,
+      "sort": 22
     },
     {
       "id": "kinesys",
@@ -712,7 +753,9 @@
         "url": "https://github.com/ozmos343/kinesys"
       },
       "featured": false,
-      "searchText": "kinesys kinetic typography lyric videos live — open it and use it a system for turning song lyrics into kinetic typography videos — words that move, scale, rotate, and change colour in time with the music. a strategy lab with 11 motion prims you can combine into your own styles, plus a song playbook mode with 20 songs timed word by word. the strategy lab lets you stack motion prims — position, scale, rotation, opacity, colour, blur, letter-spacing, kerning, skew, and swapping the words themselves — at any granularity, from a single letter to a whole line, on a shared timeline with presets you can save. song playbook mode holds 20 songs with word-level timings: pick a section, loop it, and build scenes line by line, then export the staging plan. it is a faithful port of the playground built in december 2026, now running on its own site. live app lyric videos kinetic typography 11 prims music open kinesys source github"
+      "searchText": "kinesys kinetic typography lyric videos live — open it and use it a system for turning song lyrics into kinetic typography videos — words that move, scale, rotate, and change colour in time with the music. a strategy lab with 11 motion prims you can combine into your own styles, plus a song playbook mode with 20 songs timed word by word. the strategy lab lets you stack motion prims — position, scale, rotation, opacity, colour, blur, letter-spacing, kerning, skew, and swapping the words themselves — at any granularity, from a single letter to a whole line, on a shared timeline with presets you can save. song playbook mode holds 20 songs with word-level timings: pick a section, loop it, and build scenes line by line, then export the staging plan. it is a faithful port of the playground built in december 2026, now running on its own site. live app lyric videos kinetic typography 11 prims music open kinesys source github",
+      "visible": true,
+      "sort": 23
     },
     {
       "id": "socials",
@@ -737,7 +780,9 @@
         "url": "https://casuconsulto.click/socials"
       },
       "featured": false,
-      "searchText": "socials live — open it and use it everywhere i am, in one place — email, telegram, discord, youtube, bandcamp, soundcloud, instagram, threads, facebook, snapchat, quora, and steam. email is the best way to reach me. email first — oz@fbi.systems is the preferred contact. the rest is every account i actually use, with the two youtube channels split out: @ozmos343 where i post, @casuconsultant where i watch. live app links contact social open socials"
+      "searchText": "socials live — open it and use it everywhere i am, in one place — email, telegram, discord, youtube, bandcamp, soundcloud, instagram, threads, facebook, snapchat, quora, and steam. email is the best way to reach me. email first — oz@fbi.systems is the preferred contact. the rest is every account i actually use, with the two youtube channels split out: @ozmos343 where i post, @casuconsultant where i watch. live app links contact social open socials",
+      "visible": true,
+      "sort": 24
     },
     {
       "id": "muse-dash",
@@ -762,7 +807,9 @@
         "url": "https://dashboard.casuconsulto.click/"
       },
       "featured": false,
-      "searchText": "muse dash live — passcode oz's muse dash — everything your muse is doing for you today — a passcode-gated dashboard of everything being tracked, with what needs you, what's working, and what's waiting, all in one place. passcode-gated — enter the passcode to load the dash. it gathers everything muse is tracking into one view, so the day's work is visible at a glance. live app dashboard tracking passcode open muse dash"
+      "searchText": "muse dash live — passcode oz's muse dash — everything your muse is doing for you today — a passcode-gated dashboard of everything being tracked, with what needs you, what's working, and what's waiting, all in one place. passcode-gated — enter the passcode to load the dash. it gathers everything muse is tracking into one view, so the day's work is visible at a glance. live app dashboard tracking passcode open muse dash",
+      "visible": true,
+      "sort": 25
     },
     {
       "id": "iop-open-mic",
@@ -787,7 +834,9 @@
         "url": "https://casuconsulto.click/iop"
       },
       "featured": false,
-      "searchText": "iop open mic live — open it and use it a tour of everything i built in the month since leaving php — 26 slides, live demos of the sites, controlled from my phone. made for the open mic at iop, dec 8 2026. live app presentation open mic iop phone remote open the iop open mic deck"
+      "searchText": "iop open mic live — open it and use it a tour of everything i built in the month since leaving php — 26 slides, live demos of the sites, controlled from my phone. made for the open mic at iop, dec 8 2026. live app presentation open mic iop phone remote open the iop open mic deck",
+      "visible": true,
+      "sort": 26
     },
     {
       "id": "laplaya",
@@ -816,7 +865,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/player"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 27
     },
     {
       "id": "rng",
@@ -844,7 +895,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/rng"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 28
     },
     {
       "id": "wordspace",
@@ -874,7 +927,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/etymography"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 29
     },
     {
       "id": "docs-manual",
@@ -900,7 +955,9 @@
         "label": "Open the operators manual",
         "url": "https://docs.casuconsulto.click"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 30
     },
     {
       "id": "aohell",
@@ -930,7 +987,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/aohell"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 31
     },
     {
       "id": "audio-ransom-note",
@@ -960,7 +1019,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/audio-ransom-note"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 32
     },
     {
       "id": "discourse",
@@ -990,7 +1051,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/discourse-api"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 33
     },
     {
       "id": "casuconsulto-game",
@@ -1019,7 +1082,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/casuconsulto.click"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 34
     },
     {
       "id": "totp-vault",
@@ -1049,7 +1114,9 @@
         "label": "Source on GitHub",
         "url": "https://github.com/ozmos343/totp-vault"
       },
-      "featured": false
+      "featured": false,
+      "visible": true,
+      "sort": 35
     }
   ],
   "now": [

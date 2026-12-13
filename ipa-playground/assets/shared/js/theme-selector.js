@@ -87,6 +87,8 @@
       mountEl.innerHTML = '';
       var opts = mountOptions();
       opts.onApply = closePanel; /* single apply closes (dashboard ref) */
+      opts.onCancel = closePanel; /* cancel reverts and closes the
+                                     panel too (dec 13, 2026) */
       mounted = window.CasuThemes.mount(mountEl, opts);
       adopted = true;
     }

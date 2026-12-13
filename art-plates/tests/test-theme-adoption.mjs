@@ -47,6 +47,9 @@ ok(themes.size === 14, 'vendored css offers 14 themes (got ' + themes.size + ')'
 for (const t of ['hub', 'paper', 'terminal']) ok(themes.has(t), 'theme present: ' + t);
 ok(css.includes('.casu-theme-panel{position:fixed'), 'panel css vendored (phone: bottom sheet)');
 ok(existsSync(join(ROOT, 'assets/shared/js/theme-selector.js')), 'theme-selector.js vendored');
+const helper = readFileSync(join(ROOT, 'assets/shared/js/theme-selector.js'), 'utf8');
+ok(helper.includes('opts.onApply = closePanel'), 'apply closes panel');
+ok(helper.includes('opts.onCancel = closePanel'), 'cancel reverts and closes panel');
 const fonts = readdirSync(join(ROOT, 'assets/fonts')).filter(f => f.endsWith('.woff2'));
 ok(fonts.length === 15, '15 vendored font files (got ' + fonts.length + ')');
 

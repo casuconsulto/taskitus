@@ -207,27 +207,48 @@ function computeGithubRows(data, repos) {
       if (m) cardRepos.add(m[1]);
     });
   });
+  // Registry override table (PROGRAMMATIC.md): hand copy for
+  // description/language only, seeded from the old hand rows so
+  // nothing oz wrote is lost. Order is last activity, most recent
+  // push first (oz dec 13 2026) — overrides never carry order.
+  const overrides = data.githubOverrides || {};
   return repos
     .filter(function (r) { return !r.visibility || r.visibility === 'PUBLIC'; })
     .filter(function (r) { return !cardRepos.has(r.name); })
     .filter(function (r) { return GITHUB_EXCLUSIONS.indexOf(r.name) === -1; })
     .slice()
-    .sort(function (a, b) { return String(b.pushedAt || '').localeCompare(String(a.pushedAt || '')); })
+    .sort(function (a, b) {
+      return String(b.pushedAt || '').localeCompare(String(a.pushedAt || ''));
+    })
     .map(function (r) {
+      const o = overrides[r.name] || {};
+      const language = o.language || r.language;
       return {
         name: r.name,
-        language: r.language ? String(r.language).toUpperCase() : '',
-        description: r.description || '',
+        language: language ? String(language).toUpperCase() : '',
+        description: o.description || r.description || '',
         url: r.url || ('https://github.com/ozmos343/' + r.name),
+        pushedAt: r.pushedAt || '',
       };
     });
 }
 
-/** GitHub section rows markup, matching the live rows. */
+/** GitHub rows per page (oz dec 13 2026: ~5, pager controls). */
+const GITHUB_PAGE_SIZE = 5;
+
+/**
+ * GitHub section markup: all rows (no-js shows everything) plus
+ * pager controls and the paging script. The script is the only
+ * thing that hides rows, so the section degrades to the full
+ * list with javascript off. Buttons are real <button>s —
+ * keyboard focus and activation come free; the page label is
+ * aria-live. Touch targets are 44px for phone use.
+ */
 function renderGithubRows(rows) {
-  return rows.map(function (r) {
+  const pages = Math.max(1, Math.ceil(rows.length / GITHUB_PAGE_SIZE));
+  const body = rows.map(function (r) {
     return [
-      '      <div class="row">',
+      '      <div class="row" data-github-row>',
       '        <div class="when">' + escHtml(r.language) + '</div>',
       '        <div>',
       '          <h3><a href="' + escAttr(r.url) + '" target="_blank" rel="noopener">' + escHtml(r.name) + '</a></h3>',
@@ -236,6 +257,37 @@ function renderGithubRows(rows) {
       '      </div>',
     ].join('\n');
   }).join('\n');
+  if (pages < 2) return body;
+  const pager = [
+    '      <div data-github-pager style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;margin-top:1rem">',
+    '        <button type="button" class="chip-btn" data-github-prev style="min-height:44px;padding:0 1.1rem" aria-label="previous page of github projects">&larr; prev</button>',
+    '        <span data-github-page-label aria-live="polite">page 1 of ' + pages + '</span>',
+    '        <button type="button" class="chip-btn" data-github-next style="min-height:44px;padding:0 1.1rem" aria-label="next page of github projects">next &rarr;</button>',
+    '      </div>',
+    '      <script data-github-pager-script>',
+    '      (function () {',
+    '        var SIZE = ' + GITHUB_PAGE_SIZE + ';',
+    '        var rows = Array.prototype.slice.call(document.querySelectorAll("[data-github-row]"));',
+    '        var prev = document.querySelector("[data-github-prev]");',
+    '        var next = document.querySelector("[data-github-next]");',
+    '        var label = document.querySelector("[data-github-page-label]");',
+    '        if (!rows.length || !prev || !next || !label) return;',
+    '        var pages = Math.ceil(rows.length / SIZE), page = 0;',
+    '        function show() {',
+    '          rows.forEach(function (r, i) {',
+    '            r.hidden = i < page * SIZE || i >= (page + 1) * SIZE;',
+    '          });',
+    '          label.textContent = "page " + (page + 1) + " of " + pages;',
+    '          prev.disabled = page === 0;',
+    '          next.disabled = page === pages - 1;',
+    '        }',
+    '        prev.addEventListener("click", function () { if (page > 0) { page--; show(); } });',
+    '        next.addEventListener("click", function () { if (page < pages - 1) { page++; show(); } });',
+    '        show();',
+    '      })();',
+    '      </scr' + 'ipt>',
+  ].join('\n');
+  return body + '\n' + pager;
 }
 
 /** Placeholder tokens extractTemplate leaves in the page shell. */
@@ -395,5 +447,5 @@ module.exports = {
   escHtml, escAttr, catLabels, searchText, cardLinks, badgeFor, tagsFor, linkFor,
   renderCard, renderFeatured, renderStats, renderChips, renderNow,
   computeGithubRows, renderGithubRows, extractTemplate, renderPage,
-  GITHUB_EXCLUSIONS, TOKENS,
+  GITHUB_EXCLUSIONS, GITHUB_PAGE_SIZE, TOKENS,
 };

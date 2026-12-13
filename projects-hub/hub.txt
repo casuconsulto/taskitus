@@ -1,0 +1,203 @@
+casuconsulto.click — projects hub
+updated Dec 13, 2026 · 36 projects
+
+The Orchestration System — Active — my main project
+  A system that lets me give instructions to one computer and have that computer pass tasks on to my other computers and to AI assistants, so work gets done even when I am not sitting at the machine.
+  Open the Orchestration System: https://orchestration.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/orchestration
+Essays and Writing — Live — open it and read
+  A live reader for my essays and other writing — the pieces drawn from my journals about building my computer system and directing AI assistants, gathered in one place to browse and read in full.
+  Open the Essays viewer: https://essays.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/essays-reader
+Markus — a mirror of oz — Live — open it and use it
+  A chat mirror built from my character assessment — talk to it and it answers the way i would, in my voice, with my positions and my blind spots.
+  Open the Markus mirror: https://markus.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/markus-mirror
+Lyrics and Recordings Database — Active
+  A searchable collection of everything I have written as a songwriter: 252 sets of lyrics, plus 250 short guitar recordings kept as starting points for future songs.
+  Open the Lyrics Database: https://lyrics.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/lyrics-database
+Suno Explorer — Live — open it and use it
+  A way to explore my whole Suno library — 2,462 songs made with Suno, an AI music tool — cross-linked to the lyrics I wrote for them and to the videos I posted on YouTube.
+  Open the Suno Explorer: https://suno.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/suno-explorer
+Barback — Live — open it and use it
+  A live writing tool for songs and poems — it started out under the name Rhymecrafter, and now goes by Barback. As you write, every word is coloured according to the sound it ends with, so lines that rhyme light up in matching colours.
+  Open Barback: https://barback.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/rhymecrafter
+IPA Playground — Live — open it and use it
+  A live tool for exploring how words actually sound. It uses the International Phonetic Alphabet — a set of symbols where each symbol stands for one sound, so a word's pronunciation can be written down exactly, exactly as it is spoken.
+  Open the IPA Playground: https://ipa.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/ipa-playground
+Living Wiki Explorer — Live — open it and browse
+  A live way to browse my Living Wiki — a large collection of notes, entries, and artwork I have built up over time, organised into 19 sections. It holds 2,033 entries, 936 of which you can read in full, plus a gallery of 33 art plates.
+  Open the Living Wiki Explorer: https://wiki.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/living-wiki-explorer
+Journal — Live — open it and read
+  A live reader for my journal — the day-to-day entries I write to keep track of what I am working on, thinking through, and getting through, presented as typed text you can read entry by entry.
+  Open the Journal viewer: https://journal.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/journal-reader
+Art Plates — Live — open it and browse
+  A live gallery of my art plates — the numbered plates of artwork from my Living Wiki, gathered into one place where you can browse the whole set plate by plate.
+  Open the Art Plates viewer: https://plates.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/art-plates
+Ozmos-343 — Infinity Engine — Live — open it and use it
+  A live glitch studio that runs in the web browser and reacts to sound as it plays. It draws on a library of 271 glitch-art images and distorts them in real time using WebGL — the browser technology for fast, animated graphics — with ten effects layered and driven by the audio.
+  Open Ozmos-343: https://343.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/343-engine
+gigglebitch — Live — open it and use it
+  A tool for glitching still images by stacking effects in layers — my own variant on what apps like Glitché do. Each layer applies one of 18 effects to an image you upload, and you control its settings, how it blends with the image underneath, and how strongly it fades in.
+  Open gigglebitch: https://glitch.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/gigglebitch
+The Yung Innanet Archive — Being preserved
+  The collected music of Kayos, a rapper and producer I made music with who has since died. He released music under the name Yung Innanet. The collection holds 193 tracks — about 5.3 GB of audio — spanning full albums, songs he posted online, and recordings that were never released.
+  Listen and download on the Internet Archive: https://archive.org/details/yung-innanet-archive
+  Watch on YouTube — ri% (work in progress): https://www.youtube.com/@ripkayos
+  View the collection on GitHub: https://github.com/kayos-archive/yung-innanet-archive/
+Half Duplex — In design
+  A game I am designing, set in Austin in the 1980s. The player explores the town in person and also uses a computer message-board network — the kind people connected to by telephone line before the web existed. What the player learns on the boards changes what happens in the town.
+Paradox Engine — Designed, not yet built
+  A two-player game that starts with no rules at all. Two AI programs each propose rules and a goal for the game, and a proposed rule only counts if the other player accepts it.
+Watch Dogs 2 Radio Mod — In progress
+  A modification for the video game Watch Dogs 2 that replaces the music on the game's radio stations with songs about computers, hacking, and old telephone systems. Most of the songs are by Yung Innanet — Kayos, above — alongside other artists who make the same kind of music.
+The Wrench Mask — Idea — not built
+  A wearable mask based on a character in Watch Dogs 2 whose mask shows simple faces on its front instead of his own. A small camera inside my version would read my facial expression and show a matching simple face — drawn from basic text characters, like : ) — on a display on the outside.
+Email Without a Phone — Idea
+  Many services demand a phone number before they will give you an email account, which shuts out anyone who does not have a phone. At Communities for Recovery, a support organisation in Austin, I have helped people open email accounts that do not require one.
+Trackist — Live — open it and use it
+  A standalone tracker that runs in the web browser and speaks different tracker formats — open a song in .xrns, .mod, .xm, or .s3m, edit its patterns, and export it back.
+  Open Trackist: https://trackist.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/trackist
+CYBERGNOSIS — Live — open it and play it
+  A mobile-first action survival game that runs in the web browser — you play a rogue process fighting hostile programs inside a corrupted simulation. Survive waves of enemies, collect experience, pick upgrades, and cross from one zone to the next.
+  Open CYBERGNOSIS: https://cybergnosis.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/cybergnosis
+Recomp Vault — Live — open it and use it
+  A catalog of native game decompilations and static recompilations for PC — 10 titles including Zelda 64: Recompiled, Ship of Harkinian, 2Ship2Harkinian, Perfect Dark, Jak and Daxter, Daggerfall Unity, DevilutionX, Augustus, and the Sonic decomps.
+  Open Recomp Vault: https://recomp.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/recomp-launcher
+hardchats — Live — passcode
+  My IRC, held open while I'm away — a web client for the bouncer daemon: live channel traffic, a status pill, and a composer that talks back to IRC.
+  Open hardchats: https://casuconsulto.click/hardchats
+  Source on GitHub: https://github.com/ozmos343/bownser
+CAD / PEMS tracker — Live — open it and read it
+  My daily recovery check-in, charted — cravings, anxiety and depression 0–10, plus physical, emotional, mental and spiritual, a line or two each. Latest: Dec 4 — C 0, A 0, D 0.
+  Open the CAD / PEMS tracker: https://daily.casuconsulto.click/
+  Source on GitHub: https://github.com/ozmos343/daily
+Kinesys — kinetic typography lyric videos — Live — open it and use it
+  A system for turning song lyrics into kinetic typography videos — words that move, scale, rotate, and change colour in time with the music. A strategy lab with 11 motion prims you can combine into your own styles, plus a song playbook mode with 20 songs timed word by word.
+  Open Kinesys: https://kinesys.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/kinesys
+Socials — Live — open it and use it
+  Everywhere I am, in one place — email, telegram, discord, youtube, bandcamp, soundcloud, instagram, threads, facebook, snapchat, quora, and steam. Email is the best way to reach me.
+  Open Socials: https://casuconsulto.click/socials
+Muse Dash — Live — passcode
+  Oz's Muse Dash — everything your Muse is doing for you today: a passcode-gated dashboard of everything being tracked, with what needs you, what's working, and what's waiting, all in one place.
+  Open Muse Dash: https://dashboard.casuconsulto.click/
+IOP open mic — a month since php — Live — open it and use it
+  A tour of everything I built in the month since leaving php — 26 slides, with live demos of the sites, controlled from my phone. Made for the open mic at IOP, Dec 8, 2026.
+  Open the IOP open mic deck: https://casuconsulto.click/iop
+la.playa — Live — open it and use it
+  The player for my whole music library — 1,460 tracks across SoundCloud, Suno and YouTube, with every play tracked and year-end recaps.
+  Open la.playa: https://tunes.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/player
+rng — Random Website Generator — Live — open it and use it
+  Rolls a complete random website at its own URL — then feeds it to Destroy Any Website, where you tear it apart by touch.
+  Open rng: https://rng.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/rng
+Wordspace — the etymology explorer — Live — open it and browse
+  A force-graph explorer for the etymology database — words, their roots, and the forms derived from them, as a map you can wander.
+  Open Wordspace: https://wordspace.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/etymography
+Docs — the operators manual — Live — open it and read
+  The operators manual for the whole system — a hitchhiker's guide to the projects, the prose, the generated code docs, and the living wiki.
+  Open the operators manual: https://docs.casuconsulto.click
+aohell — Live — open it and use it
+  a dial-up browser for a web that does not exist. hallucination as a service.
+  Open aohell: https://aohell.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/aohell
+audio ransom note — Live — open it and use it
+  vocal splice engine: phrase/word offset database over vocal stems — dialogue mashups, ransom notes, toy tts, scramble suit.
+  Open audio ransom note: https://ransom.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/audio-ransom-note
+discourse — Live — api
+  site-wide discourse layer for casuconsulto.click: living summaries of the discussion around a thing, turn-by-turn dialectic history, annotation pins.
+  Open the discourse api: https://api.casuconsulto.click/discourse
+  Source on GitHub: https://github.com/ozmos343/discourse-api
+casuconsulto.click — the game — Preview — playable slice
+  an incremental game about building casuconsulto.click itself, in which the site wakes up.
+  Open the game preview: https://game.preview.casuconsulto.click
+  Source on GitHub: https://github.com/ozmos343/casuconsulto.click
+totp-vault — Built — windows app
+  a small windows totp generator: paste the otpauth url once, get codes forever.
+  Get totp-vault: https://github.com/ozmos343/totp-vault
+  Source on GitHub: https://github.com/ozmos343/totp-vault
+
+github — everything else public
+
+deploy-budget (PYTHON) — a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers
+  https://github.com/ozmos343/deploy-budget
+euthymia () — a mobile-first, touch-first, multimodal daw in a box of peculiar gadgets; euthymia is curiosity and intrigue
+  https://github.com/ozmos343/euthymia
+docs-site (HTML) — docs + wiki, two sites one system — the operators manual and the living wiki for casuconsulto.click
+  https://github.com/ozmos343/docs-site
+specs () — every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public
+  https://github.com/ozmos343/specs
+casu-mcp (PYTHON) — one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl
+  https://github.com/ozmos343/casu-mcp
+taskitus (JAVASCRIPT) — The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.
+  https://github.com/ozmos343/taskitus
+themes (PYTHON) — The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.
+  https://github.com/ozmos343/themes
+roland-in-the-deep (PYTHON) — private nightmare fuel remix engine — songs decomposed into layers, re-performed by gm instruments and a haunted formant voice
+  https://github.com/ozmos343/roland-in-the-deep
+poop-structures () — a live-coding music dsl where notes and audio are both first-class citizens. song a day. name is a typo, canon.
+  https://github.com/ozmos343/poop-structures
+readme-voice-sweep () — the queue for rewriting every readme in the seriously silly voice, six repos at a time, so github gets the piano one key at a time
+  https://github.com/ozmos343/readme-voice-sweep
+retention-pond (PYTHON) — Standalone music download and tagging service — YouTube, SoundCloud and Suno — with its /add interface. Extracted from la.playa.
+  https://github.com/ozmos343/retention-pond
+streaming-irc (PYTHON) — IRCv3 reference implementation for real-time progressive token streaming and canvas rendering.
+  https://github.com/ozmos343/streaming-irc
+kinesys-service (PYTHON) — The Kinesys service — transcription, alignment and rendering behind the kinetic typography videos.
+  https://github.com/ozmos343/kinesys-service
+gigglebitch-web (HTML) — The gigglebitch web frontend — the tool itself, as it runs at glitch.casuconsulto.click.
+  https://github.com/ozmos343/gigglebitch-web
+hypr-screenshot-indexer (TYPESCRIPT) — Zero-latency semantic screenshot ingestion, Gemini Vision summarization, and local SQLite FTS5 search daemon for Hyprland.
+  https://github.com/ozmos343/hypr-screenshot-indexer
+hypr-spotlight-harness (TYPESCRIPT) — Autonomous Hyprland system operator with Spotlight bar, Quake dropdown console, and push-to-talk voice agent powered by Gemini.
+  https://github.com/ozmos343/hypr-spotlight-harness
+wake-trigger (PYTHON) — Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.
+  https://github.com/ozmos343/wake-trigger
+gigglebitch-core (PYTHON) — The gigglebitch engine — the effect stack and the .glitch format, in Python and Rust.
+  https://github.com/ozmos343/gigglebitch-core
+queue-viewer (HTML) — A no-JS snapshot of the agentic queue — one static page per item, rebuilt from the live queue.
+  https://github.com/ozmos343/queue-viewer
+gigglebitch-bot (PYTHON) — The gigglebitch Discord bot — run the glitch engine from chat.
+  https://github.com/ozmos343/gigglebitch-bot
+projects-hub (HTML) — The hub itself — this page, its styles, and the shared assets.
+  https://github.com/ozmos343/projects-hub
+signals-dawapi (RUST) — An API for the DAW — drive the audio workstation from code.
+  https://github.com/ozmos343/signals-dawapi
+markus-web (PYTHON) — markus, a mirror of oz — the gradio original, for when you want to argue with a reflection that has read the dossier
+  https://github.com/ozmos343/markus-web
+audio-hud () — audio equivalent of HUD sunglasses: dumb puck, open ear, cloud agent, system that grows by conversation
+  https://github.com/ozmos343/audio-hud
+ipa-repo (PYTHON) — the multilingual phonological repository — english and german walk in as words and walk out as exact ipa, round-trip or it didn't happen
+  https://github.com/ozmos343/ipa-repo
+tcpbot (RUBY) — Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.
+  https://github.com/ozmos343/tcpbot
+preview-host (PYTHON) — the generic preview vhost server — every project gets its staging door built before the fire, not during it
+  https://github.com/ozmos343/preview-host
+gigglebitch-vscode (JAVASCRIPT) — VS Code extension for the gigglebitch DSL — syntax highlighting, snippets, and live validation for .glitch files.
+  https://github.com/ozmos343/gigglebitch-vscode
+ssr-kit (JAVASCRIPT) — the shared server-rendering kit — no prebaked assets, entries plus manifest rendered on demand, prebaking is the cdn's job
+  https://github.com/ozmos343/ssr-kit
+343-harness (RUST) — A Rust service that routes all cloud AI inference through one OpenAI-compatible endpoint — providers, failover, and a usage ledger in one place.
+  https://github.com/ozmos343/343-harness
+digest-api (PYTHON) — daily tech digest editions api — public reads, bearer-token ingest, dashboard live section
+  https://github.com/ozmos343/digest-api
+agenda-api (PYTHON) — calendar extras (birthdays + one-offs) api for the dashboard — dedicated google oauth refresh token, title/time only
+  https://github.com/ozmos343/agenda-api
+toilet (C) — 🚽 The Other Implementation of figLET
+  https://github.com/ozmos343/toilet

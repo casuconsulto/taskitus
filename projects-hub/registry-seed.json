@@ -2,9 +2,9 @@
   "_meta": {
     "source": "projects-hub/index.html HUB_DATA, extracted verbatim",
     "extracted": "2026-12-11",
-    "note": "seed for the programmatic hub registry; see PROGRAMMATIC.md"
+    "note": "seed for the programmatic hub registry; see PROGRAMMATIC.md. brought current dec 13 2026: live-surface cards added, github override table seeded from the dec 11 hand rows."
   },
-  "updated": "Dec 11, 2026",
+  "updated": "Dec 13, 2026",
   "stats": [
     {
       "value": "__PROJECTS__",
@@ -901,6 +901,155 @@
         "url": "https://docs.casuconsulto.click"
       },
       "featured": false
+    },
+    {
+      "id": "aohell",
+      "title": "aohell",
+      "categories": [
+        "builds",
+        "games"
+      ],
+      "status": "Live — open it and use it",
+      "tone": "green",
+      "summary": "a dial-up browser for a web that does not exist. hallucination as a service.",
+      "details": [
+        "the first request proxies a real site; every navigation after that is an llm-generated plausible page, canonized so revisiting returns the same page.",
+        "slow progressive rendering, modem handshake, eras that leak into each other — rng’s older brother."
+      ],
+      "tags": [
+        "live app",
+        "llm",
+        "dial-up",
+        "hallucination as a service"
+      ],
+      "link": {
+        "label": "Open aohell",
+        "url": "https://aohell.casuconsulto.click"
+      },
+      "repo": {
+        "label": "Source on GitHub",
+        "url": "https://github.com/ozmos343/aohell"
+      },
+      "featured": false
+    },
+    {
+      "id": "audio-ransom-note",
+      "title": "audio ransom note",
+      "categories": [
+        "music",
+        "builds"
+      ],
+      "status": "Live — open it and use it",
+      "tone": "green",
+      "summary": "vocal splice engine: phrase/word offset database over vocal stems — dialogue mashups, ransom notes, toy tts, scramble suit.",
+      "details": [
+        "type a sentence, get it performed word by word by different voices cut from real songs.",
+        "stems stored once, phrases and words as offset ranges; missing words are skipped in audio and listed in the report."
+      ],
+      "tags": [
+        "live app",
+        "vocal splice",
+        "tts",
+        "mashup"
+      ],
+      "link": {
+        "label": "Open audio ransom note",
+        "url": "https://ransom.casuconsulto.click"
+      },
+      "repo": {
+        "label": "Source on GitHub",
+        "url": "https://github.com/ozmos343/audio-ransom-note"
+      },
+      "featured": false
+    },
+    {
+      "id": "discourse",
+      "title": "discourse",
+      "categories": [
+        "systems",
+        "writing"
+      ],
+      "status": "Live — api",
+      "tone": "green",
+      "summary": "site-wide discourse layer for casuconsulto.click: living summaries of the discussion around a thing, turn-by-turn dialectic history, annotation pins.",
+      "details": [
+        "attachable to any property on the site; the raw discussion stays in chat, what publishes is a living summary that updates as the discussion continues.",
+        "json, txt, and fragment twins, like the rest of the dumb-client family."
+      ],
+      "tags": [
+        "live api",
+        "annotation",
+        "dialectic",
+        "living summary"
+      ],
+      "link": {
+        "label": "Open the discourse api",
+        "url": "https://api.casuconsulto.click/discourse"
+      },
+      "repo": {
+        "label": "Source on GitHub",
+        "url": "https://github.com/ozmos343/discourse-api"
+      },
+      "featured": false
+    },
+    {
+      "id": "casuconsulto-game",
+      "title": "casuconsulto.click — the game",
+      "categories": [
+        "games"
+      ],
+      "status": "Preview — playable slice",
+      "tone": "amber",
+      "summary": "an incremental game about building casuconsulto.click itself, in which the site wakes up.",
+      "details": [
+        "blank-site idle accumulating visits, notification pile, ideas and attention and maintenance debt.",
+        "prestige hides behind a cursor poke, because a visible prestige panel kills the experience."
+      ],
+      "tags": [
+        "preview",
+        "incremental",
+        "idle",
+        "meta"
+      ],
+      "link": {
+        "label": "Open the game preview",
+        "url": "https://game.preview.casuconsulto.click"
+      },
+      "repo": {
+        "label": "Source on GitHub",
+        "url": "https://github.com/ozmos343/casuconsulto.click"
+      },
+      "featured": false
+    },
+    {
+      "id": "totp-vault",
+      "title": "totp-vault",
+      "categories": [
+        "builds",
+        "service"
+      ],
+      "status": "Built — windows app",
+      "tone": "amber",
+      "summary": "a small windows totp generator: paste the otpauth url once, get codes forever.",
+      "details": [
+        "bitwarden free plan would not do the arithmetic, so this does.",
+        "dpapi-encrypted vault; the second factor survives losing the phone."
+      ],
+      "tags": [
+        "windows",
+        "totp",
+        "powershell",
+        "security"
+      ],
+      "link": {
+        "label": "Get totp-vault",
+        "url": "https://github.com/ozmos343/totp-vault"
+      },
+      "repo": {
+        "label": "Source on GitHub",
+        "url": "https://github.com/ozmos343/totp-vault"
+      },
+      "featured": false
     }
   ],
   "now": [
@@ -916,5 +1065,75 @@
       "title": "Put the chosen songs into Watch Dogs 2",
       "text": "The song list for the radio replacement is finished. The remaining work is placing those songs into the game's files so they play on its radio stations."
     }
-  ]
+  ],
+  "githubOverrides": {
+    "343-harness": {
+      "description": "A Rust service that routes all cloud AI inference through one OpenAI-compatible endpoint — providers, failover, and a usage ledger in one place.",
+      "language": "RUST"
+    },
+    "hypr-screenshot-indexer": {
+      "description": "Zero-latency semantic screenshot ingestion, Gemini Vision summarization, and local SQLite FTS5 search daemon for Hyprland.",
+      "language": "TYPESCRIPT"
+    },
+    "hypr-spotlight-harness": {
+      "description": "Autonomous Hyprland system operator with Spotlight bar, Quake dropdown console, and push-to-talk voice agent powered by Gemini.",
+      "language": "TYPESCRIPT"
+    },
+    "streaming-irc": {
+      "description": "IRCv3 reference implementation for real-time progressive token streaming and canvas rendering.",
+      "language": "PYTHON"
+    },
+    "taskitus": {
+      "description": "The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.",
+      "language": "JAVASCRIPT"
+    },
+    "tcpbot": {
+      "description": "Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.",
+      "language": "RUBY"
+    },
+    "gigglebitch-bot": {
+      "description": "The gigglebitch Discord bot — run the glitch engine from chat.",
+      "language": "PYTHON"
+    },
+    "gigglebitch-core": {
+      "description": "The gigglebitch engine — the effect stack and the .glitch format, in Python and Rust.",
+      "language": "PYTHON"
+    },
+    "gigglebitch-vscode": {
+      "description": "VS Code extension for the gigglebitch DSL — syntax highlighting, snippets, and live validation for .glitch files.",
+      "language": "JAVASCRIPT"
+    },
+    "gigglebitch-web": {
+      "description": "The gigglebitch web frontend — the tool itself, as it runs at glitch.casuconsulto.click.",
+      "language": "HTML"
+    },
+    "kinesys-service": {
+      "description": "The Kinesys service — transcription, alignment and rendering behind the kinetic typography videos.",
+      "language": "PYTHON"
+    },
+    "projects-hub": {
+      "description": "The hub itself — this page, its styles, and the shared assets.",
+      "language": "HTML"
+    },
+    "queue-viewer": {
+      "description": "A no-JS snapshot of the agentic queue — one static page per item, rebuilt from the live queue.",
+      "language": "HTML"
+    },
+    "retention-pond": {
+      "description": "Standalone music download and tagging service — YouTube, SoundCloud and Suno — with its /add interface. Extracted from la.playa.",
+      "language": "PYTHON"
+    },
+    "signals-dawapi": {
+      "description": "An API for the DAW — drive the audio workstation from code.",
+      "language": "RUST"
+    },
+    "wake-trigger": {
+      "description": "Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.",
+      "language": "PYTHON"
+    },
+    "themes": {
+      "description": "The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.",
+      "language": "PYTHON"
+    }
+  }
 }

@@ -1,24 +1,104 @@
 {
   "_meta": {
     "source": "gh repo list ozmos343 (public only)",
-    "extracted": "2026-12-11",
-    "note": "fallback for api/hub-preview.js when the live GitHub API fetch fails; regenerate with build-hub-preview.js"
+    "extracted": "2026-12-13",
+    "note": "fallback for api/hub-preview.js when the live GitHub API fetch fails; regenerate with build-hub-preview.js or render-hub.js"
   },
   "repos": [
     {
+      "name": "audio-ransom-note",
+      "description": "vocal splice engine: phrase/word offset database over vocal stems — dialogue mashups, ransom notes, toy tts, scramble suit",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/audio-ransom-note",
+      "pushedAt": "2026-12-13T19:29:25Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "deploy-budget",
+      "description": "a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/deploy-budget",
+      "pushedAt": "2026-12-13T19:06:13Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "euthymia",
+      "description": "a mobile-first, touch-first, multimodal daw in a box of peculiar gadgets; euthymia is curiosity and intrigue",
+      "language": null,
+      "url": "https://github.com/ozmos343/euthymia",
+      "pushedAt": "2026-12-13T12:30:26Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "docs-site",
+      "description": "docs + wiki, two sites one system — the operators manual and the living wiki for casuconsulto.click",
+      "language": "HTML",
+      "url": "https://github.com/ozmos343/docs-site",
+      "pushedAt": "2026-12-13T11:50:43Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "specs",
+      "description": "every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public",
+      "language": null,
+      "url": "https://github.com/ozmos343/specs",
+      "pushedAt": "2026-12-13T11:49:26Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "casu-mcp",
+      "description": "one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/casu-mcp",
+      "pushedAt": "2026-12-13T11:45:28Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "discourse-api",
+      "description": "site-wide discourse layer for casuconsulto.click: living summaries of the discussion around a thing, turn-by-turn dialectic history, annotation pins",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/discourse-api",
+      "pushedAt": "2026-12-13T11:25:56Z",
+      "visibility": "PUBLIC"
+    },
+    {
       "name": "taskitus",
-      "description": "",
+      "description": "the whole casuconsulto.click estate in one clone — hub, sites, build scripts, everything that didn't get its own repo yet",
       "language": "HTML",
       "url": "https://github.com/ozmos343/taskitus",
-      "pushedAt": "2026-12-11T22:01:18Z",
+      "pushedAt": "2026-12-13T10:32:13Z",
       "visibility": "PUBLIC"
     },
     {
       "name": "themes",
       "description": "central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor generated css",
-      "language": "CSS",
+      "language": "JavaScript",
       "url": "https://github.com/ozmos343/themes",
-      "pushedAt": "2026-12-11T21:52:27Z",
+      "pushedAt": "2026-12-13T10:29:24Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "aohell",
+      "description": "a dial-up browser for a web that does not exist. hallucination as a service.",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/aohell",
+      "pushedAt": "2026-12-13T10:25:50Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "roland-in-the-deep",
+      "description": "private nightmare fuel remix engine — songs decomposed into layers, re-performed by gm instruments and a haunted formant voice",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/roland-in-the-deep",
+      "pushedAt": "2026-12-13T10:14:26Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "casuconsulto.click",
+      "description": "an incremental game about building casuconsulto.click itself, in which the site wakes up",
+      "language": "CSS",
+      "url": "https://github.com/ozmos343/casuconsulto.click",
+      "pushedAt": "2026-12-13T10:00:26Z",
       "visibility": "PUBLIC"
     },
     {
@@ -26,119 +106,7 @@
       "description": "web media player for oz's own music — every play tracked, year-end recaps",
       "language": "HTML",
       "url": "https://github.com/ozmos343/player",
-      "pushedAt": "2026-12-11T21:42:32Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "tcpbot",
-      "description": "Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins",
-      "language": "Ruby",
-      "url": "https://github.com/ozmos343/tcpbot",
-      "pushedAt": "2026-12-11T19:07:25Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "343-harness",
-      "description": "",
-      "language": "Rust",
-      "url": "https://github.com/ozmos343/343-harness",
-      "pushedAt": "2026-12-11T19:07:10Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "hypr-screenshot-indexer",
-      "description": "Zero-latency semantic screenshot ingestion, Gemini Vision summarization, and local SQLite FTS5 search daemon for Hyprland",
-      "language": "TypeScript",
-      "url": "https://github.com/ozmos343/hypr-screenshot-indexer",
-      "pushedAt": "2026-12-11T19:01:17Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "hypr-spotlight-harness",
-      "description": "Autonomous Hyprland system operator with Spotlight bar, Quake dropdown console, and push-to-talk voice agent powered by Gemini",
-      "language": "TypeScript",
-      "url": "https://github.com/ozmos343/hypr-spotlight-harness",
-      "pushedAt": "2026-12-11T19:01:09Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "streaming-irc",
-      "description": "IRCv3 reference implementation for real-time progressive token streaming and canvas rendering",
-      "language": "Python",
-      "url": "https://github.com/ozmos343/streaming-irc",
-      "pushedAt": "2026-12-11T19:01:01Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "markus-mirror",
-      "description": "",
-      "language": "HTML",
-      "url": "https://github.com/ozmos343/markus-mirror",
-      "pushedAt": "2026-12-11T19:00:55Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "gigglebitch",
-      "description": "",
-      "language": "Python",
-      "url": "https://github.com/ozmos343/gigglebitch",
-      "pushedAt": "2026-12-11T18:58:42Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "wake-trigger",
-      "description": "pub-sub wake for muse: signed events, spool queue, harness verifies and extracts, worker does the work.",
-      "language": "Python",
-      "url": "https://github.com/ozmos343/wake-trigger",
-      "pushedAt": "2026-12-11T09:12:54Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "kinesys-service",
-      "description": "",
-      "language": "Python",
-      "url": "https://github.com/ozmos343/kinesys-service",
-      "pushedAt": "2026-12-11T09:12:42Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "gigglebitch-vscode",
-      "description": "VS Code extension for the gigglebitch DSL — syntax highlighting, snippets, and live validation for .glitch files",
-      "language": "JavaScript",
-      "url": "https://github.com/ozmos343/gigglebitch-vscode",
-      "pushedAt": "2026-12-11T09:12:38Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "gigglebitch-core",
-      "description": "",
-      "language": "Python",
-      "url": "https://github.com/ozmos343/gigglebitch-core",
-      "pushedAt": "2026-12-11T09:12:22Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "etymography",
-      "description": "etymology explorer: one database, several views for exploring it",
-      "language": "Python",
-      "url": "https://github.com/ozmos343/etymography",
-      "pushedAt": "2026-12-11T09:12:21Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "343-engine",
-      "description": "Zero-dependency interactive WebGL generative datamosh engine and living desktop wallpaper",
-      "language": "JavaScript",
-      "url": "https://github.com/ozmos343/343-engine",
-      "pushedAt": "2026-12-11T04:25:10Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "retention-pond",
-      "description": "tunes-add: standalone music download/tag service (youtube / soundcloud / suno) with its /add interface — extracted from la.playa",
-      "language": "Python",
-      "url": "https://github.com/ozmos343/retention-pond",
-      "pushedAt": "2026-12-10T23:54:07Z",
+      "pushedAt": "2026-12-13T09:59:19Z",
       "visibility": "PUBLIC"
     },
     {
@@ -146,175 +114,79 @@
       "description": "Random Website Generator — roll a complete website at its own URL, then feed it to Destroy Any Website. Live at https://rng.casuconsulto.click/",
       "language": "JavaScript",
       "url": "https://github.com/ozmos343/rng",
-      "pushedAt": "2026-12-10T22:52:36Z",
+      "pushedAt": "2026-12-13T09:58:05Z",
       "visibility": "PUBLIC"
     },
     {
-      "name": "bownser",
-      "description": "Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI",
+      "name": "poop-structures",
+      "description": "a live-coding music dsl where notes and audio are both first-class citizens. song a day. name is a typo, canon.",
+      "language": null,
+      "url": "https://github.com/ozmos343/poop-structures",
+      "pushedAt": "2026-12-13T09:04:38Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "readme-voice-sweep",
+      "description": "the queue for rewriting every readme in the seriously silly voice, six repos at a time, so github gets the piano one key at a time",
+      "language": null,
+      "url": "https://github.com/ozmos343/readme-voice-sweep",
+      "pushedAt": "2026-12-13T02:43:30Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "retention-pond",
+      "description": "tunes-add: standalone music download/tag service (youtube / soundcloud / suno) with its /add interface — extracted from la.playa",
       "language": "Python",
-      "url": "https://github.com/ozmos343/bownser",
-      "pushedAt": "2026-12-10T03:37:38Z",
+      "url": "https://github.com/ozmos343/retention-pond",
+      "pushedAt": "2026-12-13T02:43:16Z",
       "visibility": "PUBLIC"
     },
     {
-      "name": "recomp-launcher",
-      "description": "",
-      "language": "CSS",
-      "url": "https://github.com/ozmos343/recomp-launcher",
-      "pushedAt": "2026-12-09T05:55:43Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "cybergnosis",
-      "description": "Mobile-first action survival roguelite with decoupled headless simulation and swappable Three.js/ASCII renderers",
-      "language": "TypeScript",
-      "url": "https://github.com/ozmos343/cybergnosis",
-      "pushedAt": "2026-12-09T05:54:46Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "gigglebitch-web",
-      "description": "",
+      "name": "markus-mirror",
+      "description": "markus without the gradio — same mirror engine, plain html and one serverless function, transliterated like a monk with a deadline",
       "language": "HTML",
-      "url": "https://github.com/ozmos343/gigglebitch-web",
-      "pushedAt": "2026-12-09T05:54:13Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "gigglebitch-bot",
-      "description": "",
-      "language": "Python",
-      "url": "https://github.com/ozmos343/gigglebitch-bot",
-      "pushedAt": "2026-12-09T05:53:55Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "signals-dawapi",
-      "description": "",
-      "language": "Rust",
-      "url": "https://github.com/ozmos343/signals-dawapi",
-      "pushedAt": "2026-12-09T05:49:36Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "queue-viewer",
-      "description": "",
-      "language": "HTML",
-      "url": "https://github.com/ozmos343/queue-viewer",
-      "pushedAt": "2026-12-09T05:46:30Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "suno-explorer",
-      "description": "",
-      "language": "HTML",
-      "url": "https://github.com/ozmos343/suno-explorer",
-      "pushedAt": "2026-12-09T05:46:09Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "living-wiki-explorer",
-      "description": "",
-      "language": "HTML",
-      "url": "https://github.com/ozmos343/living-wiki-explorer",
-      "pushedAt": "2026-12-09T05:44:19Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "lyrics-database",
-      "description": "",
-      "language": "HTML",
-      "url": "https://github.com/ozmos343/lyrics-database",
-      "pushedAt": "2026-12-09T05:43:24Z",
+      "url": "https://github.com/ozmos343/markus-mirror",
+      "pushedAt": "2026-12-13T01:59:01Z",
       "visibility": "PUBLIC"
     },
     {
       "name": "rhymecrafter",
-      "description": "",
+      "description": "barback, the rhyming tool — a word only lights up once another word shares its rhyme family; singletons stay plain and lonely",
       "language": "JavaScript",
       "url": "https://github.com/ozmos343/rhymecrafter",
-      "pushedAt": "2026-12-09T05:41:40Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "art-plates",
-      "description": "",
-      "language": "HTML",
-      "url": "https://github.com/ozmos343/art-plates",
-      "pushedAt": "2026-12-09T05:41:09Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "daily",
-      "description": "",
-      "language": "HTML",
-      "url": "https://github.com/ozmos343/daily",
-      "pushedAt": "2026-12-09T05:39:23Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "essays-reader",
-      "description": "",
-      "language": "HTML",
-      "url": "https://github.com/ozmos343/essays-reader",
-      "pushedAt": "2026-12-09T05:38:45Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "ipa-playground",
-      "description": "",
-      "language": "JavaScript",
-      "url": "https://github.com/ozmos343/ipa-playground",
-      "pushedAt": "2026-12-09T05:38:06Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "journal-reader",
-      "description": "",
-      "language": "HTML",
-      "url": "https://github.com/ozmos343/journal-reader",
-      "pushedAt": "2026-12-09T05:37:42Z",
-      "visibility": "PUBLIC"
-    },
-    {
-      "name": "projects-hub",
-      "description": "",
-      "language": "HTML",
-      "url": "https://github.com/ozmos343/projects-hub",
-      "pushedAt": "2026-12-08T07:25:29Z",
+      "pushedAt": "2026-12-13T01:58:58Z",
       "visibility": "PUBLIC"
     },
     {
       "name": "ozmos-343",
-      "description": "",
+      "description": "the 343 visualizer's local port source — engine, page, and style, re-materialized from the drive original",
       "language": "JavaScript",
       "url": "https://github.com/ozmos343/ozmos-343",
-      "pushedAt": "2026-12-08T07:25:25Z",
+      "pushedAt": "2026-12-13T01:58:55Z",
       "visibility": "PUBLIC"
     },
     {
-      "name": "orchestration",
-      "description": "",
-      "language": "HTML",
-      "url": "https://github.com/ozmos343/orchestration",
-      "pushedAt": "2026-12-08T07:25:22Z",
+      "name": "totp-vault",
+      "description": "a small windows totp generator: paste the otpauth url once, get codes forever. bitwarden free plan would not do the arithmetic, so this does.",
+      "language": "PowerShell",
+      "url": "https://github.com/ozmos343/totp-vault",
+      "pushedAt": "2026-12-13T01:34:23Z",
       "visibility": "PUBLIC"
     },
     {
-      "name": "kinesys",
-      "description": "",
-      "language": "TypeScript",
-      "url": "https://github.com/ozmos343/kinesys",
-      "pushedAt": "2026-12-08T07:25:07Z",
+      "name": "streaming-irc",
+      "description": "IRCv3 reference implementation for real-time progressive token streaming and canvas rendering",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/streaming-irc",
+      "pushedAt": "2026-12-13T01:17:50Z",
       "visibility": "PUBLIC"
     },
     {
-      "name": "ozmos343",
-      "description": "oh wow how did this get here am not good with computer",
-      "language": null,
-      "url": "https://github.com/ozmos343/ozmos343",
-      "pushedAt": "2026-12-06T03:23:14Z",
+      "name": "kinesys-service",
+      "description": "upload a track, get a kinetic-typography lyric video back — transcribe, align, stage, and nothing renders until you say so",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/kinesys-service",
+      "pushedAt": "2026-12-13T01:17:45Z",
       "visibility": "PUBLIC"
     },
     {
@@ -322,7 +194,303 @@
       "description": "Multi-format tracker workstation & synthesis lab with .xrns, .mod, .xm, and .s3m interop",
       "language": "JavaScript",
       "url": "https://github.com/ozmos343/trackist",
-      "pushedAt": "2026-12-03T00:23:02Z",
+      "pushedAt": "2026-12-13T01:16:44Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "art-plates",
+      "description": "a gallery of oz's art plates — numbered, plain html, one page per plate, javascript optional as nature intended",
+      "language": "HTML",
+      "url": "https://github.com/ozmos343/art-plates",
+      "pushedAt": "2026-12-13T01:16:43Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "suno-explorer",
+      "description": "an explorer for oz's entire suno library — thousands of songs, covers, lyrics, and one real file per track, no javascript required",
+      "language": "HTML",
+      "url": "https://github.com/ozmos343/suno-explorer",
+      "pushedAt": "2026-12-13T01:16:39Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "343-engine",
+      "description": "Zero-dependency interactive WebGL generative datamosh engine and living desktop wallpaper",
+      "language": "JavaScript",
+      "url": "https://github.com/ozmos343/343-engine",
+      "pushedAt": "2026-12-13T01:16:39Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "orchestration",
+      "description": "a presentation on oz's multi-agent orchestration — talk to one computer, have it conduct several others",
+      "language": "HTML",
+      "url": "https://github.com/ozmos343/orchestration",
+      "pushedAt": "2026-12-13T01:16:22Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "essays-reader",
+      "description": "a reader for oz's essays — 23 essays, one file each, readable with javascript disabled; every page holds just that essay",
+      "language": "HTML",
+      "url": "https://github.com/ozmos343/essays-reader",
+      "pushedAt": "2026-12-13T01:16:17Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "gigglebitch-web",
+      "description": "the glitch layer composer — stack filters into layers, preview live, save presets; giGLebITCH, the name is a rebus",
+      "language": "HTML",
+      "url": "https://github.com/ozmos343/gigglebitch-web",
+      "pushedAt": "2026-12-13T00:31:23Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "ipa-playground",
+      "description": "an interactive ipa playground on a 135,166-entry lexicon — type a word, hear it, watch it dissolve into phonemes",
+      "language": "JavaScript",
+      "url": "https://github.com/ozmos343/ipa-playground",
+      "pushedAt": "2026-12-13T00:31:19Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "hypr-screenshot-indexer",
+      "description": "Zero-latency semantic screenshot ingestion, Gemini Vision summarization, and local SQLite FTS5 search daemon for Hyprland",
+      "language": "TypeScript",
+      "url": "https://github.com/ozmos343/hypr-screenshot-indexer",
+      "pushedAt": "2026-12-13T00:30:52Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "hypr-spotlight-harness",
+      "description": "Autonomous Hyprland system operator with Spotlight bar, Quake dropdown console, and push-to-talk voice agent powered by Gemini",
+      "language": "TypeScript",
+      "url": "https://github.com/ozmos343/hypr-spotlight-harness",
+      "pushedAt": "2026-12-13T00:30:47Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "kinesys",
+      "description": "the kinetic-typography lyric-video system — prims playground up front, the service behind it, words that dance on beat",
+      "language": "TypeScript",
+      "url": "https://github.com/ozmos343/kinesys",
+      "pushedAt": "2026-12-12T23:47:06Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "wake-trigger",
+      "description": "pub-sub wake for muse: signed events, spool queue, harness verifies and extracts, worker does the work.",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/wake-trigger",
+      "pushedAt": "2026-12-12T23:45:57Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "gigglebitch-core",
+      "description": "the glitch engine as a package — 29 effects, 20 blends, and a dsl where one line is one layer and twenty is the law",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/gigglebitch-core",
+      "pushedAt": "2026-12-12T23:45:22Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "queue-viewer",
+      "description": "a viewer for oz's agentic queue — 82 items, detail view, and a frozen snapshot for when the queue was young",
+      "language": "HTML",
+      "url": "https://github.com/ozmos343/queue-viewer",
+      "pushedAt": "2026-12-12T23:44:53Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "gigglebitch-bot",
+      "description": "the discord front end for gigglebitch — holds no engine, owns no presets, just carries images to the api and back like a loyal mule",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/gigglebitch-bot",
+      "pushedAt": "2026-12-12T23:44:51Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "projects-hub",
+      "description": "the hub at casuconsulto.click — index of everything oz builds, brutalist bones, glitch as the primary language",
+      "language": "HTML",
+      "url": "https://github.com/ozmos343/projects-hub",
+      "pushedAt": "2026-12-12T23:44:48Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "signals-dawapi",
+      "description": "deterministic rust audio dsp and a wasm signal-graph engine — the daw as an api, faust included, vibes reproducible",
+      "language": "Rust",
+      "url": "https://github.com/ozmos343/signals-dawapi",
+      "pushedAt": "2026-12-12T23:44:46Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "markus-web",
+      "description": "markus, a mirror of oz — the gradio original, for when you want to argue with a reflection that has read the dossier",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/markus-web",
+      "pushedAt": "2026-12-12T23:04:20Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "cybergnosis",
+      "description": "Mobile-first action survival roguelite with decoupled headless simulation and swappable Three.js/ASCII renderers",
+      "language": "TypeScript",
+      "url": "https://github.com/ozmos343/cybergnosis",
+      "pushedAt": "2026-12-12T23:04:11Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "journal-reader",
+      "description": "a reader for oz's journal — 54 entries, one real file each, no javascript needed to read a man's notebook",
+      "language": "HTML",
+      "url": "https://github.com/ozmos343/journal-reader",
+      "pushedAt": "2026-12-12T23:03:53Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "lyrics-database",
+      "description": "oz's lyrics and ideas database — 252 lyrics with full bodies and audio, one file per lyric, no-js by conviction",
+      "language": "HTML",
+      "url": "https://github.com/ozmos343/lyrics-database",
+      "pushedAt": "2026-12-12T23:03:49Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "bownser",
+      "description": "Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/bownser",
+      "pushedAt": "2026-12-12T23:03:23Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "audio-hud",
+      "description": "audio equivalent of HUD sunglasses: dumb puck, open ear, cloud agent, system that grows by conversation",
+      "language": null,
+      "url": "https://github.com/ozmos343/audio-hud",
+      "pushedAt": "2026-12-12T22:58:51Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "ipa-repo",
+      "description": "the multilingual phonological repository — english and german walk in as words and walk out as exact ipa, round-trip or it didn't happen",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/ipa-repo",
+      "pushedAt": "2026-12-12T22:15:36Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "tcpbot",
+      "description": "Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins",
+      "language": "Ruby",
+      "url": "https://github.com/ozmos343/tcpbot",
+      "pushedAt": "2026-12-12T22:15:06Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "preview-host",
+      "description": "the generic preview vhost server — every project gets its staging door built before the fire, not during it",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/preview-host",
+      "pushedAt": "2026-12-12T22:14:37Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "gigglebitch-vscode",
+      "description": "VS Code extension for the gigglebitch DSL — syntax highlighting, snippets, and live validation for .glitch files",
+      "language": "JavaScript",
+      "url": "https://github.com/ozmos343/gigglebitch-vscode",
+      "pushedAt": "2026-12-12T21:32:25Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "ssr-kit",
+      "description": "the shared server-rendering kit — no prebaked assets, entries plus manifest rendered on demand, prebaking is the cdn's job",
+      "language": "JavaScript",
+      "url": "https://github.com/ozmos343/ssr-kit",
+      "pushedAt": "2026-12-12T21:31:52Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "recomp-launcher",
+      "description": "a catalog of native decomp and static recomp ports — n64 and friends, with versions, sources, and requirements",
+      "language": "CSS",
+      "url": "https://github.com/ozmos343/recomp-launcher",
+      "pushedAt": "2026-12-12T21:31:35Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "343-harness",
+      "description": "a local multi-provider coding and inference harness that refuses to hardcode a model name on principle — cheapest capable model, negotiated live",
+      "language": "Rust",
+      "url": "https://github.com/ozmos343/343-harness",
+      "pushedAt": "2026-12-12T21:31:25Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "living-wiki-explorer",
+      "description": "a browser for the living wiki — 936 entries, 175 branch pages, readable with javascript disabled because the words should just be there",
+      "language": "HTML",
+      "url": "https://github.com/ozmos343/living-wiki-explorer",
+      "pushedAt": "2026-12-12T21:31:11Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "etymography",
+      "description": "etymology explorer: one database, several views for exploring it",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/etymography",
+      "pushedAt": "2026-12-12T21:30:56Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "ozmos343",
+      "description": "oh wow how did this get here am not good with computer",
+      "language": null,
+      "url": "https://github.com/ozmos343/ozmos343",
+      "pushedAt": "2026-12-12T21:30:31Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "digest-api",
+      "description": "daily tech digest editions api — public reads, bearer-token ingest, dashboard live section",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/digest-api",
+      "pushedAt": "2026-12-12T20:49:47Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "agenda-api",
+      "description": "calendar extras (birthdays + one-offs) api for the dashboard — dedicated google oauth refresh token, title/time only",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/agenda-api",
+      "pushedAt": "2026-12-12T20:49:08Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "gigglebitch",
+      "description": "the gigglebitch api — one glitch engine, many frontends, none of them allowed to render anything themselves",
+      "language": "Python",
+      "url": "https://github.com/ozmos343/gigglebitch",
+      "pushedAt": "2026-12-12T20:43:59Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "daily",
+      "description": "oz's daily page — cad/pems tracker, lifelog, and small toys, because a dashboard should also be a toybox",
+      "language": "HTML",
+      "url": "https://github.com/ozmos343/daily",
+      "pushedAt": "2026-12-12T19:58:17Z",
+      "visibility": "PUBLIC"
+    },
+    {
+      "name": "toilet",
+      "description": "🚽 The Other Implementation of figLET",
+      "language": "C",
+      "url": "https://github.com/ozmos343/toilet",
+      "pushedAt": "2026-12-12T19:41:59Z",
       "visibility": "PUBLIC"
     }
   ]

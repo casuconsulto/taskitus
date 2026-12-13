@@ -26,3 +26,12 @@ when the seed is read
 expect aohell, audio ransom note, discourse, the casuconsulto.click
   game, and totp-vault have cards with repo links
 expect spec-stage projects ride the computed github rows
+
+# refinement (oz dec 13 13:32 cst)
+given github rows
+when they render
+expect sorted by last activity, most recent push first
+expect overrides carry description/language only, never order
+expect ~5 rows per page with pager controls
+expect pager usable at phone width and by keyboard
+never rows hidden when javascript is off

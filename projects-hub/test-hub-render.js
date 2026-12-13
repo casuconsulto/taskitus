@@ -138,11 +138,28 @@ const overrideSeed = Object.assign({}, seed, { githubOverrides: {
   'newer-repo': { sort: 2 },
 }});
 const orows = R.computeGithubRows(overrideSeed, syntheticRepos);
-eq('override sort wins over pushedAt', orows.map(r => r.name).join(','), 'older-repo,newer-repo');
-eq('override description wins', orows[0].description, 'hand copy wins');
-eq('override language wins', orows[0].language, 'HTML');
-eq('no override keeps api values', orows[1].language, 'RUST');
+eq('activity order wins, override sort ignored', orows.map(r => r.name).join(','), 'newer-repo,older-repo');
+check('rows carry pushedAt', orows[0].pushedAt === '2026-12-10T00:00:00Z');
+eq('override description wins', orows[1].description, 'hand copy wins');
+eq('override language wins', orows[1].language, 'HTML');
+eq('no override keeps api values', orows[0].language, 'RUST');
 check('seed carries github overrides', !!seed.githubOverrides && Object.keys(seed.githubOverrides).length >= 17);
+
+// --- github paging: 5 per page, pager controls, no-js shows all ---
+const manyRows = Array.from({length: 12}, (_, i) => ({
+  name: 'repo-' + i, language: 'RUST', description: 'd' + i,
+  url: 'https://github.com/ozmos343/repo-' + i, pushedAt: '2026-12-01T00:00:00Z',
+}));
+const paged = R.renderGithubRows(manyRows);
+eq('all rows in markup (no-js)', (paged.match(/<div class="row" data-github-row>/g) || []).length, 12);
+check('pager controls present', paged.includes('data-github-pager') &&
+  paged.includes('data-github-prev') && paged.includes('data-github-next'));
+check('pager buttons are real buttons', /<button[^>]*data-github-prev/.test(paged) &&
+  /<button[^>]*data-github-next/.test(paged));
+check('pager announces page', paged.includes('aria-live="polite"') && paged.includes('page 1 of 3'));
+check('page size is 5', R.GITHUB_PAGE_SIZE === 5);
+check('paging script present', paged.includes('data-github-pager-script'));
+check('no rows pre-hidden in markup', !/<div class="row" data-github-row[^>]*hidden/.test(paged));
 
 // --- render idempotence: build step may re-render its own output ---
 if (template) {

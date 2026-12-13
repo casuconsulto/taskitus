@@ -1,11 +1,20 @@
 # the programmatic hub — design
 
-status: design, dec 11, 2026. seed extracted (`registry-seed.json`),
-preview renderer built and deployed at /api/hub-preview (dec 11):
-renders the page from the seed into the live shell, github section
-computed. structural parity verified against the live page
-(`verify-hub-preview.js`); remaining deltas are github row order,
-descriptions, and two language labels — registry overrides, below.
+status: programmatic render live on preview, dec 13, 2026 (oz:
+"programmatic cutover at hub.preview.casuconsulto.click"; canonical
+flip is his later call, prod untouched). seed brought current
+(36 projects), github override table seeded from the dec 11 hand
+rows (description/language only — order is last activity, most
+recent push first, oz dec 13, paged 5 per page with pager
+controls). `render-hub.js` is the manifest build step: every
+driver deploy re-renders index.html from the seed + live repo
+list, writes hub.json/hub.txt twins; render is idempotent and
+the committed index.html is the last-good snapshot. no registry
+service exists yet on api.casuconsulto.click (checked dec 13:
+404) — the seed file is the data source for this slice; the
+shared-backend registry + ssr-kit contract remain owed, below.
+original dec 11 state: seed extracted, preview renderer at
+/api/hub-preview, structural parity verified.
 registry scope settled dec 11 (oz): site-wide, not hub-local.
 this file is the draft source for the hub chapter of the operators
 manual (docs.casuconsulto.click/projects/hub/); when the manual

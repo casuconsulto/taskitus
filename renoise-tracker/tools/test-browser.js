@@ -358,16 +358,16 @@ async function main() {
       setSelect('piano-scale', 'phrygian');
       setSelect('piano-root', '6'); // F#
       const badgeTyping = badge();
-      key('Backquote', '\`');
+      key('Backquote', String.fromCharCode(96));
       const badgeArmed = badge();
       const armed = app.audioKeysArmed;
-      key('Backquote', '\`');
+      key('Backquote', String.fromCharCode(96));
       const disarmed = !app.audioKeysArmed;
       app.cursor = { trackIdx: 0, lineIdx: 20, colType: 'note', colIndex: 0, subCol: 0 };
       if (!app.editMode) document.getElementById('btn-edit').click(); // REC on
       key('KeyZ', 'z'); // root F#4
       key('KeyX', 'x'); // degree 2, G4
-      key('Backslash', '\\'); // OFF
+      key('Backslash', String.fromCharCode(92)); // OFF
       const lines = app.song.patterns[0].tracks[0].lines;
       const written = [20, 21, 22].map(i =>
         lines[i] && lines[i].noteColumns[0].note);
@@ -389,8 +389,8 @@ async function main() {
       typingKeys.badgeArmed === 'keys: audio · F# phrygian · oct 4' &&
       typingKeys.armed && typingKeys.disarmed,
       JSON.stringify(typingKeys));
-    check('typing keys: scale rows write F#-4 G-4 OFF under REC and advance',
-      typingKeys && typingKeys.written.join(' ') === 'F#-4 G-4 OFF' &&
+    check('typing keys: scale rows write F#4 G-4 OFF under REC and advance',
+      typingKeys && typingKeys.written && typingKeys.written.join(' ') === 'F#4 G-4 OFF' &&
       typingKeys.cursorAfter === 23, JSON.stringify(typingKeys));
     check('typing keys: kp6 transposes root, kp8 shifts octave, badge follows',
       typingKeys && typingKeys.badgeTransposed === 'keys: typing · G phrygian · oct 4' &&

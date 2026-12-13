@@ -1,6 +1,150 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<!-- casu themes boot snippet: paste inline in <head>, before theme css. contract: CONTRACT.md in ozmos343/themes. regenerate when definitions change. -->
+<script data-host="kinesys" data-default-theme="hub" data-fonts="gohu,bigblueterm,shuretechmono,system,proggyclean,3270,lekton,daddytimemono,hack,fantasquesansm,mononoki">
+/* casu themes — pre-paint boot snippet. paste inline in <head>,
+ * before any stylesheet that cares about the theme. reads the
+ * casu-theme cookie (CONTRACT.md, ozmos343/themes) and sets
+ * data-theme / data-palette / data-font on <html> before first
+ * paint. local and synchronous on purpose: it must never wait on
+ * the network. it never writes the cookie.
+ *
+ * config rides on the script tag itself:
+ *   <script data-host="dashboard" data-default-theme="hub"
+ *           data-themes="hub,playa,terminal"
+ *           data-fonts="gohu,mononoki"> ...this snippet...
+ * (no closing tag in this comment on purpose: a literal one would
+ * terminate the script element the snippet is pasted into.)
+ * data-themes / data-fonts optional (default: whole catalogue).
+ * the boot map below is injected at generation time; regenerate
+ * when definitions change (build-vendored.mjs, or fetch
+ * /boot-snippet.txt from themes.casuconsulto.click and paste).
+ */
+(function () {
+  'use strict';
+  var BOOT = {"hub":{"font":"gohu","palettes":[],"defaultPalette":null},"phosphor":{"font":"gohu","palettes":["green","amber","white"],"defaultPalette":"green"},"terminal":{"font":"mononoki","palettes":["afterglow","argonaut","atom","ayu-dark","ayu-light","ayu-mirage","batman","catppuccin-frappe","catppuccin-latte","catppuccin-macchiato","catppuccin-mocha","dracula","everforest-dark","everforest-light","gruvbox-dark","gruvbox-light","kanagawa","kanagawa-lotus","monokai","night-owl","nord","one-dark","one-light","oxocarbon","rose-pine","rose-pine-dawn","rose-pine-moon","solarized-dark","solarized-light","tango-dark","tokyo-night","tomorrow-night","tomorrow-night-bright","ubuntu"],"defaultPalette":"solarized-dark"},"bbs":{"font":"bigblueterm","palettes":["ansi","teal","magenta","mono","amber","green","white","c64"],"defaultPalette":"ansi"},"classic":{"font":"system","palettes":[],"defaultPalette":null},"gameboy":{"font":"proggyclean","palettes":[],"defaultPalette":null},"c64":{"font":"shuretechmono","palettes":[],"defaultPalette":null},"vhs":{"font":"hack","palettes":[],"defaultPalette":null},"paper":{"font":"daddytimemono","palettes":[],"defaultPalette":null},"midnight":{"font":"lekton","palettes":[],"defaultPalette":null},"synthwave":{"font":"fantasquesansm","palettes":[],"defaultPalette":null},"studio":{"font":"hack","palettes":[],"defaultPalette":null},"helm":{"font":"3270","palettes":[],"defaultPalette":null},"playa":{"font":"gohu","palettes":[],"defaultPalette":null}};
+  if (!BOOT) return;
+  var script = document.currentScript;
+  var cfg = (script && script.dataset) || {};
+  var offered = cfg.themes
+    ? cfg.themes.split(',').filter(function (id) { return BOOT[id]; })
+    : Object.keys(BOOT);
+  var fonts = cfg.fonts ? cfg.fonts.split(',') : null;
+  var fallback = (cfg.defaultTheme && BOOT[cfg.defaultTheme])
+    ? cfg.defaultTheme : offered[0];
+
+  var cookiePresent = false;
+  function readCookie() {
+    var prefix = 'casu-theme=';
+    var parts = document.cookie ? document.cookie.split(';') : [];
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i].trim();
+      if (part.indexOf(prefix) === 0) {
+        cookiePresent = true;
+        try {
+          var state = JSON.parse(
+            decodeURIComponent(part.slice(prefix.length)));
+          return (state && state.v === 1) ? state : null;
+        } catch (e) {
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+
+  // legacy prefs, applied for paint only when no cookie exists
+  // yet; the component adopts them into the cookie on mount. two
+  // shapes exist in the wild: dashboard localStorage
+  // muse-dash-prefs, and the older site-wide toggle key
+  // casuconsulto-theme ("light" / "dark" — gigglebitch and the
+  // hub-language properties; light maps to paper, dark to hub).
+  // the host's own shape wins: dashboard reads its prefs first,
+  // everyone else reads the toggle key first.
+  function readLegacyDash() {
+    try {
+      var raw = window.localStorage &&
+        window.localStorage.getItem('muse-dash-prefs');
+      if (!raw) return null;
+      var prefs = JSON.parse(raw);
+      if (!prefs || typeof prefs !== 'object') return null;
+      var state = { theme: null, palettes: {}, font: null,
+                    fontLock: false };
+      if (prefs.theme === 'random') {
+        // legacy random has no recorded roll: roll one for paint.
+        // the component adopts this same painted theme on mount,
+        // so paint and adopted state agree (no flash, no switch).
+        state.theme = offered[Math.floor(
+          Math.random() * offered.length)];
+      } else if (typeof prefs.theme === 'string' && BOOT[prefs.theme]) {
+        state.theme = prefs.theme;
+        if (typeof prefs.palette === 'string') {
+          state.palettes[prefs.theme] = prefs.palette;
+        }
+      }
+      if (prefs.fontOverride && typeof prefs.font === 'string') {
+        state.font = prefs.font;
+        state.fontLock = true;
+      }
+      return (state.theme || state.font) ? state : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function readLegacyCasu() {
+    try {
+      var raw = window.localStorage &&
+        window.localStorage.getItem('casuconsulto-theme');
+      var theme = raw === 'light' ? 'paper'
+        : raw === 'dark' ? 'hub' : null;
+      if (!theme || offered.indexOf(theme) < 0) return null;
+      return { theme: theme, palettes: {}, font: null,
+               fontLock: false };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function readLegacy() {
+    return cfg.host === 'dashboard'
+      ? (readLegacyDash() || readLegacyCasu())
+      : (readLegacyCasu() || readLegacyDash());
+  }
+
+  var cookieState = readCookie();
+  var state = cookieState ||
+    (cookiePresent ? null : readLegacy()) ||
+    { theme: null, palettes: {}, font: null, fontLock: false };
+
+  var themeId = (state.theme && offered.indexOf(state.theme) >= 0)
+    ? state.theme : fallback;
+  var theme = BOOT[themeId];
+  var root = document.documentElement;
+  if (themeId) root.dataset.theme = themeId;
+
+  if (theme && theme.palettes.length) {
+    var wanted = state.palettes && state.palettes[themeId];
+    root.dataset.palette =
+      (theme.palettes.indexOf(wanted) >= 0)
+        ? wanted : theme.defaultPalette;
+  } else {
+    delete root.dataset.palette;
+  }
+
+  var font = null;
+  if (state.fontLock && state.font &&
+      (!fonts || fonts.indexOf(state.font) >= 0)) {
+    font = state.font;
+  } else if (theme && (!fonts || fonts.indexOf(theme.font) >= 0)) {
+    font = theme.font;
+  }
+  if (font) root.dataset.font = font;
+  else delete root.dataset.font;
+})();
+
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
@@ -21,33 +165,40 @@
 <meta name="twitter:image" content="https://kinesys.casuconsulto.click/playground/assets/og-image.png">
 <link rel="apple-touch-icon" href="/playground/assets/apple-touch-icon.png">
 <link rel="icon" href="data:,">
+<!-- casu themes (dec 13 2026): vendored theme css + hosted selector. -->
+<link rel="stylesheet" href="/src/themes-kinesys.css">
+<link rel="stylesheet" href="/src/casu-theme.css">
+<link rel="stylesheet" href="https://themes.casuconsulto.click/selector.css">
+<script src="https://themes.casuconsulto.click/selector.js" defer></script>
 <style>
   * { box-sizing: border-box; }
-  body { background: #050505; color: #e8e8e8; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 24px 16px 64px; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-ui); margin: 0; padding: 24px 16px 64px; }
   main { max-width: 640px; margin: 0 auto; }
   h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: .02em; }
-  h1 .k { color: #00ff66; }
-  p.sub { color: #888; margin: 0 0 24px; }
-  label { display: block; font-size: 13px; color: #aaa; margin: 18px 0 6px; line-height: 1.5; }
-  label strong { color: #e8e8e8; }
-  label .warn { color: #ffb000; }
-  input[type=text] { width: 100%; background: #111; border: 1px solid #333; color: #e8e8e8; padding: 10px 12px; font-size: 15px; border-radius: 6px; }
-  .drop { border: 2px dashed #333; border-radius: 8px; padding: 28px 16px; text-align: center; color: #888; cursor: pointer; transition: border-color .15s, background .15s; }
-  .drop.over { border-color: #00ff66; background: #00ff66; color: #050505; }
-  .drop.has { border-color: #00ff66; border-style: solid; color: #e8e8e8; }
-  .drop .name { color: #00ff66; font-weight: 600; }
-  .drop.over .name { color: #050505; }
+  h1 .k { color: var(--accent); }
+  p.sub { color: var(--dim); margin: 0 0 24px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 18px 0 6px; line-height: 1.5; }
+  label strong { color: var(--text); }
+  label .warn { color: var(--warning); }
+  input[type=text] { width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; font-size: 15px; border-radius: var(--radius-control); }
+  .drop { border: 2px dashed var(--border-strong); border-radius: var(--radius); padding: 28px 16px; text-align: center; color: var(--dim); cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop.over { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+  .drop.has { border-color: var(--accent); border-style: solid; color: var(--text); }
+  .drop .name { color: var(--accent); font-weight: 600; }
+  .drop.over .name { color: var(--on-accent); }
   .drop input { display: none; }
-  button { width: 100%; margin-top: 24px; padding: 14px; font-size: 16px; font-weight: 700; background: #00ff66; color: #050505; border: 0; border-radius: 8px; cursor: pointer; }
-  button:disabled { background: #222; color: #666; cursor: default; }
-  #err { color: #ff00c8; white-space: pre-wrap; margin-top: 16px; font-size: 14px; }
-  .note { margin-top: 32px; font-size: 13px; color: #666; line-height: 1.5; }
-  .note a, p.look a { color: #00ff66; }
-  p.look { margin-top: 24px; font-size: 14px; color: #888; }
+  button { width: 100%; margin-top: 24px; padding: 14px; font-size: 16px; font-weight: 700; background: var(--accent); color: var(--on-accent); border: 0; border-radius: var(--radius-control); cursor: pointer; }
+  button:disabled { background: var(--surface-2); color: var(--dim); cursor: default; }
+  #err { color: var(--highlight); white-space: pre-wrap; margin-top: 16px; font-size: 14px; }
+  .note { margin-top: 32px; font-size: 13px; color: var(--dim); line-height: 1.5; }
+  .note a, p.look a { color: var(--accent); }
+  p.look { margin-top: 24px; font-size: 14px; color: var(--dim); }
+  .theme-row { text-align: right; }
 </style>
 </head>
 <body>
 <main>
+  <div class="theme-row"><button class="casu-theme-btn" type="button" data-casu-theme-button aria-haspopup="true" aria-expanded="false" title="theme, palette and font — remembered across casuconsulto.click">◐ theme</button></div>
   <h1><span class="k">kinesys</span> — lyric video service</h1>
   <p class="sub">upload a track + its lyric sheet. compose the motion in the playground, then render the video: 1024×1024, words flying in as they're sung.</p>
 
@@ -137,5 +288,6 @@ $('form').addEventListener('submit', async e => {
   }
 });
 </script>
+<script src="/src/casu-theme.js" defer></script>
 </body>
 </html>

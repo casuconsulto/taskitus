@@ -1,0 +1,77 @@
+/* casu-theme.css — kinesys theme adoption layer (dec 13 2026,
+   rollout batch c2). linked by the root upload page and the
+   playground after the vendored themes-kinesys.css. lives in src/
+   because src is in the deploy set and a root assets/ is not.
+   fallback tokens below = the hub theme, for the no-css /
+   pre-theme paint; the vendored css carries every theme under
+   :root[data-theme="..."] and wins on specificity. */
+:root{
+  --bg:#050505; --surface:#0b0b0a; --surface-2:#0e0e0c; --surface-3:#0d2b18;
+  --text:#eceade; --dim:#a3a294; --muted:#a3a294;
+  --border:#33332a; --border-strong:#3d3d33; --separator:#33332a;
+  --accent:#00ff66; --positive:#00ff66; --warning:#ffb000; --amber-bg:#3a2c07;
+  --highlight:#e8a020; --info:#00e5d0; --danger:#ff5d5d; --tint:#0d2b18;
+  --on-accent:#050505; --on-info:#050505; --on-highlight:#eceade;
+  --radius:3px; --radius-control:2px; --radius-sheet:3px;
+  --shadow:6px 6px 0 rgba(0,0,0,.9);
+  --font-ui:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+body{font-family:var(--font-ui);}
+
+/* ---- casu themes adoption (dec 13 2026, rollout batch c2) ----
+   vendored theme css (build-themes.py) carries all 14 catalogue
+   themes under :root[data-theme="..."]; the boot snippet in <head>
+   sets data-theme/data-palette/data-font pre-paint from the
+   casu-theme cookie; the selector component is hosted at
+   themes.casuconsulto.click (progressive enhancement: endpoint
+   down = no selector, theme still applies). contract:
+   CONTRACT.md in ozmos343/themes. fonts are the vendored set
+   copied from gigglebitch (fonts/FONTS.md has provenance);
+   self-hosted woff2 only, no cdn fonts ever. */
+/* canonical --theme-* aliases: selector.css tints itself from
+   canonical tokens only, and this project's adapter speaks its
+   own var names, so alias the canonical names onto them (the
+   dashboard-adoption lesson, CONTRACT.md). */
+:root{--theme-background:var(--bg); --theme-surface:var(--surface); --theme-surface-raised:var(--surface-2); --theme-separator:var(--separator); --theme-border:var(--border); --theme-border-strong:var(--border-strong); --theme-dim:var(--dim); --theme-text:var(--text); --theme-muted:var(--muted); --theme-positive:var(--accent); --theme-warning:var(--warning); --theme-attention:var(--amber-bg); --theme-highlight:var(--highlight); --theme-info:var(--info); --theme-danger:var(--danger); --theme-tint:var(--tint); --theme-tint-active:var(--surface-3); --theme-on-positive:var(--on-accent); --theme-on-info:var(--on-info); --theme-on-highlight:var(--on-highlight);}
+@font-face{font-family:"GohuFont";font-style:normal;font-weight:400;font-display:swap;src:url("/src/fonts/gohufont-uni-14.woff2") format("woff2"),url("/src/fonts/gohufont-uni-14.ttf") format("truetype");}
+@font-face{font-family:"BigBlueTerm437 Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/src/fonts/bigblueterm-regular.woff2") format("woff2");}
+@font-face{font-family:"ShureTechMono Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/src/fonts/shuretechmono-regular.woff2") format("woff2");}
+@font-face{font-family:"ProggyClean Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/src/fonts/proggyclean-regular.woff2") format("woff2");}
+@font-face{font-family:"3270 Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/src/fonts/3270-regular.woff2") format("woff2");}
+@font-face{font-family:"Lekton Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/src/fonts/lekton-regular.woff2") format("woff2");}
+@font-face{font-family:"Lekton Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("/src/fonts/lekton-bold.woff2") format("woff2");}
+@font-face{font-family:"DaddyTimeMono Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/src/fonts/daddytimemono-regular.woff2") format("woff2");}
+@font-face{font-family:"Hack Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/src/fonts/hack-regular.woff2") format("woff2");}
+@font-face{font-family:"Hack Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("/src/fonts/hack-bold.woff2") format("woff2");}
+@font-face{font-family:"FantasqueSansM Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/src/fonts/fantasquesansm-regular.woff2") format("woff2");}
+@font-face{font-family:"FantasqueSansM Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("/src/fonts/fantasquesansm-bold.woff2") format("woff2");}
+@font-face{font-family:"Mononoki Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/src/fonts/mononoki-regular.woff2") format("woff2");}
+@font-face{font-family:"Mononoki Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("/src/fonts/mononoki-bold.woff2") format("woff2");}
+@font-face{font-family:"Symbols Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("/src/fonts/symbols-regular.woff2") format("woff2");}
+/* font follows theme: data-font is the resolved slug (locked
+   cookie font, else the theme's preferred — CONTRACT.md). */
+:root[data-font="gohu"]{--font-ui:"GohuFont","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"GohuFont","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-sans:"GohuFont","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="bigblueterm"]{--font-ui:"BigBlueTerm437 Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"BigBlueTerm437 Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-sans:"BigBlueTerm437 Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="shuretechmono"]{--font-ui:"ShureTechMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"ShureTechMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-sans:"ShureTechMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="system"]{--font-ui:Arial,Helvetica,sans-serif;--font-mono:Arial,Helvetica,sans-serif;--font-sans:Arial,Helvetica,sans-serif;}
+:root[data-font="proggyclean"]{--font-ui:"ProggyClean Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"ProggyClean Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-sans:"ProggyClean Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="3270"]{--font-ui:"3270 Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"3270 Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-sans:"3270 Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="lekton"]{--font-ui:"Lekton Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"Lekton Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-sans:"Lekton Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="daddytimemono"]{--font-ui:"DaddyTimeMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"DaddyTimeMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-sans:"DaddyTimeMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="hack"]{--font-ui:"Hack Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"Hack Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-sans:"Hack Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="fantasquesansm"]{--font-ui:"FantasqueSansM Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"FantasqueSansM Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-sans:"FantasqueSansM Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+:root[data-font="mononoki"]{--font-ui:"Mononoki Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-mono:"Mononoki Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;--font-sans:"Mononoki Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace;}
+/* theme selector panel: fixed sheet, own scroll, phone width. */
+.casu-theme-panel{position:fixed;top:3.5rem;right:1rem;z-index:9999;width:min(44rem,calc(100vw - 2rem));max-height:calc(100dvh - 5rem);overflow:auto;background:var(--surface);color:var(--text);border:var(--theme-border-width,1px) var(--theme-border-style,solid) var(--border);border-radius:var(--radius-sheet,8px);box-shadow:var(--shadow,0 8px 28px rgba(0,0,0,.65));padding:1rem;box-sizing:border-box;}
+.casu-theme-panel[hidden]{display:none!important;}
+.casu-theme-head{display:flex;align-items:center;gap:1rem;}
+.casu-theme-head h2{flex:1;margin:0;font-size:1rem;}
+.casu-theme-panel button{min-height:2.75rem;width:auto;margin-top:0;}
+.casu-theme-note{font-size:.85rem;opacity:.8;}
+.casu-unavailable{font-size:.9rem;margin:.6rem 0;}
+@media (max-width:40rem){.casu-theme-panel{top:.5rem;left:.5rem;right:.5rem;width:auto;max-height:calc(100dvh - 1rem);}}
+.casu-theme-btn{width:auto;margin-top:0;background:transparent;color:var(--dim);border:1px solid var(--border);border-radius:var(--radius,8px);padding:8px 14px;font:inherit;cursor:pointer;min-height:2.75rem;}
+.casu-theme-btn:hover{color:var(--text);border-color:var(--accent);}
+.casu-theme-btn--floating{position:fixed;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom,0px));z-index:9998;background:var(--surface);color:var(--text);box-shadow:var(--shadow,0 8px 28px rgba(0,0,0,.65));}

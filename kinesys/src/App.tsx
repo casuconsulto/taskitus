@@ -5092,6 +5092,18 @@ export function App() {
               <Monitor size={16} aria-hidden="true" />
               Desktop
             </button>
+            {/* casu themes (dec 13 2026): opens the shared selector
+                panel mounted by src/casu-theme.js. */}
+            <button
+              type="button"
+              data-casu-theme-button="true"
+              aria-haspopup="true"
+              aria-label="open the theme selector"
+              title="theme, palette and font — remembered across casuconsulto.click"
+              className="rounded-[var(--radius)] border border-[var(--border)] px-3 py-2 font-mono text-sm text-[var(--dim)]"
+            >
+              ◐
+            </button>
           </div>
         ) : null}
         {!mobile ? (
@@ -5223,6 +5235,17 @@ export function App() {
               Desktop
             </button>
           </div>
+          {/* casu themes (dec 13 2026): opens the shared selector
+              panel mounted by src/casu-theme.js. */}
+          <button
+            type="button"
+            data-casu-theme-button="true"
+            aria-haspopup="true"
+            title="theme, palette and font — remembered across casuconsulto.click"
+            className="rounded-[var(--radius)] border border-[var(--border)] px-3 py-2 font-mono text-sm text-[var(--dim)]"
+          >
+            ◐ theme
+          </button>
         </div>
         <p className="mt-1.5 font-mono text-xs text-[var(--dim)]">
           {uiMode === "simple"

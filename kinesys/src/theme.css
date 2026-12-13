@@ -28,31 +28,26 @@
   --text-5xl--line-height: 52px;
 }
 
+/* fallback tokens = the hub theme, for the no-css / pre-theme
+   paint. the vendored src/themes-kinesys.css carries every theme
+   under :root[data-theme="..."] (boot snippet sets data-theme
+   pre-paint, default hub) and wins on specificity; the old
+   prefers-color-scheme override is gone because the cookie, not
+   the os, decides now (dec 13 2026 theme adoption). */
 :root {
-  color-scheme: light dark;
-  --bg: #f2f2f7;
-  --surface: #ffffff;
-  --text: #1c1c1e;
-  --dim: #6b7280;
-  --border: #e5e7eb;
-  --accent: #0e7490;
-  --radius: 12px;
+  color-scheme: dark;
+  --bg: #050505;
+  --surface: #0b0b0a;
+  --text: #eceade;
+  --dim: #a3a294;
+  --border: #33332a;
+  --accent: #00ff66;
+  --radius: 3px;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface);
   --space-muted: var(--dim);
   --space-border: var(--border);
   --space-accent: var(--accent);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f0f0f;
-    --surface: #1a1a1a;
-    --text: #f0f0f0;
-    --dim: #9ca3af;
-    --border: #2d2d2d;
-    --accent: #22d3ee;
-  }
 }
 
 /* Phone tap targets: at least 32px tall. */

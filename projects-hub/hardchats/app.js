@@ -48,7 +48,10 @@ let sendBusy = false;       // a text+files send is in flight — one atomic sen
 let pendingFiles = [];       // staged attachments: [{file, url, peaks}] — url is the preview object url (images + video), peaks the waveform for audio
 let mentionNick = null;      // the mention the composer currently carries, if any — the durable state behind the "nick: " in the box
 let describeImages = false;  // image descriptions are opt-in — off by default, persisted
-try { describeImages = localStorage.getItem('describeImages') === '1'; } catch { /* no storage */ }
+// key versioned dec 13 2026 (oz): the old 'describeImages' key carried
+// opt-ins from when describing defaulted on, so existing browsers kept
+// describing. v2 starts everyone opted out; describing is opt-in again.
+try { describeImages = localStorage.getItem('describeImages.v2') === '1'; } catch { /* no storage */ }
 
 // theme/font/palette state is the shared selector's now
 // (appearance.js + themes.casuconsulto.click, contract in
@@ -1429,7 +1432,7 @@ function renderPreview() {
     box.checked = describeImages;
     box.addEventListener('change', () => {
       describeImages = box.checked;
-      try { localStorage.setItem('describeImages', describeImages ? '1' : '0'); } catch { /* no storage */ }
+      try { localStorage.setItem('describeImages.v2', describeImages ? '1' : '0'); } catch { /* no storage */ }
     });
     label.append(box, document.createTextNode(' describe images'));
     attachPreview.appendChild(label);

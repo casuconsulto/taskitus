@@ -116,7 +116,7 @@ def build_plates():
     chrome = extract_chrome(html)
     scripts = script_blocks(html)
     assert len(scripts) == 5, f"plates script blocks: {len(scripts)}"
-    head_theme = scripts[0][1]
+    head_theme = "<script" + scripts[0][0] + ">" + scripts[0][1] + "</script>"
     viewer = scripts[2][1]  # [1] is the META-only block
     tail_marker = "buildGrid();\n      render();"
     assert tail_marker in viewer
@@ -145,20 +145,23 @@ a.thumb,a.gap-cell{text-decoration:none}
         return f"""<!doctype html>
 <html lang="en">
   <head>
-<script>{head_theme}</script>
+{head_theme}
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>{esc(title)}</title>
     <style>{style}{extra_css}</style>
+<link rel="stylesheet" href="/assets/shared/css/themes-hub.css">
+<link rel="stylesheet" href="https://themes.casuconsulto.click/selector.css">
+<script src="https://themes.casuconsulto.click/selector.js" defer></script>
   </head>
   <body>
     {chrome}
 {body_inner}
-    <script>{theme_glitch}</script>
     <script>{living}</script>
     <script>{glyph}</script>
+    <script src="/assets/shared/js/theme-selector.js" data-host="plates" data-default-theme="hub" defer></script>
   </body>
 </html>
 """
@@ -270,16 +273,19 @@ def build_lyrics():
 
     chrome = extract_chrome(html)
     scripts = script_blocks(html)
-    head_theme = scripts[0][1]
+    # casu themes boot snippet (scripts[0]) copied verbatim, attrs included.
+    head_theme = "<script" + scripts[0][0] + ">" + scripts[0][1] + "</script>"
     # index.html links (not inlines) the shared + property assets now:
-    # scripts[1]=app.js, [2]=glyph-field, [3]=living-background,
-    # [4]=theme-toggle, [5]=site.js (measured glitch). theme toggle + glitch
-    # no longer live in app.js; assert the shape so a drift fails loudly.
-    assert scripts[1][0].strip().startswith('src="app.js"'), scripts[1][0]
-    assert 'glyph-field.js' in scripts[2][0] and 'data-quiet-sel' in scripts[2][0], scripts[2][0]
-    assert 'living-background.js' in scripts[3][0], scripts[3][0]
-    assert 'theme-toggle.js' in scripts[4][0], scripts[4][0]
-    assert scripts[5][0].strip().startswith('src="/assets/site.js"'), scripts[5][0]
+    # scripts[1]=hosted selector.js (defer, in head), [2]=app.js,
+    # [3]=glyph-field, [4]=living-background, [5]=theme-selector,
+    # [6]=site.js (measured glitch). theme selector + glitch no longer
+    # live in app.js; assert the shape so a drift fails loudly.
+    assert 'themes.casuconsulto.click/selector.js' in scripts[1][0], scripts[1][0]
+    assert scripts[2][0].strip().startswith('src="app.js"'), scripts[2][0]
+    assert 'glyph-field.js' in scripts[3][0] and 'data-quiet-sel' in scripts[3][0], scripts[3][0]
+    assert 'living-background.js' in scripts[4][0], scripts[4][0]
+    assert 'theme-selector.js' in scripts[5][0], scripts[5][0]
+    assert scripts[6][0].strip().startswith('src="/assets/site.js"'), scripts[6][0]
     assert '/* theme toggle' not in appjs and 'measured glitch' not in appjs
 
     # stable slugs, collision-checked
@@ -314,7 +320,7 @@ def build_lyrics():
         return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
-<script>{head_theme}</script>
+{head_theme}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
@@ -322,6 +328,9 @@ def build_lyrics():
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/shared/css/living-background.css">
 <link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/shared/css/themes-hub.css">
+<link rel="stylesheet" href="https://themes.casuconsulto.click/selector.css">
+<script src="https://themes.casuconsulto.click/selector.js" defer></script>
 </head>
 <body>
 {chrome}
@@ -340,7 +349,7 @@ def build_lyrics():
 </footer>
 <script src="/assets/shared/js/glyph-field.js" data-quiet-sel="header, aside, .detail, footer, .box, .pair .one"></script>
 <script src="/assets/shared/js/living-background.js"></script>
-<script src="/assets/shared/js/theme-toggle.js"></script>
+<script src="/assets/shared/js/theme-selector.js" data-host="lyrics" data-default-theme="hub" defer></script>
 <script src="/assets/site.js"></script>
 </body>
 </html>

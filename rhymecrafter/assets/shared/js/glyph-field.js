@@ -92,9 +92,16 @@
     document.documentElement.style.setProperty("--glyph-opacity", (0.05 + density * 0.30).toFixed(2));
 
     var mode = document.body.getAttribute("data-mode") || "trio";
-    /* hub: on the light paper theme the pale glyphs run dark, so the
-       texture still reads on paper instead of washing out */
-    var pale = document.documentElement.getAttribute("data-theme") === "light" ? ((document.currentScript && document.currentScript.getAttribute("data-pale-light")) || "23,23,19") : ((document.currentScript && document.currentScript.getAttribute("data-pale-dark")) || "233,231,218");
+    /* on light themes the pale glyphs run dark, so the texture
+       still reads instead of washing out. dec 13 2026: light is no
+       longer only data-theme="light" (legacy toggle) — the unified
+       selector emits paper/classic/gameboy + light palettes, so key
+       off the computed --bg luminance, legacy value as fallback. */
+    var bgHex = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+    var bgM = /^#([0-9a-f]{6})$/i.exec(bgHex);
+    var isLight = bgM ? (parseInt(bgM[1].slice(0,2),16)*0.299 + parseInt(bgM[1].slice(2,4),16)*0.587 + parseInt(bgM[1].slice(4,6),16)*0.114) > 140
+                      : document.documentElement.getAttribute("data-theme") === "light";
+    var pale = isLight ? ((document.currentScript && document.currentScript.getAttribute("data-pale-light")) || "23,23,19") : ((document.currentScript && document.currentScript.getAttribute("data-pale-dark")) || "233,231,218");
     var cw = cellW, ch = cellH;
     var cols = Math.ceil(W / cw), rows = Math.ceil(H / ch);
     gridCols = cols; gridRows = rows;

@@ -590,23 +590,10 @@
   });
 })();
 
-/* theme toggle: dark is the default; light paper variant on demand. */
-(function(){
-  var btn = document.getElementById("themeToggle");
-  if (!btn) return;
-  function sync(){
-    var light = document.documentElement.getAttribute("data-theme") === "light";
-    btn.setAttribute("aria-pressed", light ? "true" : "false");
-    btn.textContent = light ? "\u25d0 dark" : "\u25d0 paper";
-  }
-  btn.addEventListener("click", function(){
-    var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
-    document.documentElement.setAttribute("data-theme", next);
-    try { window.localStorage.setItem("casuconsulto-theme", next); } catch(e){}
-    sync();
-  });
-  sync();
-})();
+/* theme: the shared selector (assets/shared/js/theme-selector.js,
+   wired in index.html) owns #themeToggle now — casu-theme cookie,
+   legacy casuconsulto-theme light/dark adopted on mount per
+   CONTRACT.md in ozmos343/themes. */
 
 /* measured glitch: one brief effect on one chrome element every ~18-40s.
    Never on body text, never on the element under the cursor or holding focus,

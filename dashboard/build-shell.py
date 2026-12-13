@@ -375,6 +375,57 @@ gate_html = """
 
 """
 
+
+# refresh button (oz, dec 13, 2026): web-app/installed mode has no
+# browser chrome, so no reload — same reason hardchats has one.
+# topbar, before theme; lowercase label, 44px touch target.
+assert 'id="themeBtn"' in body, 'theme button missing from export body'
+body = body.replace('<button class="btn" id="themeBtn"',
+  '<button class="btn refresh-btn" id="refreshBtn" type="button" title="refresh" aria-label="refresh page">'
+  '<svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>refresh</button>\n    '
+  '<button class="btn" id="themeBtn"', 1)
+assert 'id="refreshBtn"' in body, 'refresh button injection failed'
+
+refresh_css = """
+/* ---- refresh button (dec 13, 2026): 44px touch target in web-app mode ---- */
+.topbar .refresh-btn{min-height:44px;min-width:44px;cursor:pointer;font-family:inherit}
+.topbar .refresh-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.topbar .refresh-btn[disabled]{opacity:.6;cursor:default}
+.topbar .refresh-btn.refreshing svg{animation:dash-refresh-spin .8s linear infinite}
+@keyframes dash-refresh-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.topbar .refresh-btn.refreshing svg{animation:none}}
+"""
+refresh_js = """
+/* refresh (oz, dec 13, 2026): hardchats parity — a real reload for
+   the home-screen web app, which has no browser chrome. revalidate
+   the shell first (cache:'reload' bypasses a stale http cache; no
+   service worker ships on this surface, but update one if it ever
+   does), then reload the same url so ?env= override, env cookie and
+   theme all survive untouched. data routes are live per request, so
+   the reload refetches fresh data too. */
+(function(){
+  var btn=document.getElementById('refreshBtn');
+  if(!btn) return;
+  btn.addEventListener('click',function(){
+    if(btn.disabled) return;
+    btn.disabled=true; btn.classList.add('refreshing');
+    btn.setAttribute('aria-label','refreshing');
+    var done=function(){ location.reload(); };
+    var jobs=[];
+    try{ jobs.push(fetch(location.href,{cache:'reload',credentials:'same-origin'}).catch(function(){})); }catch(e){}
+    try{
+      if(navigator.serviceWorker && navigator.serviceWorker.getRegistration){
+        jobs.push(navigator.serviceWorker.getRegistration()
+          .then(function(r){ return r && r.update && r.update(); }).catch(function(){}));
+      }
+    }catch(e){}
+    if(window.Promise && Promise.all){ Promise.all(jobs).then(done,done); }
+    else done();
+    setTimeout(done,3000); /* never strand the tap on a hung revalidate */
+  });
+})();
+"""
+
 body = body.replace('<div class="wrap">', '<div class="wrap hidden" id="app">', 1)
 
 auth_js = """
@@ -529,7 +580,7 @@ html = """<!doctype html>
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <title>your muse dash</title>
 """ + head_theme_script + """<style>
-""" + export_css + extra_vars + gate_css + cad_css + kanban_css + preview_css + """</style>
+""" + export_css + extra_vars + gate_css + cad_css + kanban_css + preview_css + refresh_css + """</style>
 </head>
 <body>
 """ + gate_html + body + """<script>
@@ -539,7 +590,7 @@ html = """<!doctype html>
    layout, colours, copy and rendering logic are a faithful copy of the
    in-app muse dash artifact (slug your-muse-dash),
    plus the passcode gate and the CAD/PEMS section (shell additions). */
-""" + js + cad_js + kanban_js + preview_js + auth_js + """</script>
+""" + js + cad_js + kanban_js + preview_js + refresh_js + auth_js + """</script>
 </body>
 </html>
 """
@@ -663,7 +714,7 @@ view_html = """<!doctype html>
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <title>your muse dash (read-only)</title>
 """ + head_theme_script + """<style>
-""" + export_css + extra_vars + view_css + cad_css + kanban_css + preview_css + """</style>
+""" + export_css + extra_vars + view_css + cad_css + kanban_css + preview_css + refresh_css + """</style>
 </head>
 <body>
 """ + view_err_html + view_body + """<script>
@@ -677,7 +728,7 @@ window.DASH_READONLY = true;
    artifact (slug your-muse-dash), plus the CAD/PEMS section. the
    DASH_READONLY flag above is read by the artifact JS: with it on, no
    action affordance renders at all. */
-""" + js + cad_js + kanban_js + preview_js + view_js + """</script>
+""" + js + cad_js + kanban_js + preview_js + refresh_js + view_js + """</script>
 </body>
 </html>
 """

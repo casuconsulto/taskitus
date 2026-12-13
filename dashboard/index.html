@@ -2927,6 +2927,14 @@ button.board-collapse{display:flex;align-items:center;gap:10px;width:100%;min-he
 
 /* ---- preview banner (dec 12, 2026) ---- */
 #previewBadge{position:fixed;left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:9999;background:#ff2e88;color:#fff;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
+
+/* ---- refresh button (dec 13, 2026): 44px touch target in web-app mode ---- */
+.topbar .refresh-btn{min-height:44px;min-width:44px;cursor:pointer;font-family:inherit}
+.topbar .refresh-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.topbar .refresh-btn[disabled]{opacity:.6;cursor:default}
+.topbar .refresh-btn.refreshing svg{animation:dash-refresh-spin .8s linear infinite}
+@keyframes dash-refresh-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.topbar .refresh-btn.refreshing svg{animation:none}}
 </style>
 </head>
 <body>
@@ -2949,6 +2957,7 @@ button.board-collapse{display:flex;align-items:center;gap:10px;width:100%;min-he
 
 <div class="wrap hidden" id="app">
   <div class="topbar">
+    <button class="btn refresh-btn" id="refreshBtn" type="button" title="refresh" aria-label="refresh page"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>refresh</button>
     <button class="btn" id="themeBtn" type="button"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6 6c2 2 4 3 6 3s4-1 6-3M6 18c2-2 4-3 6-3s4 1 6 3"/></svg>Theme</button>
     <button class="btn" id="customizeBtn" type="button"><svg class="ic sm" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>Customize</button>
   </div>
@@ -4156,6 +4165,35 @@ if(window.DASH_PREVIEW){
   pb.textContent='preview — dispatch disabled';
   document.body.appendChild(pb);
 }
+
+/* refresh (oz, dec 13, 2026): hardchats parity — a real reload for
+   the home-screen web app, which has no browser chrome. revalidate
+   the shell first (cache:'reload' bypasses a stale http cache; no
+   service worker ships on this surface, but update one if it ever
+   does), then reload the same url so ?env= override, env cookie and
+   theme all survive untouched. data routes are live per request, so
+   the reload refetches fresh data too. */
+(function(){
+  var btn=document.getElementById('refreshBtn');
+  if(!btn) return;
+  btn.addEventListener('click',function(){
+    if(btn.disabled) return;
+    btn.disabled=true; btn.classList.add('refreshing');
+    btn.setAttribute('aria-label','refreshing');
+    var done=function(){ location.reload(); };
+    var jobs=[];
+    try{ jobs.push(fetch(location.href,{cache:'reload',credentials:'same-origin'}).catch(function(){})); }catch(e){}
+    try{
+      if(navigator.serviceWorker && navigator.serviceWorker.getRegistration){
+        jobs.push(navigator.serviceWorker.getRegistration()
+          .then(function(r){ return r && r.update && r.update(); }).catch(function(){}));
+      }
+    }catch(e){}
+    if(window.Promise && Promise.all){ Promise.all(jobs).then(done,done); }
+    else done();
+    setTimeout(done,3000); /* never strand the tap on a hung revalidate */
+  });
+})();
 
 /* ---------- auth + data (shell wiring; the dash itself renders from DATA) ---------- */
 /* login hardening (dec 11, 2026): oz pasted the passcode manually and

@@ -100,3 +100,23 @@ the scale selection in the piano sheet (oz, dec 13 2026;
 tests: `node tools/test-keyboard.js` (mapping/classifier) and
 `node tools/test-themes.js` (jsdom: dropdown, board, badge,
 hints, themes). real keypad/feel is a device check.
+
+## material layer pilot
+
+lsdj and nanoloop are single shared definitions in
+ozmos343/themes (origin trackist); trackist consumes them here
+(oz, dec 13 2026: material design applies to trackist too, its
+themes gain material layers and feel more different). the stack,
+in link order: `style.css` (base + bespoke deep reskins),
+`themes-material.css` (generated central material vars —
+`python3 tools/gen-themes-material.py`, material tokens only:
+colors stay owned by `themes.css` and the local 34-palette
+library), `themes.css`, `material.css` (vendored verbatim from
+the themes repo), `material-bindings.css` (trackist roles at
+single-class weight, so bespoke `[data-theme]` reskin rules
+always win; fallbacks are the exact base values, so the other
+nine themes render unchanged). same theme ids central and
+local: a `casu-theme` cookie pick of lsdj/nanoloop means the
+same thing here and on the dashboard. tests:
+`node tools/test-material.js` (cases
+`tests/spec/material-layer.ptest`).

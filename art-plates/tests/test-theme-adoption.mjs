@@ -40,18 +40,34 @@ for (const rel of PAGES) {
   ok(!html.includes('autocomplete="off"'), rel + ': no autocomplete="off"');
 }
 
-// vendored theme css: all 14 catalogue themes + panel + fonts
+// vendored theme css: all 16 catalogue themes + panel + fonts
+// (lsdj/nanoloop extracted from trackist dec 13 2026, material pilot)
 const css = readFileSync(join(ROOT, 'assets/shared/css/themes-hub.css'), 'utf8');
 const themes = new Set([...css.matchAll(/:root\[data-theme="([^"]+)"\]/g)].map(m => m[1]));
-ok(themes.size === 14, 'vendored css offers 14 themes (got ' + themes.size + ')');
-for (const t of ['hub', 'paper', 'terminal']) ok(themes.has(t), 'theme present: ' + t);
+ok(themes.size === 16, 'vendored css offers 16 themes (got ' + themes.size + ')');
+for (const t of ['hub', 'paper', 'terminal', 'lsdj', 'nanoloop']) ok(themes.has(t), 'theme present: ' + t);
+// material layer rides at the tail of themes-hub.css, verbatim from
+// the themes repo: texture layer + role bindings present.
+ok(css.includes('material layer: material.css from ozmos343/themes'), 'material.css appended to themes-hub.css');
+ok(css.includes('body::before') && css.includes('--theme-texture-image'), 'material texture layer present');
+ok(css.includes('[data-material="panel"]'), 'material panel role present');
+ok(css.includes('@font-face{font-family:"HeavyData Nerd Font"'), 'heavydata @font-face vendored');
+ok(css.includes(':root[data-font="heavydata"]'), 'heavydata data-font stack present');
 ok(css.includes('.casu-theme-panel{position:fixed'), 'panel css vendored (phone: bottom sheet)');
 ok(existsSync(join(ROOT, 'assets/shared/js/theme-selector.js')), 'theme-selector.js vendored');
 const helper = readFileSync(join(ROOT, 'assets/shared/js/theme-selector.js'), 'utf8');
 ok(helper.includes('opts.onApply = closePanel'), 'apply closes panel');
 ok(helper.includes('opts.onCancel = closePanel'), 'cancel reverts and closes panel');
 const fonts = readdirSync(join(ROOT, 'assets/fonts')).filter(f => f.endsWith('.woff2'));
-ok(fonts.length === 15, '15 vendored font files (got ' + fonts.length + ')');
+ok(fonts.length === 16, '16 vendored font files (got ' + fonts.length + ')');
+ok(fonts.includes('heavydata-regular.woff2'), 'heavydata font file vendored (lsdj preferred)');
+// boot snippet knows the whole catalogue + heavydata, on every page:
+// a lsdj pick must not fall back to hub on plates/NN.html.
+for (const rel of PAGES) {
+  const html = readFileSync(join(ROOT, rel), 'utf8');
+  ok(html.includes('"lsdj":{"font":"heavydata"') && html.includes('"nanoloop"'), rel + ': boot BOOT has lsdj/nanoloop');
+  ok(/data-fonts="[^"]*heavydata"/.test(html), rel + ': boot data-fonts has heavydata');
+}
 
 // reskin proof: hub vs paper vs terminal --bg/--ink all differ,
 // and the project body actually paints from those vars.

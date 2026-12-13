@@ -44,6 +44,59 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="trackist">
+  <script>
+    // theme pre-paint (dec 13, 2026): bespoke boot snippet for the
+    // shared casu-theme cookie contract (CONTRACT.md in
+    // ozmos343/themes) — trackist's 11 themes aren't the shared
+    // catalogue, so the shared snippet can't paint them. reads the
+    // cookie (unknown theme -> renoise, cookie untouched; locked
+    // font if vendored here), else the legacy trackist* keys, and
+    // sets data-theme/data-palette/data-font before css paints.
+    // never writes; js/themes.js owns adoption + explicit picks.
+    (function () {
+      var THEMES = {"renoise": "gohu", "fasttracker2": "proggyclean", "impulse": "3270", "protracker": "bigblueterm", "milky": "mononoki", "lsdj": "heavydata", "famitracker": "departuremono", "deflemask": "hack", "sunvox": "monoid", "nanoloop": "gohu", "hub": "gohu"};
+      var FONTS = ["gohu", "3270", "bigblueterm", "daddytimemono", "departuremono", "fantasquesansm", "hack", "heavydata", "hurmit", "iosevkatermslab", "lekton", "monofur", "monoid", "mononoki", "mplus", "opendyslexic", "profont", "proggyclean", "shuretechmono", "terminess"];
+      var PALETTES = ["renoise", "p1-green", "p3-amber", "p4-white", "solarized-dark", "solarized-light", "dracula", "monokai", "nord", "gruvbox-dark", "gruvbox-light", "tokyo-night", "catppuccin-mocha", "catppuccin-macchiato", "catppuccin-latte", "one-dark", "one-light", "night-owl", "ayu-dark", "everforest-dark", "everforest-light", "kanagawa", "rose-pine", "afterglow", "argonaut", "atom", "ubuntu", "tango-dark", "tomorrow-night", "oxocarbon", "c64", "gameboy", "amiga", "nes"];
+      var DEFAULT_PALETTE = {"renoise": "renoise", "fasttracker2": "tango-dark", "impulse": "tomorrow-night", "protracker": "amiga", "milky": "one-dark", "lsdj": "gameboy", "famitracker": "nes", "deflemask": "night-owl", "sunvox": "oxocarbon", "nanoloop": "p4-white", "hub": null};
+      var d = document.documentElement;
+      var cookie = null, cookiePresent = false;
+      var parts = document.cookie ? document.cookie.split(';') : [];
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i].trim();
+        if (p.indexOf('casu-theme=') === 0) {
+          cookiePresent = true;
+          try {
+            var s = JSON.parse(decodeURIComponent(p.slice(11)));
+            if (s && s.v === 1) cookie = s;
+          } catch (e) { /* unknown version: fall back, never overwrite */ }
+        }
+      }
+      var theme = 'renoise', palette = null, font = null;
+      if (cookie) {
+        if (THEMES[cookie.theme]) theme = cookie.theme;
+        var cp = cookie.palettes && cookie.palettes[theme];
+        if (PALETTES.indexOf(cp) >= 0) palette = cp;
+        if (cookie.fontLock && FONTS.indexOf(cookie.font) >= 0) {
+          font = cookie.font;
+        }
+      } else if (!cookiePresent) {
+        try {
+          var lt = localStorage.getItem('trackistTheme');
+          if (THEMES[lt]) theme = lt;
+          var lp = JSON.parse(localStorage.getItem('trackistPalettes') || '{}');
+          if (PALETTES.indexOf(lp[theme]) >= 0) palette = lp[theme];
+          var lf = localStorage.getItem('trackistFont');
+          if (FONTS.indexOf(lf) >= 0) font = lf;
+        } catch (e) { /* no storage: defaults */ }
+      }
+      if (!palette) palette = DEFAULT_PALETTE[theme];
+      if (!font) font = THEMES[theme];
+      d.dataset.theme = theme;
+      if (palette) d.dataset.palette = palette;
+      else delete d.dataset.palette;
+      d.dataset.font = font;
+    })();
+  </script>
   <link rel="stylesheet" href="./style.css?v=player-repeat-off-1">
   <link rel="stylesheet" href="./fonts.css?v=player-repeat-off-1">
   <link rel="stylesheet" href="./themes.css?v=player-repeat-off-1">
@@ -287,6 +340,9 @@
     <div class="theme-row">
       <label for="fontSelect">FONT — follows the theme until you pick one</label>
       <select id="fontSelect"></select>
+    </div>
+    <div class="theme-row">
+      <label for="fontLock"><input type="checkbox" id="fontLock"> keep this font across themes</label>
     </div>
   </div>
 

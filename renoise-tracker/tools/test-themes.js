@@ -27,7 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
-const { JSDOM } = require('/home/hatch/workspace/jsdom-test/node_modules/jsdom');
+const { JSDOM, CookieJar } = require('/home/hatch/workspace/jsdom-test/node_modules/jsdom');
 
 const DIR = path.resolve(__dirname, '..');
 let pass = 0, fail = 0;
@@ -414,6 +414,197 @@ T.applyTheme('nanoloop');
 check('nanoloop theme: gohu + p4-white',
   window.document.documentElement.dataset.font === 'gohu' &&
   window.document.documentElement.dataset.palette === 'p4-white');
+
+// ---- casu-theme cookie convergence (dec 13, 2026) ------------------
+// fresh dom per case: boot snippet paints at parse, then themes.js
+// restore/adoption runs on inject. cookie preset via the jar,
+// legacy keys via beforeParse localStorage.
+function makeThemesDom({ cookie, legacy } = {}) {
+  const jar = new CookieJar();
+  if (cookie) {
+    jar.setCookieSync('casu-theme=' +
+      encodeURIComponent(JSON.stringify(cookie)) +
+      '; Domain=.casuconsulto.click; Path=/',
+      'https://trackist.casuconsulto.click/');
+  }
+  const d = new JSDOM(indexHtml, {
+    url: 'https://trackist.casuconsulto.click/',
+    pretendToBeVisual: true, runScripts: 'dangerously',
+    cookieJar: jar,
+    beforeParse(w) {
+      for (const [k, v] of Object.entries(legacy || {})) {
+        w.localStorage.setItem(k, v);
+      }
+    },
+  });
+  const bootState = { ...d.window.document.documentElement.dataset };
+  const s = d.window.document.createElement('script');
+  s.textContent = stripExports(themesJs);
+  d.window.document.body.appendChild(s);
+  const readCookie = () => {
+    const m = d.window.document.cookie.match(/casu-theme=([^;]+)/);
+    return m ? JSON.parse(decodeURIComponent(m[1])) : null;
+  };
+  return { window: d.window, T: d.window.TrackistThemes,
+           bootState, readCookie };
+}
+const ds = (w) => w.document.documentElement.dataset;
+{
+  // cookie hub + locked font + other themes' palettes: hub wins,
+  // no palette, locked hack, lock box checked, cookie untouched.
+  const state = { v: 1, theme: 'hub', random: false,
+    palettes: { terminal: 'dracula', renoise: 'nes' },
+    font: 'hack', fontLock: true };
+  const { window: w, bootState, readCookie } = makeThemesDom({ cookie: state });
+  check('cookie: boot paints hub + locked hack pre-paint',
+    bootState.theme === 'hub' && bootState.font === 'hack' &&
+    !bootState.palette, JSON.stringify(bootState));
+  check('cookie: hub restored, palette dropped, lock box checked',
+    ds(w).theme === 'hub' && !ds(w).palette && ds(w).font === 'hack' &&
+    w.document.getElementById('fontLock').checked === true);
+  check('cookie: load writes nothing (state byte-identical)',
+    JSON.stringify(readCookie()) === JSON.stringify(state),
+    JSON.stringify(readCookie()));
+}
+{
+  // unknown global theme: renoise default, cookie preserved exactly.
+  const state = { v: 1, theme: 'paper', random: false,
+    palettes: { terminal: 'dracula' }, font: null, fontLock: false };
+  const { window: w, bootState, readCookie } = makeThemesDom({ cookie: state });
+  check('cookie: paper boot falls back to renoise/renoise/gohu',
+    bootState.theme === 'renoise' && bootState.palette === 'renoise' &&
+    bootState.font === 'gohu', JSON.stringify(bootState));
+  check('cookie: paper preserved untouched after restore',
+    ds(w).theme === 'renoise' &&
+    JSON.stringify(readCookie()) === JSON.stringify(state),
+    JSON.stringify(readCookie()));
+}
+{
+  // cookie palette for a trackist theme + merge on explicit pick:
+  // terminal/renoise palettes survive a theme change.
+  const state = { v: 1, theme: 'renoise', random: false,
+    palettes: { renoise: 'nes', terminal: 'dracula' },
+    font: null, fontLock: false };
+  const { window: w, T, readCookie } = makeThemesDom({ cookie: state });
+  check('cookie: renoise palette from cookie (nes)', ds(w).palette === 'nes');
+  T.applyTheme('lsdj');
+  const s = readCookie();
+  check('cookie: explicit theme pick merges, never clobbers palettes',
+    s.theme === 'lsdj' && s.random === false &&
+    s.palettes.terminal === 'dracula' && s.palettes.renoise === 'nes' &&
+    s.palettes.lsdj === 'gameboy' && s.font === null &&
+    s.fontLock === false, JSON.stringify(s));
+  T.applyPalette('nes', true);
+  check('cookie: explicit palette pick writes theme + palette merged',
+    readCookie().theme === 'lsdj' && readCookie().palettes.lsdj === 'nes' &&
+    readCookie().palettes.terminal === 'dracula');
+}
+{
+  // legacy adoption: manual font (hack != lsdj heavydata) locks.
+  const { window: w, T, readCookie } = makeThemesDom({ legacy: {
+    trackistTheme: 'lsdj', trackistFont: 'hack',
+    trackistPalettes: JSON.stringify({ lsdj: 'nes' }) } });
+  const s = readCookie();
+  check('legacy: adopted into cookie, manual font locked',
+    s && s.v === 1 && s.theme === 'lsdj' && s.random === false &&
+    s.palettes.lsdj === 'nes' && s.font === 'hack' &&
+    s.fontLock === true, JSON.stringify(s));
+  check('legacy: adopted state renders (lsdj/nes/hack, lock checked)',
+    ds(w).theme === 'lsdj' && ds(w).palette === 'nes' &&
+    ds(w).font === 'hack' &&
+    w.document.getElementById('fontLock').checked === true);
+  T.applyTheme('renoise');
+  check('legacy: adopted lock holds font across theme change',
+    ds(w).font === 'hack' && readCookie().font === 'hack');
+}
+{
+  // legacy font == theme preferred: adopted unlocked.
+  const { readCookie } = makeThemesDom({ legacy: {
+    trackistTheme: 'renoise', trackistFont: 'gohu' } });
+  const s = readCookie();
+  check('legacy: preferred font adopted unlocked',
+    s && s.theme === 'renoise' && s.font === null &&
+    s.fontLock === false, JSON.stringify(s));
+}
+{
+  // fresh visitor: default renders, nothing written anywhere.
+  const { window: w, readCookie } = makeThemesDom();
+  check('fresh: renoise default, no cookie, no legacy keys written',
+    ds(w).theme === 'renoise' && readCookie() === null &&
+    w.localStorage.getItem('trackistTheme') === null &&
+    w.localStorage.getItem('trackistFont') === null);
+}
+{
+  // unknown contract version: legacy renders, cookie never touched,
+  // even by an explicit pick.
+  const future = { v: 99, theme: 'hub', random: false, palettes: {},
+    font: null, fontLock: false };
+  const { window: w, T, readCookie } = makeThemesDom({
+    cookie: future, legacy: { trackistTheme: 'lsdj' } });
+  check('cookie v99: legacy theme renders, cookie untouched',
+    ds(w).theme === 'lsdj' &&
+    JSON.stringify(readCookie()) === JSON.stringify(future));
+  T.applyTheme('hub');
+  check('cookie v99: explicit pick still never overwrites',
+    JSON.stringify(readCookie()) === JSON.stringify(future));
+}
+{
+  // font lock flow: unlocked pick local-only; lock writes merged;
+  // locked font survives theme change; unlock clears cookie font.
+  const { window: w, T, readCookie } = makeThemesDom();
+  T.applyTheme('lsdj');
+  check('lock: theme pick writes cookie, font null unlocked',
+    readCookie().theme === 'lsdj' && readCookie().font === null &&
+    readCookie().fontLock === false, JSON.stringify(readCookie()));
+  T.applyFont('hack', true);
+  check('lock: unlocked manual font stays local, cookie font null',
+    ds(w).font === 'hack' && readCookie().font === null &&
+    w.localStorage.getItem('trackistFont') === 'hack');
+  T.setFontLock(true);
+  check('lock: checking lock writes font merged, theme preserved',
+    readCookie().font === 'hack' && readCookie().fontLock === true &&
+    readCookie().theme === 'lsdj', JSON.stringify(readCookie()));
+  T.applyTheme('renoise');
+  check('lock: locked font survives theme change',
+    ds(w).font === 'hack' && readCookie().font === 'hack');
+  T.applyFont('lekton', true);
+  check('lock: font pick while locked updates cookie font',
+    readCookie().font === 'lekton' && readCookie().theme === 'renoise');
+  T.setFontLock(false);
+  check('lock: unlock clears cookie font, theme preserved',
+    readCookie().font === null && readCookie().fontLock === false &&
+    readCookie().theme === 'renoise');
+  T.applyTheme('milky');
+  check('lock: after unlock font follows theme again (mononoki)',
+    ds(w).font === 'mononoki');
+}
+{
+  // random mode: recorded roll hub applies, load writes nothing;
+  // explicit pick clears random.
+  const state = { v: 1, theme: 'hub', random: true, palettes: {},
+    font: null, fontLock: false };
+  const { window: w, T, readCookie } = makeThemesDom({ cookie: state });
+  check('random: recorded hub roll applies, cookie untouched',
+    ds(w).theme === 'hub' &&
+    JSON.stringify(readCookie()) === JSON.stringify(state));
+  T.applyTheme('renoise');
+  check('random: explicit pick clears random mode',
+    readCookie().theme === 'renoise' && readCookie().random === false);
+}
+{
+  // locked font trackist doesn't vendor (system): preferred font
+  // renders, cookie font preserved; theme pick keeps it preserved.
+  const state = { v: 1, theme: 'renoise', random: false, palettes: {},
+    font: 'system', fontLock: true };
+  const { window: w, T, readCookie } = makeThemesDom({ cookie: state });
+  check('cookie: unvendored locked system falls back to gohu',
+    ds(w).font === 'gohu' &&
+    JSON.stringify(readCookie()) === JSON.stringify(state));
+  T.applyTheme('lsdj');
+  check('cookie: theme pick preserves unvendored locked font',
+    ds(w).font === 'heavydata' && readCookie().font === 'system' &&
+    readCookie().fontLock === true, JSON.stringify(readCookie()));
+}
 
 // ---- nano.js against a fake trackerApp built from the real model ----
 const M = window.__model;

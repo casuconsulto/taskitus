@@ -17,6 +17,29 @@
 // names — these are the 20). Symbols Nerd Font is fallback-only in
 // fonts.css: it is @font-face'd and sits behind every font in the
 // stacks, but there is deliberately no way to select it here.
+//
+// cookie convergence (dec 13, 2026): trackist keeps its bespoke
+// selector + 11 deep themes, but honors the shared casu-theme
+// cookie contract (CONTRACT.md in ozmos343/themes). on load: a v1
+// cookie naming one of trackist's 11 (hub is the shared id) wins;
+// a cookie naming a theme trackist doesn't offer (paper, playa…)
+// falls back to renoise and the cookie is left untouched, so the
+// global pick survives the trip; a locked cookie font applies if
+// vendored here (trackist has no 'system' slug — that falls back
+// to the theme's preferred font, cookie preserved). with no
+// cookie, the legacy trackist* keys are adopted into the cookie
+// once (a stored font differing from the theme's preferred was a
+// manual pick, so it transcribes as locked — same as the player /
+// hardchats shims). explicit theme/palette picks write the cookie
+// merged over the existing state (other themes' palettes and a
+// locked font are never clobbered; picking a theme clears random
+// mode). a manual font pick while unlocked stays local, per
+// contract; checking "keep this font across themes" locks it into
+// the cookie. there is no preview state here — a select change is
+// the commit — so nothing writes before an explicit pick. a
+// cookie with a contract version we don't understand is never
+// overwritten. the legacy keys keep being mirrored on explicit
+// picks as a local fallback; visiting writes nothing.
 
 const THEME_KEY = 'trackistTheme';
 const FONT_KEY = 'trackistFont';
@@ -111,8 +134,12 @@ export const PALETTES = [
   { slug: 'nes', label: 'NES', group: 'hardware' },
 ];
 
+const isTheme = (slug) => THEMES.some((t) => t.slug === slug);
+const isFont = (slug) => FONTS.some((f) => f.slug === slug);
+const isPalette = (slug) => PALETTES.some((p) => p.slug === slug);
+
 function storedTheme() {
-  try { return localStorage.getItem(THEME_KEY) || 'renoise'; } catch { return 'renoise'; }
+  try { return localStorage.getItem(THEME_KEY); } catch { return null; }
 }
 function storedFont() {
   try { return localStorage.getItem(FONT_KEY); } catch { return null; }
@@ -124,27 +151,103 @@ function savePalettes(map) {
   try { localStorage.setItem(PALETTES_KEY, JSON.stringify(map)); } catch { /* no storage */ }
 }
 
+// ---- casu-theme cookie (contract v1) -------------------------------
+// read: null = no cookie, 'unknown-version' = present but not v1
+// (never overwritten), otherwise the parsed state.
+function cookieState() {
+  const parts = document.cookie ? document.cookie.split(';') : [];
+  for (const part of parts) {
+    const p = part.trim();
+    if (p.startsWith('casu-theme=')) {
+      try {
+        const s = JSON.parse(decodeURIComponent(p.slice(11)));
+        return (s && s.v === 1) ? s : 'unknown-version';
+      } catch { return 'unknown-version'; }
+    }
+  }
+  return null;
+}
+// merge-write: patch fields over the existing v1 state so palettes
+// for other themes, a locked font, and random mode survive picks
+// that don't concern them. no cookie yet: start from the current
+// rendered theme. unknown-version cookie: write nothing.
+function commitCookie(patch) {
+  const existing = cookieState();
+  if (existing === 'unknown-version') return false;
+  const state = existing || {
+    v: 1, theme: document.documentElement.dataset.theme || 'renoise',
+    random: false, palettes: {}, font: null, fontLock: false,
+  };
+  const palettes = { ...(state.palettes || {}), ...(patch.palettes || {}) };
+  const next = { ...state, ...patch, v: 1, palettes };
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = 'casu-theme=' +
+    encodeURIComponent(JSON.stringify(next)) +
+    '; Domain=.casuconsulto.click; Path=/; Max-Age=31536000; SameSite=Lax' +
+    secure;
+  return true;
+}
+
+// font lock: locked font applies across theme changes and travels
+// in the cookie; unlocked manual picks stay local (contract).
+let fontLocked = false;
+let lockedFont = null;
+function syncLockCheckbox() {
+  const box = document.getElementById('fontLock');
+  if (box) box.checked = fontLocked;
+}
+export function setFontLock(locked) {
+  fontLocked = !!locked;
+  if (fontLocked) {
+    lockedFont = document.documentElement.dataset.font || 'gohu';
+    commitCookie({ font: lockedFont, fontLock: true });
+  } else {
+    lockedFont = null;
+    commitCookie({ font: null, fontLock: false });
+  }
+  syncLockCheckbox();
+}
+
 export function applyFont(name, persist = true) {
   if (name === null || name === undefined) return;
-  const value = FONTS.some((f) => f.slug === name) ? name : 'gohu';
+  const value = isFont(name) ? name : 'gohu';
   document.documentElement.dataset.font = value;
   const sel = document.getElementById('fontSelect');
   if (sel) sel.value = value;
   if (persist) {
     try { localStorage.setItem(FONT_KEY, value); } catch { /* no storage */ }
+    // unlocked manual pick: local only, cookie font untouched.
+    // locked: the pick is the locked font, write it merged.
+    if (fontLocked) {
+      lockedFont = value;
+      commitCookie({ font: value, fontLock: true });
+    }
   }
+}
+
+// palette resolution: cookie palette for this theme if valid,
+// else legacy map, else the theme default (contract order).
+function paletteFor(theme) {
+  const cookie = cookieState();
+  const fromCookie = cookie && cookie !== 'unknown-version' &&
+    cookie.palettes ? cookie.palettes[theme] : null;
+  if (isPalette(fromCookie)) return fromCookie;
+  const legacy = storedPalettes()[theme];
+  if (isPalette(legacy)) return legacy;
+  return THEME_DEFAULT_PALETTE[theme];
 }
 
 export function applyPalette(name, persist = true) {
   const theme = document.documentElement.dataset.theme || 'renoise';
   const fallback = THEME_DEFAULT_PALETTE[theme];
-  const value = PALETTES.some((p) => p.slug === name) ? name : fallback;
+  const value = isPalette(name) ? name : fallback;
   if (value) {
     document.documentElement.dataset.palette = value;
     if (persist) {
       const map = storedPalettes();
       map[theme] = value;
       savePalettes(map);
+      commitCookie({ theme, random: false, palettes: { [theme]: value } });
     }
   } else {
     delete document.documentElement.dataset.palette;
@@ -172,8 +275,8 @@ function buildSelect(sel, items, groups) {
   }
 }
 
-export function applyTheme(name) {
-  const value = THEMES.some((t) => t.slug === name) ? name : 'renoise';
+export function applyTheme(name, persist = true) {
+  const value = isTheme(name) ? name : 'renoise';
   document.documentElement.dataset.theme = value;
   const sel = document.getElementById('themeSelect');
   if (sel) sel.value = value;
@@ -187,13 +290,29 @@ export function applyTheme(name) {
   }
   const paletteSel = document.getElementById('paletteSelect');
   if (paletteSel) paletteSel.disabled = value === 'hub';
-  // the font follows the theme: switch to this theme's preferred font.
-  // a manual font pick afterwards persists until the next theme change.
-  applyFont(THEME_FONTS[value]);
+  // the font follows the theme unless locked: switch to this
+  // theme's preferred font. a manual font pick afterwards persists
+  // until the next theme change (unlocked) or across themes
+  // (locked). a locked font trackist doesn't vendor (system)
+  // falls back to the preferred font here, cookie preserved.
+  if (fontLocked && isFont(lockedFont)) applyFont(lockedFont, false);
+  else applyFont(THEME_FONTS[value], false);
   buildSelect(document.getElementById('paletteSelect'), PALETTES, true);
-  const map = storedPalettes();
-  applyPalette(map[value] || THEME_DEFAULT_PALETTE[value], false);
-  try { localStorage.setItem(THEME_KEY, value); } catch { /* no storage */ }
+  applyPalette(paletteFor(value), false);
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, value);
+      localStorage.setItem(FONT_KEY,
+        document.documentElement.dataset.font);
+    } catch { /* no storage */ }
+    const palette = document.documentElement.dataset.palette;
+    commitCookie({
+      theme: value, random: false,
+      palettes: palette ? { [value]: palette } : {},
+      font: fontLocked ? lockedFont : null,
+      fontLock: fontLocked,
+    });
+  }
 }
 
 function init() {
@@ -213,13 +332,54 @@ function init() {
   if (themeSel) themeSel.addEventListener('change', () => applyTheme(themeSel.value));
   if (paletteSel) paletteSel.addEventListener('change', () => applyPalette(paletteSel.value, true));
   if (fontSel) fontSel.addEventListener('change', () => applyFont(fontSel.value, true));
-  // restore: theme first (it sets the theme's preferred font), then a
-  // stored manual font pick wins over the theme font until the next
-  // theme change.
-  applyTheme(storedTheme());
-  const font = storedFont();
-  if (font) applyFont(font, false);
+  const lockBox = document.getElementById('fontLock');
+  if (lockBox) lockBox.addEventListener('change', () => setFontLock(lockBox.checked));
+  restore();
+  syncLockCheckbox();
 }
 
-window.TrackistThemes = { applyTheme, applyPalette, applyFont, THEMES, PALETTES, FONTS };
+// load-time resolution (contract): cookie wins; unknown cookie
+// theme falls back to renoise with the cookie untouched; no cookie
+// + legacy keys adopts them into the cookie once; no cookie + no
+// legacy renders the default and writes nothing.
+function restore() {
+  const cookie = cookieState();
+  if (cookie && cookie !== 'unknown-version') {
+    fontLocked = !!cookie.fontLock;
+    lockedFont = cookie.font || null;
+    applyTheme(isTheme(cookie.theme) ? cookie.theme : 'renoise', false);
+    return;
+  }
+  const legacyTheme = storedTheme();
+  const legacyFont = storedFont();
+  const legacyPalettes = storedPalettes();
+  const hasLegacy = !!(legacyTheme || legacyFont ||
+    Object.keys(legacyPalettes).length);
+  if (cookie === 'unknown-version' || !hasLegacy) {
+    // never overwrite a newer contract; fresh visitor writes nothing.
+    applyTheme(isTheme(legacyTheme) ? legacyTheme : 'renoise', false);
+    if (cookie === 'unknown-version' && isFont(legacyFont)) {
+      applyFont(legacyFont, false);
+    }
+    return;
+  }
+  // adoption: transcribe the existing explicit pick, don't invent one.
+  const theme = isTheme(legacyTheme) ? legacyTheme : 'renoise';
+  const palettes = {};
+  for (const [t, p] of Object.entries(legacyPalettes)) {
+    if (isTheme(t) && isPalette(p)) palettes[t] = p;
+  }
+  if (isFont(legacyFont) && legacyFont !== THEME_FONTS[theme]) {
+    fontLocked = true;
+    lockedFont = legacyFont;
+  }
+  commitCookie({
+    theme, random: false, palettes,
+    font: fontLocked ? lockedFont : null, fontLock: fontLocked,
+  });
+  applyTheme(theme, false);
+}
+
+window.TrackistThemes = { applyTheme, applyPalette, applyFont,
+  setFontLock, cookieState, THEMES, PALETTES, FONTS };
 init();

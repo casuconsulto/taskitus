@@ -91,5 +91,55 @@ const bodyCss = readFileSync(join(ROOT, BODY_CSS), 'utf8');
 ok(/background:\s*var\(--(bg|wall)\)/.test(bodyCss), BODY_CSS + ': body background from theme var');
 ok(/color:\s*var\(--ink\)/.test(bodyCss), BODY_CSS + ': body color from --ink');
 
+// living background gating (dec 13 2026, oz: hub theme brings the
+// living background wherever picked; other themes paint their
+// static material texture). contract: CONTRACT.md "the living
+// background", theme mode. plates used to load the old shared
+// glyph-field + living-background unconditionally — the field ran
+// under every theme. now: inline lazy loader, engine vendored as
+// living-engine.{js,css} (the living-background.* names are
+// sync-shared.py-owned copies and must stay unreferenced), layers
+// + toggle gated in css so a non-hub boot (engine never loads)
+// leaks no css-animated layers and no dead toggle.
+const QUIET = '.mat, .panel, .thumb, .gap-cell, .nav, .plate-head, .index-top';
+for (const rel of PAGES) {
+  const html = readFileSync(join(ROOT, rel), 'utf8');
+  const head = html.slice(0, html.indexOf('</head>'));
+  ok(head.includes('/assets/shared/css/living-engine.css'), rel + ': living-engine.css linked in head');
+  ok(!html.includes('shared/css/living-background.css'), rel + ': old living-background.css unreferenced');
+  ok(!html.includes('shared/js/glyph-field.js'), rel + ': old glyph-field.js unreferenced');
+  ok(!html.includes('shared/js/living-background.js'), rel + ': old living-background.js unreferenced');
+  ok(html.includes("s.src='/assets/shared/js/living-engine.js'"), rel + ': lazy loader loads living-engine.js');
+  ok(html.includes("s.dataset.mode='theme'"), rel + ': loader mode=theme');
+  ok(html.includes("s.dataset.off='hide'"), rel + ': loader off=hide');
+  ok(html.includes("s.dataset.storageKey='plates:living-bg'"), rel + ': loader storage-key plates:living-bg');
+  ok(html.includes("s.dataset.quietSel='" + QUIET + "'"), rel + ': loader quiet-sel is the plates set');
+  ok(html.includes("s.dataset.muteProb='0.22'") && html.includes("s.dataset.muteAlpha='0.30'"), rel + ': loader mute 0.22/0.30 (plates defaults kept)');
+  ok(html.includes("document.documentElement.dataset.theme==='hub'"), rel + ': loader gates on hub');
+  ok(html.includes('MutationObserver') && html.includes("attributeFilter:['data-theme']"), rel + ': loader observes selector preview switches');
+  ok(html.includes('id="bgToggle"'), rel + ': #bgToggle present (engine reuses it)');
+  ok(html.includes('html:not(.living-on)'), rel + ': layers gated on html.living-on pre-engine');
+  ok(html.includes('data-living-effects'), rel + ': toggle gated on engine-active marker');
+}
+ok(existsSync(join(ROOT, 'assets/shared/js/living-engine.js')), 'living-engine.js vendored');
+ok(existsSync(join(ROOT, 'assets/shared/css/living-engine.css')), 'living-engine.css vendored');
+if (existsSync(join(ROOT, 'assets/shared/js/living-engine.js'))) {
+  const engine = readFileSync(join(ROOT, 'assets/shared/js/living-engine.js'), 'utf8');
+  ok(engine.includes('window.CasuLiving'), 'engine exposes CasuLiving.state()');
+  ok(engine.includes('lb-inactive') && engine.includes('living-on'), 'engine sets lb-inactive/living-on');
+  ok(engine.includes("cfg.mode === 'site'"), 'engine is the parameterized themes-repo build, not the old shared copy');
+}
+if (existsSync(join(ROOT, 'assets/shared/css/living-engine.css'))) {
+  const engineCss = readFileSync(join(ROOT, 'assets/shared/css/living-engine.css'), 'utf8');
+  ok(engineCss.includes('body.lb-inactive'), 'engine css hides layers while inactive');
+  ok(engineCss.includes('prefers-reduced-motion'), 'engine css honors reduced motion');
+}
+// the hub definition itself must carry the living texture, or the
+// engine's theme-mode derivation never activates on plates.
+// hub ships two blocks (palette, then material vars); scan both.
+const hubBlocks = [...css.matchAll(/:root\[data-theme="hub"\] \{([^}]*)\}/g)].map(m => m[1]).join('\n');
+ok(hubBlocks.includes('--theme-texture-kind: living;'), 'hub definition texture.kind=living in vendored css');
+ok(hubBlocks.includes('--theme-living-resting: halftone;'), 'hub resting texture is halftone (first paint)');
+
 console.log(`theme adoption (${HOST}): ${pass} pass, ${fail} fail, ${PAGES.length} pages`);
 process.exit(fail ? 1 : 0);

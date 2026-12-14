@@ -97,17 +97,17 @@
       d.dataset.font = font;
     })();
   </script>
-  <link rel="stylesheet" href="./style.css?v=live-synth-1">
-  <link rel="stylesheet" href="./fonts.css?v=live-synth-1">
+  <link rel="stylesheet" href="./style.css?v=panic-1">
+  <link rel="stylesheet" href="./fonts.css?v=panic-1">
   <!-- material layer (dec 13 2026 pilot + batch): central
        material vars for all eleven themes, then local colors,
        then the vendored
        material.css + trackist role bindings. bindings are
        single-class weight so bespoke reskins in style.css win. -->
-  <link rel="stylesheet" href="./themes-material.css?v=live-synth-1">
-  <link rel="stylesheet" href="./themes.css?v=live-synth-1">
-  <link rel="stylesheet" href="./material.css?v=live-synth-1">
-  <link rel="stylesheet" href="./material-bindings.css?v=live-synth-1">
+  <link rel="stylesheet" href="./themes-material.css?v=panic-1">
+  <link rel="stylesheet" href="./themes.css?v=panic-1">
+  <link rel="stylesheet" href="./material.css?v=panic-1">
+  <link rel="stylesheet" href="./material-bindings.css?v=panic-1">
 </head>
 <body>
   <!-- hub living-background layers (js/hub-bg.js): paint only under
@@ -135,6 +135,7 @@
       <div class="transport-section">
         <button id="btn-play" title="Play / Pause (Space)">▶ PLAY</button>
         <button id="btn-stop" title="Stop">⏹ STOP</button>
+        <button id="btn-panic" class="panic-btn" title="Panic: kill all sound + stop transport (Shift+Esc)">PANIC</button>
         <button id="btn-edit" class="edit-btn" title="Toggle Record / Edit Mode (Esc)">REC OFF</button>
         <button id="btn-follow" class="active" title="Toggle Follow Playback">FOLLOW</button>
         <button id="btn-loop-mode" class="loop-btn" title="Toggle Loop Mode: SONG / PATTERN / RANGE (`)">LOOP: SONG</button>
@@ -705,7 +706,7 @@
       <span id="status-pos">TRACK: 00 | LINE: 00 | COL: note</span>
     </div>
     <div class="status-right">
-      <span>keys: scale rows zaq1 / regular piano z-/ + q-p | ` loop | kp2/kp8 octave | kp4/kp6 transpose | space play | esc rec | \ note off | del clear</span>
+      <span>keys: scale rows zaq1 / regular piano z-/ + q-p | ` loop | kp2/kp8 octave | kp4/kp6 transpose | space play | esc rec | \ or kp0 note off | del/backspace clear (rec) | shift+esc panic</span>
       <span>.xrns &middot; .mod &middot; .xm &middot; .s3m</span>
     </div>
   </footer>
@@ -1419,13 +1420,13 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=live-synth-1"></script>
-  <script type="module" src="./js/themes.js?v=live-synth-1"></script>
-  <script type="module" src="./js/nano.js?v=live-synth-1"></script>
-  <script type="module" src="./js/chrome.js?v=live-synth-1"></script>
-  <script type="module" src="./js/piano.js?v=live-synth-1"></script>
-  <script type="module" src="./js/fields.js?v=live-synth-1"></script>
-  <script type="module" src="./js/player.js?v=live-synth-1"></script>
-  <script src="./js/hub-bg.js?v=live-synth-1"></script>
+  <script type="module" src="./js/app.js?v=panic-1"></script>
+  <script type="module" src="./js/themes.js?v=panic-1"></script>
+  <script type="module" src="./js/nano.js?v=panic-1"></script>
+  <script type="module" src="./js/chrome.js?v=panic-1"></script>
+  <script type="module" src="./js/piano.js?v=panic-1"></script>
+  <script type="module" src="./js/fields.js?v=panic-1"></script>
+  <script type="module" src="./js/player.js?v=panic-1"></script>
+  <script src="./js/hub-bg.js?v=panic-1"></script>
 </body>
 </html>

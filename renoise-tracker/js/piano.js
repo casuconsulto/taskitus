@@ -196,8 +196,8 @@ function writeNote(midi) {
 
 function keyboardHintText() {
   return scaleId === 'chromatic'
-    ? 'typing rows are a regular piano (z-/ + q-p); ` arms audio keys everywhere, kp2/kp8 octave, kp4/kp6 transpose base.'
-    : 'typing rows zaq1 play scale degrees; ` arms audio keys everywhere, kp2/kp8 octave, kp4/kp6 transpose root.';
+    ? 'typing rows are a regular piano (z-/ + q-p) in the note lane; ` loop, kp2/kp8 octave, kp4/kp6 transpose base, \\ note off, shift+esc panic.'
+    : 'typing rows zaq1 play scale degrees in the note lane; ` loop, kp2/kp8 octave, kp4/kp6 transpose root, \\ note off, shift+esc panic.';
 }
 
 export function pianoHintText() {

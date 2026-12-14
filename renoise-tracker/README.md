@@ -99,6 +99,21 @@ the scale selection in the piano sheet (oz, dec 13 2026;
   state; wrapping B->C bumps the octave); outside the lane
   numpad digits type hex. note OFF is backslash + KP0 in the
   note lane, plus legacy `a`/`1` in regular mode only.
+  delete/backspace clears the cell (REC on).
+- **panic** (oz, dec 13 ~18:15): PANIC button in the
+  transport (tracker + player) or shift+esc kills ALL running
+  sound immediately — playback, scheduled-ahead lines,
+  audition and synth voices, synth lab test tone — and stops
+  transport (midi panic convention). works when transport is
+  already stopped, which is exactly the stuck-audition case.
+  plain esc keeps its jobs (close modal/sheet, toggle REC).
+- audition lifecycle: click/tap auditions (pattern note cell,
+  instrument list, sampler, synth lab test) are gated —
+  released after a bounded time, looping samples and
+  sustained synths included; clicking the same pattern note
+  again stops it. held gestures (typing key, piano pointer)
+  sustain until keyup/pointerup, and window blur releases
+  everything held.
 - player mode never writes; note keys audition there as before.
 
 tests: `node tools/test-keyboard.js` (mapping/classifier) and

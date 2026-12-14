@@ -339,7 +339,7 @@ check('keys hint: footer describes scale rows, backquote loop, keypad (lowercase
   indexHtml.includes('kp2/kp8 octave') && indexHtml.includes('kp4/kp6 transpose') &&
   !indexHtml.includes('audio keys'));
 check('keyboard.js: app imports classifier, backquote loop + text-field bypass present',
-  read('js/app.js').includes("from './keyboard.js?v=live-synth-1'") &&
+  read('js/app.js').includes("from './keyboard.js?v=panic-1'") &&
   read('js/keyboard.js').includes("'Backquote'") &&
   read('js/app.js').includes('isContentEditable') &&
   read('js/player.js').includes("'Backquote'"));
@@ -354,6 +354,26 @@ check('live synth ui: nano + fields list param commands by name from schema',
   fieldsJs.includes("from './synth.js'") && fieldsJs.includes('SUBTRACTIVE_SCHEMA.flatMap') &&
   read('js/app.js').includes('renderLiveSynthSliders') &&
   read('js/app.js').includes('addAcidDemo'));
+check('panic: button in transport (index + player), red token, shift+esc wiring',
+  indexHtml.includes('id="btn-panic"') &&
+  read('player.html').includes('id="btn-panic"') &&
+  indexHtml.indexOf('id="btn-stop"') < indexHtml.indexOf('id="btn-panic"') &&
+  /\.panic-btn \{[^}]*var\(--accent-red\)/.test(styleCss) &&
+  read('js/app.js').includes("e.code === 'Escape' && e.shiftKey") &&
+  read('js/app.js').includes('this.audio.panic()') &&
+  read('js/audio.js').includes('panic() {'));
+check('panic: hints name note off / clear / panic (footer + piano)',
+  indexHtml.includes('kp0 note off') &&
+  indexHtml.includes('del/backspace clear (rec)') &&
+  indexHtml.includes('shift+esc panic') &&
+  pianoJs.includes('shift+esc panic') &&
+  !pianoJs.includes('arms audio keys'));
+check('audition: click surfaces gated, field toggle, blur releases',
+  read('js/fields.js').includes("gateMs: 1500") &&
+  read('js/fields.js').includes("sounding.instIdx === instIdx") &&
+  read('js/app.js').includes('gateMs: 1200') &&
+  read('js/app.js').includes("stopAudition('synth-lab')") &&
+  read('js/app.js').includes("window.addEventListener('blur'"));
 check('piano scales: scales.js is cents-based, microtonal-later documented',
   scalesJs.includes('cents') && /microtonal/.test(scalesJs) &&
   pianoJs.includes("from './scales.js'"));

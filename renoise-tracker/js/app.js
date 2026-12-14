@@ -6,7 +6,7 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=live-synth-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=panic-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -152,12 +152,14 @@ class WebTrackerApp {
     this.followPlayback = true;
     this.activeSidebarTab = 'matrix'; // 'matrix' | 'inst' | 'sampler' | 'mixer'
     this.auditionVoices = new Map(); // code -> { src, gain, sample }
+    this.auditionTimers = new Map(); // code -> gate timeout id
 
     // DOM Elements
     this.dom = {
       songTitle: document.getElementById('song-title'),
       btnPlay: document.getElementById('btn-play'),
       btnStop: document.getElementById('btn-stop'),
+      btnPanic: document.getElementById('btn-panic'),
       btnEdit: document.getElementById('btn-edit'),
       btnFollow: document.getElementById('btn-follow'),
       btnLoopMode: document.getElementById('btn-loop-mode'),
@@ -359,6 +361,10 @@ class WebTrackerApp {
       this.highlightPlayingLine(this.cursor.lineIdx);
       this.updatePosIndicator(this.currentSeqIdx, this.currentPatIdx, this.cursor.lineIdx);
     });
+
+    if (this.dom.btnPanic) {
+      this.dom.btnPanic.addEventListener('click', () => this.panic());
+    }
 
     this.dom.btnEdit.addEventListener('click', () => {
       this.toggleEditMode();
@@ -665,6 +671,9 @@ class WebTrackerApp {
     // Keyboard navigation and editing
     window.addEventListener('keydown', (e) => this.handleKeyDown(e));
     window.addEventListener('keyup', (e) => this.handleKeyUp(e));
+    // a held key/pointer whose release happens off-window must
+    // not sustain forever (oz, dec 13: stuck notes)
+    window.addEventListener('blur', () => this.stopAllAuditions());
     // Audio unlock on user gesture
     const unlockAudio = async () => {
       await this.audio.init();
@@ -1333,6 +1342,7 @@ class WebTrackerApp {
   }
 
   closeSynthLab() {
+    this.stopAudition('synth-lab');
     this.dom.synthLabModal.style.display = 'none';
   }
 
@@ -1582,10 +1592,20 @@ class WebTrackerApp {
     const copyBuf = wavBytes.buffer.slice(wavBytes.byteOffset, wavBytes.byteOffset + wavBytes.byteLength);
     const audioBuf = await this.audio.ctx.decodeAudioData(copyBuf);
 
+    // registered like every audition voice so panic and
+    // closing the lab can kill it; retrigger replaces, and a
+    // gate bounds it even if the bake is long (oz, dec 13:
+    // stuck note in the acid lab)
+    this.stopAudition('synth-lab');
     const src = this.audio.ctx.createBufferSource();
     src.buffer = audioBuf;
-    src.connect(this.audio.masterGain);
+    const gain = this.audio.ctx.createGain();
+    gain.gain.value = 1;
+    src.connect(gain);
+    gain.connect(this.audio.masterGain);
     src.start();
+    this.auditionVoices.set('synth-lab', { src, gain, sample: null });
+    this.armAuditionGate('synth-lab', Math.min(4000, audioBuf.duration * 1000));
   }
 
   async commitLabSynth(live = false) {
@@ -2683,6 +2703,14 @@ class WebTrackerApp {
   // player mode auditions from the note field only, writes
   // nothing, and backquote cycles repeat (player.js).
   handleKeyDown(e) {
+    // panic first, even from a text field: shift+esc silences
+    // everything + stops transport (oz, dec 13). plain esc
+    // keeps its jobs below (close modal/sheet, toggle REC).
+    if (e.code === 'Escape' && e.shiftKey) {
+      e.preventDefault();
+      this.panic();
+      return;
+    }
     if (e.code === 'Escape') {
       if (this.dom.saveModal && this.dom.saveModal.style.display !== 'none') {
         this.closeSaveModal();
@@ -3037,7 +3065,30 @@ class WebTrackerApp {
     return '';
   }
 
-  async startAudition(code, instIdx, midiNote) {
+  // audition lifecycle (oz, dec 13 ~18:15: a clicked looping
+  // sample auditioned forever, synth note stuck in the lab).
+  // every audition voice lives in auditionVoices under a code,
+  // and every click/tap surface passes gateMs so the voice is
+  // released after a bounded time — looping samples and
+  // sustained synths included. held gestures (typing key,
+  // piano pointer) pass no gate: keyup/pointerup/blur release.
+  armAuditionGate(code, gateMs) {
+    this.clearAuditionGate(code);
+    if (!gateMs || gateMs <= 0) return;
+    this.auditionTimers.set(code, setTimeout(() => {
+      this.auditionTimers.delete(code);
+      this.stopAudition(code);
+    }, gateMs));
+  }
+
+  clearAuditionGate(code) {
+    if (this.auditionTimers && this.auditionTimers.has(code)) {
+      clearTimeout(this.auditionTimers.get(code));
+      this.auditionTimers.delete(code);
+    }
+  }
+
+  async startAudition(code, instIdx, midiNote, opts = {}) {
     await this.audio.init();
     if (!this.song || !this.song.instruments[instIdx]) return;
     const inst = this.song.instruments[instIdx];
@@ -3050,7 +3101,9 @@ class WebTrackerApp {
         paramOverrides: this.audio.synthRuntime.get(instIdx) || {},
       });
       voice.instIdx = instIdx;
+      voice.midiNote = midiNote;
       this.auditionVoices.set(code, voice);
+      this.armAuditionGate(code, opts.gateMs);
       return;
     }
     let sample = null;
@@ -3101,25 +3154,48 @@ class WebTrackerApp {
     gain.connect(this.audio.masterGain);
 
     src.start();
-    this.auditionVoices.set(code, { src, gain, sample });
+    this.auditionVoices.set(code, { src, gain, sample, instIdx, midiNote });
+    this.armAuditionGate(code, opts.gateMs);
   }
 
-  stopAudition(code) {
+  // hard=true is panic: synth voices cut instead of releasing
+  // through ampRelease (up to 4s of tail is not silence).
+  stopAudition(code, hard = false) {
+    this.clearAuditionGate(code);
     if (this.auditionVoices && this.auditionVoices.has(code)) {
       const v = this.auditionVoices.get(code);
+      const t = this.audio.ctx ? this.audio.ctx.currentTime : 0;
       if (v.isSynth) {
-        v.release(this.audio.ctx ? this.audio.ctx.currentTime : 0);
+        if (hard && v.cut) v.cut(t);
+        else v.release(t);
         this.auditionVoices.delete(code);
         return;
       }
       try {
-        const t = this.audio.ctx ? this.audio.ctx.currentTime : 0;
+        v.gain.gain.cancelScheduledValues(t);
         v.gain.gain.setValueAtTime(v.gain.gain.value, t);
         v.gain.gain.linearRampToValueAtTime(0.0001, t + 0.04);
         v.src.stop(t + 0.045);
       } catch (e) {}
       this.auditionVoices.delete(code);
     }
+  }
+
+  stopAllAuditions(hard = false) {
+    if (!this.auditionVoices) return;
+    for (const code of [...this.auditionVoices.keys()]) {
+      this.stopAudition(code, hard);
+    }
+  }
+
+  // panic (oz, dec 13 ~18:15): kill ALL running sound —
+  // audition voices here, playback/scheduled/synth voices in
+  // the engine — and stop transport. button + shift+esc.
+  panic() {
+    this.stopAllAuditions(true);
+    this.audio.panic();
+    this.highlightPlayingLine(this.cursor.lineIdx);
+    this.updatePosIndicator(this.currentSeqIdx, this.currentPatIdx, this.cursor.lineIdx);
   }
 
   handleKeyUp(e) {
@@ -3129,11 +3205,11 @@ class WebTrackerApp {
   }
 
   auditionInstrument(instIdx, midiNote) {
-    this.startAudition(`audition-${instIdx}-${midiNote}`, instIdx, midiNote);
-    // Auto-release after 500ms if not held via keyboard key
-    setTimeout(() => {
-      this.stopAudition(`audition-${instIdx}-${midiNote}`);
-    }, 500);
+    // click surface (instrument list, sampler): gated, and the
+    // gate is re-armed per retrigger so an old timer can never
+    // kill the new voice.
+    this.startAudition(`audition-${instIdx}-${midiNote}`, instIdx, midiNote,
+      { gateMs: 1200 });
   }
 
   // --- Virtual Filesystem & Library Tree Browser ---

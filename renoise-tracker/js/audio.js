@@ -754,6 +754,48 @@ export class AudioEngine {
     if (this.onStateChange) this.onStateChange(false);
   }
 
+  // panic (oz, dec 13 ~18:15): silence everything NOW and stop
+  // transport — midi panic convention. unlike stop()/pause()
+  // this runs even when transport is already stopped, because
+  // a stuck audition voice is exactly that case. app-level
+  // audition voices live outside the engine; app.panic() kills
+  // those and calls this. scheduled-ahead lines are already in
+  // activeVoices, so cutting every voice + clearing the
+  // scheduler timer/jump/song-end timer leaves nothing that
+  // can resurrect.
+  panic() {
+    this.isPlaying = false;
+    if (this.timerId) {
+      clearTimeout(this.timerId);
+      this.timerId = null;
+    }
+    if (this._songEndTimer) {
+      clearTimeout(this._songEndTimer);
+      this._songEndTimer = null;
+    }
+    this._songEnded = false;
+    this.scheduledJump = null;
+    this.cutAllVoices();
+    this.synthRuntime.clear();
+    this.trackLoopStart.clear();
+    this.trackLoopCount.clear();
+    this.patternDelayRemaining = 0;
+    this.lastTonePortaSpeed.clear();
+    this.lastVolSlide.clear();
+    this.currentLineIndex = 0;
+    if (this.onPositionChange) {
+      this.onPositionChange({
+        sequenceIndex: this.currentSeqIndex,
+        patternIndex: this.song ? this.song.getSequencePattern(this.currentSeqIndex) : 0,
+        lineIndex: 0
+      });
+    }
+    this._mediaPlayWanted = false;
+    if (this.mediaElement && !this.mediaElement.paused) this.mediaElement.pause();
+    this.syncMediaSessionState(true);
+    if (this.onStateChange) this.onStateChange(false);
+  }
+
   scheduleLoop() {
     if (!this.isPlaying) return;
     // single timer chain even when visibilitychange/jumpSequence
@@ -1711,12 +1753,19 @@ export class AudioEngine {
       for (const v of voices) {
         v.isStopped = true;
         try {
+          if (v.isSynth && v.cut) {
+            // hard cut: all oscillators, not just src (osc1)
+            v.cut(cutTime);
+            continue;
+          }
           // 3ms quick fade to prevent click/pop while guaranteeing voice termination
           v.gain.gain.cancelScheduledValues(cutTime);
           v.gain.gain.setValueAtTime(v.vol ?? 1.0, cutTime);
           v.gain.gain.linearRampToValueAtTime(0.0001, cutTime + 0.003);
-          const actualStop = Math.max(cutTime, (v.stopTime || cutTime));
-          v.src.stop(actualStop + 0.003);
+          // stop at cut time, never at a later scheduled
+          // stopTime: a voice scheduled ahead (hidden-tab
+          // lookahead) must not resurrect after stop/panic.
+          v.src.stop(cutTime + 0.003);
           if (v.lfoNodes) {
             for (const lfo of v.lfoNodes) {
               try { lfo.stop(cutTime + 0.003); } catch (e) {}

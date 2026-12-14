@@ -504,7 +504,17 @@ function auditionCell(field) {
   if (midi < 0 || midi > 119) return;
   const inst = parseInt(nc.instrument, 16);
   const instIdx = Number.isNaN(inst) ? (a.currentInstrumentIdx || 0) : inst;
-  if (a.startAudition) a.startAudition('field-audition', instIdx, midi);
+  // gated + toggle (oz, dec 13 ~18:15: clicked a looping
+  // sample note and it looped forever). click audition is
+  // bounded; clicking the same note again stops it now.
+  const sounding = a.auditionVoices && a.auditionVoices.get('field-audition');
+  if (sounding && sounding.instIdx === instIdx && sounding.midiNote === midi) {
+    if (a.stopAudition) a.stopAudition('field-audition');
+    return;
+  }
+  if (a.startAudition) {
+    a.startAudition('field-audition', instIdx, midi, { gateMs: 1500 });
+  }
 }
 function tapField(field, pointerType) {
   const a = app();

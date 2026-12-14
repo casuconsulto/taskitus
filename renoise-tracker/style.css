@@ -141,6 +141,20 @@ button.active {
   font-weight: bold;
 }
 
+/* panic: kill all sound (oz, dec 13). accent-red token so
+   every theme/palette reskins it; in the scrolling transport
+   strip next to stop, reachable at phone width. */
+button.panic-btn {
+  border-color: var(--accent-red);
+  color: var(--accent-red);
+  font-weight: bold;
+}
+button.panic-btn:hover {
+  background: var(--accent-red);
+  border-color: var(--accent-red);
+  color: #fff;
+}
+
 button.loop-pat {
   background: var(--accent-amber);
   color: #000;

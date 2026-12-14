@@ -94,5 +94,19 @@
       "kind": "none"
     }
   },
+  "animation": {
+    "theme-enter": {
+      "name": "glyph-settle",
+      "duration": "700ms",
+      "easing": "steps(7, end)",
+      "intensity": 0.55
+    },
+    "press": {
+      "name": "ripple",
+      "duration": "320ms",
+      "easing": "ease-out",
+      "intensity": 0.7
+    }
+  },
   "palettes": []
 }

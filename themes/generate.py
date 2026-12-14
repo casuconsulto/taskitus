@@ -143,6 +143,40 @@ ANIMATION_LIBRARY = {
     "sprite-hop": ["theme-enter", "hover", "press", "select",
                    "toggle"],
     "shadow-collapse": ["press", "toggle", "select", "close"],
+    # batch (dec 13 2026, oz approved ~20:49 cst): remaining
+    # nineteen themes; spec schema.md "animation batch
+    # identities". shared mechanisms share names (type-in,
+    # load-stripes, bevel-press, blink, accent-slide,
+    # soft-pulse) and differentiate by duration/easing/
+    # intensity/iteration in the definition.
+    "raster-bar": ["ambient"],
+    "radar-sweep": ["ambient"],
+    "scanline-drift": ["ambient"],
+    "dot-drift": ["ambient"],
+    "dither-shimmer": ["ambient"],
+    "glyph-settle": ["theme-enter", "open"],
+    "type-in": ["theme-enter", "open"],
+    "window-unfold": ["open", "close", "theme-enter"],
+    "load-stripes": ["theme-enter", "open"],
+    "glass-sheen": ["open", "hover", "theme-enter"],
+    "sweep-in": ["open", "theme-enter", "close"],
+    "tide-in": ["theme-enter", "open"],
+    "pattern-settle": ["theme-enter", "open"],
+    "panel-drop": ["theme-enter", "open", "close"],
+    "workbench-open": ["theme-enter", "open", "close"],
+    "grid-pop": ["theme-enter", "select", "toggle", "hover"],
+    "chip-boot": ["theme-enter", "open"],
+    "marker-flip": ["select", "toggle"],
+    "blink": ["focus", "hover", "select", "toggle"],
+    "bevel-press": ["press", "toggle", "select"],
+    "ripple": ["press", "toggle", "select"],
+    "bevel-highlight": ["hover", "focus", "select"],
+    "accent-slide": ["hover", "select", "focus"],
+    "vu-bounce": ["hover", "select", "toggle"],
+    "wave-sway": ["hover", "select", "toggle"],
+    "reticle-crawl": ["focus", "hover"],
+    "accent-flash": ["select", "toggle", "press"],
+    "soft-pulse": ["select", "toggle", "hover"],
 }
 
 # duration ceilings per slot (ms): interaction animation that

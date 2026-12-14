@@ -1,6 +1,8 @@
 /* material.css — the shared material layer for casuconsulto.click
    themes (dec 13 2026 pilot, oz approved; animation slots added
-   dec 13 2026, oz approved pilot).
+   dec 13 2026, oz approved pilot; batch identities for the
+   remaining nineteen themes dec 13 2026, oz approved ~20:49
+   cst — library 13 -> 41 names, same slot contract).
 
    why this file exists: theme structure tokens were emitted as
    --theme-* vars and then nothing rendered them, so themes felt
@@ -479,6 +481,697 @@ hr, .material-separator {
                          calc(3px *
                               var(--theme-anim-intensity, 1)));
     filter: brightness(calc(1 - 0.04 *
+                            var(--theme-anim-intensity, 1)));
+  }
+}
+
+/* --- animation batch library (dec 13 2026, oz approved) --------
+   28 names for the remaining nineteen themes; same rules as the
+   pilot library: transform/opacity/filter/clip-path/
+   background-position only, amplitude via --theme-anim-intensity,
+   ambient loop distances fixed to texture period multiples,
+   reveal distances fixed (intensity scales the light, not the
+   travel). shared mechanisms share names — type-in, load-stripes,
+   bevel-press, blink, accent-slide, soft-pulse differentiate by
+   duration/easing/intensity/iteration in the definition.
+   identities + judgment calls: schema.md, "animation batch
+   identities". */
+
+/* ambient batch names: texture layer, opacity base is the
+   texture's own, never above it. raster-bar: c64 bar crests
+   mid-cycle while the grid drifts 128px (16px period multiple). */
+@keyframes theme-anim-raster-bar {
+  0% {
+    background-position: 0 0;
+    opacity: var(--theme-texture-opacity, 0);
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(calc(1 + 0.45 *
+                            var(--theme-anim-intensity, 1)));
+  }
+  100% {
+    background-position: 0 128px;
+    opacity: var(--theme-texture-opacity, 0);
+    filter: brightness(1);
+  }
+}
+
+/* radar-sweep: slow brightness sweep sideways across the grid,
+   128px drift (32px period multiple), low by definition. */
+@keyframes theme-anim-radar-sweep {
+  0% {
+    background-position: 0 0;
+    opacity: var(--theme-texture-opacity, 0);
+    filter: brightness(1);
+  }
+  30% {
+    filter: brightness(calc(1 + 0.35 *
+                            var(--theme-anim-intensity, 1)));
+  }
+  70% {
+    filter: brightness(calc(1 - 0.1 *
+                            var(--theme-anim-intensity, 1)));
+  }
+  100% {
+    background-position: 128px 0;
+    opacity: var(--theme-texture-opacity, 0);
+    filter: brightness(1);
+  }
+}
+
+/* scanline-drift: scanlines crawl uniformly, 32px (4px period
+   multiple), no brightness catch — weather, not tracking error. */
+@keyframes theme-anim-scanline-drift {
+  0% {
+    background-position: 0 0;
+    opacity: var(--theme-texture-opacity, 0);
+  }
+  50% {
+    opacity: calc(var(--theme-texture-opacity, 0) *
+                  (1 - 0.12 * var(--theme-anim-intensity, 1)));
+  }
+  100% {
+    background-position: 0 32px;
+    opacity: var(--theme-texture-opacity, 0);
+  }
+}
+
+/* dot-drift: halftone dots drift diagonally 64px (16px period
+   multiple), opacity breathing slightly. */
+@keyframes theme-anim-dot-drift {
+  0% {
+    background-position: 0 0;
+    opacity: var(--theme-texture-opacity, 0);
+  }
+  50% {
+    opacity: calc(var(--theme-texture-opacity, 0) *
+                  (1 - 0.15 * var(--theme-anim-intensity, 1)));
+  }
+  100% {
+    background-position: 64px 64px;
+    opacity: var(--theme-texture-opacity, 0);
+  }
+}
+
+/* dither-shimmer: dithered fill shimmers in place — stepped 1px
+   jitter (4px halftone scale) + opacity/contrast wobble, no
+   travel, loop point is the start point. */
+@keyframes theme-anim-dither-shimmer {
+  0%, 100% {
+    background-position: 0 0;
+    opacity: var(--theme-texture-opacity, 0);
+    filter: contrast(1);
+  }
+  25% {
+    background-position:
+      calc(1px * var(--theme-anim-intensity, 1)) 0;
+  }
+  50% {
+    background-position: 0
+      calc(1px * var(--theme-anim-intensity, 1));
+    opacity: calc(var(--theme-texture-opacity, 0) *
+                  (1 - 0.25 * var(--theme-anim-intensity, 1)));
+    filter: contrast(calc(1 + 0.2 *
+                          var(--theme-anim-intensity, 1)));
+  }
+  75% {
+    background-position:
+      calc(-1px * var(--theme-anim-intensity, 1)) 0;
+  }
+}
+
+/* enter/open batch names. glyph-settle: hub glyphs settle into
+   the field — small stepped drop on body only, brief, so the
+   living engine underneath is never fought. */
+@keyframes theme-anim-glyph-settle {
+  from {
+    opacity: calc(1 - 0.55 * var(--theme-anim-intensity, 1));
+    transform: translateY(calc(-6px *
+                               var(--theme-anim-intensity, 1)));
+    filter: blur(calc(1.5px * var(--theme-anim-intensity, 1)))
+            brightness(calc(1 + 0.1 *
+                            var(--theme-anim-intensity, 1)));
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(calc(1px *
+                               var(--theme-anim-intensity, 1)));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0) brightness(1);
+  }
+}
+
+/* type-in: clip reveals left-to-right; pair with steps() so
+   characters land. reveal distance fixed, intensity is light. */
+@keyframes theme-anim-type-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: calc(1 - 0.2 * var(--theme-anim-intensity, 1));
+    filter: brightness(calc(1 + 0.15 *
+                            var(--theme-anim-intensity, 1)));
+  }
+  to {
+    clip-path: inset(0 0% 0 0);
+    opacity: 1;
+    filter: brightness(1);
+  }
+}
+
+/* window-unfold: window opens from its top edge. */
+@keyframes theme-anim-window-unfold {
+  from {
+    clip-path: inset(0 0 calc(88% *
+                               var(--theme-anim-intensity, 1))
+                     0);
+    transform: scaleY(calc(1 - 0.04 *
+                           var(--theme-anim-intensity, 1)))
+               translateY(calc(-4px *
+                               var(--theme-anim-intensity, 1)));
+    opacity: calc(1 - 0.5 * var(--theme-anim-intensity, 1));
+  }
+  to {
+    clip-path: inset(0 0 0% 0);
+    transform: scaleY(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+/* load-stripes: stepped brightness/hue cycling (c64 border
+   flash, fasttracker2 module load) while the frame reveals. */
+@keyframes theme-anim-load-stripes {
+  0% {
+    clip-path: inset(0 0 100% 0);
+    filter: brightness(calc(1 + 0.25 *
+                            var(--theme-anim-intensity, 1)))
+            saturate(calc(1 + 0.6 *
+                          var(--theme-anim-intensity, 1)))
+            hue-rotate(0deg);
+  }
+  25% {
+    filter: brightness(calc(1 - 0.1 *
+                            var(--theme-anim-intensity, 1)))
+            saturate(calc(1 + 0.6 *
+                          var(--theme-anim-intensity, 1)))
+            hue-rotate(calc(40deg *
+                            var(--theme-anim-intensity, 1)));
+  }
+  50% {
+    clip-path: inset(0 0 45% 0);
+    filter: brightness(calc(1 + 0.25 *
+                            var(--theme-anim-intensity, 1)))
+            saturate(calc(1 + 0.6 *
+                          var(--theme-anim-intensity, 1)))
+            hue-rotate(calc(-40deg *
+                            var(--theme-anim-intensity, 1)));
+  }
+  75% {
+    filter: brightness(calc(1 - 0.08 *
+                            var(--theme-anim-intensity, 1)))
+            saturate(calc(1 + 0.3 *
+                          var(--theme-anim-intensity, 1)))
+            hue-rotate(calc(20deg *
+                            var(--theme-anim-intensity, 1)));
+  }
+  100% {
+    clip-path: inset(0 0 0% 0);
+    filter: brightness(1) saturate(1) hue-rotate(0deg);
+    opacity: 1;
+  }
+}
+
+/* glass-sheen: sheen passes over glass, slight rise. */
+@keyframes theme-anim-glass-sheen {
+  from {
+    opacity: calc(1 - 0.45 * var(--theme-anim-intensity, 1));
+    transform: translateY(calc(5px *
+                               var(--theme-anim-intensity, 1)));
+    filter: brightness(calc(1 + 0.2 *
+                            var(--theme-anim-intensity, 1)))
+            drop-shadow(0 0 calc(10px *
+                                 var(--theme-anim-intensity, 1))
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 45%,
+                                  transparent));
+  }
+  55% {
+    opacity: 1;
+    filter: brightness(calc(1 + 0.35 *
+                            var(--theme-anim-intensity, 1)))
+            drop-shadow(0 0 calc(14px *
+                                 var(--theme-anim-intensity, 1))
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 55%,
+                                  transparent));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: brightness(1)
+            drop-shadow(0 0 0 transparent);
+  }
+}
+
+/* sweep-in: radar reveal behind a glowing sweep edge; smooth
+   where type-in is stepped and plain. */
+@keyframes theme-anim-sweep-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: calc(1 - 0.25 * var(--theme-anim-intensity, 1));
+    filter: brightness(calc(1 + 0.2 *
+                            var(--theme-anim-intensity, 1)))
+            drop-shadow(calc(6px *
+                             var(--theme-anim-intensity, 1)) 0
+                        calc(8px *
+                             var(--theme-anim-intensity, 1))
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 70%,
+                                  transparent));
+  }
+  to {
+    clip-path: inset(0 0% 0 0);
+    opacity: 1;
+    filter: brightness(1)
+            drop-shadow(0 0 0 transparent);
+  }
+}
+
+/* tide-in: rise + bottom reveal, saturation settling. */
+@keyframes theme-anim-tide-in {
+  from {
+    clip-path: inset(calc(38% *
+                          var(--theme-anim-intensity, 1)) 0 0
+                     0);
+    transform: translateY(calc(14px *
+                               var(--theme-anim-intensity, 1)));
+    opacity: calc(1 - 0.5 * var(--theme-anim-intensity, 1));
+    filter: saturate(calc(1 + 0.4 *
+                          var(--theme-anim-intensity, 1)));
+  }
+  to {
+    clip-path: inset(0% 0 0 0);
+    transform: translateY(0);
+    opacity: 1;
+    filter: saturate(1);
+  }
+}
+
+/* pattern-settle: pattern rows scroll down into registration,
+   stepped by definition, restrained. */
+@keyframes theme-anim-pattern-settle {
+  from {
+    transform: translateY(calc(-16px *
+                               var(--theme-anim-intensity, 1)));
+    clip-path: inset(0 0 calc(12% *
+                               var(--theme-anim-intensity, 1))
+                     0);
+    opacity: calc(1 - 0.35 * var(--theme-anim-intensity, 1));
+  }
+  70% {
+    transform: translateY(calc(2px *
+                               var(--theme-anim-intensity, 1)));
+    opacity: 1;
+  }
+  to {
+    transform: translateY(0);
+    clip-path: inset(0 0 0% 0);
+    opacity: 1;
+  }
+}
+
+/* panel-drop: heavy slab panel drops and thuds. */
+@keyframes theme-anim-panel-drop {
+  from {
+    transform: translateY(calc(-22px *
+                               var(--theme-anim-intensity, 1)));
+    opacity: calc(1 - 0.4 * var(--theme-anim-intensity, 1));
+    filter: brightness(calc(1 + 0.12 *
+                            var(--theme-anim-intensity, 1)));
+  }
+  72% {
+    transform: translateY(calc(2px *
+                               var(--theme-anim-intensity, 1)));
+    opacity: 1;
+    filter: brightness(calc(1 - 0.05 *
+                            var(--theme-anim-intensity, 1)));
+  }
+  88% {
+    transform: translateY(calc(-1px *
+                               var(--theme-anim-intensity, 1)));
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+    filter: brightness(1);
+  }
+}
+
+/* workbench-open: amiga window zoom-opens from centre, stepped
+   by definition. */
+@keyframes theme-anim-workbench-open {
+  from {
+    clip-path: inset(calc(42% *
+                          var(--theme-anim-intensity, 1))
+                     calc(42% *
+                          var(--theme-anim-intensity, 1)));
+    opacity: calc(1 - 0.3 * var(--theme-anim-intensity, 1));
+    filter: brightness(calc(1 + 0.2 *
+                            var(--theme-anim-intensity, 1)));
+  }
+  to {
+    clip-path: inset(0% 0%);
+    opacity: 1;
+    filter: brightness(1);
+  }
+}
+
+/* grid-pop: grid cell pops, stepped overshoot. */
+@keyframes theme-anim-grid-pop {
+  0% {
+    transform: scale(calc(1 - 0.06 *
+                          var(--theme-anim-intensity, 1)));
+    opacity: calc(1 - 0.4 * var(--theme-anim-intensity, 1));
+  }
+  55% {
+    transform: scale(calc(1 + 0.03 *
+                          var(--theme-anim-intensity, 1)));
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* chip-boot: console boot pulse — bright desaturated flash,
+   colour slams in, settles. */
+@keyframes theme-anim-chip-boot {
+  0% {
+    opacity: calc(1 - 0.7 * var(--theme-anim-intensity, 1));
+    transform: scale(calc(1 - 0.02 *
+                          var(--theme-anim-intensity, 1)));
+    filter: brightness(calc(1 + 0.8 *
+                            var(--theme-anim-intensity, 1)))
+            saturate(0);
+  }
+  35% {
+    opacity: 1;
+    filter: brightness(calc(1 - 0.15 *
+                            var(--theme-anim-intensity, 1)))
+            saturate(calc(1 + 0.5 *
+                          var(--theme-anim-intensity, 1)));
+  }
+  65% {
+    filter: brightness(calc(1 + 0.25 *
+                            var(--theme-anim-intensity, 1)))
+            saturate(calc(1 + 0.2 *
+                          var(--theme-anim-intensity, 1)));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1) saturate(1);
+  }
+}
+
+/* interaction batch names: end state holds while the state
+   holds (fill both), so ends are resting-with-emphasis, never
+   a frozen mid-gesture. marker-flip: ansi marker flips through
+   edge-on and lands highlighted. */
+@keyframes theme-anim-marker-flip {
+  0% {
+    transform: rotateX(0);
+    filter: brightness(1);
+  }
+  50% {
+    transform: rotateX(calc(90deg *
+                            var(--theme-anim-intensity, 1)));
+    filter: brightness(calc(1 + 0.3 *
+                            var(--theme-anim-intensity, 1)));
+  }
+  100% {
+    transform: rotateX(0);
+    filter: brightness(calc(1 + 0.08 *
+                            var(--theme-anim-intensity, 1)));
+  }
+}
+
+/* blink: hard stepped dip, ends visible. infinite in focus it
+   is the terminal cursor; finite with iteration it is lsdj
+   step-blink / famitracker sprite flicker. */
+@keyframes theme-anim-blink {
+  0%, 49% {
+    opacity: 1;
+    filter: brightness(calc(1 + 0.15 *
+                            var(--theme-anim-intensity, 1)))
+            drop-shadow(0 0 calc(6px *
+                                 var(--theme-anim-intensity, 1))
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 60%,
+                                  transparent));
+  }
+  50%, 99% {
+    opacity: calc(1 - 0.35 * var(--theme-anim-intensity, 1));
+    filter: brightness(calc(1 - 0.1 *
+                            var(--theme-anim-intensity, 1)))
+            drop-shadow(0 0 0 transparent);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(calc(1 + 0.15 *
+                            var(--theme-anim-intensity, 1)))
+            drop-shadow(0 0 calc(6px *
+                                 var(--theme-anim-intensity, 1))
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 60%,
+                                  transparent));
+  }
+}
+
+/* bevel-press: bevelled control depresses and holds — classic
+   soft, impulse slab, fasttracker2 chunky, studio switch,
+   famitracker pixel-step, by numbers. */
+@keyframes theme-anim-bevel-press {
+  from {
+    transform: translateY(0);
+    filter: brightness(1);
+  }
+  to {
+    transform: translateY(calc(2px *
+                               var(--theme-anim-intensity, 1)));
+    filter: brightness(calc(1 - 0.09 *
+                            var(--theme-anim-intensity, 1)));
+  }
+}
+
+/* ripple: press ring expands via drop-shadow blur, fades to
+   rest while still pressed. */
+@keyframes theme-anim-ripple {
+  from {
+    filter: brightness(calc(1 + 0.1 *
+                            var(--theme-anim-intensity, 1)))
+            drop-shadow(0 0 0
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 70%,
+                                  transparent));
+  }
+  to {
+    filter: brightness(1)
+            drop-shadow(0 0 calc(14px *
+                                 var(--theme-anim-intensity, 1))
+                        transparent);
+  }
+}
+
+/* bevel-highlight: bevel catches light, no lift, held. */
+@keyframes theme-anim-bevel-highlight {
+  from {
+    filter: brightness(1) contrast(1)
+            drop-shadow(0 0 0 transparent);
+  }
+  to {
+    filter: brightness(calc(1 + 0.1 *
+                            var(--theme-anim-intensity, 1)))
+            contrast(calc(1 + 0.06 *
+                          var(--theme-anim-intensity, 1)))
+            drop-shadow(0 -1px 0
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 40%,
+                                  transparent));
+  }
+}
+
+/* accent-slide: accent edge slides in — renoise row highlight,
+   deflemask channel edge. small travel, held. */
+@keyframes theme-anim-accent-slide {
+  from {
+    transform: translateX(0);
+    filter: brightness(1)
+            drop-shadow(0 0 0 transparent);
+  }
+  to {
+    transform: translateX(calc(3px *
+                               var(--theme-anim-intensity, 1)));
+    filter: brightness(calc(1 + 0.06 *
+                            var(--theme-anim-intensity, 1)))
+            drop-shadow(calc(-3px *
+                             var(--theme-anim-intensity, 1)) 0 0
+                        color-mix(in srgb,
+                                  var(--theme-selection-bg,
+                                      currentColor) 80%,
+                                  transparent));
+  }
+}
+
+/* vu-bounce: vu needle overshoots, dips, settles lifted. */
+@keyframes theme-anim-vu-bounce {
+  0% { transform: translateY(0); filter: brightness(1); }
+  35% {
+    transform: translateY(calc(-5px *
+                               var(--theme-anim-intensity, 1)));
+    filter: brightness(calc(1 + 0.1 *
+                            var(--theme-anim-intensity, 1)));
+  }
+  60% {
+    transform: translateY(calc(1px *
+                               var(--theme-anim-intensity, 1)));
+  }
+  82% {
+    transform: translateY(calc(-2px *
+                               var(--theme-anim-intensity, 1)));
+  }
+  100% {
+    transform: translateY(calc(-1px *
+                               var(--theme-anim-intensity, 1)));
+    filter: brightness(calc(1 + 0.05 *
+                            var(--theme-anim-intensity, 1)));
+  }
+}
+
+/* wave-sway: gentle sway, ends at rest with a breath of light. */
+@keyframes theme-anim-wave-sway {
+  0% {
+    transform: rotate(0) translateX(0);
+    filter: brightness(1);
+  }
+  30% {
+    transform: rotate(calc(0.6deg *
+                           var(--theme-anim-intensity, 1)))
+               translateX(calc(2px *
+                               var(--theme-anim-intensity, 1)));
+  }
+  65% {
+    transform: rotate(calc(-0.6deg *
+                           var(--theme-anim-intensity, 1)))
+               translateX(calc(-2px *
+                               var(--theme-anim-intensity, 1)));
+  }
+  100% {
+    transform: rotate(0) translateX(0);
+    filter: brightness(calc(1 + 0.05 *
+                            var(--theme-anim-intensity, 1)));
+  }
+}
+
+/* reticle-crawl: targeting reticle walks its square corners;
+   loops in focus at small amplitude. */
+@keyframes theme-anim-reticle-crawl {
+  0%, 100% {
+    transform: translate(calc(-2px *
+                              var(--theme-anim-intensity, 1)),
+                         calc(-1px *
+                              var(--theme-anim-intensity, 1)));
+    filter: brightness(calc(1 + 0.12 *
+                            var(--theme-anim-intensity, 1)))
+            drop-shadow(0 0 calc(5px *
+                                 var(--theme-anim-intensity, 1))
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 55%,
+                                  transparent));
+  }
+  25% {
+    transform: translate(calc(2px *
+                              var(--theme-anim-intensity, 1)),
+                         calc(-1px *
+                              var(--theme-anim-intensity, 1)));
+  }
+  50% {
+    transform: translate(calc(2px *
+                              var(--theme-anim-intensity, 1)),
+                         calc(1px *
+                              var(--theme-anim-intensity, 1)));
+    filter: brightness(1)
+            drop-shadow(0 0 calc(3px *
+                                 var(--theme-anim-intensity, 1))
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 40%,
+                                  transparent));
+  }
+  75% {
+    transform: translate(calc(-2px *
+                              var(--theme-anim-intensity, 1)),
+                         calc(1px *
+                              var(--theme-anim-intensity, 1)));
+  }
+}
+
+/* accent-flash: accent surge decays to a held selected glow —
+   sunvox pink flash via its selection/focus accent. */
+@keyframes theme-anim-accent-flash {
+  from {
+    filter: brightness(calc(1 + 0.45 *
+                            var(--theme-anim-intensity, 1)))
+            saturate(calc(1 + 0.8 *
+                          var(--theme-anim-intensity, 1)))
+            drop-shadow(0 0 calc(12px *
+                                 var(--theme-anim-intensity, 1))
+                        color-mix(in srgb,
+                                  var(--theme-selection-bg,
+                                      currentColor) 75%,
+                                  transparent));
+  }
+  to {
+    filter: brightness(calc(1 + 0.05 *
+                            var(--theme-anim-intensity, 1)))
+            saturate(calc(1 + 0.1 *
+                          var(--theme-anim-intensity, 1)))
+            drop-shadow(0 0 calc(4px *
+                                 var(--theme-anim-intensity, 1))
+                        color-mix(in srgb,
+                                  var(--theme-selection-bg,
+                                      currentColor) 45%,
+                                  transparent));
+  }
+}
+
+/* soft-pulse: one soft swell and return — the near-still
+   themes' only movement (milky, nanoloop). */
+@keyframes theme-anim-soft-pulse {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  45% {
+    transform: scale(calc(1 + 0.025 *
+                          var(--theme-anim-intensity, 1)));
+    filter: brightness(calc(1 + 0.12 *
+                            var(--theme-anim-intensity, 1)));
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(calc(1 + 0.04 *
                             var(--theme-anim-intensity, 1)));
   }
 }

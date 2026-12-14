@@ -418,6 +418,24 @@ selector + boot and the plates preview, and deployed:
   `.material-selected` alongside `.casu-selected`; the font-lock
   checkbox binds toggle via `:checked`.
 
+batch (dec 13 2026, oz approved ~20:49 cst): the remaining
+nineteen themes state animation identities through the same
+slots; library 13 → 41 names (schema.md, "animation batch
+identities" — per-theme table, judgment calls, stillness pins:
+milky/nanoloop select-only, midnight two slots, terminal no
+hover, studio no ambient, hub no ambient because the living
+engine is its ambient, playa no ambient because its texture
+paints nothing and a stated-but-invisible slot is a dead
+token). no contract change: same caps, same hooks, same
+reduced-motion kill, drag still out. surfaces pick the batch
+up by regenerating theme css + vendoring current material.css;
+until they do, old vendored copies keep the pilot five moving
+and the nineteen still — degradation is stillness, never
+breakage. enter timing now rides the catalogue/boot map for
+every theme with a theme-enter slot (all but midnight, milky,
+nanoloop), so boot/selector enters fire for them on surfaces
+that regenerate their boot snippet + selector build.
+
 ## the living background
 
 dec 13 2026 (oz ~18:31–18:51 cst): the hub's primary identity is

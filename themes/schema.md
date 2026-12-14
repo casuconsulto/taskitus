@@ -363,6 +363,15 @@ brightness/opacity wobble instead. ambient names paint through
 the texture layer and respect `--theme-texture-opacity` as
 their base, like the legacy motion keyframes did.
 
+an ambient slot on a theme whose texture paints nothing
+(`texture.kind: none`, opacity 0 — bbs, fasttracker2, midnight,
+milky, nanoloop, renoise, playa) would be a dead token: stated
+movement nobody can see, the same defect as intensity 0. such
+themes state no ambient; their identity lives in the other
+slots. hub states no ambient either — the living engine is its
+ambient, and `html.living-on` stands the texture layer down.
+(batch, dec 13 2026.)
+
 | name | slots | what it does |
 |---|---|---|
 | `grid-scroll` | ambient | texture grid drifts downward one period-multiple, opacity breathing slightly |
@@ -378,6 +387,34 @@ their base, like the legacy motion keyframes did.
 | `scan-crawl` | focus, hover, select | scanline shadow crawls down the control, brightness wave |
 | `sprite-hop` | theme-enter, hover, press, select, toggle | two-hop sprite bounce; pair with `steps()` easing for pixel feel |
 | `shadow-collapse` | press, toggle, select, close | control translates into its hard shadow (transform only — box-shadow is not animated) |
+| `raster-bar` | ambient | c64 raster bar: texture drifts one period-multiple while a brightness wave crests mid-cycle (batch) |
+| `radar-sweep` | ambient | slow brightness sweep across the texture grid, sideways drift one period-multiple (batch) |
+| `scanline-drift` | ambient | scanlines crawl uniformly downward, no brightness catch — weather, not tracking error (batch) |
+| `dot-drift` | ambient | halftone dots drift diagonally one period-multiple, opacity breathing (batch) |
+| `dither-shimmer` | ambient | dithered fill shimmers in place: stepped 1px jitter + opacity/contrast wobble, no travel (batch) |
+| `glyph-settle` | theme-enter, open | glyphs settle into the field: small stepped drop, opacity resolving; brief, never fights the living engine (batch) |
+| `type-in` | theme-enter, open | typewriter reveal: clip opens left-to-right; pair with `steps()` so characters land, not wipe (batch) |
+| `window-unfold` | open, close, theme-enter | window unfolds from its top edge: clip + slight scaleY settle (batch) |
+| `load-stripes` | theme-enter, open | loading stripes: stepped brightness/hue cycling while the frame clip-reveals (batch) |
+| `glass-sheen` | open, hover, theme-enter | sheen passes over glass: brightness/drop-shadow sweep, slight rise (batch) |
+| `sweep-in` | open, theme-enter, close | radar sweep-in: clip reveals left-to-right behind a glowing sweep edge (batch) |
+| `tide-in` | theme-enter, open | tide comes in: rise + bottom clip reveal, saturation settling (batch) |
+| `pattern-settle` | theme-enter, open | pattern rows scroll and settle: stepped downward travel into registration (batch) |
+| `panel-drop` | theme-enter, open, close | heavy panel drops in and thuds: travel, small overshoot, brightness settle (batch) |
+| `workbench-open` | theme-enter, open, close | workbench window zoom-opens from centre: clip expanding, stepped (batch) |
+| `grid-pop` | theme-enter, select, toggle, hover | grid cell pops: stepped scale overshoot and settle (batch) |
+| `chip-boot` | theme-enter, open | console chip boot: stepped brightness/saturation pulse, scale settle (batch) |
+| `marker-flip` | select, toggle | selection marker flips over: rotateX through edge-on, brightness catch (batch) |
+| `blink` | focus, hover, select, toggle | hard blink: stepped visibility dip, ends visible; infinite in focus (cursor), finite elsewhere (step/sprite flicker) (batch) |
+| `bevel-press` | press, toggle, select | bevelled control depresses: 2px travel down, brightness drops, held while pressed (batch) |
+| `ripple` | press, toggle, select | press ripple: accent ring expands via drop-shadow blur and fades (batch) |
+| `bevel-highlight` | hover, focus, select | bevel catches light: brightness/contrast up, no lift, held while hovered (batch) |
+| `accent-slide` | hover, select, focus | accent edge slides in: small sideways travel + accent drop-shadow, held (batch) |
+| `vu-bounce` | hover, select, toggle | vu needle bounce: overshoot up, dip, settle (batch) |
+| `wave-sway` | hover, select, toggle | gentle sway: rotate/translate sine, ends at rest (batch) |
+| `reticle-crawl` | focus, hover | targeting reticle crawls its square: micro-translate corners + accent shadow, loops in focus (batch) |
+| `accent-flash` | select, toggle, press | accent flash decays: brightness/saturation surge + accent glow settling (batch) |
+| `soft-pulse` | select, toggle, hover | one soft pulse: scale/brightness swell and return; the near-still themes' only movement (batch) |
 
 ### custom keyframes (constrained escape hatch)
 
@@ -715,3 +752,78 @@ phosphor motion tokens are removed in the same change (the
 conflict rule above); legacy `--theme-motion-animation` keeps
 deriving for old vendored material.css. paper/gameboy motion
 stays `none`, stated.
+
+## animation batch identities (dec 13 2026, oz approved ~20:49 cst)
+
+the remaining nineteen themes get animation identities through
+the same slot system; the library grows 13 → 41 names (batch
+rows above). durations/intensities are judgment calls, listed
+here so oz's eyeball pass argues with numbers, not vibes.
+stillness stays identity: milky and nanoloop state exactly one
+slot (select soft-pulse) and nothing else, midnight states two,
+terminal states no hover, studio states no ambient, hub states
+no ambient (the living engine is its ambient) — each pinned by
+test. playa states no ambient: its texture paints nothing
+(kind none, opacity 0), so an ambient slot would be a dead
+token; the wave lives in hover/enter instead. shared mechanisms
+share names and differentiate by numbers: type-in (terminal
+900ms/24 steps vs bbs 1100ms/32), load-stripes (c64 vs
+fasttracker2), bevel-press (classic soft vs impulse slab vs
+fasttracker2 chunky vs studio switch vs famitracker pixel-step),
+blink (terminal cursor infinite in focus vs lsdj step-blink vs
+famitracker sprite flicker, finite), accent-slide (renoise row
+vs deflemask channel edge), soft-pulse (milky vs nanoloop — the
+one pair whose animation names are identical; material
+distinctness still clears the floor, exception named in tests).
+
+| theme | slot | name | duration | easing | intensity | notes |
+|---|---|---|---|---|---|---|
+| hub | theme-enter | glyph-settle | 700ms | steps(7, end) | 0.55 | body only, brief; must not fight the living engine |
+| hub | press | ripple | 320ms | ease-out | 0.7 | no ambient slot: living engine is the ambient, pinned |
+| terminal | theme-enter | type-in | 900ms | steps(24, end) | 0.7 | |
+| terminal | focus | blink | 600ms | steps(1, end) | 0.8 | cursor blink, infinite, at the focus cap |
+| bbs | theme-enter | type-in | 1100ms | steps(32, end) | 0.85 | slower, more characters than terminal |
+| bbs | select | marker-flip | 280ms | steps(4, end) | 0.8 | ansi menu marker flips |
+| classic | theme-enter | window-unfold | 560ms | ease-out | 0.7 | |
+| classic | open | window-unfold | 420ms | ease-out | 0.8 | |
+| classic | hover | bevel-highlight | 180ms | ease-out | 0.6 | bevel catches light, no lift |
+| classic | press | bevel-press | 140ms | ease-out | 0.65 | soft bevel depress |
+| c64 | ambient | raster-bar | 9s | linear | 0.4 | grid texture 16px, drift 128px period-multiple |
+| c64 | theme-enter | load-stripes | 1000ms | steps(10, end) | 0.85 | border-flash loading stripes |
+| midnight | open | glass-sheen | 700ms | ease-out | 0.55 | near-still: two slots only, pinned |
+| midnight | hover | glow-bloom | 600ms | ease | 0.35 | slow glow at the hover cap, low intensity |
+| studio | hover | vu-bounce | 420ms | ease-out | 0.75 | vu needle overshoot |
+| studio | press | bevel-press | 110ms | ease-in | 0.85 | switch-thunk; ambient deliberately none, pinned |
+| helm | ambient | radar-sweep | 14s | linear | 0.3 | slow sweep, low |
+| helm | open | sweep-in | 640ms | ease-out | 0.75 | radar sweep-in reveal |
+| helm | focus | reticle-crawl | 600ms | linear | 0.5 | infinite while focused |
+| playa | theme-enter | tide-in | 950ms | ease-out | 0.75 | no ambient: texture paints nothing (dead token) |
+| playa | hover | wave-sway | 560ms | ease-in-out | 0.55 | |
+| renoise | theme-enter | pattern-settle | 800ms | steps(8, end) | 0.6 | pattern rows scroll, settle; restrained |
+| renoise | hover | accent-slide | 220ms | ease-out | 0.5 | row-highlight slide |
+| fasttracker2 | theme-enter | load-stripes | 760ms | steps(12, end) | 0.7 | module-load stripes, faster than c64 |
+| fasttracker2 | press | bevel-press | 80ms | steps(2, end) | 0.95 | chunky depress |
+| impulse | theme-enter | panel-drop | 620ms | ease-out | 0.85 | slab panel drops, thuds |
+| impulse | press | bevel-press | 90ms | steps(2, end) | 1.0 | slab-thunk at full intensity |
+| protracker | ambient | dither-shimmer | 5s | steps(4, end) | 0.35 | dithered fill shimmers in place |
+| protracker | theme-enter | workbench-open | 640ms | steps(6, end) | 0.8 | amiga window zoom-open |
+| milky | select | soft-pulse | 480ms | ease-in-out | 0.5 | only slot; everything else still, pinned |
+| lsdj | theme-enter | grid-pop | 420ms | steps(4, end) | 0.85 | |
+| lsdj | hover | blink | 360ms | steps(1, end) | 0.6 | step-blink, iteration 2 |
+| lsdj | select | blink | 480ms | steps(1, end) | 0.8 | iteration 2 |
+| famitracker | ambient | scanline-drift | 11s | linear | 0.3 | scanlines crawl, low |
+| famitracker | hover | blink | 300ms | steps(1, end) | 0.9 | sprite flicker, iteration 3 |
+| famitracker | press | bevel-press | 100ms | steps(2, end) | 0.7 | pixel-step press |
+| deflemask | theme-enter | chip-boot | 700ms | steps(5, end) | 0.8 | |
+| deflemask | hover | accent-slide | 200ms | ease-out | 0.65 | channel accent edge slides |
+| sunvox | ambient | dot-drift | 16s | linear | 0.35 | dotted ground drifts diagonal, slow |
+| sunvox | hover | glow-bloom | 300ms | ease-out | 0.55 | module glow |
+| sunvox | select | accent-flash | 420ms | ease-out | 0.85 | pink flash (selection/focus accent) |
+| nanoloop | select | soft-pulse | 360ms | ease-out | 0.7 | single pulse only; rest still, pinned |
+
+terminal states no hover (a terminal does not react to being
+pointed at), pinned. distinctness: all-24 floor pinned at 5
+differing material properties (276 pairs; was 4 with min
+observed 5 — animation names only add differences), and every
+pair differs in at least one animation slot name except
+milky/nanoloop, named above.

@@ -30,6 +30,12 @@ import {
 const CACHE =
   'public, s-maxage=300, stale-while-revalidate=86400';
 
+function safeRead(path) {
+  // a missing static asset must never take the selector down:
+  // material/living routes degrade to empty, catalogue survives.
+  try { return readFileSync(path, 'utf8'); } catch (e) { return ''; }
+}
+
 function loadAll(root) {
   const definitions = readdirSync(join(root, 'themes'))
     .filter((f) => f.endsWith('.json'))
@@ -44,11 +50,9 @@ function loadAll(root) {
       join(root, 'selector', 'selector.css'), 'utf8'),
     bootSource: readFileSync(
       join(root, 'selector', 'boot.js'), 'utf8'),
-    materialCss: readFileSync(join(root, 'material.css'), 'utf8'),
-    livingJs: readFileSync(
-      join(root, 'living-background.js'), 'utf8'),
-    livingCss: readFileSync(
-      join(root, 'living-background.css'), 'utf8'),
+    materialCss: safeRead(join(root, 'material.css')),
+    livingJs: safeRead(join(root, 'living-background.js')),
+    livingCss: safeRead(join(root, 'living-background.css')),
   };
 }
 

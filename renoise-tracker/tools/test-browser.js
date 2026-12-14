@@ -415,6 +415,47 @@ async function main() {
       typingKeys.octaveAfterKp8 === 5 && typingKeys.octaveOutsideLane === 5,
       JSON.stringify(typingKeys));
 
+    // panic + gated audition (oz, dec 13 ~18:15: clicked
+    // looping note auditioned forever, no kill switch)
+    const panicCheck = await evalJs(`(async () => {
+      const app = window.trackerApp;
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.getElementById('btn-acid-demo').click();
+      await sleep(300);
+      const synthIdx = app.song.instruments.findIndex((i) => i.kind === 'synth');
+      // ungated synth audition (the stuck-note shape), then PANIC
+      await app.startAudition('field-audition', synthIdx, 36);
+      const soundingBefore = app.auditionVoices.size;
+      document.getElementById('btn-panic').click();
+      const afterPanic = {
+        auditions: app.auditionVoices.size,
+        playbackVoices: app.audio.activeVoices.size,
+        playing: app.audio.isPlaying,
+        playLabel: document.getElementById('btn-play').textContent,
+      };
+      // gated audition releases itself
+      await app.startAudition('field-audition', synthIdx, 36, { gateMs: 250 });
+      const gatedSounding = app.auditionVoices.has('field-audition');
+      await sleep(600);
+      const gatedGone = !app.auditionVoices.has('field-audition');
+      // shift+esc panics too, plain esc does not stop transport state
+      await app.startAudition('field-audition', synthIdx, 36);
+      window.dispatchEvent(new KeyboardEvent('keydown',
+        { code: 'Escape', key: 'Escape', shiftKey: true, bubbles: true, cancelable: true }));
+      const shiftEscCleared = app.auditionVoices.size === 0;
+      return { synthIdx, soundingBefore, afterPanic, gatedSounding, gatedGone, shiftEscCleared };
+    })()`);
+    check('panic: button kills audition + playback voices, stops transport',
+      panicCheck && panicCheck.soundingBefore > 0 &&
+      panicCheck.afterPanic.auditions === 0 &&
+      panicCheck.afterPanic.playbackVoices === 0 &&
+      panicCheck.afterPanic.playing === false &&
+      /PLAY/.test(panicCheck.afterPanic.playLabel),
+      JSON.stringify(panicCheck));
+    check('audition: gated click audition releases itself; shift+esc panics',
+      panicCheck && panicCheck.gatedSounding && panicCheck.gatedGone &&
+      panicCheck.shiftEscCleared, JSON.stringify(panicCheck));
+
     // nano drag in the real browser: opening NANO scopes to the
     // cursor, so put the cursor on line 16 to land in group 2
     const nanoDrag = await evalJs(`(() => {

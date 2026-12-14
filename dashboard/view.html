@@ -5802,6 +5802,35 @@ function renderAll(){
 }
 dispatchStartPolling();
 
+/* refresh (oz, dec 13, 2026): hardchats parity — a real reload for
+   the home-screen web app, which has no browser chrome. revalidate
+   the shell first (cache:'reload' bypasses a stale http cache; no
+   service worker ships on this surface, but update one if it ever
+   does), then reload the same url so ?env= override, env cookie and
+   theme all survive untouched. data routes are live per request, so
+   the reload refetches fresh data too. */
+(function(){
+  var btn=document.getElementById('refreshBtn');
+  if(!btn) return;
+  btn.addEventListener('click',function(){
+    if(btn.disabled) return;
+    btn.disabled=true; btn.classList.add('refreshing');
+    btn.setAttribute('aria-label','refreshing');
+    var done=function(){ location.reload(); };
+    var jobs=[];
+    try{ jobs.push(fetch(location.href,{cache:'reload',credentials:'same-origin'}).catch(function(){})); }catch(e){}
+    try{
+      if(navigator.serviceWorker && navigator.serviceWorker.getRegistration){
+        jobs.push(navigator.serviceWorker.getRegistration()
+          .then(function(r){ return r && r.update && r.update(); }).catch(function(){}));
+      }
+    }catch(e){}
+    if(window.Promise && Promise.all){ Promise.all(jobs).then(done,done); }
+    else done();
+    setTimeout(done,3000); /* never strand the tap on a hung revalidate */
+  });
+})();
+
 /* ---------- read-only view wiring (no gate, no session, no token) ---------- */
 /* toast guard (Dec 10, 2026): the toast div is stripped from the
    read-only body above, so any stray toast() call is a no-op instead
@@ -5848,35 +5877,6 @@ async function loadData() {
 loadData().catch(function (e) {
   showViewErr("couldn't load the dash \u2014 " + ((e && e.message) || e) + '. try again.');
 });
-
-/* refresh (oz, dec 13, 2026): hardchats parity — a real reload for
-   the home-screen web app, which has no browser chrome. revalidate
-   the shell first (cache:'reload' bypasses a stale http cache; no
-   service worker ships on this surface, but update one if it ever
-   does), then reload the same url so ?env= override, env cookie and
-   theme all survive untouched. data routes are live per request, so
-   the reload refetches fresh data too. */
-(function(){
-  var btn=document.getElementById('refreshBtn');
-  if(!btn) return;
-  btn.addEventListener('click',function(){
-    if(btn.disabled) return;
-    btn.disabled=true; btn.classList.add('refreshing');
-    btn.setAttribute('aria-label','refreshing');
-    var done=function(){ location.reload(); };
-    var jobs=[];
-    try{ jobs.push(fetch(location.href,{cache:'reload',credentials:'same-origin'}).catch(function(){})); }catch(e){}
-    try{
-      if(navigator.serviceWorker && navigator.serviceWorker.getRegistration){
-        jobs.push(navigator.serviceWorker.getRegistration()
-          .then(function(r){ return r && r.update && r.update(); }).catch(function(){}));
-      }
-    }catch(e){}
-    if(window.Promise && Promise.all){ Promise.all(jobs).then(done,done); }
-    else done();
-    setTimeout(done,3000); /* never strand the tap on a hung revalidate */
-  });
-})();
 </script>
 </body>
 </html>

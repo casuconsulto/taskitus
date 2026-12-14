@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/router.js": {
-      "includeFiles": "{themes,selector}/**,*.{css,js}"
+      "includeFiles": "{themes,selector}/**"
     }
   },
   "rewrites": [

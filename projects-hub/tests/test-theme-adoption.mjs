@@ -56,5 +56,22 @@ for (const f of ['gohufont-uni-14.woff2', 'bigblueterm-regular.woff2', 'mononoki
 ok(css.includes('.casu-theme-panel') && css.includes('max-height:92dvh'), 'selector panel css (phone bottom sheet)');
 if (CFG.gate) ok(css.includes('.casu-pet'), 'pet mini-glitch css');
 
+// living background engine, site mode (dec 13 2026, oz: hub keeps
+// the living background under every theme, retuned; off freezes).
+{
+  const html = readFileSync(join(DIR, 'index.html'), 'utf8');
+  const shell = readFileSync(join(DIR, 'api/_hub-shell.html'), 'utf8');
+  ok(existsSync(join(DIR, 'assets/shared/js/living-engine.js')), 'living-engine.js vendored');
+  ok(existsSync(join(DIR, 'assets/shared/css/living-engine.css')), 'living-engine.css vendored');
+  ok(html.includes('/assets/shared/css/living-engine.css'), 'index links living-engine.css');
+  ok(html.includes('src="/assets/shared/js/living-engine.js" data-mode="site" data-off="freeze"'), 'index engine site mode, off freezes');
+  ok(html.includes('data-storage-key="hub:living-bg"'), 'index engine storage key');
+  ok(html.includes('data-quiet-sel=".toolbar, .card,'), 'index engine quiet zones');
+  ok(!html.includes('glyph-field.js') && !html.includes('living-background.js'), 'index: old glyph/living scripts gone');
+  ok(!html.includes('living-background.css'), 'index: old living css gone');
+  ok(html.includes('id="bgToggle"'), 'bg toggle kept');
+  ok(shell === html, 'api shell byte-identical to index');
+}
+
 console.log(`${CFG.host}: ${pass} passed, ${fail} failed (${pages.length} pages)`);
 process.exit(fail ? 1 : 0);

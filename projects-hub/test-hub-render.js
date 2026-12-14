@@ -106,7 +106,7 @@ let template = null;
 try { template = R.extractTemplate(indexHtml); } catch (e) { check('extractTemplate runs', false, e.message); }
 if (template) {
   check('template drops hand cards', !template.includes('data-search="essays'));
-  check('template keeps shell', template.includes('id="gridMount"') && template.includes('glyph-field.js'));
+  check('template keeps shell', template.includes('id="gridMount"') && template.includes('living-engine.js'));
   check('template drops baked HUB_DATA', !template.includes('"featured": true') && !template.includes('featured: true'));
 }
 

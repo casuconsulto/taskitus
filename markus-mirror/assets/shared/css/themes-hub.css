@@ -20,7 +20,7 @@
    model: theme = reskin, palette = color scheme inside a
    theme, font follows theme (preferred: gohu). */
 
-/* hub: The site language — halftone, hard shadows. */
+/* hub: The site language — living background, hard shadows. */
 :root[data-theme="hub"] {
   --bg: #050505;
   --surface: #0b0b0a;
@@ -118,9 +118,13 @@
   --theme-chrome-topbar: plain;
   --theme-chrome-card: boxed;
   --theme-chrome-card-blur: 0;
-  --theme-texture-kind: halftone;
+  --theme-texture-kind: living;
   --theme-texture-intensity: 0.25;
   --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: radial-gradient(circle, color-mix(in srgb, #eceade 60%, transparent) 1px, transparent 1.6px);
@@ -138,6 +142,10 @@
   --theme-selection-bg: #e8a020;
   --theme-selection-fg: #050505;
   --theme-focus-color: #00e5d0;
+  --theme-living-density: 0.16;
+  --theme-living-glyph: #eceade;
+  --theme-living-effects: pockets ripples matrix scan vhs;
+  --theme-living-resting: halftone;
   --radius: 3px;
   --radius-control: 2px;
   --radius-sheet: 3px;
@@ -450,6 +458,10 @@
   --theme-texture-kind: scanlines;
   --theme-texture-intensity: 0.3;
   --theme-texture-scale: 3px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: flicker;
   --theme-motion-duration: 4s;
   --theme-texture-image: repeating-linear-gradient(0deg, color-mix(in srgb, #b9ffc9 65%, transparent) 0 1px, transparent 1px 3px);
@@ -467,6 +479,10 @@
   --theme-selection-bg: #00ff66;
   --theme-selection-fg: #020a04;
   --theme-focus-color: #00e5a0;
+  --theme-living-density: 0;
+  --theme-living-glyph: #b9ffc9;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 8px;
   --radius-control: 5px;
   --radius-sheet: 8px;
@@ -2678,6 +2694,10 @@
   --theme-texture-kind: scanlines;
   --theme-texture-intensity: 0.12;
   --theme-texture-scale: 3px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: repeating-linear-gradient(0deg, color-mix(in srgb, #94a3a4 65%, transparent) 0 1px, transparent 1px 3px);
@@ -2695,6 +2715,10 @@
   --theme-selection-bg: #a0b700;
   --theme-selection-fg: #002b36;
   --theme-focus-color: #2eb1a8;
+  --theme-living-density: 0;
+  --theme-living-glyph: #94a3a4;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 0px;
   --radius-control: 0px;
   --radius-sheet: 0px;
@@ -3315,6 +3339,10 @@
   --theme-texture-kind: none;
   --theme-texture-intensity: 0;
   --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: none;
@@ -3332,6 +3360,10 @@
   --theme-selection-bg: #e8e8d0;
   --theme-selection-fg: #00002b;
   --theme-focus-color: #00ffff;
+  --theme-living-density: 0;
+  --theme-living-glyph: #e8e8d0;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 0px;
   --radius-control: 0px;
   --radius-sheet: 0px;
@@ -3524,6 +3556,10 @@
   --theme-texture-kind: paper;
   --theme-texture-intensity: 0.1;
   --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: repeating-linear-gradient(0deg, color-mix(in srgb, #242722 20%, transparent) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, color-mix(in srgb, #242722 14%, transparent) 0 1px, transparent 1px 4px);
@@ -3541,6 +3577,10 @@
   --theme-selection-bg: Highlight;
   --theme-selection-fg: HighlightText;
   --theme-focus-color: #315bea;
+  --theme-living-density: 0;
+  --theme-living-glyph: #242722;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 16px;
   --radius-control: 10px;
   --radius-sheet: 16px;
@@ -3667,6 +3707,10 @@
   --theme-texture-kind: halftone;
   --theme-texture-intensity: 0.22;
   --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: radial-gradient(circle, color-mix(in srgb, #0f380f 60%, transparent) 1px, transparent 1.6px);
@@ -3684,6 +3728,10 @@
   --theme-selection-bg: #0f380f;
   --theme-selection-fg: #9bbc0f;
   --theme-focus-color: #0f380f;
+  --theme-living-density: 0;
+  --theme-living-glyph: #0f380f;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 0px;
   --radius-control: 0px;
   --radius-sheet: 0px;
@@ -3813,6 +3861,10 @@
   --theme-texture-kind: grid;
   --theme-texture-intensity: 0.16;
   --theme-texture-scale: 16px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: linear-gradient(color-mix(in srgb, #b8b0e8 45%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, #b8b0e8 45%, transparent) 1px, transparent 1px);
@@ -3830,6 +3882,10 @@
   --theme-selection-bg: #b8b0e8;
   --theme-selection-fg: #352879;
   --theme-focus-color: #b2aae5;
+  --theme-living-density: 0;
+  --theme-living-glyph: #b8b0e8;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 0px;
   --radius-control: 0px;
   --radius-sheet: 0px;
@@ -3959,6 +4015,10 @@
   --theme-texture-kind: tracking;
   --theme-texture-intensity: 0.38;
   --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: tracking-drift;
   --theme-motion-duration: 7s;
   --theme-texture-image: repeating-linear-gradient(0deg, color-mix(in srgb, #ff2fb3 50%, transparent) 0 2px, transparent 2px calc(6px * 14)), repeating-linear-gradient(0deg, color-mix(in srgb, #00e5ff 45%, transparent) 0 1px, transparent 1px 6px);
@@ -3976,6 +4036,10 @@
   --theme-selection-bg: #ff2fb3;
   --theme-selection-fg: #0d0d12;
   --theme-focus-color: #00e5ff;
+  --theme-living-density: 0;
+  --theme-living-glyph: #f2f0fa;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 6px;
   --radius-control: 4px;
   --radius-sheet: 6px;
@@ -4104,6 +4168,10 @@
   --theme-texture-kind: ruled;
   --theme-texture-intensity: 0.32;
   --theme-texture-scale: 28px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: linear-gradient(90deg, transparent 0 3.5rem, color-mix(in srgb, #b03a2e 55%, transparent) 3.5rem calc(3.5rem + 1px), transparent calc(3.5rem + 1px)), repeating-linear-gradient(0deg, transparent 0 calc(28px - 1px), color-mix(in srgb, #2f4d8a 55%, transparent) calc(28px - 1px) 28px);
@@ -4121,6 +4189,10 @@
   --theme-selection-bg: #705916;
   --theme-selection-fg: #f7f2e7;
   --theme-focus-color: #2f4d8a;
+  --theme-living-density: 0;
+  --theme-living-glyph: #26221a;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 2px;
   --radius-control: 1px;
   --radius-sheet: 2px;
@@ -4249,6 +4321,10 @@
   --theme-texture-kind: none;
   --theme-texture-intensity: 0;
   --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: none;
@@ -4266,6 +4342,10 @@
   --theme-selection-bg: #7aa2f7;
   --theme-selection-fg: #0b0e13;
   --theme-focus-color: #7aa2f7;
+  --theme-living-density: 0;
+  --theme-living-glyph: #d7dde6;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 14px;
   --radius-control: 8px;
   --radius-sheet: 14px;
@@ -4395,6 +4475,10 @@
   --theme-texture-kind: grid;
   --theme-texture-intensity: 0.26;
   --theme-texture-scale: 24px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: tracking-drift;
   --theme-motion-duration: 12s;
   --theme-texture-image: linear-gradient(color-mix(in srgb, #f5e9ff 45%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, #f5e9ff 45%, transparent) 1px, transparent 1px);
@@ -4412,6 +4496,10 @@
   --theme-selection-bg: #ff2fb3;
   --theme-selection-fg: #160a2e;
   --theme-focus-color: #00e5ff;
+  --theme-living-density: 0;
+  --theme-living-glyph: #f5e9ff;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 10px;
   --radius-control: 6px;
   --radius-sheet: 10px;
@@ -4541,6 +4629,10 @@
   --theme-texture-kind: halftone;
   --theme-texture-intensity: 0.12;
   --theme-texture-scale: 4px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: radial-gradient(circle, color-mix(in srgb, #e8e6e1 60%, transparent) 1px, transparent 1.6px);
@@ -4558,6 +4650,10 @@
   --theme-selection-bg: #ffb000;
   --theme-selection-fg: #17181a;
   --theme-focus-color: #ffb000;
+  --theme-living-density: 0;
+  --theme-living-glyph: #e8e6e1;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 6px;
   --radius-control: 4px;
   --radius-sheet: 6px;
@@ -4687,6 +4783,10 @@
   --theme-texture-kind: grid;
   --theme-texture-intensity: 0.16;
   --theme-texture-scale: 32px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: linear-gradient(color-mix(in srgb, #d6f4ff 45%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, #d6f4ff 45%, transparent) 1px, transparent 1px);
@@ -4704,6 +4804,10 @@
   --theme-selection-bg: #00e5ff;
   --theme-selection-fg: #04090f;
   --theme-focus-color: #00e5ff;
+  --theme-living-density: 0;
+  --theme-living-glyph: #d6f4ff;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 4px;
   --radius-control: 2px;
   --radius-sheet: 4px;
@@ -4833,6 +4937,10 @@
   --theme-texture-kind: none;
   --theme-texture-intensity: 0.2;
   --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: none;
@@ -4850,6 +4958,10 @@
   --theme-selection-bg: Highlight;
   --theme-selection-fg: HighlightText;
   --theme-focus-color: #00e5d0;
+  --theme-living-density: 0;
+  --theme-living-glyph: #d8ffe9;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 8px;
   --radius-control: 8px;
   --radius-sheet: 14px;
@@ -4976,6 +5088,10 @@
   --theme-texture-kind: grid;
   --theme-texture-intensity: 0.18;
   --theme-texture-scale: 8px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: linear-gradient(color-mix(in srgb, #0f380f 45%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, #0f380f 45%, transparent) 1px, transparent 1px);
@@ -4993,6 +5109,10 @@
   --theme-selection-bg: #0f380f;
   --theme-selection-fg: #9bbc0f;
   --theme-focus-color: #1f5a4a;
+  --theme-living-density: 0;
+  --theme-living-glyph: #0f380f;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 0px;
   --radius-control: 0px;
   --radius-sheet: 0px;
@@ -5122,6 +5242,10 @@
   --theme-texture-kind: none;
   --theme-texture-intensity: 0;
   --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: none;
@@ -5139,6 +5263,10 @@
   --theme-selection-bg: #e8c96a;
   --theme-selection-fg: #0a0a0a;
   --theme-focus-color: #8fd8e8;
+  --theme-living-density: 0;
+  --theme-living-glyph: #e8e8e8;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 0px;
   --radius-control: 0px;
   --radius-sheet: 0px;
@@ -5268,6 +5396,10 @@
   --theme-texture-kind: none;
   --theme-texture-intensity: 0;
   --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: none;
@@ -5285,6 +5417,10 @@
   --theme-selection-bg: #e5a00d;
   --theme-selection-fg: #121214;
   --theme-focus-color: #33aacc;
+  --theme-living-density: 0;
+  --theme-living-glyph: #d0d0d8;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 6px;
   --radius-control: 5px;
   --radius-sheet: 9px;
@@ -5413,6 +5549,10 @@
   --theme-texture-kind: none;
   --theme-texture-intensity: 0;
   --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: none;
@@ -5430,6 +5570,10 @@
   --theme-selection-bg: #c4a000;
   --theme-selection-fg: #000000;
   --theme-focus-color: #06989a;
+  --theme-living-density: 0;
+  --theme-living-glyph: #ffffff;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 0px;
   --radius-control: 0px;
   --radius-sheet: 0px;
@@ -5559,6 +5703,10 @@
   --theme-texture-kind: paper;
   --theme-texture-intensity: 0.18;
   --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: repeating-linear-gradient(0deg, color-mix(in srgb, #c5c8c6 20%, transparent) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, color-mix(in srgb, #c5c8c6 14%, transparent) 0 1px, transparent 1px 4px);
@@ -5576,6 +5724,10 @@
   --theme-selection-bg: #f0c674;
   --theme-selection-fg: #1d1f21;
   --theme-focus-color: #8abeb7;
+  --theme-living-density: 0;
+  --theme-living-glyph: #c5c8c6;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 0px;
   --radius-control: 0px;
   --radius-sheet: 0px;
@@ -5705,6 +5857,10 @@
   --theme-texture-kind: halftone;
   --theme-texture-intensity: 0.28;
   --theme-texture-scale: 4px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: radial-gradient(circle, color-mix(in srgb, #ffffff 60%, transparent) 1px, transparent 1.6px);
@@ -5722,6 +5878,10 @@
   --theme-selection-bg: #ffcc00;
   --theme-selection-fg: #0055aa;
   --theme-focus-color: #66ccff;
+  --theme-living-density: 0;
+  --theme-living-glyph: #ffffff;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 0px;
   --radius-control: 0px;
   --radius-sheet: 0px;
@@ -5851,6 +6011,10 @@
   --theme-texture-kind: none;
   --theme-texture-intensity: 0;
   --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: none;
@@ -5868,6 +6032,10 @@
   --theme-selection-bg: #56b6c2;
   --theme-selection-fg: #21252b;
   --theme-focus-color: #56b6c2;
+  --theme-living-density: 0;
+  --theme-living-glyph: #abb2bf;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 14px;
   --radius-control: 999px;
   --radius-sheet: 16px;
@@ -5996,6 +6164,10 @@
   --theme-texture-kind: scanlines;
   --theme-texture-intensity: 0.22;
   --theme-texture-scale: 4px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: repeating-linear-gradient(0deg, color-mix(in srgb, #fcfcfc 65%, transparent) 0 1px, transparent 1px 4px);
@@ -6013,6 +6185,10 @@
   --theme-selection-bg: #f83800;
   --theme-selection-fg: #101014;
   --theme-focus-color: #f83800;
+  --theme-living-density: 0;
+  --theme-living-glyph: #fcfcfc;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 0px;
   --radius-control: 0px;
   --radius-sheet: 0px;
@@ -6142,6 +6318,10 @@
   --theme-texture-kind: grid;
   --theme-texture-intensity: 0.1;
   --theme-texture-scale: 16px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: linear-gradient(color-mix(in srgb, #d6deeb 45%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, #d6deeb 45%, transparent) 1px, transparent 1px);
@@ -6159,6 +6339,10 @@
   --theme-selection-bg: #21c7a8;
   --theme-selection-fg: #011627;
   --theme-focus-color: #21c7a8;
+  --theme-living-density: 0;
+  --theme-living-glyph: #d6deeb;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 10px;
   --radius-control: 7px;
   --radius-sheet: 12px;
@@ -6287,6 +6471,10 @@
   --theme-texture-kind: halftone;
   --theme-texture-intensity: 0.3;
   --theme-texture-scale: 16px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
   --theme-motion-kind: none;
   --theme-motion-duration: 8s;
   --theme-texture-image: radial-gradient(circle, color-mix(in srgb, #f2f4f8 60%, transparent) 1px, transparent 1.6px);
@@ -6304,6 +6492,10 @@
   --theme-selection-bg: #be95ff;
   --theme-selection-fg: #161616;
   --theme-focus-color: #be95ff;
+  --theme-living-density: 0;
+  --theme-living-glyph: #f2f4f8;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
   --radius: 4px;
   --radius-control: 3px;
   --radius-sheet: 4px;
@@ -6487,6 +6679,15 @@ body::before {
   body::before {
     animation: none;
   }
+}
+
+/* living texture: while the engine runs it sets .living-on on
+   <html> and the static (resting) texture layer stands down, so
+   grain and glyph field never double-paint. engine off / absent /
+   reduced-motion: the resting recipe above is what paints. */
+html.living-on body::before {
+  opacity: 0;
+  animation: none;
 }
 
 /* --- headings ------------------------------------------------------

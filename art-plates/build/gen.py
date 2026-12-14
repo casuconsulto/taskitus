@@ -103,11 +103,29 @@ def render_meta(md):
 
 # ---------------------------------------------------------------- plates
 # Shared engine tags emitted by every static plate page (same tags as
-# index.html): glyph field + living background + theme selector from
+# index.html): living-background lazy loader (theme mode — engine
+# loads only while hub is picked; dec 13 2026) + theme selector from
 # assets/shared/, measured-glitch ticker from assets/site.js.
 PLATES_QUIET_SEL = ".mat, .panel, .thumb, .gap-cell, .nav, .plate-head, .index-top"
-SHARED_TAGS = f"""<script src="/assets/shared/js/glyph-field.js" data-quiet-sel="{PLATES_QUIET_SEL}"></script>
-    <script src="/assets/shared/js/living-background.js"></script>
+SHARED_TAGS = f"""<script>
+/* living background, theme mode (CONTRACT.md in ozmos343/themes,
+   "the living background"): lazy-load the engine only while the hub
+   theme is picked — other themes download nothing and paint their
+   static material texture. the observer catches selector preview
+   switches to hub; the engine deactivates itself on non-hub.
+   resting halftone covers first paint, the field draws over it. */
+(function(){{var L=false;function go(){{if(L)return;L=true;
+var s=document.createElement('script');
+s.src='/assets/shared/js/living-engine.js';
+s.dataset.mode='theme';
+s.dataset.quietSel='{PLATES_QUIET_SEL}';
+s.dataset.muteProb='0.22';s.dataset.muteAlpha='0.30';
+s.dataset.off='hide';s.dataset.storageKey='plates:living-bg';
+document.body.appendChild(s);}}
+function check(){{if(document.documentElement.dataset.theme==='hub')go();}}
+check();new MutationObserver(check).observe(document.documentElement,
+{{attributes:true,attributeFilter:['data-theme']}});}})();
+    </script>
     <script src="/assets/shared/js/theme-selector.js" data-host="plates" data-default-theme="hub" defer></script>
     <script src="/assets/site.js"></script>"""
 
@@ -161,7 +179,7 @@ def build_plates():
     <link rel="icon" href="data:," />
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
     <title>{esc(title)}</title>
-    <link rel="stylesheet" href="/assets/shared/css/living-background.css" />
+    <link rel="stylesheet" href="/assets/shared/css/living-engine.css" />
     <link rel="stylesheet" href="/assets/site.css" />
     <style>{style}{extra_css}</style>
   <link rel="stylesheet" href="/assets/shared/css/themes-hub.css">
@@ -183,7 +201,7 @@ def build_plates():
         {p}
         <a href="index.html">Index</a>
         <button id="themeToggle" type="button" aria-pressed="false" aria-label="Theme: dark is the default; switch to the paper variant">&#9719; paper</button>
-        <button type="button" id="bgToggle" aria-pressed="true">Living background &middot; on</button>
+        <button type="button" id="bgToggle" aria-pressed="true">living background &middot; on</button>
         {n}
       </nav>"""
 
@@ -257,6 +275,7 @@ def build_plates():
       <div class="index-top">
         <a class="hub-link" href="https://casuconsulto.click">← all projects</a>
         <button id="themeToggle" type="button">◐ theme</button>
+        <button type="button" id="bgToggle" aria-pressed="true">living background &middot; on</button>
         <h2>All plates</h2>
         <p class="count">31 views &middot; 30 plates + group shot &middot; plate 06 analysis only &middot; <a href="../">interactive viewer</a></p>
       </div>

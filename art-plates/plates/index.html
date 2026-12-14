@@ -151,7 +151,7 @@
     <link rel="icon" href="data:," />
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
     <title>All plates — Art Plates</title>
-    <link rel="stylesheet" href="/assets/shared/css/living-background.css" />
+    <link rel="stylesheet" href="/assets/shared/css/living-engine.css" />
     <link rel="stylesheet" href="/assets/site.css" />
     <style>
 :root{
@@ -194,10 +194,22 @@
   --hl-yellow:#FFE900; --cobalt:#1F4ED8; --violet:#7B2FBE;
   --hotpink:#E83E8C; --lime:#8CFF00; --orange:#FF7A1A; --rust:#B7410E;
 }
-/* living-background overrides: plates animates .viewer/.index-view on a
-   VHS flash (shared animates .wrap); light-theme edge shadow. */
-body.vhs-flash .viewer, body.vhs-flash .index-view{ animation:vhsjump .34s steps(2,end) both; }
-:root[data-theme="light"] .edge-noise{ box-shadow:inset 0 0 190px rgba(23,23,19,.35); }
+/* living background gating (dec 13 2026, oz: the hub theme brings
+   the living background; other themes paint their static material
+   texture). the engine lazy-loads only while hub is picked (loader
+   at the end of body), so on a non-hub boot it never runs — without
+   this gate the css-animated layers (.pulse/.edge-noise/.tracking)
+   would leak under every theme and #bgToggle would be a dead
+   button. html.living-on = engine active+enabled (material.css
+   suppresses the resting halftone then); data-living-effects =
+   engine active, so the toggle stays reachable while off. */
+html:not(.living-on) #glyphField, html:not(.living-on) .pulse,
+html:not(.living-on) .scanlines, html:not(.living-on) .tracking,
+html:not(.living-on) .edge-noise, html:not(.living-on) #pockets,
+html:not(.living-on) #fx, html:not(.living-on) #matrixLayer,
+html:not(.living-on) #scanSweep, html:not(.living-on) #vhsStatic{ display:none; }
+#bgToggle{ display:none; }
+html[data-living-effects]:not([data-living-effects="none"]) #bgToggle{ display:inline-block; }
 /* hub link + plain-link nav (viewer prev/next are real links to plates/NN.html) */
 .hub-link{display:inline-block;margin:0 0 10px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:inherit;opacity:.75;text-decoration:none}
 .hub-link:hover{opacity:1;text-decoration:underline}
@@ -229,6 +241,7 @@ a.thumb,a.gap-cell{text-decoration:none}
       <div class="index-top">
         <a class="hub-link" href="https://casuconsulto.click">← all projects</a>
         <button id="themeToggle" type="button">◐ theme</button>
+        <button type="button" id="bgToggle" aria-pressed="true">living background &middot; on</button>
         <h2>All plates</h2>
         <p class="count">31 views &middot; 30 plates + group shot &middot; plate 06 analysis only &middot; <a href="../">interactive viewer</a></p>
       </div>
@@ -236,8 +249,25 @@ a.thumb,a.gap-cell{text-decoration:none}
         <a class="thumb" href="01.html" aria-label="View plate 01"><img loading="lazy" src="../assets/01.jpg" alt="" /><span class="t-label">Plate 01</span></a><a class="thumb" href="02.html" aria-label="View plate 02"><img loading="lazy" src="../assets/02.jpg" alt="" /><span class="t-label">Plate 02</span></a><a class="thumb" href="03.html" aria-label="View plate 03"><img loading="lazy" src="../assets/03.jpg" alt="" /><span class="t-label">Plate 03</span></a><a class="thumb" href="04.html" aria-label="View plate 04"><img loading="lazy" src="../assets/04.jpg" alt="" /><span class="t-label">Plate 04</span></a><a class="thumb" href="05.html" aria-label="View plate 05"><img loading="lazy" src="../assets/05.jpg" alt="" /><span class="t-label">Plate 05</span></a><a class="gap-cell" href="06.html" aria-label="Read the analysis for plate 06 (image not in this set)"><span class="g-num">Plate 06</span><span class="g-note">analysis only &mdash; tap to read</span></a><a class="thumb" href="07.html" aria-label="View plate 07"><img loading="lazy" src="../assets/07.jpg" alt="" /><span class="t-label">Plate 07</span></a><a class="thumb" href="08.html" aria-label="View plate 08"><img loading="lazy" src="../assets/08.jpg" alt="" /><span class="t-label">Plate 08</span></a><a class="thumb" href="09.html" aria-label="View plate 09"><img loading="lazy" src="../assets/09.jpg" alt="" /><span class="t-label">Plate 09</span></a><a class="thumb" href="10.html" aria-label="View plate 10"><img loading="lazy" src="../assets/10.jpg" alt="" /><span class="t-label">Plate 10</span></a><a class="thumb" href="11.html" aria-label="View plate 11"><img loading="lazy" src="../assets/11.jpg" alt="" /><span class="t-label">Plate 11</span></a><a class="thumb" href="12.html" aria-label="View plate 12"><img loading="lazy" src="../assets/12.jpg" alt="" /><span class="t-label">Plate 12</span></a><a class="thumb" href="13.html" aria-label="View plate 13"><img loading="lazy" src="../assets/13.jpg" alt="" /><span class="t-label">Plate 13</span></a><a class="thumb" href="14.html" aria-label="View plate 14"><img loading="lazy" src="../assets/14.jpg" alt="" /><span class="t-label">Plate 14</span></a><a class="thumb" href="15.html" aria-label="View plate 15"><img loading="lazy" src="../assets/15.jpg" alt="" /><span class="t-label">Plate 15</span></a><a class="thumb" href="16.html" aria-label="View plate 16"><img loading="lazy" src="../assets/16.jpg" alt="" /><span class="t-label">Plate 16</span></a><a class="thumb" href="17.html" aria-label="View plate 17"><img loading="lazy" src="../assets/17.jpg" alt="" /><span class="t-label">Plate 17</span></a><a class="thumb" href="18.html" aria-label="View plate 18"><img loading="lazy" src="../assets/18.jpg" alt="" /><span class="t-label">Plate 18</span></a><a class="thumb" href="19.html" aria-label="View plate 19"><img loading="lazy" src="../assets/19.jpg" alt="" /><span class="t-label">Plate 19</span></a><a class="thumb" href="20.html" aria-label="View plate 20"><img loading="lazy" src="../assets/20.jpg" alt="" /><span class="t-label">Plate 20</span></a><a class="thumb" href="21.html" aria-label="View plate 21"><img loading="lazy" src="../assets/21.jpg" alt="" /><span class="t-label">Plate 21</span></a><a class="thumb" href="23.html" aria-label="View plate 23"><img loading="lazy" src="../assets/23.jpg" alt="" /><span class="t-label">Plate 23</span></a><a class="thumb" href="24.html" aria-label="View plate 24"><img loading="lazy" src="../assets/24.jpg" alt="" /><span class="t-label">Plate 24</span></a><a class="thumb" href="25.html" aria-label="View plate 25"><img loading="lazy" src="../assets/25.jpg" alt="" /><span class="t-label">Plate 25</span></a><a class="thumb" href="26.html" aria-label="View plate 26"><img loading="lazy" src="../assets/26.jpg" alt="" /><span class="t-label">Plate 26</span></a><a class="thumb" href="27.html" aria-label="View plate 27"><img loading="lazy" src="../assets/27.jpg" alt="" /><span class="t-label">Plate 27</span></a><a class="thumb" href="28.html" aria-label="View plate 28"><img loading="lazy" src="../assets/28.jpg" alt="" /><span class="t-label">Plate 28</span></a><a class="thumb" href="29.html" aria-label="View plate 29"><img loading="lazy" src="../assets/29.jpg" alt="" /><span class="t-label">Plate 29</span></a><a class="thumb" href="30.html" aria-label="View plate 30"><img loading="lazy" src="../assets/30.jpg" alt="" /><span class="t-label">Plate 30</span></a><a class="thumb" href="31.html" aria-label="View plate 31"><img loading="lazy" src="../assets/31.jpg" alt="" /><span class="t-label">Plate 31</span></a><a class="thumb" href="33.html" aria-label="View plate 33"><img loading="lazy" src="../assets/33.jpg" alt="" /><span class="t-label">Plate 33</span></a><a class="thumb group" href="32.html" aria-label="View plates 29, 30 and 31 photographed together"><img loading="lazy" src="../assets/32.jpg" alt="" /><span class="t-label">29&ndash;31 together</span></a>
       </div>
     </section>
-    <script src="/assets/shared/js/glyph-field.js" data-quiet-sel=".mat, .panel, .thumb, .gap-cell, .nav, .plate-head, .index-top"></script>
-    <script src="/assets/shared/js/living-background.js"></script>
+    <script>
+/* living background, theme mode (CONTRACT.md in ozmos343/themes,
+   "the living background"): lazy-load the engine only while the hub
+   theme is picked — other themes download nothing and paint their
+   static material texture. the observer catches selector preview
+   switches to hub; the engine deactivates itself on non-hub.
+   resting halftone covers first paint, the field draws over it. */
+(function(){var L=false;function go(){if(L)return;L=true;
+var s=document.createElement('script');
+s.src='/assets/shared/js/living-engine.js';
+s.dataset.mode='theme';
+s.dataset.quietSel='.mat, .panel, .thumb, .gap-cell, .nav, .plate-head, .index-top';
+s.dataset.muteProb='0.22';s.dataset.muteAlpha='0.30';
+s.dataset.off='hide';s.dataset.storageKey='plates:living-bg';
+document.body.appendChild(s);}
+function check(){if(document.documentElement.dataset.theme==='hub')go();}
+check();new MutationObserver(check).observe(document.documentElement,
+{attributes:true,attributeFilter:['data-theme']});})();
+    </script>
     <script src="/assets/shared/js/theme-selector.js" data-host="plates" data-default-theme="hub" defer></script>
     <script src="/assets/site.js"></script>
   </body>

@@ -151,7 +151,7 @@
     <link rel="icon" href="data:," />
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
     <title>Plate 14 — Art Plates</title>
-    <link rel="stylesheet" href="/assets/shared/css/living-background.css" />
+    <link rel="stylesheet" href="/assets/shared/css/living-engine.css" />
     <link rel="stylesheet" href="/assets/site.css" />
     <style>
 :root{
@@ -194,10 +194,22 @@
   --hl-yellow:#FFE900; --cobalt:#1F4ED8; --violet:#7B2FBE;
   --hotpink:#E83E8C; --lime:#8CFF00; --orange:#FF7A1A; --rust:#B7410E;
 }
-/* living-background overrides: plates animates .viewer/.index-view on a
-   VHS flash (shared animates .wrap); light-theme edge shadow. */
-body.vhs-flash .viewer, body.vhs-flash .index-view{ animation:vhsjump .34s steps(2,end) both; }
-:root[data-theme="light"] .edge-noise{ box-shadow:inset 0 0 190px rgba(23,23,19,.35); }
+/* living background gating (dec 13 2026, oz: the hub theme brings
+   the living background; other themes paint their static material
+   texture). the engine lazy-loads only while hub is picked (loader
+   at the end of body), so on a non-hub boot it never runs — without
+   this gate the css-animated layers (.pulse/.edge-noise/.tracking)
+   would leak under every theme and #bgToggle would be a dead
+   button. html.living-on = engine active+enabled (material.css
+   suppresses the resting halftone then); data-living-effects =
+   engine active, so the toggle stays reachable while off. */
+html:not(.living-on) #glyphField, html:not(.living-on) .pulse,
+html:not(.living-on) .scanlines, html:not(.living-on) .tracking,
+html:not(.living-on) .edge-noise, html:not(.living-on) #pockets,
+html:not(.living-on) #fx, html:not(.living-on) #matrixLayer,
+html:not(.living-on) #scanSweep, html:not(.living-on) #vhsStatic{ display:none; }
+#bgToggle{ display:none; }
+html[data-living-effects]:not([data-living-effects="none"]) #bgToggle{ display:inline-block; }
 /* hub link + plain-link nav (viewer prev/next are real links to plates/NN.html) */
 .hub-link{display:inline-block;margin:0 0 10px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:inherit;opacity:.75;text-decoration:none}
 .hub-link:hover{opacity:1;text-decoration:underline}
@@ -243,15 +255,32 @@ a.thumb,a.gap-cell{text-decoration:none}
         <a href="13.html">&#8592; Prev</a>
         <a href="index.html">Index</a>
         <button id="themeToggle" type="button" aria-pressed="false" aria-label="Theme: dark is the default; switch to the paper variant">&#9719; paper</button>
-        <button type="button" id="bgToggle" aria-pressed="true">Living background &middot; on</button>
+        <button type="button" id="bgToggle" aria-pressed="true">living background &middot; on</button>
         <a href="15.html">Next &#8594;</a>
       </nav>
 
       <section class="panel" id="panel" aria-label="Plate analysis"><h3 class="meta-title">Plate XIV: Multivariate Spore Tower</h3><p class="meta-kv"><span class="k">ID:</span> 14-multivariate-spore-tower</p><p class="meta-kv"><span class="k">File:</span> image.jpg</p><p class="meta-kv"><span class="k">Medium / Surface:</span> Black ballpoint/pen on ruled paper.</p><h4 class="meta-h">Visual Morphology &amp; Composition</h4><p>Spore/mushroom headpiece encasing an interconnected sacred geometry node network (reminiscent of the Sephirot or a neural graph lattice) directly above the block-letter inscription "MULTIVARIATE". The base rests on an arched step with gear wheels.</p><h4 class="meta-h">Semantic Retrieval Cues</h4><div class="cues"><span class="cue">multivariate</span><span class="cue">sacred geometry nodes</span><span class="cue">network lattice</span><span class="cue">spore mushroom head</span><span class="cue">gear wheel base</span></div></section>
       <p class="count"><a href="index.html">all plates</a> &middot; <a href="../">interactive viewer</a></p>
     </main>
-    <script src="/assets/shared/js/glyph-field.js" data-quiet-sel=".mat, .panel, .thumb, .gap-cell, .nav, .plate-head, .index-top"></script>
-    <script src="/assets/shared/js/living-background.js"></script>
+    <script>
+/* living background, theme mode (CONTRACT.md in ozmos343/themes,
+   "the living background"): lazy-load the engine only while the hub
+   theme is picked — other themes download nothing and paint their
+   static material texture. the observer catches selector preview
+   switches to hub; the engine deactivates itself on non-hub.
+   resting halftone covers first paint, the field draws over it. */
+(function(){var L=false;function go(){if(L)return;L=true;
+var s=document.createElement('script');
+s.src='/assets/shared/js/living-engine.js';
+s.dataset.mode='theme';
+s.dataset.quietSel='.mat, .panel, .thumb, .gap-cell, .nav, .plate-head, .index-top';
+s.dataset.muteProb='0.22';s.dataset.muteAlpha='0.30';
+s.dataset.off='hide';s.dataset.storageKey='plates:living-bg';
+document.body.appendChild(s);}
+function check(){if(document.documentElement.dataset.theme==='hub')go();}
+check();new MutationObserver(check).observe(document.documentElement,
+{attributes:true,attributeFilter:['data-theme']});})();
+    </script>
     <script src="/assets/shared/js/theme-selector.js" data-host="plates" data-default-theme="hub" defer></script>
     <script src="/assets/site.js"></script>
   </body>

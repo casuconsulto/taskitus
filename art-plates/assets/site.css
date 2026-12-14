@@ -1,7 +1,9 @@
 /* assets/site.css — art-plates layout (was the inline <style> in every
    plate page). Tokens stay inline per page (:root, --green:#41ff70);
-   living-background layers come from /assets/shared/css/living-background.css;
-   per-property living overrides live in the tiny inline <style>.
+   living-background layers come from /assets/shared/css/living-engine.css
+   (vendored from ozmos343/themes; theme mode — the engine lazy-loads
+   only while the hub theme is picked, dec 13 2026);
+   per-property living gating lives in the tiny inline <style>.
    No Google Fonts, system stacks only.
    material pilot (dec 13 2026, oz approved): plates is the first
    hub-language adopter of the material layer. themes-hub.css (linked
@@ -17,14 +19,15 @@
    body's own background, below all content) -> living-background
    weather at z-index:0 (.pulse/#matrixLayer/#pockets/#fx) ->
    content (.viewer/.index-view, z-index:1) -> living overlays
-   (glyph field/scan/tracking/edge, z 56-65) -> body::after
-   scanlines (z 200, plates identity, always on). the texture and
-   the living background compose: texture is the theme's ground
-   material, living layers are weather above it; neither renders
-   the other. body carries no transform/filter/will-change, so the
-   fixed texture covers the viewport on scroll (CONTRACT.md). the
-   living-background toggle stills the weather only; the theme's
-   texture stays, same as its borders do. */
+   (glyph field/scan/tracking/edge, engine z 36-45) -> body::after
+   scanlines (z 200, plates identity, always on). under hub the
+   engine runs and material.css suppresses the resting halftone
+   (html.living-on); under any other theme there is no engine and
+   that theme's static texture is the ground. body carries no
+   transform/filter/will-change, so the fixed texture covers the
+   viewport on scroll (CONTRACT.md). the living-background toggle
+   (hub only, off=hide) removes the field and the resting halftone
+   shows; it persists per surface (plates:living-bg). */
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
       html { overflow-x: clip; background: var(--wall); }

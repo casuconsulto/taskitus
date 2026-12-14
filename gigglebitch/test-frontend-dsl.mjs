@@ -2450,22 +2450,43 @@ state.layers = []; state.definitions = [];
   const bootSrc = bootMatch ? bootMatch[1] : "";
   function runBoot({ cookie = "", legacy = null } = {}) {
     const dataset = {};
+    const classes = new Set();
     const document = {
       cookie,
       currentScript: { dataset: {
         host: "gigglebitch", defaultTheme: "hub",
         fonts: CASU_FONTS.join(",") } },
-      documentElement: { dataset },
+      documentElement: { dataset, classList: {
+        add: (c) => classes.add(c), remove: (c) => classes.delete(c),
+        contains: (c) => classes.has(c) } },
+      readyState: "loading",
+      addEventListener: () => {},
+      dispatchEvent: () => {},
+      body: null,
     };
     const window = { localStorage: {
       getItem: (k) => (k === "casuconsulto-theme" ? legacy : null),
     } };
-    new Function("window", "document", bootSrc)(window, document);
-    return { dataset, cookie: document.cookie };
+    new Function("window", "document", "CustomEvent", "setTimeout",
+      bootSrc)(window, document,
+        class { constructor(type, opts) {
+          this.type = type; this.detail = opts && opts.detail; } },
+        () => 0);
+    return { dataset, cookie: document.cookie, classes: [...classes] };
   }
   const cookieFor = (state) => "casu-theme=" +
     encodeURIComponent(JSON.stringify(state));
-  let b = runBoot({ legacy: "light" });
+  let b = runBoot({ cookie: cookieFor({
+    v: 1, theme: "hub", random: false, palettes: {},
+    font: null, fontLock: false }) });
+  check("theme boot: hub enter class (animation batch glyph-settle)",
+    b.classes.includes("theme-enter"), JSON.stringify(b.classes));
+  b = runBoot({ cookie: cookieFor({
+    v: 1, theme: "milky", random: false, palettes: {},
+    font: null, fontLock: false }) });
+  check("theme boot: milky stillness, no enter class",
+    !b.classes.includes("theme-enter"), JSON.stringify(b.classes));
+  b = runBoot({ legacy: "light" });
   check("theme boot: legacy light paints paper + its font",
     b.dataset.theme === "paper" &&
     b.dataset.font === "daddytimemono", JSON.stringify(b.dataset));
@@ -2493,6 +2514,16 @@ state.layers = []; state.definitions = [];
     JSON.stringify(b.dataset));
   b = runBoot({ cookie: cookieFor({
     v: 1, theme: "lsdj", random: false, palettes: {},
+    font: "nope", fontLock: true }) });
+  // lsdj is a catalogue theme since the material batch; its
+  // preferred font (heavydata) is not in gigglebitch's offered
+  // 11, so font stays unset rather than inventing one.
+  check("theme boot: lsdj resolves, unoffered preferred font unset",
+    b.dataset.theme === "lsdj" && !b.dataset.font &&
+    b.classes.includes("theme-enter"),
+    JSON.stringify(b.dataset));
+  b = runBoot({ cookie: cookieFor({
+    v: 1, theme: "nope-not-a-theme", random: false, palettes: {},
     font: "nope", fontLock: true }) });
   check("theme boot: unknown theme/font fall back to hub/gohu",
     b.dataset.theme === "hub" && b.dataset.font === "gohu",

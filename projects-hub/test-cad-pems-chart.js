@@ -13,6 +13,12 @@
  * data; null dimension = gap, >36h scored gap breaks
  * the segment, tooltip carries date + time, window-scoped stats.
  *
+ * the battery (oz, dec 14 2026): two stacked panels sharing the
+ * window, positives bottom only, discontent label replaces skip
+ * while historical Skip-keyed entries still plot, positive nulls
+ * are gaps not zeros, emoji points + dots toggle, legend per
+ * panel, readout/stats/chips eight-wide grouped by pair.
+ *
  * Run: node test-cad-pems-chart.js — exits non-zero on failure.
  */
 'use strict';
@@ -73,17 +79,19 @@ const entries = [
 const inWin = R.windowEntries(entries, NOW);
 check('window excludes >30d entry', inWin.length === 3, 'got ' + inWin.length);
 const svg = R.chartSvg(entries, NOW);
-check('svg renders', svg.startsWith('<svg'));
+check('chart block renders', svg.startsWith('<div class="battery-chart"'));
+check('two panels', (svg.match(/data-panel=/g) || []).length === 2);
+check('two panel svgs', (svg.match(/<svg /g) || []).length === 2);
 check('old entry not plotted (no depression 9 tooltip)',
   !svg.includes('depression 9'));
 check('aria names window label', svg.includes('last 30 days'));
 
 // --- x is real time: same-day entries plot apart, ordered by time ---
-const circles = [...svg.matchAll(/<circle cx="([\d.]+)"[^>]*><title>([^<]+)<\/title>/g)]
+const circles = [...svg.matchAll(/<circle class="pt-dot" cx="([\d.]+)"[^>]*><title>([^<]+)<\/title>/g)]
   .map((m) => ({ x: parseFloat(m[1]), title: m[2] }));
-const skipPts = circles.filter((c) => c.title.startsWith('⏭️ skip'));
-check('two skip points (1am + noon)', skipPts.length === 2);
-check('1am skip plots left of noon skip', skipPts[0].x < skipPts[1].x,
+const skipPts = circles.filter((c) => c.title.startsWith('⏭️ discontent'));
+check('two discontent points (1am + noon, historical Skip key)', skipPts.length === 2);
+check('1am discontent plots left of noon discontent', skipPts[0].x < skipPts[1].x,
   JSON.stringify(skipPts));
 check('tooltip carries date + time',
   skipPts[0].title.includes('2026-12-11 01:00 CST'), skipPts[0].title);
@@ -96,7 +104,7 @@ check('same-day points separated by real elapsed time',
   'dx=' + (skipPts[1].x - skipPts[0].x) + ' expect ' + expectDx);
 
 // --- ticks: adapt to span, never outside data range ---
-const ticks = [...R.chartSvg(grow, NOW).matchAll(/<text x="[\d.]+" y="334" class="axis" text-anchor="(?:start|middle|end)">([^<]+)<\/text>/g)]
+const ticks = [...R.chartSvg(grow, NOW).matchAll(/<text x="[\d.]+" y="236" class="axis" text-anchor="(?:start|middle|end)">([^<]+)<\/text>/g)]
   .map((m) => m[1]);
 check('short-span ticks are few', ticks.length >= 4 && ticks.length <= 6,
   JSON.stringify(ticks));
@@ -104,7 +112,7 @@ check('tick labels are month-day', ticks.every((t) => /^[A-Z][a-z]{2} \d{1,2}$/.
   JSON.stringify(ticks));
 check('first tick is first data day', ticks[0] === 'Nov 23', JSON.stringify(ticks));
 const fullSvg = R.chartSvg(fullEntries, NOW);
-const fullTicks = [...fullSvg.matchAll(/y="334" class="axis"[^>]*>([^<]+)</g)].map((m) => m[1]);
+const fullTicks = [...fullSvg.matchAll(/y="236" class="axis"[^>]*>([^<]+)</g)].map((m) => m[1]);
 check('full window keeps ~5-day ticks (7)', fullTicks.length === 7,
   JSON.stringify(fullTicks));
 
@@ -127,13 +135,115 @@ check('lone point after null still dots', anxietyGroup.includes('anxiety 5'));
 // --- empty / single ---
 check('no entries -> empty svg', R.chartSvg([], NOW) === '');
 check('single old entry still charts (window ends at it)',
-  R.chartSvg([entry('2026-10-01T12:00:00-06:00', {})], NOW).startsWith('<svg'));
+  R.chartSvg([entry('2026-10-01T12:00:00-06:00', {})], NOW).includes('<svg'));
 
 // --- stats are window-scoped by the caller via windowEntries ---
 const stats = R.dimensionStats(inWin);
 check('window stats exclude old depression 9', stats.Depression.high === 2,
   'high=' + stats.Depression.high);
-check('skip avg over non-null only', stats.Skip.avg === 2.5);
+check('discontent avg over non-null only (Skip key read)', stats.Discontent.avg === 2.5);
+
+// --- the battery: scores shape, panels, emoji points, legend ---
+const scored = (ts, scores) => ({
+  date: ts.slice(0, 10), time: ts.slice(11, 16) + ' CST', timestamp: ts,
+  scores: Object.assign({
+    Cravings: null, Anxiety: null, Depression: null, Discontent: null,
+    Satisfaction: null, Comfort: null, Inspiration: null, Contentment: null,
+  }, scores),
+  CADS: { Cravings: null, Anxiety: null, Depression: null, Discontent: null },
+  PEMS: {},
+});
+const batteryEntries = [
+  scored('2026-12-10T12:00:00-06:00', { Cravings: 2, Satisfaction: 6, Comfort: 7 }),
+  scored('2026-12-11T12:00:00-06:00', { Cravings: 1, Satisfaction: 8, Inspiration: 9 }),
+  // legacy CADS with Discontent key, no scores at all
+  { date: '2026-12-11', time: '18:00 CST', timestamp: '2026-12-11T18:00:00-06:00',
+    CADS: { Cravings: 0, Anxiety: 1, Depression: 0, Discontent: 3 }, PEMS: {} },
+];
+const bsvg = R.chartSvg(batteryEntries, NOW);
+const negPanel = bsvg.split('data-panel="negative"')[1].split('data-panel="positive"')[0];
+const posPanel = bsvg.split('data-panel="positive"')[1];
+check('positives plot in bottom panel only',
+  posPanel.includes('data-series="Satisfaction"') &&
+  posPanel.includes('😌 satisfaction 8') &&
+  !negPanel.includes('Satisfaction') && !negPanel.includes('😌 satisfaction'));
+check('negatives plot in top panel only',
+  negPanel.includes('data-series="Cravings"') && !posPanel.includes('data-series="Cravings"'));
+check('CADS Discontent key plots', negPanel.includes('⏭️ discontent 3'));
+check('discontent label replaces skip', !bsvg.includes('⏭️ skip') &&
+  bsvg.includes('⏭️ discontent'));
+check('legend per panel, emoji + name',
+  negPanel.includes('aria-label="negative legend"') && negPanel.includes('💉 craving') &&
+  negPanel.includes('⏭️ discontent') &&
+  posPanel.includes('aria-label="positive legend"') && posPanel.includes('😌 satisfaction') &&
+  posPanel.includes('🫠 comfort') && posPanel.includes('✨ inspiration') &&
+  posPanel.includes('▶️ contentment'));
+check('series toggles per panel',
+  negPanel.includes('data-toggle-series="Discontent"') &&
+  posPanel.includes('data-toggle-series="Contentment"'));
+check('x tick labels on bottom panel only',
+  !/y="236" class="axis"/.test(negPanel) && /y="236" class="axis"/.test(posPanel));
+check('emoji points are the default markers',
+  bsvg.includes('data-marker-mode="emoji"') &&
+  (bsvg.match(/class="pt-emoji"/g) || []).length >= 8 &&
+  bsvg.includes('>😌<title>'));
+check('dots/emoji toggle present, both marker types in svg',
+  bsvg.includes('data-marker-toggle') && bsvg.includes('points: emoji') &&
+  bsvg.includes('class="pt-dot"') && bsvg.includes('class="pt-emoji"'));
+// positive nulls are gaps, not zeros: contentment never measured
+const contentment = posPanel.split('data-series="Contentment"')[1].split('</g>')[0];
+check('unmeasured positive = gap, no zero points',
+  !contentment.includes('pt-emoji') && !contentment.includes('polyline'));
+check('positive stats count only measured',
+  R.dimensionStats(batteryEntries).Satisfaction.count === 2 &&
+  R.dimensionStats(batteryEntries).Contentment.count === 0 &&
+  R.dimensionStats(batteryEntries).Contentment.avg === null);
+check('latest readout covers all eight',
+  R.latestReadout(batteryEntries).Inspiration.value === 9 &&
+  R.latestReadout(batteryEntries).Contentment === null &&
+  R.latestReadout(batteryEntries).Discontent.value === 3);
+// shared window/x: same-timestamp pair points share an x across panels
+const cxOf = (panel, label) => {
+  const m = panel.match(new RegExp('<circle class="pt-dot" cx="([\\d.]+)"[^>]*><title>' + label));
+  return m && parseFloat(m[1]);
+};
+check('pair points share x across the split',
+  cxOf(negPanel, '💉 craving 2') === cxOf(posPanel, '😌 satisfaction 6'));
+// empty bottom panel is honest: axes + legend, no points, no hiding
+const negOnly = R.chartSvg([entry('2026-12-11T12:00:00-06:00', { Skip: 4 })], NOW);
+const emptyPos = negOnly.split('data-panel="positive"')[1];
+check('empty positive panel keeps axes + legend, no fabricated points',
+  emptyPos.includes('<svg') && emptyPos.includes('positive legend') &&
+  emptyPos.includes('▶️ contentment') && !emptyPos.includes('pt-emoji'));
+// density: glyph shrinks when a panel fills up
+const dense = Array.from({ length: 60 }, (_, i) =>
+  scored(`2026-12-${String(1 + Math.floor(i / 6)).padStart(2, '0')}T${String(8 + (i % 6) * 2).padStart(2, '0')}:00:00-06:00`,
+    { Cravings: 1, Anxiety: 2, Depression: 3, Discontent: 4 }));
+const denseSvg = R.chartSvg(dense, NOW);
+const glyphs = [...denseSvg.matchAll(/class="pt-emoji"[^>]*font-size="([\d.]+)"/g)]
+  .map((m) => parseFloat(m[1]));
+check('dense panel shrinks emoji glyphs', glyphs.length > 200 &&
+  Math.max.apply(null, glyphs) <= 10, 'glyph=' + Math.max.apply(null, glyphs));
+// full page: battery name, 8 readout cells pair-grouped, 8 chips
+const page = R.renderCadPemsPage({
+  entries: [scored('2026-12-11T12:00:00-06:00',
+    { Cravings: 1, Anxiety: 2, Depression: 3, Discontent: 4,
+      Satisfaction: 5, Comfort: 6, Inspiration: 7, Contentment: 8 })],
+  lifelog: [], apiBase: 'https://fixture.invalid/cads',
+  lifelogUrl: 'https://fixture.invalid/lifelog.json',
+  site: { url: 'https://fixture.invalid/cad-pems/', heading: 'daily' },
+});
+check('page says the battery, not cads/skip',
+  page.includes('the battery') && !page.includes('⏭️ skip'));
+check('readout has 8 cells in 4 pairs',
+  (page.match(/class="pair"/g) || []).length === 4 &&
+  (page.match(/class="cell"/g) || []).length === 8 &&
+  page.includes('▶️ contentment / 10'));
+check('window stats cover all eight',
+  page.includes('😌 satisfaction avg 5.0') && page.includes('▶️ contentment avg 8.0'));
+check('entry log chips are 8 emoji-labeled',
+  ['💉', '😬', '😔', '⏭️', '😌', '🫠', '✨', '▶️'].every((e) =>
+    page.includes(`>${e} <b style=`)));
 
 console.log(`cad-pems chart: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

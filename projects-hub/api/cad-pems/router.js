@@ -23,12 +23,12 @@ const cadPems = makeCadPemsHandler({
       // daily's og image: known 1200x630 and on-topic; the hub's own
       // /assets/og-image.png is the hub face, not the tracker's.
       src: 'https://daily.casuconsulto.click/assets/og-image.png',
-      alt: 'daily — cads/pems tracker and lifelog, glitch broadcast style',
+      alt: 'daily — the battery tracker and lifelog, glitch broadcast style',
     },
     cssHref: '/assets/site.css',
     touchIcon: '/cad-pems/assets/apple-touch-icon.png',
     heading: 'daily',
-    kicker: 'daily · 01 — cads / pems + lifelog',
+    kicker: 'daily · 01 — the battery + lifelog',
   },
 });
 

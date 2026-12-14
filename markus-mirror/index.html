@@ -10,6 +10,22 @@
  * paint. local and synchronous on purpose: it must never wait on
  * the network. it never writes the cookie.
  *
+ * theme-enter (CONTRACT.md "animation slots"): if the resolved
+ * theme has an enter slot, boot adds .theme-enter to <html>
+ * right after data-theme, still pre-paint, so the saved theme
+ * enters on load and the first frame (fill: backwards) is the
+ * painted frame — no flash of un-entered page, then animation.
+ * stillness themes get no class. the casu:theme-enter event and
+ * the removal arming (body animationend, or duration+delay+50ms
+ * timeout) wait for DOMContentLoaded: in <head> there is no body
+ * to listen on and no page script has run yet, but deferred
+ * scripts run before DOMContentLoaded, so listeners exist by
+ * then. the timeout runs from DOMContentLoaded, so the class can
+ * outlive the animation by the parse gap; fill backwards makes
+ * that visually harmless. data-enter-boot marks this enter as
+ * boot's: if the selector plays a newer enter first it deletes
+ * the marker, and boot's removal then leaves the class alone.
+ *
  * config rides on the script tag itself:
  *   <script data-host="dashboard" data-default-theme="hub"
  *           data-themes="hub,playa,terminal"
@@ -23,7 +39,7 @@
  */
 (function () {
   'use strict';
-  var BOOT = {"hub":{"font":"gohu","palettes":[],"defaultPalette":null},"phosphor":{"font":"gohu","palettes":["green","amber","white"],"defaultPalette":"green"},"terminal":{"font":"mononoki","palettes":["afterglow","argonaut","atom","ayu-dark","ayu-light","ayu-mirage","batman","catppuccin-frappe","catppuccin-latte","catppuccin-macchiato","catppuccin-mocha","dracula","everforest-dark","everforest-light","gruvbox-dark","gruvbox-light","kanagawa","kanagawa-lotus","monokai","night-owl","nord","one-dark","one-light","oxocarbon","rose-pine","rose-pine-dawn","rose-pine-moon","solarized-dark","solarized-light","tango-dark","tokyo-night","tomorrow-night","tomorrow-night-bright","ubuntu"],"defaultPalette":"solarized-dark"},"bbs":{"font":"bigblueterm","palettes":["ansi","teal","magenta","mono","amber","green","white","c64"],"defaultPalette":"ansi"},"classic":{"font":"system","palettes":[],"defaultPalette":null},"gameboy":{"font":"proggyclean","palettes":[],"defaultPalette":null},"c64":{"font":"shuretechmono","palettes":[],"defaultPalette":null},"vhs":{"font":"hack","palettes":[],"defaultPalette":null},"paper":{"font":"daddytimemono","palettes":[],"defaultPalette":null},"midnight":{"font":"lekton","palettes":[],"defaultPalette":null},"synthwave":{"font":"fantasquesansm","palettes":[],"defaultPalette":null},"studio":{"font":"hack","palettes":[],"defaultPalette":null},"helm":{"font":"3270","palettes":[],"defaultPalette":null},"playa":{"font":"gohu","palettes":[],"defaultPalette":null},"lsdj":{"font":"heavydata","palettes":[],"defaultPalette":null},"nanoloop":{"font":"gohu","palettes":[],"defaultPalette":null},"renoise":{"font":"gohu","palettes":[],"defaultPalette":null},"fasttracker2":{"font":"proggyclean","palettes":[],"defaultPalette":null},"impulse":{"font":"3270","palettes":[],"defaultPalette":null},"protracker":{"font":"bigblueterm","palettes":[],"defaultPalette":null},"milky":{"font":"mononoki","palettes":[],"defaultPalette":null},"famitracker":{"font":"departuremono","palettes":[],"defaultPalette":null},"deflemask":{"font":"hack","palettes":[],"defaultPalette":null},"sunvox":{"font":"monoid","palettes":[],"defaultPalette":null}};
+  var BOOT = {"hub":{"font":"gohu","palettes":[],"defaultPalette":null,"enter":{"durationMs":700,"delayMs":0}},"phosphor":{"font":"gohu","palettes":["green","amber","white"],"defaultPalette":"green","enter":{"durationMs":1100,"delayMs":0}},"terminal":{"font":"mononoki","palettes":["afterglow","argonaut","atom","ayu-dark","ayu-light","ayu-mirage","batman","catppuccin-frappe","catppuccin-latte","catppuccin-macchiato","catppuccin-mocha","dracula","everforest-dark","everforest-light","gruvbox-dark","gruvbox-light","kanagawa","kanagawa-lotus","monokai","night-owl","nord","one-dark","one-light","oxocarbon","rose-pine","rose-pine-dawn","rose-pine-moon","solarized-dark","solarized-light","tango-dark","tokyo-night","tomorrow-night","tomorrow-night-bright","ubuntu"],"defaultPalette":"solarized-dark","enter":{"durationMs":900,"delayMs":0}},"bbs":{"font":"bigblueterm","palettes":["ansi","teal","magenta","mono","amber","green","white","c64"],"defaultPalette":"ansi","enter":{"durationMs":1100,"delayMs":0}},"classic":{"font":"system","palettes":[],"defaultPalette":null,"enter":{"durationMs":560,"delayMs":0}},"gameboy":{"font":"proggyclean","palettes":[],"defaultPalette":null,"enter":{"durationMs":480,"delayMs":0}},"c64":{"font":"shuretechmono","palettes":[],"defaultPalette":null,"enter":{"durationMs":1000,"delayMs":0}},"vhs":{"font":"hack","palettes":[],"defaultPalette":null,"enter":{"durationMs":700,"delayMs":0}},"paper":{"font":"daddytimemono","palettes":[],"defaultPalette":null,"enter":{"durationMs":900,"delayMs":0}},"midnight":{"font":"lekton","palettes":[],"defaultPalette":null,"enter":null},"synthwave":{"font":"fantasquesansm","palettes":[],"defaultPalette":null,"enter":{"durationMs":900,"delayMs":0}},"studio":{"font":"hack","palettes":[],"defaultPalette":null,"enter":null},"helm":{"font":"3270","palettes":[],"defaultPalette":null,"enter":null},"playa":{"font":"gohu","palettes":[],"defaultPalette":null,"enter":{"durationMs":950,"delayMs":0}},"lsdj":{"font":"heavydata","palettes":[],"defaultPalette":null,"enter":{"durationMs":420,"delayMs":0}},"nanoloop":{"font":"gohu","palettes":[],"defaultPalette":null,"enter":null},"renoise":{"font":"gohu","palettes":[],"defaultPalette":null,"enter":{"durationMs":800,"delayMs":0}},"fasttracker2":{"font":"proggyclean","palettes":[],"defaultPalette":null,"enter":{"durationMs":760,"delayMs":0}},"impulse":{"font":"3270","palettes":[],"defaultPalette":null,"enter":{"durationMs":620,"delayMs":0}},"protracker":{"font":"bigblueterm","palettes":[],"defaultPalette":null,"enter":{"durationMs":640,"delayMs":0}},"milky":{"font":"mononoki","palettes":[],"defaultPalette":null,"enter":null},"famitracker":{"font":"departuremono","palettes":[],"defaultPalette":null,"enter":null},"deflemask":{"font":"hack","palettes":[],"defaultPalette":null,"enter":{"durationMs":700,"delayMs":0}},"sunvox":{"font":"monoid","palettes":[],"defaultPalette":null,"enter":null}};
   if (!BOOT) return;
   var script = document.currentScript;
   var cfg = (script && script.dataset) || {};
@@ -142,8 +158,38 @@
   }
   if (font) root.dataset.font = font;
   else delete root.dataset.font;
-})();
 
+  if (theme && theme.enter) {
+    root.classList.add('theme-enter');
+    root.dataset.enterBoot = themeId;
+    var enter = theme.enter;
+    var arm = function () {
+      document.dispatchEvent(new CustomEvent('casu:theme-enter', {
+        detail: { theme: themeId },
+      }));
+      var done = function () {
+        if (root.dataset.enterBoot !== themeId) return;
+        delete root.dataset.enterBoot;
+        root.classList.remove('theme-enter');
+        if (document.body) {
+          document.body.removeEventListener('animationend', onEnd);
+        }
+      };
+      var onEnd = function (e) {
+        if (e.target === document.body) done();
+      };
+      if (document.body) {
+        document.body.addEventListener('animationend', onEnd);
+      }
+      setTimeout(done, enter.durationMs + enter.delayMs + 50);
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', arm);
+    } else {
+      arm();
+    }
+  }
+})();
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

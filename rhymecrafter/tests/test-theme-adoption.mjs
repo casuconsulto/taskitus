@@ -74,18 +74,30 @@ function bootChecks(html, host, defaultTheme) {
     dataset[a[1].replace(/-(\w)/g, (_, c) => c.toUpperCase())] = a[2];
   }
   function run({ cookie = '', legacy = null } = {}) {
-    const root = { dataset: {} };
+    const classes = new Set();
+    const root = { dataset: {}, classes,
+      classList: { add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        contains: (c) => classes.has(c) } };
     const sandbox = {
       document: {
         documentElement: root,
         currentScript: { dataset },
         cookie,
+        readyState: 'loading',
+        addEventListener: () => {},
+        dispatchEvent: () => {},
+        body: null,
       },
       window: { localStorage: { getItem: (k) =>
         k === 'casuconsulto-theme' ? legacy : null } },
+      CustomEvent: class { constructor(type, opts) {
+        this.type = type; this.detail = opts && opts.detail; } },
+      setTimeout: () => 0,
     };
     sandbox.window.document = sandbox.document;
     vm.runInNewContext(m[1], sandbox);
+    root.dataset.classes = [...classes];
     return root.dataset;
   }
   const cookieFor = (theme) => 'casu-theme=' + encodeURIComponent(
@@ -102,6 +114,10 @@ function bootChecks(html, host, defaultTheme) {
     run({ legacy: 'dark' }).theme === 'hub');
   check('boot: cookie wins over legacy',
     run({ cookie: cookieFor('bbs'), legacy: 'light' }).theme === 'bbs');
+  check('boot: hub enter class (animation batch glyph-settle)',
+    run({ cookie: cookieFor('hub') }).classes.includes('theme-enter'));
+  check('boot: milky stillness, no enter class',
+    !run({ cookie: cookieFor('milky') }).classes.includes('theme-enter'));
   check('boot: unknown cookie theme -> default, no crash',
     run({ cookie: cookieFor('nope-not-a-theme') }).theme === defaultTheme);
 }

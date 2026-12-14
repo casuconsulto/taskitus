@@ -1,0 +1,198 @@
+/* living-background.css — the living background engine's layers
+   (dec 13 2026, oz: the hub's primary identity is the living
+   background; halftone is its resting texture).
+
+   vendored next to living-background.js like material.css is
+   vendored next to theme css. contract: CONTRACT.md, "the living
+   background". layer order: weather behind content (z 0), glyph
+   field over content but quiet-muted behind panes, scan/tracking
+   under the glyphs, vhs static on top of the weather — all below
+   popovers/modals/selector, all pointer-events:none. surfaces may
+   retune z via --lb-*-z vars in a tiny :root block after this link.
+   no google fonts, system stacks only. */
+
+#glyphField {
+  position: fixed; inset: 0;
+  z-index: var(--lb-glyph-z, 40);
+  width: 100%; height: 100%;
+  pointer-events: none;
+}
+.edge-noise {
+  position: fixed; inset: 0; z-index: var(--lb-edge-z, 39);
+  pointer-events: none;
+  box-shadow: inset 0 0 190px rgba(0,0,0,.6);
+  opacity: .45;
+  animation: lb-edgepulse 9s ease-in-out infinite alternate;
+}
+@keyframes lb-edgepulse { from { opacity: .32; } to { opacity: .58; } }
+
+.pulse {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 90% 55% at 50% -5%, var(--lb-acc, transparent), transparent 70%),
+    radial-gradient(ellipse 70% 45% at 85% 105%, var(--lb-acc2, transparent), transparent 70%);
+  animation: lb-breathe 11s ease-in-out infinite alternate;
+}
+@keyframes lb-breathe { from { opacity: .028; } to { opacity: .075; } }
+
+.scanlines {
+  position: fixed; inset: 0; z-index: var(--lb-scanlines-z, 38);
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.030) 0 1px, transparent 1px 3px);
+  opacity: var(--lb-scanlines-opacity, .55);
+}
+.tracking {
+  position: fixed; left: 0; right: 0; top: 0; height: 110px;
+  z-index: var(--lb-track-z, 37); pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(255,255,255,.045) 40%, rgba(255,255,255,.10) 50%, rgba(255,255,255,.045) 60%, transparent);
+  box-shadow: 0 1px 0 rgba(255,255,255,.05);
+  opacity: 0; transform: translateY(-25vh);
+  animation: lb-trackdrift var(--lb-track-duration, 29s) linear infinite;
+}
+@keyframes lb-trackdrift {
+  0%, 5.9% { transform: translateY(-25vh); opacity: 0; }
+  6.5% { opacity: 1; }
+  12% { transform: translateY(115vh); opacity: 1; }
+  12.6%, 100% { transform: translateY(115vh); opacity: 0; }
+}
+#scanSweep {
+  position: fixed; left: 0; right: 0; top: 0; height: 44px;
+  z-index: var(--lb-scan-z, 36); pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(255,255,255,.028) 70%, rgba(255,255,255,.10) 96%, rgba(255,255,255,.16) 100%);
+  opacity: 0; transform: translateY(-12vh);
+}
+#matrixLayer { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.matrix-col {
+  position: absolute; top: 0; font-size: 13px; line-height: 1.45;
+  white-space: pre; text-align: center; pointer-events: none;
+  opacity: .34; animation-name: lb-mfall;
+  animation-timing-function: linear; animation-fill-mode: both;
+  text-shadow: 0 0 6px currentColor;
+}
+.matrix-col span { display: block; }
+@keyframes lb-mfall {
+  0% { transform: translateY(-32vh); opacity: 0; }
+  12% { opacity: .34; }
+  82% { opacity: .30; }
+  100% { transform: translateY(108vh); opacity: 0; }
+}
+#vhsStatic {
+  position: fixed; inset: 0; z-index: var(--lb-vhs-z, 45);
+  width: 100%; height: 100%; pointer-events: none; opacity: 0;
+}
+body.vhs-flash .wrap, body.vhs-flash .viewer, body.vhs-flash .index-view {
+  animation: lb-vhsjump .34s steps(2,end) both;
+}
+@keyframes lb-vhsjump {
+  0% { transform: translateX(0); }
+  18% { transform: translateX(-13px) skewX(-.6deg); }
+  38% { transform: translateX(9px); }
+  58% { transform: translateX(-5px) skewX(.4deg); }
+  78% { transform: translateX(2px); }
+  100% { transform: translateX(0); }
+}
+#pockets { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.pocket {
+  position: absolute; pointer-events: none;
+  animation-name: lb-pklife; animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes lb-pklife {
+  0% { opacity: 0; transform: translate(0,0); }
+  10% { opacity: .85; }
+  22% { opacity: .25; transform: translate(4px,-1px); }
+  38% { opacity: .8; transform: translate(-3px,1px); }
+  60% { opacity: .35; }
+  80% { opacity: .7; transform: translate(2px,0); }
+  100% { opacity: 0; transform: translate(0,0); }
+}
+.pk-glyphs { font-size: 12px; letter-spacing: .45em; white-space: nowrap; }
+.pk-streaks {
+  height: 16px;
+  background:
+    linear-gradient(90deg, var(--pk) 0 34%, transparent 34% 48%, var(--pk) 48% 82%, transparent 82%) 0 0/100% 3px no-repeat,
+    linear-gradient(90deg, transparent 0 12%, var(--pk) 12% 58%, transparent 58% 74%, var(--pk) 74% 100%) 0 7px/100% 2px no-repeat,
+    linear-gradient(90deg, var(--pk) 0 22%, transparent 22% 40%, var(--pk) 40% 66%, transparent 66%) 0 13px/100% 3px no-repeat;
+}
+.pk-block {
+  width: 30px; height: 18px; background: var(--pk);
+  box-shadow: -8px 2px 0 -1px var(--lb-acc2, rgba(255,0,200,.5)),
+              8px -2px 0 -1px var(--lb-acc3, rgba(0,229,208,.5));
+}
+.pk-glyphblock {
+  font-size: 10px; line-height: 1.5; letter-spacing: .35em;
+  white-space: pre; color: var(--pk);
+}
+#fx { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.ripple {
+  position: absolute; margin: -10px 0 0 -8px; font-size: 15px;
+  line-height: 1; color: var(--pk);
+  animation: lb-rip .8s steps(7) both;
+}
+@keyframes lb-rip { from { transform: scale(1); opacity: .65; } to { transform: scale(7); opacity: 0; } }
+.tear {
+  position: absolute; height: 10px; width: 130px; margin-left: -65px;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent, var(--pk) 20% 55%, transparent 78%) 0 0/100% 3px no-repeat,
+    linear-gradient(90deg, var(--pk) 0 30%, transparent 30% 60%, var(--pk) 60% 88%, transparent 88%) 0 6px/100% 2px no-repeat;
+  animation: lb-tearl .38s steps(3) both;
+}
+@keyframes lb-tearl {
+  0% { opacity: 0; transform: translateX(0); }
+  25% { opacity: .9; transform: translateX(-9px); }
+  55% { opacity: .7; transform: translateX(7px); }
+  100% { opacity: 0; transform: translateX(-2px); }
+}
+/* in-pane click effects: between pane background and its text
+   (durations probed nov 27 2026 — shorter reads as nothing) */
+.ripple.fx-in-pane, .tear.fx-in-pane {
+  position: absolute; z-index: -1; pointer-events: none;
+}
+.ripple.fx-in-pane { font-size: 20px; animation: lb-rip-pane 1.5s linear both; }
+@keyframes lb-rip-pane {
+  0% { transform: scale(1); opacity: .7; }
+  35% { transform: scale(2.6); opacity: .7; }
+  100% { transform: scale(7); opacity: 0; }
+}
+.tear.fx-in-pane {
+  height: 14px; animation: lb-tearl-pane .9s steps(4) both;
+  background:
+    linear-gradient(90deg, transparent, var(--pk) 20% 55%, transparent 78%) 0 0/100% 4px no-repeat,
+    linear-gradient(90deg, var(--pk) 0 30%, transparent 30% 60%, var(--pk) 60% 88%, transparent 88%) 0 7px/100% 3px no-repeat,
+    linear-gradient(90deg, transparent 0 45%, var(--pk) 45% 70%, transparent 70%) 0 11px/100% 2px no-repeat;
+}
+@keyframes lb-tearl-pane {
+  0% { opacity: 0; transform: translateX(0); }
+  12% { opacity: .95; transform: translateX(-9px); }
+  60% { opacity: .9; transform: translateX(7px); }
+  100% { opacity: 0; transform: translateX(-2px); }
+}
+
+/* off: weather stills. freeze (hub) keeps the frozen field —
+   it is the base texture. hide (elsewhere) removes the canvas
+   too; the theme's static/resting texture is the base there. */
+body.bg-off .scanlines, body.bg-off .tracking, body.bg-off .pulse,
+body.bg-off #pockets, body.bg-off #fx, body.bg-off #matrixLayer,
+body.bg-off #scanSweep, body.bg-off #vhsStatic { display: none; }
+body.bg-off .edge-noise { animation: none; opacity: .10; }
+body.bg-off.lb-hide #glyphField { display: none; }
+/* engine inactive (theme mode, non-living theme picked) */
+body.lb-inactive #glyphField, body.lb-inactive .pulse,
+body.lb-inactive .scanlines, body.lb-inactive .tracking,
+body.lb-inactive .edge-noise, body.lb-inactive #pockets,
+body.lb-inactive #fx, body.lb-inactive #matrixLayer,
+body.lb-inactive #scanSweep, body.lb-inactive #vhsStatic {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-noise, .pulse { animation: none; }
+  .pulse { opacity: .04; }
+  .tracking { animation: none; opacity: 0; }
+  .scanlines { opacity: .3; }
+  .pocket, .ripple, .tear, .matrix-col { display: none; }
+  #scanSweep, #vhsStatic { display: none; }
+  body.vhs-flash .wrap, body.vhs-flash .viewer,
+  body.vhs-flash .index-view { animation: none; }
+}

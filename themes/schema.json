@@ -1,0 +1,784 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ozmos343/themes/schema.json",
+  "title": "casuconsulto theme definition",
+  "description": "a theme is a reskin, a palette is a color scheme inside a theme, font follows theme. see schema.md for the token reference; generate.py is the enforcing validator. this file is generated from generate.py constants. one rule json schema cannot express, enforced by generate.py: the contrast gate \u2014 text and muted must each clear 4.5:1 (wcag) against background and surface, in the theme colors and in every palette's resolved colors; gated tokens must be resolved hex/rgb colors (color-mix()/var()/transparent are rejected there).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "origin",
+    "font",
+    "colors"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "origin": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]*$",
+      "description": "project that originated the theme (dashboard, la.playa, trackist); selectors segregate by origin, host project first (oz, dec 11)."
+    },
+    "scheme": {
+      "type": "string",
+      "enum": [
+        "dark",
+        "light",
+        "auto"
+      ],
+      "default": "dark"
+    },
+    "font": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "preferred"
+      ],
+      "properties": {
+        "preferred": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        }
+      }
+    },
+    "colors": {
+      "type": "object",
+      "description": "contrast gate (enforced by generate.py, not expressible here): text and muted each >= 4.5:1 against background and surface. gated tokens must be resolved hex/rgb; alpha is composited (foreground over its ground, surface over background); a translucent background is rejected.",
+      "additionalProperties": false,
+      "required": [
+        "background",
+        "surface",
+        "surfaceRaised",
+        "separator",
+        "border",
+        "borderStrong",
+        "dim",
+        "text",
+        "muted",
+        "positive",
+        "warning",
+        "attention",
+        "highlight",
+        "info",
+        "danger",
+        "tint",
+        "tintActive",
+        "onPositive",
+        "onInfo",
+        "onHighlight"
+      ],
+      "properties": {
+        "background": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "surface": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "surfaceRaised": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "separator": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "border": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "borderStrong": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "dim": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "muted": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "positive": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "warning": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "attention": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$",
+          "description": "attention/banner surface (dashboard --yellow); onHighlight text sits on it."
+        },
+        "highlight": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "info": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "danger": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "tint": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "tintActive": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "onPositive": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "onInfo": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "onHighlight": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        }
+      }
+    },
+    "colorsDark": {
+      "type": "object",
+      "description": "dark color set for scheme:auto themes (dashboard classic); subset override resolved over colors, emitted under @media (prefers-color-scheme: dark), contrast-gated like colors. only valid with scheme auto.",
+      "additionalProperties": false,
+      "properties": {
+        "background": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "surface": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "surfaceRaised": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "separator": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "border": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "borderStrong": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "dim": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "muted": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "positive": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "warning": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "attention": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$",
+          "description": "attention/banner surface (dashboard --yellow); onHighlight text sits on it."
+        },
+        "highlight": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "info": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "danger": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "tint": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "tintActive": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "onPositive": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "onInfo": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        },
+        "onHighlight": {
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+        }
+      }
+    },
+    "structure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "radius": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "card": {
+              "type": "string",
+              "default": "8px"
+            },
+            "control": {
+              "type": "string",
+              "default": "8px"
+            },
+            "sheet": {
+              "type": "string",
+              "default": "14px"
+            }
+          }
+        },
+        "border": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "width": {
+              "type": "string",
+              "default": "1px"
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "solid",
+                "double",
+                "dashed",
+                "dotted"
+              ],
+              "default": "solid"
+            },
+            "emphasisWidth": {
+              "type": "string",
+              "default": "1px"
+            },
+            "panelStyle": {
+              "type": "string",
+              "enum": [
+                "solid",
+                "dashed",
+                "dotted",
+                "double",
+                "groove",
+                "ridge",
+                "inset",
+                "outset",
+                "none"
+              ],
+              "default": "solid",
+              "description": "material layer border role; omitted = inherits border.style"
+            },
+            "controlStyle": {
+              "type": "string",
+              "enum": [
+                "solid",
+                "dashed",
+                "dotted",
+                "double",
+                "groove",
+                "ridge",
+                "inset",
+                "outset",
+                "none"
+              ],
+              "default": "solid",
+              "description": "material layer border role; omitted = inherits border.style"
+            },
+            "separatorStyle": {
+              "type": "string",
+              "enum": [
+                "solid",
+                "dashed",
+                "dotted",
+                "double",
+                "groove",
+                "ridge",
+                "inset",
+                "outset",
+                "none"
+              ],
+              "default": "solid",
+              "description": "material layer border role; omitted = inherits border.style"
+            }
+          }
+        },
+        "shadow": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "style": {
+              "type": "string",
+              "enum": [
+                "none",
+                "hard",
+                "soft",
+                "glow",
+                "inset"
+              ],
+              "default": "soft"
+            },
+            "value": {
+              "type": "string",
+              "default": "0 8px 28px rgba(0,0,0,.65)"
+            }
+          }
+        },
+        "overlay": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "none",
+                "scanlines",
+                "halftone",
+                "halftone-scanlines",
+                "grid-floor",
+                "frame"
+              ],
+              "default": "none"
+            },
+            "intensity": {
+              "type": "number",
+              "default": 0.2
+            }
+          }
+        },
+        "background": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "flat",
+                "halftone",
+                "gradient"
+              ],
+              "default": "flat"
+            }
+          }
+        },
+        "typography": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "headingCase": {
+              "type": "string",
+              "enum": [
+                "none",
+                "uppercase",
+                "lowercase"
+              ],
+              "default": "none"
+            },
+            "headingLetterSpacing": {
+              "type": "string",
+              "default": "0"
+            },
+            "buttonCase": {
+              "type": "string",
+              "enum": [
+                "none",
+                "uppercase",
+                "lowercase"
+              ],
+              "default": "none"
+            },
+            "buttonLetterSpacing": {
+              "type": "string",
+              "default": "0"
+            },
+            "headingShadow": {
+              "type": "string",
+              "enum": [
+                "none",
+                "chroma",
+                "glow",
+                "offset"
+              ],
+              "default": "none"
+            },
+            "lineHeight": {
+              "type": "number",
+              "default": 1.5
+            }
+          }
+        },
+        "markers": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "section": {
+              "type": "string",
+              "default": ""
+            },
+            "groupClosed": {
+              "type": "string",
+              "default": ""
+            },
+            "groupOpen": {
+              "type": "string",
+              "default": ""
+            },
+            "cursor": {
+              "type": "string",
+              "enum": [
+                "none",
+                "block-blink"
+              ],
+              "default": "none"
+            }
+          }
+        },
+        "selection": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "background": {
+              "type": "string",
+              "default": "default"
+            },
+            "color": {
+              "type": "string",
+              "default": "default"
+            }
+          }
+        },
+        "focus": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outlineWidth": {
+              "type": "string",
+              "default": "2px"
+            },
+            "outlineColor": {
+              "type": "string",
+              "default": "info"
+            },
+            "outlineOffset": {
+              "type": "string",
+              "default": "2px"
+            }
+          }
+        },
+        "density": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scale": {
+              "type": "string",
+              "enum": [
+                "compact",
+                "normal",
+                "roomy"
+              ],
+              "default": "normal"
+            },
+            "rowPaddingY": {
+              "type": "string",
+              "default": "12px"
+            }
+          }
+        },
+        "chrome": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "topbar": {
+              "type": "string",
+              "enum": [
+                "plain",
+                "pane",
+                "boxed",
+                "titlebar-dots"
+              ],
+              "default": "plain"
+            },
+            "card": {
+              "type": "string",
+              "enum": [
+                "plain",
+                "flat",
+                "boxed",
+                "beveled",
+                "accent-edge",
+                "glass",
+                "boxed-sections"
+              ],
+              "default": "plain"
+            },
+            "cardBlur": {
+              "type": "string",
+              "default": "0"
+            }
+          }
+        },
+        "texture": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "none",
+                "halftone",
+                "ruled",
+                "scanlines",
+                "tracking",
+                "grid",
+                "paper",
+                "living"
+              ],
+              "default": "none"
+            },
+            "intensity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.6,
+              "default": 0.2,
+              "description": "legibility cap 0.6; generator rejects above"
+            },
+            "scale": {
+              "type": "string",
+              "default": "6px",
+              "description": "css length: texture period"
+            },
+            "density": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.4,
+              "default": 0.16,
+              "description": "living only: glyph-field fill fraction"
+            },
+            "glyph": {
+              "type": "string",
+              "default": "text",
+              "description": "living only: color token name for pale base glyphs"
+            },
+            "effects": {
+              "type": "string",
+              "default": "pockets ripples matrix scan vhs",
+              "description": "living only: space-separated subset of pockets ripples matrix scan vhs"
+            },
+            "resting": {
+              "type": "string",
+              "enum": [
+                "none",
+                "halftone",
+                "ruled",
+                "scanlines",
+                "tracking",
+                "grid",
+                "paper"
+              ],
+              "default": "halftone",
+              "description": "living only: static resting texture for non-engine surfaces"
+            }
+          }
+        },
+        "motion": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "none",
+                "tracking-drift",
+                "flicker"
+              ],
+              "default": "none"
+            },
+            "duration": {
+              "type": "string",
+              "default": "8s",
+              "description": "css time; material.css always respects prefers-reduced-motion"
+            }
+          }
+        }
+      }
+    },
+    "palettes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "colors": {
+            "type": "object",
+            "description": "subset override; missing keys inherit the theme colors. the palette's resolved colors must pass the same 4.5:1 contrast gate as the theme colors (text/muted vs background/surface), enforced by generate.py.",
+            "additionalProperties": false,
+            "properties": {
+              "background": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "surface": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "surfaceRaised": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "separator": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "border": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "borderStrong": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "dim": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "text": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "muted": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "positive": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "warning": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "attention": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$",
+                "description": "attention/banner surface (dashboard --yellow); onHighlight text sits on it."
+              },
+              "highlight": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "info": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "danger": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "tint": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "tintActive": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "onPositive": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "onInfo": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              },
+              "onHighlight": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d\\s.,%]+\\)|color-mix\\(.+\\)|var\\(--[a-z0-9-]+\\)|transparent)$"
+              }
+            }
+          },
+          "scheme": {
+            "type": "string",
+            "enum": [
+              "dark",
+              "light"
+            ],
+            "description": "per-palette color-scheme (terminal's light palettes); emitted as color-scheme in the palette rule."
+          }
+        }
+      }
+    },
+    "defaultPalette": {
+      "type": "string"
+    },
+    "escapeHatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "css"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "css": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

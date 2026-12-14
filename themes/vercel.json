@@ -1,0 +1,46 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/router.js": {
+      "includeFiles": "{themes,selector}/**,material.css,living-background.js,living-background.css"
+    }
+  },
+  "rewrites": [
+    {
+      "destination": "/api/router",
+      "source": "/selector.js"
+    },
+    {
+      "destination": "/api/router",
+      "source": "/selector.css"
+    },
+    {
+      "destination": "/api/router",
+      "source": "/catalogue.json"
+    },
+    {
+      "destination": "/api/router",
+      "source": "/boot-snippet.txt"
+    },
+    {
+      "destination": "/api/router",
+      "source": "/healthz"
+    },
+    {
+      "destination": "/api/router",
+      "source": "/material.css"
+    },
+    {
+      "destination": "/api/router",
+      "source": "/living-background.js"
+    },
+    {
+      "destination": "/api/router",
+      "source": "/living-background.css"
+    },
+    {
+      "destination": "/api/router",
+      "source": "/v1/:path*"
+    }
+  ]
+}

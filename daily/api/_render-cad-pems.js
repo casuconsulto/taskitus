@@ -1,0 +1,648 @@
+'use strict';
+/**
+ * _render-cad-pems.js — pure renderer for the cads/pems + lifelog page.
+ *
+ * first ssr route (dec 11 2026). the page this replaces was prebaked:
+ * a build step read data.json and spat out 94k of html committed to
+ * the repo. now the entries live behind the cads api, this function
+ * renders them on demand, and the cdn edge holds the copy. same
+ * face, same copy where it still makes sense — a faithful recreation,
+ * not a redesign. dec 14 2026 it became the battery (spec:
+ * cads-api/SPEC.md): four negative dimensions and their four
+ * positive inverses, paired, two stacked panels sharing one x
+ * axis and a 0-10 y scale, emoji as the primary indicator with a
+ * legend on every surface, emoji glyphs as the plotted points
+ * (dots one toggle away). ⏭️ skip was renamed discontent — same
+ * dimension, same readings, historical Skip keys still plot.
+ *
+ * pure on purpose: data in, html string out, no fetch, no vercel.
+ * the handler (_cad-pems-handler.js) does the fetching; tests drive
+ * this directly with fixture data. partial entries are first-class:
+ * any dimension may be null (oz drops "S5" in chat at 1am and that
+ * is a whole entry), so every readout, chart line, and card copes
+ * with missing values instead of pretending they are zero.
+ */
+const { escapeHtml: esc, pageShell, endpointLinks } = require('./_ssr/html');
+
+/**
+ * the battery: eight dimensions, four negative and their four
+ * positive inverses, in pair order (spec dec 14 2026). negative
+ * colors are the page's old contract — craving green, anxiety
+ * amber, depression pink, discontent keeps skip's cyan, continuity
+ * of the line over the name change. positives are pair-matched
+ * lighter/desaturated variants of their negative's hue so the eye
+ * pairs them across the split; oz eyeball pending. emoji is the
+ * primary indicator everywhere; the legend maps glyph to name.
+ */
+const DIMENSIONS = [
+  { key: 'Cravings', name: 'craving', emoji: '💉', polarity: 'negative', pair: 'Satisfaction', color: '#41ff70' },
+  { key: 'Anxiety', name: 'anxiety', emoji: '😬', polarity: 'negative', pair: 'Comfort', color: '#ffb000' },
+  { key: 'Depression', name: 'depression', emoji: '😔', polarity: 'negative', pair: 'Inspiration', color: '#ff2e88' },
+  { key: 'Discontent', name: 'discontent', emoji: '⏭️', polarity: 'negative', pair: 'Contentment', color: '#00e5ff', legacyKey: 'Skip' },
+  { key: 'Satisfaction', name: 'satisfaction', emoji: '😌', polarity: 'positive', pair: 'Cravings', color: '#a4e8b0' },
+  { key: 'Comfort', name: 'comfort', emoji: '🫠', polarity: 'positive', pair: 'Anxiety', color: '#ffd08a' },
+  { key: 'Inspiration', name: 'inspiration', emoji: '✨', polarity: 'positive', pair: 'Depression', color: '#ffa4c8' },
+  { key: 'Contentment', name: 'contentment', emoji: '▶️', polarity: 'positive', pair: 'Discontent', color: '#93e2f0' },
+];
+DIMENSIONS.forEach((d) => { d.label = `${d.emoji} ${d.name}`; d.short = d.emoji; });
+const NEGATIVE = DIMENSIONS.filter((d) => d.polarity === 'negative');
+const POSITIVE = DIMENSIONS.filter((d) => d.polarity === 'positive');
+/** [negative, positive] pairs, for pair-grouped readout/stats. */
+const PAIRS = NEGATIVE.map((n) => [n, DIMENSIONS.find((d) => d.key === n.pair)]);
+const PANELS = [
+  { id: 'negative', title: 'negative', dims: NEGATIVE },
+  { id: 'positive', title: 'positive', dims: POSITIVE },
+];
+
+const PEMS_KEYS = ['Physical', 'Emotional', 'Mental', 'Spiritual'];
+
+/** @param {*} v @returns {boolean} true when v is a recorded score. */
+function isScore(v) {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+/**
+ * one dimension's score on an entry, or null when unmeasured.
+ * accepts the new emit shape (scores: all eight, nulls partial)
+ * and the legacy one (CADS: negative four, Discontent under its
+ * historical Skip key). positives absent/null are gaps, never 0.
+ * @param {object} e @param {object} dim @returns {number|null}
+ */
+function scoreOf(e, dim) {
+  const bags = [e && e.scores, e && e.CADS];
+  for (const bag of bags) {
+    if (!bag) continue;
+    if (isScore(bag[dim.key])) return bag[dim.key];
+    if (dim.legacyKey && isScore(bag[dim.legacyKey])) return bag[dim.legacyKey];
+  }
+  return null;
+}
+
+/** per-dimension context/note string, legacy key included. */
+function contextOf(e, dim, suffix) {
+  const bags = [e && e.scores, e && e.CADS];
+  for (const bag of bags) {
+    if (!bag) continue;
+    const v = bag[dim.key + suffix] ||
+      (dim.legacyKey ? bag[dim.legacyKey + suffix] : null);
+    if (typeof v === 'string' && v) return v;
+  }
+  return null;
+}
+
+/**
+ * entries sorted oldest-first by timestamp (date as tiebreak).
+ * @param {Array} entries @returns {Array} new array, input untouched.
+ */
+function sortAsc(entries) {
+  return (entries || []).slice().sort((x, y) => {
+    const a = String(x.timestamp || x.date || '');
+    const b = String(y.timestamp || y.date || '');
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
+}
+
+/**
+ * last known value per dimension: scan newest-first, take the first
+ * recorded score. with partial entries the eight answers can come
+ * from eight different entries, so each carries its own date.
+ *
+ * @param {Array} entries
+ * @returns {Object<string,{value:number,date:string}|null>}
+ */
+function latestReadout(entries) {
+  const desc = sortAsc(entries).reverse();
+  const out = {};
+  DIMENSIONS.forEach((dim) => {
+    out[dim.key] = null;
+    for (const e of desc) {
+      const v = scoreOf(e, dim);
+      if (isScore(v)) {
+        out[dim.key] = { value: v, date: e.date || '' };
+        break;
+      }
+    }
+  });
+  return out;
+}
+
+/**
+ * per-dimension average + highest over recorded scores only.
+ * @param {Array} entries
+ * @returns {Object<string,{avg:number|null,high:number|null,count:number}>}
+ */
+function dimensionStats(entries) {
+  const out = {};
+  DIMENSIONS.forEach((dim) => {
+    const vals = (entries || [])
+      .map((e) => scoreOf(e, dim))
+      .filter(isScore);
+    out[dim.key] = {
+      count: vals.length,
+      avg: vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null,
+      high: vals.length ? Math.max.apply(null, vals) : null,
+    };
+  });
+  return out;
+}
+
+
+/**
+ * emoji glyph size by point density in a panel: glyphs need
+ * ~15px to read, but anytime capture clusters readings minutes
+ * apart and full-size glyphs collide where dots merely touch —
+ * so the glyph shrinks as the panel fills. the dots/emoji toggle
+ * is the escape hatch either way.
+ * @param {number} points @returns {number} font-size px.
+ */
+function glyphSize(points) {
+  if (points <= 40) return 15;
+  if (points <= 90) return 12;
+  if (points <= 160) return 10;
+  return 8.5;
+}
+
+/** legend (emoji + name, a requirement not decoration) + toggles. */
+function panelLegendHtml(panel) {
+  const legend = panel.dims.map((dim) =>
+    `<span><span class="sw" style="background:${dim.color}"></span>${esc(dim.label)}</span>`).join('');
+  const toggles = panel.dims.map((dim) =>
+    `<button type="button" data-toggle-series="${esc(dim.key)}" aria-pressed="true">toggle ${esc(dim.label)}</button>`).join('');
+  return `<div class="legend" aria-label="${panel.id} legend">${legend}</div>`
+    + `<div class="series-toggles">${toggles}</div>`;
+}
+
+/**
+ * wrap the two panel svgs: marker-mode toggle on top (emoji
+ * points by default, dots for precision — both marker types are
+ * in the svg, css shows one), then each panel with its own
+ * legend and series toggles.
+ * @param {Array<string>} panelSvgs - [negative, positive].
+ * @returns {string}
+ */
+function chartBlockHtml(panelSvgs) {
+  const parts = ['<div class="battery-chart" data-marker-mode="emoji">'];
+  parts.push('<div class="marker-row"><button type="button" data-marker-toggle aria-pressed="true">points: emoji</button>'
+    + '<span class="note">flip to dots for precision</span></div>');
+  PANELS.forEach((panel, i) => {
+    parts.push(`<section class="panel" data-panel="${panel.id}" aria-label="${panel.id} dimensions">`);
+    parts.push(panelSvgs[i]);
+    parts.push(panelLegendHtml(panel));
+    parts.push('</section>');
+  });
+  parts.push('</div>');
+  return parts.join('\n');
+}
+
+/**
+ * one plotted point, both marker forms: an emoji glyph (default)
+ * and a dot (toggle). the tooltip rides on both so hover works
+ * in either mode.
+ */
+function pointHtml(dim, cx, cy, glyph, when, value) {
+  const title = `<title>${esc(dim.label)} ${value} · ${esc(when)}</title>`;
+  return `<circle class="pt-dot" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.5" fill="${dim.color}">${title}</circle>`
+    + `<text class="pt-emoji" x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-size="${glyph}" text-anchor="middle">${esc(dim.emoji)}${title}</text>`;
+}
+
+/**
+ * the battery chart: two stacked panels sharing one x axis and
+ * the same 0-10 y scale (oz, dec 14 2026: split, not
+ * superimposed — the pairing is read vertically across the
+ * split). top panel negative, bottom positive, date ticks on
+ * the bottom panel only. NOTE divergence from the hub copy:
+ * daily keeps its older chart approach — x is entry order, all
+ * entries, no rolling window / 36h gap rule (that redesign
+ * landed hub-side only). nulls break the line into segments,
+ * and a lone point between nulls still draws — a single ⏭️ at
+ * 1am is data, not a gap. positives are mostly gap at first:
+ * the bottom panel renders axes + legend empty rather than
+ * hiding or zero-filling. no js needed to read it; toggles
+ * only hide series / flip the marker form.
+ *
+ * @param {Array} entries - any order; sorted inside.
+ * @returns {string} chart block markup ('' when no entries).
+ */
+function chartSvg(entries) {
+  const asc = sortAsc(entries);
+  if (!asc.length) return '';
+  const W = 880; const H = 252;
+  const L = 44; const R = 860; const T = 30; const B = 212;
+  const x = (i) => (asc.length === 1 ? (L + R) / 2 : L + (i * (R - L)) / (asc.length - 1));
+  const y = (v) => B - (v / 10) * (B - T);
+  const first = asc[0].date || '';
+  const last = asc[asc.length - 1].date || '';
+  // date labels, thinned so a long history stays readable on a phone
+  const step = Math.max(1, Math.ceil(asc.length / 18));
+  const panelSvg = (panel, showTicks) => {
+    const points = panel.dims.reduce((n, dim) =>
+      n + asc.filter((e) => isScore(scoreOf(e, dim))).length, 0);
+    const glyph = glyphSize(points);
+    const names = panel.dims.map((d) => d.label).join(', ');
+    const parts = [`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${panel.id} panel: line chart of ${esc(names)}, 0 to 10, ${esc(first)} to ${esc(last)}" class="chart-svg" preserveAspectRatio="xMidYMid meet">`];
+    parts.push(`<text x="${L}" y="18" class="panel-title">${panel.title}</text>`);
+    for (let g = 0; g <= 10; g += 2) {
+      parts.push(`<line x1="${L}" y1="${y(g).toFixed(1)}" x2="${R}" y2="${y(g).toFixed(1)}" class="grid" />`);
+      parts.push(`<text x="${L - 8}" y="${(y(g) + 4).toFixed(1)}" class="axis" text-anchor="end">${g}</text>`);
+    }
+    if (showTicks) {
+      asc.forEach((e, i) => {
+        if (i % step !== 0 && i !== asc.length - 1) return;
+        const label = String(e.date || '').slice(5); // mm-dd
+        parts.push(`<text x="${x(i).toFixed(1)}" y="236" class="axis" text-anchor="middle">${esc(label)}</text>`);
+      });
+    }
+    panel.dims.forEach((dim) => {
+      parts.push(`<g class="series" data-series="${esc(dim.key)}">`);
+      let segment = [];
+      const flush = () => {
+        if (segment.length > 1) {
+          const pts = segment.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+          parts.push(`<polyline points="${pts}" fill="none" stroke="${dim.color}" stroke-width="2.5" />`);
+        }
+        segment = [];
+      };
+      asc.forEach((e, i) => {
+        const v = scoreOf(e, dim);
+        if (!isScore(v)) { flush(); return; }
+        segment.push([x(i), y(v)]);
+        parts.push(pointHtml(dim, x(i), y(v), glyph, e.date || '', v));
+      });
+      flush();
+      parts.push('</g>');
+    });
+    parts.push('</svg>');
+    return parts.join('\n');
+  };
+  return chartBlockHtml([panelSvg(PANELS[0], false), panelSvg(PANELS[1], true)]);
+}
+
+/**
+ * one problem/experiment block: text, status, the two hypotheses
+ * (the scientific-method part — cause + what might help), followups.
+ * @param {object} p @returns {string}
+ */
+function problemHtml(p) {
+  const bits = [`<div class="problem"><p class="prob-text">${esc(p.text)}`];
+  if (p.status) bits.push(` <span class="status status-${esc(p.status)}">${esc(p.status)}</span>`);
+  bits.push('</p>');
+  if (p.cause_hypothesis) bits.push(`<p class="hyp"><strong>where from:</strong> ${esc(p.cause_hypothesis)}</p>`);
+  if (p.action_hypothesis) bits.push(`<p class="hyp"><strong>what might help:</strong> ${esc(p.action_hypothesis)}</p>`);
+  if (p.note) bits.push(`<p class="hyp"><strong>note:</strong> ${esc(p.note)}</p>`);
+  const fus = (p.followups || []).filter(Boolean);
+  if (fus.length) {
+    bits.push('<ul class="followups">');
+    fus.forEach((f) => {
+      const when = f.time || f.timestamp || '';
+      const what = [
+        f.still_there === true ? 'still there' : f.still_there === false ? 'gone' : '',
+        f.tried ? `tried: ${f.tried}` : '',
+        f.worked === true ? 'worked' : f.worked === false ? "didn't work" : '',
+        f.note || '',
+      ].filter(Boolean).join(' · ');
+      bits.push(`<li>${when ? `<span class="fu-time">${esc(when)}</span> — ` : ''}${esc(what)}</li>`);
+    });
+    bits.push('</ul>');
+  }
+  bits.push('</div>');
+  return bits.join('\n');
+}
+
+/**
+ * one check-in entry block inside its day card. renders whatever the
+ * entry actually has: scores present, pems present, process, note,
+ * problems — and nothing it doesn't. per-dimension context/note
+ * strings ride along when the api includes them (Cravings_context
+ * and friends from the migrated data).
+ *
+ * @param {object} e @returns {string}
+ */
+function entryHtml(e) {
+  // chips: eight emoji-labeled values, partials show only what
+  // was measured, negatives then positives (reads like the graph).
+  const chips = DIMENSIONS
+    .filter((dim) => isScore(scoreOf(e, dim)))
+    .map((dim) => `<span class="chip" style="border-color:${dim.color}">${esc(dim.emoji)} <b style="color:${dim.color}">${scoreOf(e, dim)}</b></span>`)
+    .join(' ');
+  const bits = ['<div class="entry">'];
+  bits.push(`<p class="entry-head"><span class="entry-time">${esc(e.time || '')}</span> ${chips || '<span class="chip">no scores</span>'}</p>`);
+  DIMENSIONS.forEach((dim) => {
+    ['_context', '_note'].forEach((suffix) => {
+      const v = contextOf(e, dim, suffix);
+      if (typeof v === 'string' && v) {
+        bits.push(`<p class="ctx"><strong>${esc(dim.label)}:</strong> ${esc(v)}</p>`);
+      }
+    });
+  });
+  const pems = e.PEMS || {};
+  const pemsRows = PEMS_KEYS.filter((k) => pems[k])
+    .map((k) => `<div><dt>${esc(k.toLowerCase())}</dt><dd>${esc(pems[k])}</dd></div>`);
+  if (pemsRows.length) bits.push(`<dl class="pems">${pemsRows.join('\n')}</dl>`);
+  if (e.process) bits.push(`<p class="process"><strong>process:</strong> ${esc(e.process)}</p>`);
+  if (e.note) bits.push(`<p class="note-line"><strong>note:</strong> ${esc(e.note)}</p>`);
+  const problems = (e.problems || []).filter(Boolean);
+  if (problems.length) {
+    bits.push('<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>');
+    problems.forEach((p) => bits.push(problemHtml(p)));
+    bits.push('</div>');
+  }
+  bits.push('</div>');
+  return bits.join('\n');
+}
+
+/**
+ * one lifelog entry block. title/summary/body/type all optional in
+ * the wild; render what's there.
+ * @param {object} l @returns {string}
+ */
+function lifelogHtml(l) {
+  const bits = ['<div class="log-entry">'];
+  const head = [l.time, l.type].filter(Boolean).join(' · ');
+  if (head) bits.push(`<p class="log-head">${esc(head)}</p>`);
+  if (l.title) bits.push(`<p class="log-title">${esc(l.title)}</p>`);
+  if (l.summary) bits.push(`<p class="log-summary">${esc(l.summary)}</p>`);
+  if (l.body && l.body !== l.summary) bits.push(`<p class="log-body">${esc(l.body)}</p>`);
+  bits.push('</div>');
+  return bits.join('\n');
+}
+
+/**
+ * group entries + lifelog by day, newest day first. a day with only
+ * lifelog (dec 11, so far) still gets a card — that's the merged
+ * view the static page had, kept.
+ *
+ * @param {Array} entries @param {Array} lifelog
+ * @returns {Array<{date:string,entries:Array,lifelog:Array}>}
+ */
+function groupByDay(entries, lifelog) {
+  const days = new Map();
+  const bucket = (date) => {
+    if (!days.has(date)) days.set(date, { date, entries: [], lifelog: [] });
+    return days.get(date);
+  };
+  sortAsc(entries).forEach((e) => bucket(e.date || String(e.timestamp || '').slice(0, 10)).entries.push(e));
+  sortAsc(lifelog).forEach((l) => bucket(l.date || String(l.timestamp || '').slice(0, 10)).lifelog.push(l));
+  return Array.from(days.values())
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .map((d) => ({
+      date: d.date,
+      entries: d.entries.slice().reverse(),
+      lifelog: d.lifelog.slice().reverse(),
+    }));
+}
+
+/** page <style>: adapted from the static page; battery panels + pair readout added dec 14 2026. */
+const PAGE_STYLE = `<style>
+  .wrap{max-width:880px;margin:0 auto;padding:0 16px 48px}
+  .backline{margin:34px 0 0;font-size:.9rem;color:var(--ink-dim,var(--dim))}
+  .backline .pl-user{color:var(--green);font-weight:700}
+  .toggle-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .kicker{font-family:var(--font-mono,monospace);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--green);font-weight:700;margin:26px 0 14px}
+  .kicker::before{content:"\\25B8 "}
+  .lede{font-size:1rem;color:var(--ink-dim,var(--dim));margin:0 0 8px;max-width:44rem;line-height:1.6}
+  .dateline,.how-runs{font-size:.88rem;color:var(--muted,var(--dim));margin:0 0 8px;line-height:1.6}
+  .readout{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}
+  .readout .cell{border:var(--border,1px solid var(--line));background:var(--surface);padding:14px}
+  .readout .cell b{display:block;font-size:2.4rem;line-height:1}
+  .readout .cell span{font-size:.82rem;color:var(--muted,var(--dim));text-transform:uppercase;letter-spacing:.08em}
+  .readout .cell small{display:block;font-size:.75rem;color:var(--muted,var(--dim));margin-top:4px}
+  .stats-line{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:.9rem;color:var(--ink-dim,var(--dim));margin:18px 0 0}
+  .chart-wrap{border:var(--border,1px solid var(--line));background:var(--surface);padding:16px 12px 8px;margin:22px 0 8px}
+  .chart-svg{width:100%;height:auto;display:block}
+  .chart-svg .grid{stroke:var(--line);stroke-width:1}
+  .chart-svg .axis{fill:var(--muted,var(--dim));font-size:11px;font-family:var(--font-mono,monospace)}
+
+  .readout .pair{display:grid;gap:12px}
+  .panel{margin:0 0 6px}
+  .panel + .panel{border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+  .chart-svg .panel-title{fill:var(--ink-dim,var(--dim));font-size:12px;font-family:var(--font-mono,monospace);letter-spacing:.12em;text-transform:uppercase}
+  .chart-svg .pt-emoji{dominant-baseline:central}
+  .battery-chart[data-marker-mode="emoji"] .pt-dot{display:none}
+  .battery-chart[data-marker-mode="dot"] .pt-emoji{display:none}
+  .marker-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+  .marker-row button{font:inherit;font-size:.85rem;background:var(--surface);color:var(--ink);border:var(--border,1px solid var(--line));padding:6px 10px;cursor:pointer;min-height:36px}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.88rem;margin:10px 0 0}
+  .legend .sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+  .series-toggles{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+  .series-toggles button{font:inherit;font-size:.85rem;background:var(--surface);color:var(--ink);border:var(--border,1px solid var(--line));padding:6px 10px;cursor:pointer;min-height:36px}
+  .series-toggles button[aria-pressed="false"]{opacity:.45}
+  .day{border:var(--border,1px solid var(--line));background:var(--surface);padding:16px;margin:0 0 16px}
+  .day-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .day-head h3{margin:0;font-size:1.05rem}
+  .entry{border-top:1px solid var(--line);padding:12px 0 4px;margin-top:12px}
+  .entry:first-of-type{border-top:0;margin-top:0}
+  .entry-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+  .entry-time{font-family:var(--font-mono,monospace);color:var(--muted,var(--dim));font-size:.85rem}
+  .chip{border:1px solid var(--line);padding:2px 8px;font-family:var(--font-mono,monospace);font-size:.85rem}
+  .pems{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 20px;margin:8px 0}
+  .pems dt{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted,var(--dim))}
+  .pems dd{margin:2px 0 0}
+  .ctx,.process,.note-line{margin:8px 0;line-height:1.6}
+  .problems{margin:12px 0 0}
+  .problems-kicker{font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted,var(--dim))}
+  .problem{border-left:3px solid var(--line);padding:4px 0 4px 12px;margin:10px 0}
+  .hyp{margin:6px 0;color:var(--ink-dim,var(--dim));line-height:1.6}
+  .status{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;border:1px solid var(--line);padding:1px 6px}
+  .followups{margin:8px 0;padding-left:18px;color:var(--ink-dim,var(--dim));line-height:1.6}
+  .log-entry{border-top:1px dashed var(--line);padding:12px 0 4px;margin-top:12px}
+  .log-head{font-family:var(--font-mono,monospace);font-size:.82rem;color:var(--muted,var(--dim));margin:0 0 6px}
+  .log-title{font-weight:700;margin:0 0 6px}
+  .log-summary,.log-body{margin:0 0 8px;line-height:1.6;color:var(--ink-dim,var(--dim))}
+  .note{font-size:.88rem;color:var(--muted,var(--dim));line-height:1.6}
+  .error-box{border:1px solid var(--red,#ff2a00);padding:16px;margin:22px 0;line-height:1.6}
+  footer{margin-top:36px}
+  @media (max-width:640px){.readout{grid-template-columns:repeat(2,1fr);gap:8px}.readout .cell b{font-size:1.8rem}.pems{grid-template-columns:1fr}}
+</style>`;
+
+/**
+ * enhancement script: theme toggle + chart series/marker toggles. the page
+ * is complete without it; this only flips data-theme (persisted
+ * under the shared key) and hides/shows svg series groups.
+ * full theme/palette/font selector is the standing standard for new
+ * hub properties — deferred here, light/dark toggle ships now.
+ */
+const PAGE_SCRIPT = `<script>
+(function(){
+  var btn=document.getElementById('themeToggle');
+  function sync(){var t=document.documentElement.getAttribute('data-theme')||'dark';
+    if(btn){btn.setAttribute('aria-pressed',t==='light'?'true':'false');
+    btn.textContent=t==='light'?'\\u25d0 dark':'\\u25d0 paper';}}
+  if(btn){btn.addEventListener('click',function(){
+    var t=document.documentElement.getAttribute('data-theme')==='light'?'dark':'light';
+    document.documentElement.setAttribute('data-theme',t);
+    try{window.localStorage.setItem('casuconsulto-theme',t);}catch(e){}
+    sync();});}
+  sync();
+  document.querySelectorAll('[data-toggle-series]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var name=b.getAttribute('data-toggle-series');
+      var on=b.getAttribute('aria-pressed')!=='false';
+      b.setAttribute('aria-pressed',on?'false':'true');
+      document.querySelectorAll('[data-series="'+name+'"]').forEach(function(g){
+        g.style.display=on?'none':'';});
+    });});
+  document.querySelectorAll('[data-marker-toggle]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var wrap=b.closest('.battery-chart');
+      var emoji=!wrap||wrap.getAttribute('data-marker-mode')!=='emoji';
+      if(wrap){wrap.setAttribute('data-marker-mode',emoji?'emoji':'dot');}
+      b.setAttribute('aria-pressed',emoji?'true':'false');
+      b.textContent=emoji?'points: emoji':'points: dots';
+    });});
+})();
+</script>`;
+
+/**
+ * the data endpoints this page advertises, in source and in prose.
+ * @param {string} apiBase - e.g. https://api.casuconsulto.click/cads
+ * @param {string} lifelogUrl
+ * @returns {Array<{href:string,type:string,title:string,label:string}>}
+ */
+function endpointsFor(apiBase, lifelogUrl) {
+  const base = String(apiBase || '').replace(/\/$/, '');
+  return [
+    { href: `${base}/entries.json`, type: 'application/json', title: 'the battery entries, json', label: 'entries.json' },
+    { href: `${base}/entries.csv`, type: 'text/csv', title: 'the battery entries, csv', label: 'entries.csv' },
+    { href: `${base}/entries.txt`, type: 'text/plain', title: 'the battery entries, plain text', label: 'entries.txt' },
+    { href: `${base}/measures.json`, type: 'application/json', title: 'what the measures mean, json', label: 'measures.json' },
+    { href: `${base}/manifest.json`, type: 'application/json', title: 'api manifest, json', label: 'manifest.json' },
+    { href: lifelogUrl, type: 'application/json', title: 'lifelog, json', label: 'lifelog.json' },
+  ];
+}
+
+/**
+ * render the whole page.
+ *
+ * @param {object} opts
+ * @param {Array} [opts.entries] - api entries (contract: CADS/PEMS/...).
+ * @param {Array} [opts.lifelog] - lifelog entries.
+ * @param {string} opts.apiBase - cads api base, for endpoint links.
+ * @param {string} opts.lifelogUrl - lifelog json url.
+ * @param {object} opts.site - {url, siteName, ogImage, cssHref,
+ *   touchIcon, heading, kicker} — daily and hub differ here only.
+ * @param {string} [opts.error] - when set, render the honest error
+ *   state instead of entries (handler answers 502). never fake data.
+ * @param {string} [opts.lifelogError] - lifelog failed but entries
+ *   are fine: render entries, say the lifelog is missing.
+ * @returns {string} full html document.
+ */
+function renderCadPemsPage(opts) {
+  const o = opts || {};
+  const site = o.site || {};
+  const entries = o.entries || [];
+  const lifelog = o.lifelog || [];
+  const endpoints = endpointsFor(o.apiBase, o.lifelogUrl);
+  const title = 'daily · the battery + lifelog · oz';
+  const description = 'daily is the home for the things i do every day — the battery and the lifelog, merged by day. 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent and their positive inverses 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment, each 0–10, plus physical, emotional, mental, spiritual.';
+
+  const headExtra = [
+    '<link rel="icon" href="data:," />',
+    site.touchIcon ? `<link rel="apple-touch-icon" href="${esc(site.touchIcon)}" />` : '',
+    site.cssHref ? `<link rel="stylesheet" href="${esc(site.cssHref)}" />` : '',
+    PAGE_STYLE,
+  ].filter(Boolean).join('\n');
+
+  const body = [];
+  body.push('<div class="wrap">');
+  body.push('<p class="backline"><span class="pl-user">oz@casuconsulto</span>:~/cad-pems$ <a href="https://casuconsulto.click/">cd .. — back to the hub</a></p>');
+  body.push('<div class="toggle-row"><button class="chip-btn theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="theme: dark is the default; switch to the light paper variant">◐ paper</button></div>');
+  body.push(`<p class="kicker">${esc(site.kicker || 'daily · 01 — the battery + lifelog')}</p>`);
+  body.push(`<h1>${esc(site.heading || 'daily')}</h1>`);
+  body.push('<p class="lede">daily is the home for the things i do every day — the battery and the lifelog, merged by day. the battery is eight gauges, each 0–10: four negative — 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent (desire to change the way i\'m feeling) — and their positive inverses — 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment. (⏭️ was called skip dec 11–14; same dimension, renamed.) plus physical, emotional, mental, spiritual, a line or two each. the lifelog is freeform: text, sound, images, a small idea — anything worth keeping from the day. the numbers and the log are public by my own call; other people\'s names and business stay out of it.</p>');
+  body.push('<p class="how-runs">how it runs: battery/pems check-in around noon — the negative four first, the positive four after, if i feel like it — lifelog prompt around 3pm, each in its own chat, and scores dropped in chat anytime — an entry can be a single ⏭️ at 1am. toys built from lifelog ideas live at <a href="https://daily.casuconsulto.click/toys/">/toys/</a>. this page is server-rendered from the api on every request; no javascript needed to read it. raw data: '
+    + endpointLinks(endpoints) + '.</p>');
+
+  if (o.error) {
+    body.push('<div class="error-box" role="alert">');
+    body.push('<h2>the tracker api didn\'t answer</h2>');
+    body.push(`<p>${esc(o.error)}</p>`);
+    body.push('<p>no entries are shown because none were fetched — this page does not invent data. the endpoints themselves are linked above and in this page\'s source; try them directly, or come back in a bit.</p>');
+    body.push('</div>');
+  } else {
+    const asc = sortAsc(entries);
+    const range = asc.length ? `${asc[0].date} to ${asc[asc.length - 1].date}` : 'no check-ins yet';
+    body.push(`<p class="dateline">${esc(range)} · ${entries.length} check-in${entries.length === 1 ? '' : 's'} · ${lifelog.length} lifelog entr${lifelog.length === 1 ? 'y' : 'ies'}</p>`);
+    if (o.lifelogError) {
+      body.push(`<p class="note">the lifelog didn\'t load (${esc(o.lifelogError)}), so only check-ins are shown below. lifelog json: <a href="${esc(o.lifelogUrl)}">${esc(o.lifelogUrl)}</a></p>`);
+    }
+
+    const latest = latestReadout(entries);
+    const stats = dimensionStats(entries);
+    body.push('<section aria-label="latest values"><h2>latest known</h2><div class="readout">');
+    // eight cells grouped by pair: negative over its inverse.
+    PAIRS.forEach((pair) => {
+      body.push('<div class="pair">');
+      pair.forEach((dim) => {
+        const cell = latest[dim.key];
+        body.push(`<div class="cell"><b style="color:${dim.color}">${cell ? cell.value : '—'}</b><span>${esc(dim.label)} / 10</span>${cell && cell.date ? `<small>${esc(cell.date)}</small>` : ''}</div>`);
+      });
+      body.push('</div>');
+    });
+    body.push('</div>');
+    const statBits = PAIRS.flat().map((dim) => {
+      const s = stats[dim.key];
+      return s.count ? `${esc(dim.label)} avg ${s.avg.toFixed(1)} · high ${s.high}` : `${esc(dim.label)} no scores yet`;
+    });
+    body.push(`<p class="stats-line"><span>${statBits.join('</span><span>')}</span></p></section>`);
+
+    const open = [];
+    entries.forEach((e) => (e.problems || []).forEach((p) => {
+      if (p && p.status === 'open') open.push({ date: e.date, text: p.text });
+    }));
+    if (open.length) {
+      body.push('<section aria-label="open problems"><h2>still open</h2>');
+      body.push('<p class="note">things flagged that haven\'t been followed up on yet — the evening check-in asks whether they\'re still there, what was tried, and whether it worked.</p><ul class="open-list">');
+      open.forEach((p) => body.push(`<li><a href="#day-${esc(p.date)}">${esc(p.date)}</a> — ${esc(p.text)}</li>`));
+      body.push('</ul></section>');
+    }
+
+    if (entries.length) {
+      body.push('<section aria-label="chart"><h2>the trend</h2>');
+      body.push('<p class="note">two stacked panels, negative on top, positive below, same 0–10 scale: read each pair vertically across the split. the line breaks on unscored dimensions instead of pretending they connect. the positive panel starts sparse — before dec 14 the instrument didn\'t ask — and fills in honestly, no zero-fill.</p>');
+      body.push('<div class="chart-wrap">');
+      body.push(chartSvg(entries));
+      body.push('</div></section>');
+    }
+
+    body.push('<section aria-label="days">');
+    groupByDay(entries, lifelog).forEach((day) => {
+      body.push(`<article class="day" id="day-${esc(day.date)}">`);
+      body.push(`<div class="day-head"><h3>${esc(day.date)}</h3></div>`);
+      day.entries.forEach((e) => body.push(entryHtml(e)));
+      day.lifelog.forEach((l) => body.push(lifelogHtml(l)));
+      body.push('</article>');
+    });
+    body.push('</section>');
+  }
+
+  body.push('<footer><p class="note">rendered on demand from ' + endpointLinks(endpoints)
+    + ' — add ?format=json or ?format=txt to this page\'s url for the dumb-client versions.</p></footer>');
+  body.push('</div>');
+  body.push(PAGE_SCRIPT);
+
+  return pageShell({
+    title,
+    description,
+    url: site.url,
+    siteName: site.siteName || 'casuconsulto',
+    ogImage: site.ogImage,
+    alternates: endpoints,
+    headExtra,
+    body: body.join('\n'),
+  });
+}
+
+module.exports = {
+  DIMENSIONS,
+  NEGATIVE,
+  POSITIVE,
+  PAIRS,
+  PANELS,
+  scoreOf,
+  renderCadPemsPage,
+  chartSvg,
+  latestReadout,
+  dimensionStats,
+  groupByDay,
+  endpointsFor,
+};

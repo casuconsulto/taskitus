@@ -1,0 +1,47 @@
+# panic button + audition lifecycle
+# (oz, dec 13 2026 ~18:15: clicked an existing looping sample
+# note, it auditioned and looped forever with no way to kill
+# it; stuck synth note in the acid/synth lab too; no panic
+# button exists. also: note OFF / delete forgotten — hints.)
+# translated to tools/test-panic.js (engine panic with mock
+# voices) + tools/test-themes.js (button, hints, wiring).
+# notation: tests/spec/*.ptest per ~/workspace/tdd-process/SPEC.md
+
+feature: panic
+  given any sound running — playback voices, scheduled-ahead
+        lines, audition voices, synth voices, lab test tone
+  when PANIC is pressed (transport button, tracker + player,
+       phone width) or shift+esc is hit
+  expect all sound silenced immediately and transport stopped
+         (midi panic convention), registries empty, scheduler
+         timer and scheduled jump cleared so nothing
+         resurrects, play button back to PLAY
+  and panic works when transport is already stopped (a stuck
+      audition is exactly that case)
+  never does panic toggle REC, close sheets, or get swallowed
+        by a text field (esc keeps those jobs; shift+esc is
+        panic only)
+
+feature: audition lifecycle
+  given a click/tap audition surface: pattern grid note cell,
+        fields sheet, instrument list play button, sampler
+        audition, synth lab test
+  when a looping sample or sustained synth is auditioned
+  expect it is gated — released after a bounded time with a
+         fade/release, never loops forever
+  and clicking the same pattern note cell again while it
+      sounds stops it (toggle)
+  and a retrigger restarts the gate (an old timer never kills
+      the new voice)
+  given a held gesture: typing keyboard key, piano pointer
+  expect hold sustains, keyup/pointerup releases, window blur
+         releases everything held
+  never does any audition path create a voice with no release
+        path (every voice is in a registry panic can reach)
+
+feature: note off / delete discoverability
+  given the footer hints and README keyboard section
+  expect backslash/KP0 = note OFF (note lane), delete/
+         backspace = clear cell (REC on), shift+esc = panic,
+         all named; panic button itself is the phone-width
+         affordance (hints are desktop-only there)

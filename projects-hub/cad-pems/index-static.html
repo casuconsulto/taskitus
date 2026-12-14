@@ -1,0 +1,1272 @@
+<!-- static fallback, generated 2026-12-14 16:49:13 CST, data snapshot 2026-12-14T11:58:18.814864-06:00, source commit 1da26c25, renderer projects-hub/api/cad-pems/_render-cad-pems.js -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark light" />
+<script>(function(){var t="dark";try{var s=window.localStorage.getItem("casuconsulto-theme");if(s==="light"||s==="dark")t=s;}catch(e){}document.documentElement.setAttribute("data-theme",t);})();</script>
+<title>daily · the battery + lifelog · oz</title>
+<meta name="description" content="daily is the home for the things i do every day — the battery and the lifelog, merged by day. 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent and their positive inverses 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment, each 0–10, plus physical, emotional, mental, spiritual." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://casuconsulto.click/cad-pems/" />
+<meta property="og:site_name" content="casuconsulto" />
+<meta property="og:title" content="daily · the battery + lifelog · oz" />
+<meta property="og:description" content="daily is the home for the things i do every day — the battery and the lifelog, merged by day. 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent and their positive inverses 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment, each 0–10, plus physical, emotional, mental, spiritual." />
+<meta property="og:image" content="https://daily.casuconsulto.click/assets/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="daily — the battery tracker and lifelog, glitch broadcast style" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="daily · the battery + lifelog · oz" />
+<meta name="twitter:description" content="daily is the home for the things i do every day — the battery and the lifelog, merged by day. 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent and their positive inverses 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment, each 0–10, plus physical, emotional, mental, spiritual." />
+<meta name="twitter:image" content="https://daily.casuconsulto.click/assets/og-image.png" />
+<link rel="alternate" type="application/json" href="https://api.casuconsulto.click/cads/entries.json" title="the battery entries, json" />
+<link rel="alternate" type="text/csv" href="https://api.casuconsulto.click/cads/entries.csv" title="the battery entries, csv" />
+<link rel="alternate" type="text/plain" href="https://api.casuconsulto.click/cads/entries.txt" title="the battery entries, plain text" />
+<link rel="alternate" type="application/json" href="https://api.casuconsulto.click/cads/measures.json" title="what the measures mean, json" />
+<link rel="alternate" type="application/json" href="https://api.casuconsulto.click/cads/manifest.json" title="api manifest, json" />
+<link rel="alternate" type="application/json" href="https://daily.casuconsulto.click/lifelog.json" title="lifelog, json" />
+<link rel="icon" href="data:," />
+<style>
+  .wrap{max-width:880px;margin:0 auto;padding:0 16px 48px}
+  .backline{margin:34px 0 0;font-size:.9rem;color:var(--ink-dim,var(--dim))}
+  .backline .pl-user{color:var(--green);font-weight:700}
+  .toggle-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .kicker{font-family:var(--font-mono,monospace);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--green);font-weight:700;margin:26px 0 14px}
+  .kicker::before{content:"\25B8 "}
+  .lede{font-size:1rem;color:var(--ink-dim,var(--dim));margin:0 0 8px;max-width:44rem;line-height:1.6}
+  .dateline,.how-runs{font-size:.88rem;color:var(--muted,var(--dim));margin:0 0 8px;line-height:1.6}
+  .readout{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}
+  .readout .cell{border:var(--border,1px solid var(--line));background:var(--surface);padding:14px}
+  .readout .cell b{display:block;font-size:2.4rem;line-height:1}
+  .readout .cell span{font-size:.82rem;color:var(--muted,var(--dim));text-transform:uppercase;letter-spacing:.08em}
+  .readout .cell small{display:block;font-size:.75rem;color:var(--muted,var(--dim));margin-top:4px}
+  .stats-line{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:.9rem;color:var(--ink-dim,var(--dim));margin:18px 0 0}
+  .chart-wrap{border:var(--border,1px solid var(--line));background:var(--surface);padding:16px 12px 8px;margin:22px 0 8px}
+  .chart-svg{width:100%;height:auto;display:block}
+  .chart-svg .grid{stroke:var(--line);stroke-width:1}
+  .chart-svg .axis{fill:var(--muted,var(--dim));font-size:11px;font-family:var(--font-mono,monospace)}
+
+  .readout .pair{display:grid;gap:12px}
+  .panel{margin:0 0 6px}
+  .panel + .panel{border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+  .chart-svg .panel-title{fill:var(--ink-dim,var(--dim));font-size:12px;font-family:var(--font-mono,monospace);letter-spacing:.12em;text-transform:uppercase}
+  .chart-svg .pt-emoji{dominant-baseline:central}
+  .battery-chart[data-marker-mode="emoji"] .pt-dot{display:none}
+  .battery-chart[data-marker-mode="dot"] .pt-emoji{display:none}
+  .marker-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+  .marker-row button{font:inherit;font-size:.85rem;background:var(--surface);color:var(--ink);border:var(--border,1px solid var(--line));padding:6px 10px;cursor:pointer;min-height:36px}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.88rem;margin:10px 0 0}
+  .legend .sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+  .series-toggles{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+  .series-toggles button{font:inherit;font-size:.85rem;background:var(--surface);color:var(--ink);border:var(--border,1px solid var(--line));padding:6px 10px;cursor:pointer;min-height:36px}
+  .series-toggles button[aria-pressed="false"]{opacity:.45}
+  .day{border:var(--border,1px solid var(--line));background:var(--surface);padding:16px;margin:0 0 16px}
+  .day-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .day-head h3{margin:0;font-size:1.05rem}
+  .entry{border-top:1px solid var(--line);padding:12px 0 4px;margin-top:12px}
+  .entry:first-of-type{border-top:0;margin-top:0}
+  .entry-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+  .entry-time{font-family:var(--font-mono,monospace);color:var(--muted,var(--dim));font-size:.85rem}
+  .chip{border:1px solid var(--line);padding:2px 8px;font-family:var(--font-mono,monospace);font-size:.85rem}
+  .pems{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 20px;margin:8px 0}
+  .pems dt{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted,var(--dim))}
+  .pems dd{margin:2px 0 0}
+  .ctx,.process,.note-line{margin:8px 0;line-height:1.6}
+  .problems{margin:12px 0 0}
+  .problems-kicker{font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted,var(--dim))}
+  .problem{border-left:3px solid var(--line);padding:4px 0 4px 12px;margin:10px 0}
+  .hyp{margin:6px 0;color:var(--ink-dim,var(--dim));line-height:1.6}
+  .status{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;border:1px solid var(--line);padding:1px 6px}
+  .followups{margin:8px 0;padding-left:18px;color:var(--ink-dim,var(--dim));line-height:1.6}
+  .log-entry{border-top:1px dashed var(--line);padding:12px 0 4px;margin-top:12px}
+  .log-head{font-family:var(--font-mono,monospace);font-size:.82rem;color:var(--muted,var(--dim));margin:0 0 6px}
+  .log-title{font-weight:700;margin:0 0 6px}
+  .log-summary,.log-body{margin:0 0 8px;line-height:1.6;color:var(--ink-dim,var(--dim))}
+  .note{font-size:.88rem;color:var(--muted,var(--dim));line-height:1.6}
+  .error-box{border:1px solid var(--red,#ff2a00);padding:16px;margin:22px 0;line-height:1.6}
+  footer{margin-top:36px}
+  @media (max-width:640px){.readout{grid-template-columns:repeat(2,1fr);gap:8px}.readout .cell b{font-size:1.8rem}.pems{grid-template-columns:1fr}}
+</style>
+<style>
+/* inlined assets/site.css for standalone static fallback */
+/* =====================================================================
+   CASUCONSULTO DESIGN TOKENS — direction 04
+   Language: glitch broadcast (surface) · personal OS (structure) ·
+   technomancy / antinomy (doctrine) · BBS/terminal (citizen).
+   These custom properties are the shared token set for rollout to the
+   other properties. 343 keeps its own language and is excluded.
+   Dark-first: the :root values below are the dark scheme and are the
+   unconditional default — the system preference never flips the page.
+   The light scheme is a faded-paper variant of the same tokens, applied
+   only under [data-theme="light"], which the taskbar toggle sets and
+   persists (see the theme script in the head).
+   ===================================================================== */
+
+/* fonts — GohuFont is the primary font for the whole hub (oz, dec 10,
+   2026), self-hosted woff2 in ./fonts/, no external font loads (google
+   fonts breaks spaces — see AGENTS.md). body copy and all the ui
+   details run in gohu (--font-mono). headings run in bigblue term
+   (--font-display), per oz dec 10: bigterm is the better face for the
+   big letters — wider, heavier, vga-terminal presence at large sizes,
+   which is also the bbs theme's preferred font. anton was named for
+   headings before but never loaded, so they were really rendering in
+   impact. bigterm ships regular-weight only (1,055,332 bytes — the
+   patched nerd font carries the full glyph set), so the headings'
+   weight 800 is synthesized bold from the regular face; it is already
+   a heavy face, so that reads fine. if bigterm ever fails to load,
+   headings fall back to gohu, not to a system font. the one exception
+   is .rec-h, a 9px micro-label — gohu scaled that far below its 14px
+   design size goes muddy, so that one rule uses the plain system mono
+   stack instead (see .rec-h below). symbols nerd font is deliberately
+   NOT bundled here: 1.2mb for a glyph fallback the hub never needs
+   (no nerd-icon glyphs on this page); any missing glyph falls through
+   to the system mono stack. when the shared fonts + themes repo lands,
+   these files should come from there instead. */
+/* @font-face stripped: static fallback, no external fonts */
+/* @font-face stripped: static fallback, no external fonts */
+/* @font-face stripped: static fallback, no external fonts */
+:root{
+  color-scheme: dark;
+  /* direction 04 tokens */
+  --black:#050505;
+  --panel:#0b0b0a;
+  --line:#26261f;
+  --ink:#eceade;
+  --dim:#a3a294;
+  --faint:#6d6d60;
+  --green:#00FF66;
+  --magenta:#FF00C8;
+  --cyan:#00E5D0;
+  --red:#FF2A00;
+  --gold:#E8A020;
+  --blue:#2A6BFF;
+  --cream:#EFE6CF;
+  --pale:#DCDCD4;
+  --paper:#F3EFE3;
+  --glyph-opacity:.16;
+  --acc:var(--green);
+  /* mapped onto the hub's existing surface/ink names */
+  --bg:#050505;
+  --bg-2:#0b0b0a;
+  --surface:#0b0b0a;
+  --surface-2:#0e0e0c;
+  --surface-3:#171712;
+  --ink-dim:#a3a294;
+  --muted:#a3a294;
+  --line-strong:#4b4b40;
+  --green-soft:#8affa8;
+  --green-bg:#0a1f10;
+  --pink:#FF00C8;
+  --amber:#E8A020;
+  --amber-bg:#2b1f04;
+  --chip:#12120e;
+  --accent-ink:#050505;
+  --chroma-p:rgba(255,0,200,.38);
+  --chroma-c:rgba(0,229,208,.38);
+  --scan:rgba(0,0,0,.20);
+  --halftone:rgba(0,255,102,.07);
+  --shadow:6px 6px 0 rgba(0,0,0,.55);
+  --border:2px solid var(--line-strong);
+  --topbar-bg:rgba(5,5,5,.97);
+  --font-mono:"GohuFont", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --font-display:"BigBlueTerm437 Nerd Font Mono", "GohuFont", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --font-serif:"Newsreader", Georgia, serif;
+}
+:root[data-theme="light"]{
+    /* direction 04 light pole: faded paper ground (cream/pale), same trio */
+    color-scheme: light;
+    --bg:#F3EFE3;
+    --bg-2:#EFE6CF;
+    --surface:#EFE6CF;
+    --surface-2:#DCDCD4;
+    --surface-3:#e0d7b8;
+    --ink:#171713;
+    --ink-dim:#4c4a3e;
+    --muted:#6b6858;
+    --line:#c4b998;
+    --line-strong:#4c4a3e;
+    --green:#0a7a30;
+    --green-soft:#0a7a30;
+    --green-bg:#d9e7c2;
+    --pink:#a8008f;
+    --magenta:#a8008f;
+    --cyan:#0a7a6e;
+    --amber:#96600a;
+    --gold:#96600a;
+    --amber-bg:#f2e2b6;
+    --chip:#e4dcbc;
+    --accent-ink:#f4efdb;
+    --chroma-p:rgba(168,0,143,.28);
+    --chroma-c:rgba(10,122,110,.28);
+    --scan:rgba(84,72,28,.08);
+    --halftone:rgba(23,23,19,.06);
+    --shadow:6px 6px 0 rgba(74,66,30,.28);
+    --topbar-bg:rgba(243,239,227,.97);
+    --cream:#EFE6CF;
+    --pale:#DCDCD4;
+    --paper:#F3EFE3;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-mono);line-height:1.55;-webkit-font-smoothing:antialiased;font-size:15.5px}
+/* scanline field — static, everywhere, very quiet */
+::selection{background:var(--magenta);color:#050505}
+.mono{font-family:var(--font-mono)}
+a{color:var(--green);text-underline-offset:3px}
+a:hover{color:var(--pink)}
+button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.75rem}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px 64px;position:relative;z-index:1}
+
+/* ---------- persistent mark (upper left) ---------- */
+.sysmark{position:fixed;top:10px;left:10px;z-index:300;width:40px;height:40px;display:grid;place-items:center;background:var(--surface);border:var(--border);box-shadow:4px 4px 0 rgba(0,0,0,.45);pointer-events:none}
+
+/* ---------- hero ---------- */
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:36px;align-items:start;padding:68px 0 10px;position:relative}
+.hero-kicker{font-family:var(--font-mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--green);font-weight:700;margin:0 0 14px}
+.hero-kicker::before{content:"▸ "}
+h1{font-family:var(--font-display);font-size:clamp(2.7rem,5.6vw,4.3rem);line-height:.98;font-weight:800;letter-spacing:.015em;margin:0 0 20px;text-shadow:3px 0 0 var(--chroma-p),-3px 0 0 var(--chroma-c)}
+.hero-sub{font-size:1.25rem;color:var(--ink-dim);margin:0 0 20px;line-height:1.4}
+.hero-visual{position:relative}
+.hero-img{border:var(--border);box-shadow:var(--shadow);background:#0b0d0b;margin:0}
+.hero-img img{display:block;width:100%;height:100%;object-fit:cover;aspect-ratio:1/1}
+.hero-img figcaption{font-family:var(--font-mono);font-size:.72rem;color:#9dab9f;padding:9px 12px;background:#0b0d0b;border-top:2px solid var(--line-strong)}
+.hero-img figcaption a{color:#cfe8d8;text-decoration:underline;text-underline-offset:3px}
+.hero-cta{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 26px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:0;font-family:var(--font-mono);font-weight:700;font-size:.92rem;text-decoration:none;border:var(--border);background:var(--surface);color:var(--ink);cursor:pointer;min-height:44px;box-shadow:4px 4px 0 rgba(0,0,0,.4)}
+.btn.primary{background:var(--green);border-color:var(--green);color:var(--accent-ink)}
+.btn:hover{color:var(--ink);border-color:var(--pink)}
+.btn.primary:hover{background:var(--pink);border-color:var(--pink);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:var(--border);background:var(--surface);overflow:hidden;box-shadow:var(--shadow)}
+.stat{padding:14px 16px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0}
+.stat b{display:block;font-family:var(--font-display);font-size:1.7rem;line-height:1.05;font-weight:800;letter-spacing:.02em;color:var(--green)}
+.stat span{font-size:.74rem;color:var(--muted);display:block;margin-top:4px;line-height:1.35}
+
+/* ---------- paradox device 1: recursion window ---------- */
+.recursion{position:absolute;left:-24px;top:-18px;width:204px;background:var(--surface);border:var(--border);box-shadow:var(--shadow);z-index:2}
+.rec-bar{display:flex;align-items:center;gap:6px;background:var(--surface-3);border-bottom:var(--border);padding:5px 8px;font-size:.6rem;letter-spacing:.05em;color:var(--ink)}
+.rec-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);flex:none}
+.rec-title{flex:1;white-space:nowrap;overflow:hidden}
+.rec-ctl{color:var(--muted)}
+.rec-body{display:flex;gap:8px;padding:8px}
+.rec-body img{width:52px;height:52px;object-fit:cover;border:1px solid var(--line-strong);flex:none}
+.rec-lines{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+/* .rec-h is a 9px micro-label: gohu scaled that far below its 14px
+   design size goes muddy, so this one rule uses the system mono stack
+   with no gohu — the only place on the hub where a different font is
+   genuinely more pertinent. */
+.rec-h{font-family:ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;font-size:.56rem;letter-spacing:.05em;color:var(--ink);white-space:nowrap;overflow:hidden}
+.rec-l{display:block;height:5px;background:var(--line-strong);opacity:.65}
+.rec-l.w80{width:80%}.rec-l.w60{width:60%}.rec-l.w70{width:70%}.rec-l.w50{width:50%}
+.rec-mini{border:1px solid var(--line-strong);padding:4px;display:flex;gap:5px;align-items:center;margin-top:1px}
+.rec-mini .rec-dot{width:5px;height:5px}
+.rec-cap{margin:0;padding:6px 8px;border-top:1px solid var(--line);font-size:.62rem;color:var(--muted)}
+
+/* ---------- paradox device 2: mirrored intro ---------- */
+.mirror{display:grid;grid-template-columns:1fr auto 1fr;gap:0;border:var(--border);background:var(--surface);box-shadow:var(--shadow)}
+/* the thesis panel carries the same background as the group, so a click
+   resolves to the panel itself (not the .mirror group): the pane-aware
+   click effect then lives inside the panel it was clicked in, above that
+   panel's background and below its text — exactly like the simple panes.
+   visually identical: the panel previously showed the group's background
+   through it, which is this same colour. the antithesis panel already
+   has its own background (surface-2) below. */
+.mirror-panel{padding:16px 18px;background:var(--surface)}
+.mirror-panel.anti{background:var(--surface-2)}
+.mirror-label{font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--green);margin:0 0 10px}
+.mirror-panel.anti .mirror-label{color:var(--pink)}
+.mirror-panel p.lede{font-size:.92rem;color:var(--ink-dim);margin:0;line-height:1.6}
+.mirror-panel p.lede strong{color:var(--ink)}
+.mirror-sigil{display:flex;align-items:center;justify-content:center;padding:0 10px;font-size:1.9rem;color:var(--cyan);border-left:1px solid var(--line);border-right:1px solid var(--line);background-image:radial-gradient(var(--halftone) 1px,transparent 1.4px);background-size:6px 6px;text-shadow:2px 0 0 var(--chroma-p),-2px 0 0 var(--chroma-c)}
+.mirror-cap{font-size:.78rem;color:var(--muted);margin:10px 2px 0}
+.mirror-cap b{color:var(--cyan);font-weight:700}
+
+/* ---------- terminal citizen: prompt line + ascii dividers ---------- */
+.promptline{font-family:var(--font-mono);background:var(--surface);border:var(--border);box-shadow:var(--shadow);padding:11px 14px;margin:34px 0 0;font-size:.9rem;color:var(--ink-dim);overflow:hidden;white-space:nowrap}
+.pl-user{color:var(--green);font-weight:700}
+.pl-cursor{color:var(--green);margin-left:6px;animation:plblink 1.06s steps(1) infinite}
+@keyframes plblink{0%,49%{opacity:1}50%,100%{opacity:0}}
+.ascii-div{font-family:var(--font-mono);color:var(--green);opacity:.45;text-align:center;letter-spacing:.35em;white-space:nowrap;overflow:hidden;margin:46px 0 0;font-size:.78rem;user-select:none}
+
+/* ---------- section heads ---------- */
+section{margin-top:52px}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h2{font-family:var(--font-display);text-transform:uppercase;font-size:clamp(1.7rem,3.2vw,2.3rem);font-weight:800;letter-spacing:.03em;margin:0;line-height:1.1;text-shadow:2px 0 0 var(--chroma-p),-2px 0 0 var(--chroma-c)}
+h2::before{content:"▸ ";color:var(--green);text-shadow:none}
+.sec-note{color:var(--muted);font-size:.9rem;margin:6px 0 0;max-width:44rem}
+.sec-tag{font-family:var(--font-mono);font-size:.75rem;color:var(--cyan)}
+
+/* ---------- taskbar (was: toolbar) ---------- */
+.toolbar{position:sticky;top:10px;z-index:50;background:var(--topbar-bg);padding:10px 12px;border:var(--border);box-shadow:var(--shadow);margin-bottom:22px}
+.toolbar-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tb-start{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 12px;background:var(--green);color:var(--accent-ink);font-weight:800;font-size:.8rem;letter-spacing:.08em;border:2px solid var(--green)}
+.search{flex:1 1 220px;display:flex;align-items:center;gap:8px;background:var(--surface-2);border:2px solid var(--line-strong);border-radius:0;padding:0 12px}
+.search svg{flex:none;color:var(--green)}
+.search input{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-size:.95rem;outline:none;min-height:44px}
+.search input::placeholder{color:var(--muted)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip-btn{border:2px solid var(--line-strong);background:var(--chip);color:var(--ink);border-radius:0;padding:9px 14px;font:inherit;font-weight:700;font-size:.82rem;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;min-height:44px}
+.chip-btn:hover{border-color:var(--pink)}
+.chip-btn[aria-pressed="true"]{background:var(--green);color:var(--accent-ink);border-color:var(--green)}
+.theme-toggle{margin-left:auto;flex:none}
+.count-line{font-family:var(--font-mono);font-size:.8rem;color:var(--muted);margin:0 0 14px}
+.count-line::before{content:"oz@casuconsulto:~$ count → ";color:var(--green)}
+
+/* ---------- badges, tags, links ---------- */
+.badge{display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:0;border:1px solid var(--green);background:var(--green-bg);color:var(--green-soft)}
+.badge.amber{background:var(--amber-bg);color:var(--amber);border-color:var(--amber)}
+.badge.plain{background:var(--chip);color:var(--muted);border-color:var(--line-strong)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.tag{font-family:var(--font-mono);font-size:.7rem;padding:4px 9px;border:1px solid var(--line);border-radius:0;color:var(--muted)}
+.proj-link{display:inline-flex;align-items:center;gap:7px;margin-top:16px;font-weight:700;font-size:.92rem;min-height:44px;color:var(--green)}
+.proj-link svg{flex:none}
+
+/* ---------- window chrome: title bars + flip faces ---------- */
+.titlebar{display:flex;align-items:center;gap:8px;background:var(--surface-3);border-bottom:var(--border);padding:7px 10px;cursor:pointer;font-size:.72rem;letter-spacing:.05em;color:var(--ink);user-select:none}
+.titlebar:hover{border-bottom-color:var(--pink)}
+.tb-light{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+.tb-light.tone-green{background:var(--green);box-shadow:0 0 7px var(--green)}
+.tb-light.tone-amber{background:var(--amber);box-shadow:0 0 7px var(--amber)}
+.tb-num{font-weight:800;color:var(--muted)}
+.tb-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-flip{color:var(--cyan);font-weight:700;flex:none}
+.tb-ctl{color:var(--muted);flex:none}
+.face-b{display:none}
+.card.flipped .face-a{display:none}
+.card.flipped .face-b{display:block}
+.featured.flipped .face-a{display:none}
+.featured.flipped .face-b{display:block;grid-column:1/-1}
+/* hover flip on pointer devices: hovering a card's title bar shows its
+   second reading (the script's .flipped class keeps it up while the
+   pointer stays anywhere in the card, and a click locks it). Touch
+   devices have no hover, so tap/click remains their path. */
+@media (hover:hover) and (pointer:fine){
+  .card:has(> .titlebar:hover) .face-a{display:none}
+  .card:has(> .titlebar:hover) .face-b{display:block}
+  .featured:has(> .titlebar:hover) .face-a{display:none}
+  .featured:has(> .titlebar:hover) .face-b{display:block;grid-column:1/-1}
+}
+.fb-label{font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--pink);margin:2px 0 12px}
+.fb-rows{margin:0;border-top:1px solid var(--line)}
+.fb-rows>div{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:9px 2px;border-bottom:1px solid var(--line)}
+.fb-rows dt{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+.fb-rows dd{margin:0;font-size:.9rem;color:var(--ink)}
+.fb-note{font-size:.8rem;color:var(--muted);margin:12px 0 0}
+.face-b .proj-link{margin-top:12px}
+
+/* ---------- featured window ---------- */
+.featured{position:relative;background:var(--surface);border:var(--border);box-shadow:var(--shadow);padding:70px 28px 28px;display:grid;grid-template-columns:1.2fr .8fr;gap:28px}
+.featured .titlebar{position:absolute;top:0;left:0;right:0}
+.featured h3{font-family:var(--font-display);text-transform:uppercase;font-size:1.9rem;font-weight:800;letter-spacing:.02em;margin:12px 0 10px;line-height:1.1}
+.featured p{color:var(--muted);margin:0 0 14px;font-size:.95rem}
+.fact-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.fact-list li{padding:12px 2px;border-bottom:1px solid var(--line);font-size:.92rem}
+.fact-list li b{display:block;font-family:var(--font-mono);font-weight:700;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan);margin-bottom:3px}
+.fact-list li span{color:var(--ink)}
+
+/* ---------- grid windows ---------- */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:16px}
+.card{background:var(--surface);border:var(--border);border-radius:0;padding:22px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.card .titlebar{margin:-22px -22px 16px}
+.card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.card h3{font-family:var(--font-display);text-transform:uppercase;font-size:1.35rem;font-weight:800;letter-spacing:.02em;margin:10px 0 8px;line-height:1.2}
+.card p{color:var(--muted);margin:0 0 12px;font-size:.93rem}
+.card .face{display:flex;flex-direction:column;flex:1}
+.card .face-b{display:none}
+.card.flipped .face-b{display:block}
+.card .detail{font-size:.88rem;border-top:1px solid var(--line);padding-top:12px;margin-top:auto}
+.card .detail p{margin:0 0 8px}
+.card .detail p:last-child{margin-bottom:0}
+.num{font-family:var(--font-mono);font-size:.78rem;color:var(--muted)}
+.hidden-card{display:none}
+.empty{display:none;border:2px dashed var(--pink);border-radius:0;padding:28px;text-align:center;color:var(--muted);background:var(--surface)}
+.empty.show{display:block}
+.empty strong{color:var(--ink)}
+
+/* ---------- now rows ---------- */
+.rows{border:var(--border);background:var(--surface);overflow:hidden;box-shadow:var(--shadow)}
+.row{display:grid;grid-template-columns:170px 1fr;gap:18px;padding:18px 22px;border-top:1px solid var(--line)}
+/* paging hides rows with [hidden]+display; .row grid would
+   otherwise override the UA [hidden] rule (oz dec 13 13:52) */
+[data-github-row][hidden]{display:none}
+.row:first-child{border-top:0}
+.row .when{font-family:var(--font-mono);font-size:.78rem;color:var(--green);font-weight:700;padding-top:2px;letter-spacing:.06em}
+.row h3{margin:0 0 4px;font-size:1rem;font-weight:700}
+.row p{margin:0;color:var(--muted);font-size:.92rem}
+.mirror-line{border-top:1px dotted var(--line-strong);padding-top:9px;margin-top:10px!important;color:var(--ink-dim)!important;font-size:.86rem!important}
+.mirror-tag{display:block;font-size:.66rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--pink);margin-bottom:3px}
+
+/* ---------- footer: log line ---------- */
+footer{margin-top:56px;border-top:var(--border);padding-top:18px;display:flex;justify-content:space-between;gap:10px 22px;flex-wrap:wrap;align-items:baseline}
+footer p{margin:0;color:var(--muted);font-size:.84rem;font-family:var(--font-mono)}
+.log-ok{color:var(--green);font-weight:700}
+.motto{font-family:var(--font-mono);font-size:.76rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- measured glitch effects (JS-applied, chrome only) ---------- */
+.fx-rgb{text-shadow:2px 0 0 var(--chroma-p),-2px 0 0 var(--chroma-c)!important}
+.fx-jitter{transform:translate(1px,-1px) skewX(-3deg)}
+.fx-band{background-image:linear-gradient(180deg,transparent 40%,rgba(65,255,112,.13) 40%,rgba(65,255,112,.13) 60%,transparent 60%)!important}
+.glitching{transition:none!important}
+
+/* =====================================================================
+   DIRECTION 04 — headings as glitched objects, glyph shrapnel,
+   per-room accents (hub treatment: Engines/systems green,
+   Archives/music magenta, Record/writing cyan), near-opaque panes.
+   ===================================================================== */
+/* displacement bands: two clipped copies of the heading, offset in
+   accent colors. Applied to h1 by script (data-text mirrors the text);
+   the copies wrap exactly like the heading itself. h2 keeps its ▸
+   marker and chroma split from phase 1, so it is deliberately not
+   banded — the two ::before uses would collide. */
+.banded{ position:relative; }
+.banded::before, .banded::after{
+  content:attr(data-text);
+  position:absolute; inset:0;
+  pointer-events:none;
+  text-shadow:none;
+}
+.banded::before{
+  color:var(--magenta);
+  clip-path:inset(12% 0 68% 0);
+  transform:translateX(-7px);
+  animation:bandtear 8s steps(1) infinite;
+}
+.banded::after{
+  color:var(--cyan);
+  clip-path:inset(58% 0 18% 0);
+  transform:translateX(6px);
+  animation:bandtear 8s steps(1) infinite reverse;
+}
+@keyframes bandtear{
+  0%, 91.9%, 96.1%, 100%{ transform:translateX(0); opacity:0; }
+  92%{ transform:translateX(-9px); opacity:.9; }
+  94%{ transform:translateX(7px); opacity:.9; }
+  96%{ transform:translateX(-4px); opacity:.7; }
+}
+/* glyph shrapnel in headers */
+.glyphs{
+  position:absolute; font-size:13px; letter-spacing:.5em; line-height:2;
+  color:var(--faint); opacity:.75; pointer-events:none; user-select:none;
+  white-space:nowrap;
+}
+.glyphs .g{ color:var(--green); } .glyphs .m{ color:var(--magenta); } .glyphs .c{ color:var(--cyan); }
+/* card + featured headings: displacement on hover / focus-within */
+.card, .featured{ --acc:var(--green); }
+.card h3, .featured h3{ position:relative; display:inline-block; }
+.card h3::before, .card h3::after, .featured h3::before, .featured h3::after{
+  content:attr(data-text); position:absolute; inset:0; opacity:0;
+  pointer-events:none; text-shadow:none;
+}
+.card h3::before, .featured h3::before{ color:var(--acc); clip-path:inset(8% 0 72% 0); }
+.card h3::after, .featured h3::after{ color:var(--ink); clip-path:inset(62% 0 12% 0); }
+/* the displaced heading copy shows only when the heading itself is
+   hovered (or the card holds focus) — not on any hover over the whole
+   card. the old whole-card trigger put a displaced band across the
+   heading on every card click/hover, where it read as the click tear
+   crossing over the text and stayed put while the pointer sat there.
+   the glitch-on-heading-hover itself is unchanged. */
+.card h3:hover::before, .card:focus-within h3::before,
+.featured h3:hover::before, .featured:focus-within h3::before{ opacity:.95; transform:translateX(-6px); }
+.card h3:hover::after, .card:focus-within h3::after,
+.featured h3:hover::after, .featured:focus-within h3::after{ opacity:.8; transform:translateX(5px); }
+/* ——— per-room single accents ———
+   The room is the card's first room category in data-cat order
+   (systems, music, writing), set by script. The accent carries the
+   card's open-link and its heading displacement; the status badge
+   keeps its own tone (green/amber/plain) and is untouched. */
+.card.room-systems, .featured.room-systems{ --acc:var(--green); }
+.card.room-music, .featured.room-music{ --acc:var(--magenta); }
+.card.room-writing, .featured.room-writing{ --acc:var(--cyan); }
+.card .proj-link, .featured .proj-link{ color:var(--acc); }
+/* filter chips answer in their room's accent when active */
+.chip-btn[data-filter="music"][aria-pressed="true"]{ background:var(--magenta); border-color:var(--magenta); color:#050505; }
+.chip-btn[data-filter="writing"][aria-pressed="true"]{ background:var(--cyan); border-color:var(--cyan); color:#050505; }
+/* content panes near-opaque so text sits on calm ground; the sticky
+   taskbar runs ~97% opaque over the glyph field */
+.toolbar{ background:var(--topbar-bg); backdrop-filter:blur(6px); }
+@media (max-width: 900px){
+  .glyphs{ display:none; }
+}
+
+@media (max-width:820px){
+  .hero{grid-template-columns:1fr;padding-top:64px}
+  .hero-visual{max-width:420px}
+  .recursion{position:static;width:100%;max-width:280px;margin-top:16px}
+  .mirror{grid-template-columns:1fr}
+  .mirror-sigil{border-left:0;border-right:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px}
+  .featured{grid-template-columns:1fr}
+  .grid{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .stat:nth-child(3){border-left:0}
+  .stat{border-top:1px solid var(--line)}
+  .stat:nth-child(-n+2){border-top:0}
+  .row{grid-template-columns:1fr;gap:4px}
+  .toolbar{position:static}
+  .promptline{white-space:normal}
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *{animation:none!important;transition:none!important}
+}
+@media print{
+  body::after,.sysmark,.recursion{display:none}
+  .toolbar{position:static}
+}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="note" style="border:1px solid var(--line);padding:10px 14px;margin:18px 0 0">static fallback — data as of 2026-12-14T11:58:18.814864-06:00 (27 check-ins, 17 lifelog entries) · generated 2026-12-14 16:49:13 CST · source commit 1da26c25 · the live page is server-rendered from the api; this copy exists for when it isn't. positives read empty here because the snapshot predates them — honest gap, not zero.</p>
+<p class="backline"><span class="pl-user">oz@casuconsulto</span>:~/cad-pems$ <a href="https://casuconsulto.click/">cd .. — back to the hub</a></p>
+<div class="toggle-row"><button class="chip-btn theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="theme: dark is the default; switch to the light paper variant">◐ paper</button></div>
+<p class="kicker">daily · 01 — the battery + lifelog</p>
+<h1>daily</h1>
+<p class="lede">daily is the home for the things i do every day — the battery and the lifelog, merged by day. the battery is eight gauges, each 0–10: four negative — 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent (desire to change the way i'm feeling) — and their positive inverses — 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment. (⏭️ was called skip dec 11–14; same dimension, renamed.) plus physical, emotional, mental, spiritual, a line or two each. the lifelog is freeform: text, sound, images, a small idea — anything worth keeping from the day. the numbers and the log are public by my own call; other people's names and business stay out of it.</p>
+<p class="how-runs">how it runs: battery/pems check-in around noon — the negative four first, the positive four after, if i feel like it — lifelog prompt around 3pm, each in its own chat, and scores dropped in chat anytime — an entry can be a single ⏭️ at 1am. toys built from lifelog ideas live at <a href="https://daily.casuconsulto.click/toys/">/toys/</a>. this page is server-rendered from the api on every request; no javascript needed to read it. raw data: <a href="https://api.casuconsulto.click/cads/entries.json">entries.json</a> &middot; <a href="https://api.casuconsulto.click/cads/entries.csv">entries.csv</a> &middot; <a href="https://api.casuconsulto.click/cads/entries.txt">entries.txt</a> &middot; <a href="https://api.casuconsulto.click/cads/measures.json">measures.json</a> &middot; <a href="https://api.casuconsulto.click/cads/manifest.json">manifest.json</a> &middot; <a href="https://daily.casuconsulto.click/lifelog.json">lifelog.json</a>.</p>
+<p class="dateline">2026-11-23 to 2026-12-14 · 27 check-ins · 17 lifelog entries</p>
+<section aria-label="latest values"><h2>latest known</h2><div class="readout">
+<div class="pair">
+<div class="cell"><b style="color:#41ff70">0</b><span>💉 craving / 10</span><small>2026-12-14</small></div>
+<div class="cell"><b style="color:#a4e8b0">—</b><span>😌 satisfaction / 10</span></div>
+</div>
+<div class="pair">
+<div class="cell"><b style="color:#ffb000">0</b><span>😬 anxiety / 10</span><small>2026-12-14</small></div>
+<div class="cell"><b style="color:#ffd08a">—</b><span>🫠 comfort / 10</span></div>
+</div>
+<div class="pair">
+<div class="cell"><b style="color:#ff2e88">0</b><span>😔 depression / 10</span><small>2026-12-14</small></div>
+<div class="cell"><b style="color:#ffa4c8">—</b><span>✨ inspiration / 10</span></div>
+</div>
+<div class="pair">
+<div class="cell"><b style="color:#00e5ff">0</b><span>⏭️ discontent / 10</span><small>2026-12-14</small></div>
+<div class="cell"><b style="color:#93e2f0">—</b><span>▶️ contentment / 10</span></div>
+</div>
+</div>
+<p class="stats-line"><span>since nov 23:</span><span>💉 craving avg 0.0 · high 0</span><span>😌 satisfaction no scores yet</span><span>😬 anxiety avg 0.9 · high 5</span><span>🫠 comfort no scores yet</span><span>😔 depression avg 0.6 · high 5</span><span>✨ inspiration no scores yet</span><span>⏭️ discontent avg 1.7 · high 7</span><span>▶️ contentment no scores yet</span></p></section>
+<section aria-label="open problems"><h2>still open</h2>
+<p class="note">things flagged that haven't been followed up on yet — the evening check-in asks whether they're still there, what was tried, and whether it worked.</p><ul class="open-list">
+<li><a href="#day-2026-12-02">2026-12-02</a> — staying up until like 5 or 6 working on shit with ai, then sleeping for like 5 hours and super tired when i wake up and don&#x27;t want to get up</li>
+</ul></section>
+<section aria-label="chart"><h2>the trend</h2>
+<p class="note">since nov 23 — window grows from the first check-in until it spans a rolling 30 days, points at the time each check-in actually happened — two in a day plot at their real times. two stacked panels, negative on top, positive below, same window and 0–10 scale: read each pair vertically across the split. the line breaks on unscored dimensions and gaps over 36 hours instead of pretending they connect. the positive panel starts sparse — before dec 14 the instrument didn't ask — and fills in honestly, no zero-fill.</p>
+<div class="chart-wrap">
+<div class="battery-chart" data-marker-mode="emoji">
+<div class="marker-row"><button type="button" data-marker-toggle aria-pressed="true">points: emoji</button><span class="note">flip to dots for precision</span></div>
+<section class="panel" data-panel="negative" aria-label="negative dimensions">
+<svg viewBox="0 0 880 252" role="img" aria-label="negative panel: time series of 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent, 0 to 10, since nov 23, Nov 23 to Dec 14, points at actual check-in times" class="chart-svg" preserveAspectRatio="xMidYMid meet">
+<text x="44" y="18" class="panel-title">negative</text>
+<line x1="44" y1="212.0" x2="860" y2="212.0" class="grid" />
+<text x="36" y="216.0" class="axis" text-anchor="end">0</text>
+<line x1="44" y1="175.6" x2="860" y2="175.6" class="grid" />
+<text x="36" y="179.6" class="axis" text-anchor="end">2</text>
+<line x1="44" y1="139.2" x2="860" y2="139.2" class="grid" />
+<text x="36" y="143.2" class="axis" text-anchor="end">4</text>
+<line x1="44" y1="102.8" x2="860" y2="102.8" class="grid" />
+<text x="36" y="106.8" class="axis" text-anchor="end">6</text>
+<line x1="44" y1="66.4" x2="860" y2="66.4" class="grid" />
+<text x="36" y="70.4" class="axis" text-anchor="end">8</text>
+<line x1="44" y1="30.0" x2="860" y2="30.0" class="grid" />
+<text x="36" y="34.0" class="axis" text-anchor="end">10</text>
+<line x1="44.0" y1="30" x2="44.0" y2="212" class="grid" />
+<line x1="238.5" y1="30" x2="238.5" y2="212" class="grid" />
+<line x1="433.0" y1="30" x2="433.0" y2="212" class="grid" />
+<line x1="627.5" y1="30" x2="627.5" y2="212" class="grid" />
+<line x1="860.0" y1="30" x2="860.0" y2="212" class="grid" />
+<g class="series" data-series="Cravings">
+<circle class="pt-dot" cx="44.0" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-11-23 12:33 CST</title></circle><text class="pt-emoji" x="44.0" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-11-23 12:33 CST</title></text>
+<circle class="pt-dot" cx="84.4" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-11-24 13:29 CST</title></circle><text class="pt-emoji" x="84.4" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-11-24 13:29 CST</title></text>
+<polyline points="44.0,212.0 84.4,212.0" fill="none" stroke="#41ff70" stroke-width="2.5" />
+<circle class="pt-dot" cx="163.0" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-11-26 13:58 CST</title></circle><text class="pt-emoji" x="163.0" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-11-26 13:58 CST</title></text>
+<circle class="pt-dot" cx="200.4" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-11-27 13:04 CST</title></circle><text class="pt-emoji" x="200.4" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-11-27 13:04 CST</title></text>
+<circle class="pt-dot" cx="238.8" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-11-28 12:44 CST</title></circle><text class="pt-emoji" x="238.8" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-11-28 12:44 CST</title></text>
+<circle class="pt-dot" cx="277.9" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-11-29 12:52 CST</title></circle><text class="pt-emoji" x="277.9" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-11-29 12:52 CST</title></text>
+<circle class="pt-dot" cx="316.6" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-11-30 12:43 CST</title></circle><text class="pt-emoji" x="316.6" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-11-30 12:43 CST</title></text>
+<circle class="pt-dot" cx="358.4" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-01 14:30 CST</title></circle><text class="pt-emoji" x="358.4" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-01 14:30 CST</title></text>
+<circle class="pt-dot" cx="397.1" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-02 14:22 CST</title></circle><text class="pt-emoji" x="397.1" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-02 14:22 CST</title></text>
+<circle class="pt-dot" cx="433.3" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-03 12:43 CST</title></circle><text class="pt-emoji" x="433.3" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-03 12:43 CST</title></text>
+<circle class="pt-dot" cx="472.6" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-04 12:58 CST</title></circle><text class="pt-emoji" x="472.6" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-04 12:58 CST</title></text>
+<circle class="pt-dot" cx="512.5" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-05 13:34 CST</title></circle><text class="pt-emoji" x="512.5" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-05 13:34 CST</title></text>
+<circle class="pt-dot" cx="552.0" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-06 13:56 CST</title></circle><text class="pt-emoji" x="552.0" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-06 13:56 CST</title></text>
+<circle class="pt-dot" cx="588.8" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-07 12:38 CST</title></circle><text class="pt-emoji" x="588.8" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-07 12:38 CST</title></text>
+<circle class="pt-dot" cx="628.7" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-08 13:14 CST</title></circle><text class="pt-emoji" x="628.7" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-08 13:14 CST</title></text>
+<circle class="pt-dot" cx="667.8" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-09 13:24 CST</title></circle><text class="pt-emoji" x="667.8" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-09 13:24 CST</title></text>
+<circle class="pt-dot" cx="705.7" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-10 12:46 CST</title></circle><text class="pt-emoji" x="705.7" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-10 12:46 CST</title></text>
+<polyline points="163.0,212.0 200.4,212.0 238.8,212.0 277.9,212.0 316.6,212.0 358.4,212.0 397.1,212.0 433.3,212.0 472.6,212.0 512.5,212.0 552.0,212.0 588.8,212.0 628.7,212.0 667.8,212.0 705.7,212.0" fill="none" stroke="#41ff70" stroke-width="2.5" />
+<circle class="pt-dot" cx="744.6" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-11 12:45 CST</title></circle><text class="pt-emoji" x="744.6" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-11 12:45 CST</title></text>
+<circle class="pt-dot" cx="784.5" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-12 13:22 CST</title></circle><text class="pt-emoji" x="784.5" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-12 13:22 CST</title></text>
+<polyline points="744.6,212.0 784.5,212.0" fill="none" stroke="#41ff70" stroke-width="2.5" />
+<circle class="pt-dot" cx="822.3" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-13 12:41 CST</title></circle><text class="pt-emoji" x="822.3" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-13 12:41 CST</title></text>
+<circle class="pt-dot" cx="860.0" cy="212.0" r="3.5" fill="#41ff70"><title>💉 craving 0 · 2026-12-14 11:58 CST</title></circle><text class="pt-emoji" x="860.0" y="212.0" font-size="12" text-anchor="middle">💉<title>💉 craving 0 · 2026-12-14 11:58 CST</title></text>
+</g>
+<g class="series" data-series="Anxiety">
+<circle class="pt-dot" cx="44.0" cy="175.6" r="3.5" fill="#ffb000"><title>😬 anxiety 2 · 2026-11-23 12:33 CST</title></circle><text class="pt-emoji" x="44.0" y="175.6" font-size="12" text-anchor="middle">😬<title>😬 anxiety 2 · 2026-11-23 12:33 CST</title></text>
+<circle class="pt-dot" cx="84.4" cy="212.0" r="3.5" fill="#ffb000"><title>😬 anxiety 0 · 2026-11-24 13:29 CST</title></circle><text class="pt-emoji" x="84.4" y="212.0" font-size="12" text-anchor="middle">😬<title>😬 anxiety 0 · 2026-11-24 13:29 CST</title></text>
+<polyline points="44.0,175.6 84.4,212.0" fill="none" stroke="#ffb000" stroke-width="2.5" />
+<circle class="pt-dot" cx="163.0" cy="212.0" r="3.5" fill="#ffb000"><title>😬 anxiety 0 · 2026-11-26 13:58 CST</title></circle><text class="pt-emoji" x="163.0" y="212.0" font-size="12" text-anchor="middle">😬<title>😬 anxiety 0 · 2026-11-26 13:58 CST</title></text>
+<circle class="pt-dot" cx="200.4" cy="193.8" r="3.5" fill="#ffb000"><title>😬 anxiety 1 · 2026-11-27 13:04 CST</title></circle><text class="pt-emoji" x="200.4" y="193.8" font-size="12" text-anchor="middle">😬<title>😬 anxiety 1 · 2026-11-27 13:04 CST</title></text>
+<circle class="pt-dot" cx="238.8" cy="212.0" r="3.5" fill="#ffb000"><title>😬 anxiety 0 · 2026-11-28 12:44 CST</title></circle><text class="pt-emoji" x="238.8" y="212.0" font-size="12" text-anchor="middle">😬<title>😬 anxiety 0 · 2026-11-28 12:44 CST</title></text>
+<circle class="pt-dot" cx="277.9" cy="193.8" r="3.5" fill="#ffb000"><title>😬 anxiety 1 · 2026-11-29 12:52 CST</title></circle><text class="pt-emoji" x="277.9" y="193.8" font-size="12" text-anchor="middle">😬<title>😬 anxiety 1 · 2026-11-29 12:52 CST</title></text>
+<circle class="pt-dot" cx="316.6" cy="193.8" r="3.5" fill="#ffb000"><title>😬 anxiety 1 · 2026-11-30 12:43 CST</title></circle><text class="pt-emoji" x="316.6" y="193.8" font-size="12" text-anchor="middle">😬<title>😬 anxiety 1 · 2026-11-30 12:43 CST</title></text>
+<circle class="pt-dot" cx="358.4" cy="212.0" r="3.5" fill="#ffb000"><title>😬 anxiety 0 · 2026-12-01 14:30 CST</title></circle><text class="pt-emoji" x="358.4" y="212.0" font-size="12" text-anchor="middle">😬<title>😬 anxiety 0 · 2026-12-01 14:30 CST</title></text>
+<circle class="pt-dot" cx="397.1" cy="193.8" r="3.5" fill="#ffb000"><title>😬 anxiety 1 · 2026-12-02 14:22 CST</title></circle><text class="pt-emoji" x="397.1" y="193.8" font-size="12" text-anchor="middle">😬<title>😬 anxiety 1 · 2026-12-02 14:22 CST</title></text>
+<circle class="pt-dot" cx="433.3" cy="175.6" r="3.5" fill="#ffb000"><title>😬 anxiety 2 · 2026-12-03 12:43 CST</title></circle><text class="pt-emoji" x="433.3" y="175.6" font-size="12" text-anchor="middle">😬<title>😬 anxiety 2 · 2026-12-03 12:43 CST</title></text>
+<circle class="pt-dot" cx="472.6" cy="212.0" r="3.5" fill="#ffb000"><title>😬 anxiety 0 · 2026-12-04 12:58 CST</title></circle><text class="pt-emoji" x="472.6" y="212.0" font-size="12" text-anchor="middle">😬<title>😬 anxiety 0 · 2026-12-04 12:58 CST</title></text>
+<circle class="pt-dot" cx="512.5" cy="193.8" r="3.5" fill="#ffb000"><title>😬 anxiety 1 · 2026-12-05 13:34 CST</title></circle><text class="pt-emoji" x="512.5" y="193.8" font-size="12" text-anchor="middle">😬<title>😬 anxiety 1 · 2026-12-05 13:34 CST</title></text>
+<circle class="pt-dot" cx="552.0" cy="193.8" r="3.5" fill="#ffb000"><title>😬 anxiety 1 · 2026-12-06 13:56 CST</title></circle><text class="pt-emoji" x="552.0" y="193.8" font-size="12" text-anchor="middle">😬<title>😬 anxiety 1 · 2026-12-06 13:56 CST</title></text>
+<circle class="pt-dot" cx="588.8" cy="212.0" r="3.5" fill="#ffb000"><title>😬 anxiety 0 · 2026-12-07 12:38 CST</title></circle><text class="pt-emoji" x="588.8" y="212.0" font-size="12" text-anchor="middle">😬<title>😬 anxiety 0 · 2026-12-07 12:38 CST</title></text>
+<circle class="pt-dot" cx="628.7" cy="193.8" r="3.5" fill="#ffb000"><title>😬 anxiety 1 · 2026-12-08 13:14 CST</title></circle><text class="pt-emoji" x="628.7" y="193.8" font-size="12" text-anchor="middle">😬<title>😬 anxiety 1 · 2026-12-08 13:14 CST</title></text>
+<circle class="pt-dot" cx="667.8" cy="193.8" r="3.5" fill="#ffb000"><title>😬 anxiety 1 · 2026-12-09 13:24 CST</title></circle><text class="pt-emoji" x="667.8" y="193.8" font-size="12" text-anchor="middle">😬<title>😬 anxiety 1 · 2026-12-09 13:24 CST</title></text>
+<circle class="pt-dot" cx="705.7" cy="212.0" r="3.5" fill="#ffb000"><title>😬 anxiety 0 · 2026-12-10 12:46 CST</title></circle><text class="pt-emoji" x="705.7" y="212.0" font-size="12" text-anchor="middle">😬<title>😬 anxiety 0 · 2026-12-10 12:46 CST</title></text>
+<polyline points="163.0,212.0 200.4,193.8 238.8,212.0 277.9,193.8 316.6,193.8 358.4,212.0 397.1,193.8 433.3,175.6 472.6,212.0 512.5,193.8 552.0,193.8 588.8,212.0 628.7,193.8 667.8,193.8 705.7,212.0" fill="none" stroke="#ffb000" stroke-width="2.5" />
+<circle class="pt-dot" cx="744.6" cy="212.0" r="3.5" fill="#ffb000"><title>😬 anxiety 0 · 2026-12-11 12:45 CST</title></circle><text class="pt-emoji" x="744.6" y="212.0" font-size="12" text-anchor="middle">😬<title>😬 anxiety 0 · 2026-12-11 12:45 CST</title></text>
+<circle class="pt-dot" cx="784.5" cy="212.0" r="3.5" fill="#ffb000"><title>😬 anxiety 0 · 2026-12-12 13:22 CST</title></circle><text class="pt-emoji" x="784.5" y="212.0" font-size="12" text-anchor="middle">😬<title>😬 anxiety 0 · 2026-12-12 13:22 CST</title></text>
+<circle class="pt-dot" cx="809.8" cy="175.6" r="3.5" fill="#ffb000"><title>😬 anxiety 2 · 2026-12-13 04:58 CST</title></circle><text class="pt-emoji" x="809.8" y="175.6" font-size="12" text-anchor="middle">😬<title>😬 anxiety 2 · 2026-12-13 04:58 CST</title></text>
+<polyline points="744.6,212.0 784.5,212.0 809.8,175.6" fill="none" stroke="#ffb000" stroke-width="2.5" />
+<circle class="pt-dot" cx="822.3" cy="212.0" r="3.5" fill="#ffb000"><title>😬 anxiety 0 · 2026-12-13 12:41 CST</title></circle><text class="pt-emoji" x="822.3" y="212.0" font-size="12" text-anchor="middle">😬<title>😬 anxiety 0 · 2026-12-13 12:41 CST</title></text>
+<circle class="pt-dot" cx="841.1" cy="121.0" r="3.5" fill="#ffb000"><title>😬 anxiety 5 · 2026-12-14 00:19 CST</title></circle><text class="pt-emoji" x="841.1" y="121.0" font-size="12" text-anchor="middle">😬<title>😬 anxiety 5 · 2026-12-14 00:19 CST</title></text>
+<circle class="pt-dot" cx="841.1" cy="175.6" r="3.5" fill="#ffb000"><title>😬 anxiety 2 · 2026-12-14 00:20 CST</title></circle><text class="pt-emoji" x="841.1" y="175.6" font-size="12" text-anchor="middle">😬<title>😬 anxiety 2 · 2026-12-14 00:20 CST</title></text>
+<polyline points="822.3,212.0 841.1,121.0 841.1,175.6" fill="none" stroke="#ffb000" stroke-width="2.5" />
+<circle class="pt-dot" cx="860.0" cy="212.0" r="3.5" fill="#ffb000"><title>😬 anxiety 0 · 2026-12-14 11:58 CST</title></circle><text class="pt-emoji" x="860.0" y="212.0" font-size="12" text-anchor="middle">😬<title>😬 anxiety 0 · 2026-12-14 11:58 CST</title></text>
+</g>
+<g class="series" data-series="Depression">
+<circle class="pt-dot" cx="44.0" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-11-23 12:33 CST</title></circle><text class="pt-emoji" x="44.0" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-11-23 12:33 CST</title></text>
+<circle class="pt-dot" cx="84.4" cy="193.8" r="3.5" fill="#ff2e88"><title>😔 depression 1 · 2026-11-24 13:29 CST</title></circle><text class="pt-emoji" x="84.4" y="193.8" font-size="12" text-anchor="middle">😔<title>😔 depression 1 · 2026-11-24 13:29 CST</title></text>
+<polyline points="44.0,212.0 84.4,193.8" fill="none" stroke="#ff2e88" stroke-width="2.5" />
+<circle class="pt-dot" cx="163.0" cy="175.6" r="3.5" fill="#ff2e88"><title>😔 depression 2 · 2026-11-26 13:58 CST</title></circle><text class="pt-emoji" x="163.0" y="175.6" font-size="12" text-anchor="middle">😔<title>😔 depression 2 · 2026-11-26 13:58 CST</title></text>
+<circle class="pt-dot" cx="200.4" cy="121.0" r="3.5" fill="#ff2e88"><title>😔 depression 5 · 2026-11-27 13:04 CST</title></circle><text class="pt-emoji" x="200.4" y="121.0" font-size="12" text-anchor="middle">😔<title>😔 depression 5 · 2026-11-27 13:04 CST</title></text>
+<circle class="pt-dot" cx="238.8" cy="175.6" r="3.5" fill="#ff2e88"><title>😔 depression 2 · 2026-11-28 12:44 CST</title></circle><text class="pt-emoji" x="238.8" y="175.6" font-size="12" text-anchor="middle">😔<title>😔 depression 2 · 2026-11-28 12:44 CST</title></text>
+<circle class="pt-dot" cx="277.9" cy="175.6" r="3.5" fill="#ff2e88"><title>😔 depression 2 · 2026-11-29 12:52 CST</title></circle><text class="pt-emoji" x="277.9" y="175.6" font-size="12" text-anchor="middle">😔<title>😔 depression 2 · 2026-11-29 12:52 CST</title></text>
+<circle class="pt-dot" cx="316.6" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-11-30 12:43 CST</title></circle><text class="pt-emoji" x="316.6" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-11-30 12:43 CST</title></text>
+<circle class="pt-dot" cx="358.4" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-01 14:30 CST</title></circle><text class="pt-emoji" x="358.4" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-01 14:30 CST</title></text>
+<circle class="pt-dot" cx="397.1" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-02 14:22 CST</title></circle><text class="pt-emoji" x="397.1" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-02 14:22 CST</title></text>
+<circle class="pt-dot" cx="433.3" cy="193.8" r="3.5" fill="#ff2e88"><title>😔 depression 1 · 2026-12-03 12:43 CST</title></circle><text class="pt-emoji" x="433.3" y="193.8" font-size="12" text-anchor="middle">😔<title>😔 depression 1 · 2026-12-03 12:43 CST</title></text>
+<circle class="pt-dot" cx="472.6" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-04 12:58 CST</title></circle><text class="pt-emoji" x="472.6" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-04 12:58 CST</title></text>
+<circle class="pt-dot" cx="512.5" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-05 13:34 CST</title></circle><text class="pt-emoji" x="512.5" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-05 13:34 CST</title></text>
+<circle class="pt-dot" cx="552.0" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-06 13:56 CST</title></circle><text class="pt-emoji" x="552.0" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-06 13:56 CST</title></text>
+<circle class="pt-dot" cx="588.8" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-07 12:38 CST</title></circle><text class="pt-emoji" x="588.8" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-07 12:38 CST</title></text>
+<circle class="pt-dot" cx="628.7" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-08 13:14 CST</title></circle><text class="pt-emoji" x="628.7" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-08 13:14 CST</title></text>
+<circle class="pt-dot" cx="667.8" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-09 13:24 CST</title></circle><text class="pt-emoji" x="667.8" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-09 13:24 CST</title></text>
+<circle class="pt-dot" cx="705.7" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-10 12:46 CST</title></circle><text class="pt-emoji" x="705.7" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-10 12:46 CST</title></text>
+<polyline points="163.0,175.6 200.4,121.0 238.8,175.6 277.9,175.6 316.6,212.0 358.4,212.0 397.1,212.0 433.3,193.8 472.6,212.0 512.5,212.0 552.0,212.0 588.8,212.0 628.7,212.0 667.8,212.0 705.7,212.0" fill="none" stroke="#ff2e88" stroke-width="2.5" />
+<circle class="pt-dot" cx="744.6" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-11 12:45 CST</title></circle><text class="pt-emoji" x="744.6" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-11 12:45 CST</title></text>
+<circle class="pt-dot" cx="784.5" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-12 13:22 CST</title></circle><text class="pt-emoji" x="784.5" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-12 13:22 CST</title></text>
+<polyline points="744.6,212.0 784.5,212.0" fill="none" stroke="#ff2e88" stroke-width="2.5" />
+<circle class="pt-dot" cx="822.3" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-13 12:41 CST</title></circle><text class="pt-emoji" x="822.3" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-13 12:41 CST</title></text>
+<circle class="pt-dot" cx="860.0" cy="212.0" r="3.5" fill="#ff2e88"><title>😔 depression 0 · 2026-12-14 11:58 CST</title></circle><text class="pt-emoji" x="860.0" y="212.0" font-size="12" text-anchor="middle">😔<title>😔 depression 0 · 2026-12-14 11:58 CST</title></text>
+</g>
+<g class="series" data-series="Discontent">
+<circle class="pt-dot" cx="725.9" cy="121.0" r="3.5" fill="#00e5ff"><title>⏭️ discontent 5 · 2026-12-11 01:14 CST</title></circle><text class="pt-emoji" x="725.9" y="121.0" font-size="12" text-anchor="middle">⏭️<title>⏭️ discontent 5 · 2026-12-11 01:14 CST</title></text>
+<circle class="pt-dot" cx="744.6" cy="212.0" r="3.5" fill="#00e5ff"><title>⏭️ discontent 0 · 2026-12-11 12:45 CST</title></circle><text class="pt-emoji" x="744.6" y="212.0" font-size="12" text-anchor="middle">⏭️<title>⏭️ discontent 0 · 2026-12-11 12:45 CST</title></text>
+<circle class="pt-dot" cx="784.5" cy="212.0" r="3.5" fill="#00e5ff"><title>⏭️ discontent 0 · 2026-12-12 13:22 CST</title></circle><text class="pt-emoji" x="784.5" y="212.0" font-size="12" text-anchor="middle">⏭️<title>⏭️ discontent 0 · 2026-12-12 13:22 CST</title></text>
+<polyline points="725.9,121.0 744.6,212.0 784.5,212.0" fill="none" stroke="#00e5ff" stroke-width="2.5" />
+<circle class="pt-dot" cx="822.3" cy="212.0" r="3.5" fill="#00e5ff"><title>⏭️ discontent 0 · 2026-12-13 12:41 CST</title></circle><text class="pt-emoji" x="822.3" y="212.0" font-size="12" text-anchor="middle">⏭️<title>⏭️ discontent 0 · 2026-12-13 12:41 CST</title></text>
+<circle class="pt-dot" cx="841.1" cy="84.6" r="3.5" fill="#00e5ff"><title>⏭️ discontent 7 · 2026-12-14 00:19 CST</title></circle><text class="pt-emoji" x="841.1" y="84.6" font-size="12" text-anchor="middle">⏭️<title>⏭️ discontent 7 · 2026-12-14 00:19 CST</title></text>
+<polyline points="822.3,212.0 841.1,84.6" fill="none" stroke="#00e5ff" stroke-width="2.5" />
+<circle class="pt-dot" cx="841.2" cy="212.0" r="3.5" fill="#00e5ff"><title>⏭️ discontent 0 · 2026-12-14 00:21 CST</title></circle><text class="pt-emoji" x="841.2" y="212.0" font-size="12" text-anchor="middle">⏭️<title>⏭️ discontent 0 · 2026-12-14 00:21 CST</title></text>
+<circle class="pt-dot" cx="860.0" cy="212.0" r="3.5" fill="#00e5ff"><title>⏭️ discontent 0 · 2026-12-14 11:58 CST</title></circle><text class="pt-emoji" x="860.0" y="212.0" font-size="12" text-anchor="middle">⏭️<title>⏭️ discontent 0 · 2026-12-14 11:58 CST</title></text>
+<polyline points="841.2,212.0 860.0,212.0" fill="none" stroke="#00e5ff" stroke-width="2.5" />
+</g>
+</svg>
+<div class="legend" aria-label="negative legend"><span><span class="sw" style="background:#41ff70"></span>💉 craving</span><span><span class="sw" style="background:#ffb000"></span>😬 anxiety</span><span><span class="sw" style="background:#ff2e88"></span>😔 depression</span><span><span class="sw" style="background:#00e5ff"></span>⏭️ discontent</span></div><div class="series-toggles"><button type="button" data-toggle-series="Cravings" aria-pressed="true">toggle 💉 craving</button><button type="button" data-toggle-series="Anxiety" aria-pressed="true">toggle 😬 anxiety</button><button type="button" data-toggle-series="Depression" aria-pressed="true">toggle 😔 depression</button><button type="button" data-toggle-series="Discontent" aria-pressed="true">toggle ⏭️ discontent</button></div>
+</section>
+<section class="panel" data-panel="positive" aria-label="positive dimensions">
+<svg viewBox="0 0 880 252" role="img" aria-label="positive panel: time series of 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment, 0 to 10, since nov 23, Nov 23 to Dec 14, points at actual check-in times" class="chart-svg" preserveAspectRatio="xMidYMid meet">
+<text x="44" y="18" class="panel-title">positive</text>
+<line x1="44" y1="212.0" x2="860" y2="212.0" class="grid" />
+<text x="36" y="216.0" class="axis" text-anchor="end">0</text>
+<line x1="44" y1="175.6" x2="860" y2="175.6" class="grid" />
+<text x="36" y="179.6" class="axis" text-anchor="end">2</text>
+<line x1="44" y1="139.2" x2="860" y2="139.2" class="grid" />
+<text x="36" y="143.2" class="axis" text-anchor="end">4</text>
+<line x1="44" y1="102.8" x2="860" y2="102.8" class="grid" />
+<text x="36" y="106.8" class="axis" text-anchor="end">6</text>
+<line x1="44" y1="66.4" x2="860" y2="66.4" class="grid" />
+<text x="36" y="70.4" class="axis" text-anchor="end">8</text>
+<line x1="44" y1="30.0" x2="860" y2="30.0" class="grid" />
+<text x="36" y="34.0" class="axis" text-anchor="end">10</text>
+<line x1="44.0" y1="30" x2="44.0" y2="212" class="grid" />
+<text x="44.0" y="236" class="axis" text-anchor="start">Nov 23</text>
+<line x1="238.5" y1="30" x2="238.5" y2="212" class="grid" />
+<text x="238.5" y="236" class="axis" text-anchor="middle">Nov 28</text>
+<line x1="433.0" y1="30" x2="433.0" y2="212" class="grid" />
+<text x="433.0" y="236" class="axis" text-anchor="middle">Dec 3</text>
+<line x1="627.5" y1="30" x2="627.5" y2="212" class="grid" />
+<text x="627.5" y="236" class="axis" text-anchor="middle">Dec 8</text>
+<line x1="860.0" y1="30" x2="860.0" y2="212" class="grid" />
+<text x="860.0" y="236" class="axis" text-anchor="end">Dec 14</text>
+<g class="series" data-series="Satisfaction">
+</g>
+<g class="series" data-series="Comfort">
+</g>
+<g class="series" data-series="Inspiration">
+</g>
+<g class="series" data-series="Contentment">
+</g>
+</svg>
+<div class="legend" aria-label="positive legend"><span><span class="sw" style="background:#a4e8b0"></span>😌 satisfaction</span><span><span class="sw" style="background:#ffd08a"></span>🫠 comfort</span><span><span class="sw" style="background:#ffa4c8"></span>✨ inspiration</span><span><span class="sw" style="background:#93e2f0"></span>▶️ contentment</span></div><div class="series-toggles"><button type="button" data-toggle-series="Satisfaction" aria-pressed="true">toggle 😌 satisfaction</button><button type="button" data-toggle-series="Comfort" aria-pressed="true">toggle 🫠 comfort</button><button type="button" data-toggle-series="Inspiration" aria-pressed="true">toggle ✨ inspiration</button><button type="button" data-toggle-series="Contentment" aria-pressed="true">toggle ▶️ contentment</button></div>
+</section>
+</div>
+</div></section>
+<section aria-label="days">
+<article class="day" id="day-2026-12-14">
+<div class="day-head"><h3>2026-12-14</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">11:58 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">0</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span> <span class="chip" style="border-color:#00e5ff">⏭️ <b style="color:#00e5ff">0</b></span></p>
+<p class="process"><strong>process:</strong> I made it into new obsession today and I&#x27;m happy about that only I make it in I made it in early. I got up early this morning and I stayed awake which is something I never do. My roommate woke me up and then I sat up and I just told myself keep sitting up, don&#x27;t lay back down otherwise you&#x27;re going to fall asleep. And so I&#x27;ve been awake since about like at least 8.30. I think I woke up around 7-ish, but then I kind of sat there and fell asleep sitting up for a little while. Yeah I&#x27;m at new obsession and I&#x27;m working on things. I&#x27;m experimenting with giving my agent access to my local computer so it can do tasks for me. if I need them done today feels like a good day so far. I got a call that human services people but like no anxiety no desire to change the way I&#x27;m feeling no cravings, no real depression Sometimes I feel this weird feeling that sort of reminds me of my old depression, like an emptiness, but it&#x27;s not an emptiness. It&#x27;s just like the neutral emotion. It&#x27;s neither good nor bad nor any it&#x27;s nothing it&#x27;s just existing in the moment euthymia. The default affect of human beings. and I&#x27;m just so used to being depressed all the time that I guess I&#x27;ve associated that feeling with depression, and that might be part of why I have discomfort with just sitting with myself.</p>
+</div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">00:21 CST</span> <span class="chip" style="border-color:#00e5ff">⏭️ <b style="color:#00e5ff">0</b></span></p>
+<p class="process"><strong>process:</strong> because my coping mechanism is back. i originally typed bad lol</p>
+</div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">00:20 CST</span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">2</b></span></p>
+<p class="process"><strong>process:</strong> you were offline for a good hour or so. which is fine but it made me think about things. I was having trouble being just me and not being productive.</p>
+</div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">00:19 CST</span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">5</b></span> <span class="chip" style="border-color:#00e5ff">⏭️ <b style="color:#00e5ff">7</b></span></p>
+<p class="process"><strong>process:</strong> muse appears to have gone down and I am unable to work on anything. this is causing me a ton of stress. I am talking to chatgpt about it and trying to process my emotions that way. I would prefer to do it with a human but I don&#x27;t want to bother my sponsor right now, especially because I don&#x27;t actually feel like using per se. I just feel uncomfortable not doing something with myself. but I need to learn to sit through this and wait it out.</p>
+<p class="note-line"><strong>note:</strong> as of 23:37 Dec 13</p>
+</div>
+</article>
+<article class="day" id="day-2026-12-13">
+<div class="day-head"><h3>2026-12-13</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">12:41 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">0</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span> <span class="chip" style="border-color:#00e5ff">⏭️ <b style="color:#00e5ff">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>just woke up, tired. going to get coffee and hopefully food.</dd></div>
+<div><dt>emotional</dt><dd>not fully there yet. not bad but still working on it.</dd></div>
+<div><dt>mental</dt><dd>slightly groggy</dd></div>
+<div><dt>spiritual</dt><dd>mostly.</dd></div></dl>
+</div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">05:03 CST</span> <span class="chip">no scores</span></p>
+<p class="process"><strong>process:</strong> i don&#x27;t have any cravings right now, but i found myself thinking about back when i used to use — specifically the act of shooting up, how it would feel after so long without it, almost the sensation of registering. my mind jumps first to apprehension and fear that something bad could come of it, that i could get hurt or worse. the curiosity is still floating there, but it isn&#x27;t making me want to go use; the fear and rationality gate is there. the thoughts are clear and well-formed enough that i can describe them, and i feel like something like this could spiral if it isn&#x27;t monitored.
+
+i was just lying in bed, hungry and slightly restless, wanting to go back to sleep and being bad at that. no irritable or discontent yet, definitely restless. i think stopping by my old provider&#x27;s apartment on the way to Sober Sessions set off a cascade of thoughts i don&#x27;t normally have. i didn&#x27;t stay and visit, i just said hi, but now i feel like i have to police myself more to make sure a one-off thing doesn&#x27;t turn into a relapse, because i really don&#x27;t want to relapse. i don&#x27;t think i will.
+
+some days i get bored even with all the staying busy i do, and i miss being altered — experiencing a different aspect of life i can&#x27;t otherwise reach naturally. i miss psychedelics and cannabis more than stimulants; the stimulant alteration is a very weak miss. i miss being able to get intoxicated because i enjoy the state and the mental space it brings about, not because i need it to rectify something about myself or the scenario. that&#x27;s a slippery slope either way. my relationship with drugs was really more psychonaut first and addict second, which i think is part of why it was so easy to finally quit and go to rehab when i made the decision.</p>
+<p class="note-line"><strong>note:</strong> journal payload for entry 20 (A2, 2026-12-13 04:58 CST) — entered as a linked process-only partial because the api has no entry-update route yet</p>
+</div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">04:58 CST</span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">2</b></span></p>
+<p class="note-line"><strong>note:</strong> because of this thought process: ritual-memory/curiosity thoughts, no craving or intent; hungry and restless in bed</p>
+</div>
+</article>
+<article class="day" id="day-2026-12-12">
+<div class="day-head"><h3>2026-12-12</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">13:22 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">0</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span> <span class="chip" style="border-color:#00e5ff">⏭️ <b style="color:#00e5ff">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>im okay. I ate before doing this so I&#x27;m less hungry than usual. didn&#x27;t eat much though because I don&#x27;t like fish.</dd></div>
+<div><dt>emotional</dt><dd>even-keel</dd></div>
+<div><dt>mental</dt><dd>still waking up a little bit. there was no coffee downstairs.</dd></div>
+<div><dt>spiritual</dt><dd>mostly</dd></div></dl>
+<p class="process"><strong>process:</strong> earlier I had an idea that I should implement something in a product other people use and submit a PR for it if possible. this marks an important inflection point for me where it&#x27;s no longer about just making my own stuff but now finding ways to contribute back to the community.</p>
+</div>
+</article>
+<article class="day" id="day-2026-12-11">
+<div class="day-head"><h3>2026-12-11</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">12:45 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">0</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span> <span class="chip" style="border-color:#00e5ff">⏭️ <b style="color:#00e5ff">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>just woke up, still tired</dd></div>
+<div><dt>emotional</dt><dd>im okay.</dd></div>
+<div><dt>mental</dt><dd>not quite all there yet</dd></div>
+<div><dt>spiritual</dt><dd>mostly</dd></div></dl>
+<p class="process"><strong>process:</strong> not much to say right now. may do this again later when I&#x27;m more awake.</p>
+</div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">01:14 CST</span> <span class="chip" style="border-color:#00e5ff">⏭️ <b style="color:#00e5ff">5</b></span></p>
+<p class="note-line"><strong>note:</strong> first skip score, backfilled dec 13: woke up nauseated after dinner, hot bath did not help. originally recorded in lifelog only.</p>
+</div>
+<div class="log-entry">
+<p class="log-head">02:42 CST · text</p>
+<p class="log-title">⏭️ 1 — nausea mostly gone</p>
+<p class="log-summary">desire to skip this feeling down to 1; working and thinking distracted from feeling sick, nausea almost entirely gone, head pressure present but not overwhelming, not tired but easier to sleep now</p>
+<p class="log-body">⏭️ 1, working on things and thinking kept me distracted enough to not think about feeling sick, and by now it has mostly faded. nauseated feeling is almost entirely gone. head pressure is there but not overwhelming. i&#x27;m not really tired because i&#x27;ve been thinking a lot but i feel better physically so it&#x27;ll be easier to sleep.</p>
+</div>
+<div class="log-entry">
+<p class="log-head">01:18 CST · idea</p>
+<p class="log-summary">cad/pems: multiple scores per day, graph by submission time or daily average with click-to-expand, rolling month window</p>
+<p class="log-body">thinking about updating the cad/pems system to accept multiple scores throughout the day. either graph the daily average and let you click a day to expand it into a sub-graph of that day&#x27;s individual scores, or just record the times of the submissions and graph everything on a time basis rather than by day. monthly rolling graph either way - keep all the data, but only display a month-long window at a time by default.</p>
+</div>
+<div class="log-entry">
+<p class="log-head">01:14 CST · text</p>
+<p class="log-title">new CAD dimension: ⏭️ desire to change the way i&#x27;m feeling</p>
+<p class="log-summary">counselor suggested tracking desire-to-change-the-way-i&#x27;m-feeling alongside CAD, since cravings are rare; tonight it&#x27;s a solid 5</p>
+<p class="log-body">adding another dimension to the CAD: ⏭️, desire to change the way i&#x27;m feeling. my counselor suggested it because i rarely have cravings - it might get at the root of what cravings generally actually are. right now my score there is a solid 5.</p>
+</div>
+<div class="log-entry">
+<p class="log-head">01:10 CST · text</p>
+<p class="log-title">woke up feeling like shit</p>
+<p class="log-summary">fell asleep after dinner, woke up nauseated with head pressure; hot bath didn&#x27;t help, just sitting through it</p>
+<p class="log-body">fell asleep for a few hours after eating dinner and woke up feeling nauseated, with this pressure in my head. feels like something i ate might not have been the greatest. it really sucks. took a hot bath but it didn&#x27;t help - didn&#x27;t really notice the depth of it until halfway through the bath. now i just feel uncomfortably warm. the head pain feels focused in the front of my head but with this weird feeling throughout it. and it feels like there&#x27;s something stuck in the back of my throat, not something physical but like pressure. that&#x27;s probably a nausea thing. nothing in the place for it, just gotta sit through it.</p>
+</div>
+</article>
+<article class="day" id="day-2026-12-10">
+<div class="day-head"><h3>2026-12-10</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">12:46 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">0</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>Hungry. but I always get these around lunch time, so, duh. lol</dd></div>
+<div><dt>emotional</dt><dd>sorta frazzled but im okay.</dd></div>
+<div><dt>mental</dt><dd>focused. detail hunting</dd></div>
+<div><dt>spiritual</dt><dd>mostly</dd></div></dl>
+<p class="process"><strong>process:</strong> just gotta eat mostly and I&#x27;ll probably feel fine. roommate should be back today which is good I&#x27;m sure his dog will be happy. going to try to make it to new obsession after eating lunch I think. but otherwise nothing special today.
+
+I need t</p>
+<p class="note-line"><strong>note:</strong> CAD given as &#x27;000 (double-oh zero to quote a friend)&#x27;. Message arrived truncated at &#x27;I need t&#x27;.</p>
+</div>
+</article>
+<article class="day" id="day-2026-12-09">
+<div class="day-head"><h3>2026-12-09</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">13:24 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">1</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>my stomach slightly hurts. not like hunger, but doesn&#x27;t seem to be anything of concern yet.</dd></div>
+<div><dt>emotional</dt><dd>a little flustered but otherwise okay.</dd></div>
+<div><dt>mental</dt><dd>not exactly anywhere. still waking up.</dd></div>
+<div><dt>spiritual</dt><dd>mostly.</dd></div></dl>
+<p class="process"><strong>process:</strong> tonight is the Enloe show come and take it live and I&#x27;m looking forward to it. I&#x27;m glad I&#x27;m remembering it instead of just forgetting about it, but I don&#x27;t know. I gotta walk the dog as I mentioned before I don&#x27;t mind doing that she&#x27;s kind of weird to walk cause she&#x27;s afraid of fucking everything but she&#x27;s a cool dog. I just don&#x27;t want him to piss in the hallway again lol I got a hold of the person for the bridge clinic and he said I may not be a viable candidate to go there because I have Blue Cross Blue Shield of Texas insurance so the pharmacy end of the year and it&#x27;s almost lapsed no doubt anyway so I gotta try and go to a girl care tomorrow and get that rolling as well but I&#x27;m doing the things I need to work on my step work too, and I haven&#x27;t done that. I even tried to memorize that fucking prayer lol</p>
+<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>
+<div class="problem"><p class="prob-text">woke up late, have to walk my roommate&#x27;s dog, feels like there&#x27;s not enough time ever
+ <span class="status status-resolved">resolved</span>
+</p>
+<p class="hyp"><strong>where from:</strong> just like an instinctual reaction that I have to things sometimes — &#x27;ah, there&#x27;s never enough time&#x27;</p>
+<p class="hyp"><strong>what might help:</strong> when I have things I need to do, just doing them and taking care of them, so they don&#x27;t stack up</p>
+<p class="hyp"><strong>note:</strong> same time-scarcity theme as Dec 8&#x27;s stacking problem (resolved that evening via &#x27;just take care of the things&#x27;); today&#x27;s instance is waking up late + the dog walk.</p>
+<ul class="followups">
+<li><span class="fu-time">22:31 CST Dec 9</span> — gone · tried: didn&#x27;t really have that many things to do; just doing the things I need to do and taking care of them · worked · it wasn&#x27;t really a problem — just a brief moment inside, an instinctual reaction. he did not suddenly get more time; there just weren&#x27;t that many things to do. stomach ache question not answered.</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="log-entry">
+<p class="log-head">17:54 CST · text</p>
+<p class="log-title">knocked on my old provider&#x27;s door and kept my boundaries</p>
+<p class="log-summary">walked by my old provider&#x27;s place on the way to the show, knocked, said hi, and kept my boundaries</p>
+<p class="log-body">on the way to the show tonight i walked by my old provider&#x27;s apartment. at first i told myself i probably shouldn&#x27;t go by there, that i should walk around it. then i decided against that - i set firm boundaries for myself ahead of time: i&#x27;d go by, knock, say hi, and that was it. i wasn&#x27;t going to stay, i wasn&#x27;t going to go in.
+
+i was really anxious about it. my legs felt weak, my heartbeat was up, that weakness that comes with anxiety. but i went to the door and knocked, said hi, and walked away. they tried to get me to go in and i said i couldn&#x27;t do that. she understood - she came out, said hi, gave me a hug, and said she&#x27;s proud of me.
+
+it was cool. and it wasn&#x27;t me testing myself - testing myself would have been staying. i just did what i wanted to do, set the boundaries ahead of time, and maintained them.</p>
+</div>
+</article>
+<article class="day" id="day-2026-12-08">
+<div class="day-head"><h3>2026-12-08</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">13:14 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">1</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>Hungry, but eating right now.</dd></div>
+<div><dt>emotional</dt><dd>Slightly annoyed but he&#x27;s tolerable.</dd></div>
+<div><dt>mental</dt><dd>focused + preoccupied</dd></div>
+<div><dt>spiritual</dt><dd>Somewhere. Mostly</dd></div></dl>
+<p class="process"><strong>process:</strong> I almost forgot, I have the open mic tonight at IOP and I need to finish putting together what I was gonna put together for that. Uh, this is kind of annoying. It&#x27;s not annoying, umm, it&#x27;s just another thing to do. And like, when things to do start stacking up, they start annoying me. and it&#x27;s not because there&#x27;s a lot to do or they&#x27;re problematic it&#x27;s because there&#x27;s other things i&#x27;d rather be Doing. It&#x27;s like I&#x27;ve been told, uh, I I wanna do the fun things, but the not fun things I kinda just wanna bypass. But like, the IOP thing for the open mic isn&#x27;t even a not fun thing, it&#x27;s something I wanna do and yet my brain is still logging it as busy work. and now i have things i need to attend to though i i need to i got a mouse from nick so i can play GTA5 properly but like i can&#x27;t even do it right now and that&#x27;s OK i don&#x27;t really want to play it right now i wanna do the other things that i have to do</p>
+<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>
+<div class="problem"><p class="prob-text">cravings were at a solid 7 for a brief minute this morning right after waking up from a drug dream; faded quickly
+ <span class="status status-resolved">resolved</span>
+</p>
+<p class="hyp"><strong>where from:</strong> drug dream this morning</p>
+<p class="hyp"><strong>note:</strong> faded quickly on its own; no action taken. recorded because a 7 spike after a drug dream is worth having in the record even though it passed.</p>
+</div>
+<div class="problem"><p class="prob-text">when things to do start stacking up they start annoying me — even the open mic at IOP tonight, which is something I want to do; my brain still logs it as busy work
+ <span class="status status-resolved">resolved</span>
+</p>
+<p class="hyp"><strong>where from:</strong> there&#x27;s other things I&#x27;d rather be Doing; I wanna do the fun things, but the not fun things I kinda just wanna bypass</p>
+<p class="hyp"><strong>what might help:</strong> just take care of the things I need to take care of</p>
+<p class="hyp"><strong>note:</strong> one of the stacked items is the library trip to get the Bridge Clinic referral (Terrazas branch — Zach or Tamara per the case-manager plan).</p>
+<ul class="followups">
+<li><span class="fu-time">22:46 CST Dec 8</span> — gone · tried: went and did the things I was supposed to do — went to Teresa&#x27;s branch library and asked about the thing, then finished doing my IOP open mic thing · worked · library = Terrazas branch (dictated as &#x27;Teresa&#x27;s&#x27;); told to basically wait until tomorrow on the referral. open mic piece done. &#x27;I&#x27;m good now, I was good earlier actually.&#x27;</li>
+<li><span class="fu-time">22:46 CST Dec 8</span> — gone · tried: just taking care of the things I need to take care of · worked · closing the loop: if I didn&#x27;t then I&#x27;d be putting them off until tomorrow and I&#x27;d just be more stressed tomorrow.</li>
+</ul>
+</div>
+</div>
+</div>
+</article>
+<article class="day" id="day-2026-12-07">
+<div class="day-head"><h3>2026-12-07</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">12:38 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">0</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>awake and hungry. about to eat something</dd></div>
+<div><dt>emotional</dt><dd>even-keel, to quote a friend from residential</dd></div>
+<div><dt>mental</dt><dd>focused, hopeful?</dd></div>
+<div><dt>spiritual</dt><dd>mostly</dd></div></dl>
+<p class="process"><strong>process:</strong> on the way to new obsession right now. I managed to get up and do the thing today which is awesome. meeting with counselor @ 1700, IOP, etc. I got to meet with my sponsor last night and start on the steps. we did 1-3 and he left he with homework, memorizing the step 3 prayer (hurray I&#x27;m so good at remembering things...) and to work on my step 4 inventory. the step 4 thing is what I&#x27;ve been looking forward to doing... even if it sounds kinda difficult because I don&#x27;t really hold many grudges or resentments anymore. only time will tell</p>
+</div>
+<div class="log-entry">
+<p class="log-head">02:14 CST · audio</p>
+<p class="log-title">dogs go bark.</p>
+<p class="log-summary">new suno track dogs go bark., 174 seconds, v6, kinetic video on youtube</p>
+<p class="log-body">dogs go bark.</p>
+</div>
+</article>
+<article class="day" id="day-2026-12-06">
+<div class="day-head"><h3>2026-12-06</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">13:56 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">1</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>hungry. eating right now to fix that though. otherwise, well.</dd></div>
+<div><dt>emotional</dt><dd>acceptable. feel kinda upset i missed the meeting last night but that&#x27;s on me. solution is to just go to one tonight, after meeting with my mentor.</dd></div>
+<div><dt>mental</dt><dd>focused</dd></div>
+<div><dt>spiritual</dt><dd>mostly</dd></div></dl>
+<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>
+<div class="problem"><p class="prob-text">kinda upset i missed the meeting last night
+ <span class="status status-resolved">resolved</span>
+</p>
+<p class="hyp"><strong>where from:</strong> that&#x27;s on me — missed it</p>
+<p class="hyp"><strong>what might help:</strong> go to one tonight, after meeting with my mentor</p>
+<ul class="followups">
+<li><span class="fu-time">12:38 CST Dec 7</span> — gone · tried: met with my sponsor last night and started on the steps (did 1-3) · worked · no upset reported today — even-keel, all zeros. caveat: he did not explicitly say whether he made it to an AA meeting last night after the mentor meeting; the sponsor session happened and steps 1-3 are done. attendance at the meeting itself is unverified.</li>
+</ul>
+</div>
+</div>
+</div>
+</article>
+<article class="day" id="day-2026-12-05">
+<div class="day-head"><h3>2026-12-05</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">13:34 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">1</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>hungry, they served fish for lunch and i just don&#x27;t generally eat seafood.</dd></div>
+<div><dt>emotional</dt><dd>okay. sorta irate, but it&#x27;s really minimal.</dd></div>
+<div><dt>mental</dt><dd>focused, present.</dd></div>
+<div><dt>spiritual</dt><dd>mostly</dd></div></dl>
+<p class="process"><strong>process:</strong> yeah i am irate about the whole thing with the rust build of gigglebitch not saving as much on memory as i would have hoped it would. but it&#x27;s really minimal and i am sure it will pass soon. i just feel like i was being told one thing would happen and then that thing didn&#x27;t happen now that it was implemented. but the thing is it DID genuinely lower memory footprints, maybe not as much as the estimation suggested. but it did accomplish the goal that I had in mind when i made the decision to have it be a thing. so i&#x27;m sure this too, like all things, shall pass. honestly it&#x27;s not not so much irritation even as it is, i just feel like i wasn&#x27;t communicated to properly. but it&#x27;s not like it was a human doing it, it was an ai, and i know the pitfalls of ai. anyway. i&#x27;m going to continue working on the thing with it and see what comes of it, i&#x27;m pretty sure my irritation will fade fairly quickly. will check back in later with an update on that</p>
+<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>
+<div class="problem"><p class="prob-text">irate about the rust build of gigglebitch not saving as much on memory as i would have hoped; felt like i wasn&#x27;t communicated to properly about what changing to rust would bring
+ <span class="status status-resolved">resolved</span>
+</p>
+<p class="hyp"><strong>where from:</strong> mixed communications about what changing to rust would bring; the estimation suggested more memory savings than it delivered</p>
+<p class="hyp"><strong>what might help:</strong> continue working on the thing with it and see what comes of it; check back in later with an update</p>
+<ul class="followups">
+<li><span class="fu-time">22:16 CST Dec 5</span> — gone · tried: focused on other aspects of the thing and developed it out into other trajectories; waited it out · worked · long past gone by now. it was ephemeral. waiting it out was the key to that one — figured it would be because it wasn&#x27;t really even something to be upset about. got what i wanted and improved memory utilization, just not to the degree i had hoped for. but got what i wanted regardless.</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="log-entry">
+<p class="log-head">15:13 CST · idea</p>
+<p class="log-summary">idea: website explored like interactive fiction with standard IF primitives, text-first accessibility, prototype with current site</p>
+<p class="log-body">i used to have this idea for a website where instead of clicking around, you explore it in a manner akin to interactive fiction. you use standard IF primitives to interact with the website, moving around it conceptuall,y lookign at things, interacting with them and seeing how they respond. i feel like this would be an interesting experiment in accessibility for, eg, blind people to have a mechanism to interact with a website that is text first, and not just a screen reader interface. i kinda want to try prototyping something like this with my website as it exists now</p>
+</div>
+<div class="log-entry">
+<p class="log-head">15:13 CST · text</p>
+<p class="log-summary">still need to start the letter for my friend in jail, keep getting distracted by less important things</p>
+<p class="log-body">i still need to work on the letter thing for my friend in jail. idk why i haven&#x27;t started on it. i get distracted and side tracked a lot by things that are arguably never as important as the things they distract me from.</p>
+</div>
+<div class="log-entry">
+<p class="log-head">15:13 CST · text</p>
+<p class="log-summary">thought: serve the gigglebitch api at api.casuconsulto.click/glitch so multiple apis can live on that host, inference api reachable there too</p>
+<p class="log-body">i have api.casuconsulto.click for serving the gigglebitch api but i think i want to have it server it specifically at /glitch so in theory going forward i could develop multiple apis and serve them all from that host. i have the inference api running at cloud.casuconsulto.click, sorta. i think it would be cool if i could also access that via api.cc.c. just some thoughts. i don&#x27;t know if i intend to do that any time soon though,</p>
+</div>
+</article>
+<article class="day" id="day-2026-12-04">
+<div class="day-head"><h3>2026-12-04</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">12:58 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">0</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>awake. hungry. but good.</dd></div>
+<div><dt>emotional</dt><dd>peaceful.</dd></div>
+<div><dt>mental</dt><dd>focused, analytical</dd></div>
+<div><dt>spiritual</dt><dd>mostly</dd></div></dl>
+<p class="process"><strong>process:</strong> i finally made it out to new obsession today. i asked nik to make sure i was awake when he got here so i would be awake in time to make it to new obsession. not only did he do that, he also gave me a ride here, which i did not expect, so that was amazing. i didn&#x27;t have to deal with riding the bus or anything annoying like that. while here, i heard a fellow musician upstairs doing her session with another musician, and afterwards i ended up going upstairs and jamming with her, which was kinda awesome. she plays the drums so well, and it was awesome having that experience. any depression or anxiety i had is like.. gone. i am still annoyed with the whole google thing but it&#x27;s something i feel at peace at with today, which is nice.</p>
+</div>
+<div class="log-entry">
+<p class="log-head">15:34 CST · idea</p>
+<p class="log-summary">idea: embeddable gigglebitch invocations / mini editor, proof of concept in the daily log</p>
+<p class="log-body">as a brief aside, i think it would be cool if there were a way i could embed arbitrary gigglebitch invocations on my site. like, reference an image url and a series of directives or a preset and embed the result somewhere. or embed an editor somewhere. even more so it would be cool if i could embed it in third party sites that support html / iframes, and what not. but it would also be cool to have a mini embedded editor too. like, here in the daily log as a proof of concept. just some thoughts i had. originally i was thinking about kinesys and embedding it but i thought gigglebitch might be a more appropriate candidate.</p>
+</div>
+<div class="log-entry">
+<p class="log-head">15:34 CST · text</p>
+<p class="log-summary">heard rain dogs by tom waits all the way through for the first time, want to listen to more and learn more about him</p>
+<p class="log-body">someone decided to put on rain dogs by tom waits. like, the whole album. i have never sat and listened to the whole album and i am thankful for the chance to hear it. i need to listen to more tom waits, he is one of my favorite musicians. i want to know more about him too. i know very little about him honestly.</p>
+</div>
+</article>
+<article class="day" id="day-2026-12-03">
+<div class="day-head"><h3>2026-12-03</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">12:43 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">2</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">1</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>hungry but otherwise okay</dd></div>
+<div><dt>emotional</dt><dd>annoyed, sorta. but good.</dd></div>
+<div><dt>mental</dt><dd>focused</dd></div>
+<div><dt>spiritual</dt><dd>mostly</dd></div></dl>
+<p class="process"><strong>process:</strong> yesterday I got locked out of my Google account and it won&#x27;t let me back in until I send a text to a short code which I cannot send a text to with TEXTNOW all right I just want support three digit short codes so I&#x27;m trying to port my number over to Mint Mobile my mother got me one year of service with them and it&#x27;s getting to be really freaking annoying. Every time I try to initiate the port it fails with an unknown error I guess but I&#x27;m on the line with the support people and I&#x27;m working it out. This should be something that I should be able to resolve real quickly and then hopefully afterwards I&#x27;ll head to new obsession</p>
+<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>
+<div class="problem"><p class="prob-text">porting my number from TextNow to Mint Mobile keeps failing with an unknown error; locked out of my Google account until I can send a text to a short code, which TextNow doesn&#x27;t support
+ <span class="status status-resolved">resolved</span>
+</p>
+<p class="hyp"><strong>where from:</strong> TextNow doesn&#x27;t support three-digit short codes; the port initiation fails with an unknown error</p>
+<p class="hyp"><strong>what might help:</strong> on the line with Mint Mobile support, working it out</p>
+<p class="hyp"><strong>note:</strong> Dec 3: Mint Mobile support said, verbatim, &quot;I am so sorry the number is not eligible for the port in&quot; — Mint&#x27;s determination, not TextNow&#x27;s; TextNow&#x27;s own docs say port-out is possible and Mint&#x27;s own guide lists TextNow as a portable-from carrier.</p>
+<ul class="followups">
+<li><span class="fu-time">12:58 CST Dec 4</span> — still there · tried: hands-off waiting; Google put the account on a 30-day recovery hold (link due ~Jan 2, 2027) · didn&#x27;t work · still annoyed with the whole google thing but at peace with it today.</li>
+<li><span class="fu-time">2026-12-11T18:24:00-06:00</span> — gone · worked · closed on oz&#x27;s word dec 11, 2026: mint service active and phone working; remaining google lockout is hella.qopta&#x27;s 30-day recovery until ~2027-01-02, tracked separately.</li>
+</ul>
+</div>
+<div class="problem"><p class="prob-text">still haven&#x27;t gone to new obsession and feeling bad about it
+ <span class="status status-resolved">resolved</span>
+</p>
+<p class="hyp"><strong>where from:</strong> the Mint Mobile port hassle is eating the day</p>
+<p class="hyp"><strong>what might help:</strong> head over to new obsession once the port is done</p>
+<ul class="followups">
+<li><span class="fu-time">12:58 CST Dec 4</span> — gone · tried: asked Nik to make sure I was awake when he got here so I would be awake in time; Nik also gave me a ride · worked · finally made it out to new obsession today. heard a fellow musician upstairs doing her session with another musician, went upstairs and jammed with her afterwards — she plays the drums so well. any depression or anxiety i had is gone.</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="log-entry">
+<p class="log-head">15:27 CST · text</p>
+<p class="log-summary">got gta v, no mouse or controller yet, google lockout sucks but mint mobile number is a bright side, mix of good and bad today</p>
+<p class="log-body">i finally got gta v. still no mouse or controller though. kinda sucks but i&#x27;m playing it anyway so that&#x27;s cool. upset about the whole google situation. but on the bright side i can do the mint mobile thing and have an actual phone number finally. can&#x27;t use antigravity to the degree i was before, i&#x27;ll have to be working with my free accounts and rotating between them which kinda sucks. got my new roommate which is cool, i already knew who it was going to be. so today has been a mix of good and bad things. i feel mostly okay with where it&#x27;s at at leest. i don&#x27;t want to go to iop but it&#x27;s not because i don&#x27;t wanna go there. it&#x27;s just because i don&#x27;t wanna get up and walk to the bus to go there. i&#x27;m gonna play gta online for a while and see what&#x27;s up with that.</p>
+</div>
+</article>
+<article class="day" id="day-2026-12-02">
+<div class="day-head"><h3>2026-12-02</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">14:22 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">1</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>i am well. managed to not drink a billion cups of coffee by this point so i&#x27;m not super wired</dd></div>
+<div><dt>emotional</dt><dd>sorta antsy, but otherwise okay. i yet again didn&#x27;t go to new obsessions and i feel some type of way about that, but no one is expecting me to go so i also know that the feeling i have is entirely something i am putting on myself for the reason that i am not living up to a standard i have never explicitly set.</dd></div>
+<div><dt>mental</dt><dd>present, analytical, the usual</dd></div>
+<div><dt>spiritual</dt><dd>mostly</dd></div></dl>
+<p class="process"><strong>process:</strong> so it&#x27;s yet another day that i wanted to go to new obsession but i have not yet gone! admittedly it&#x27;s because it is wednesday and on wednesdays they close from 1400-1600. had i gone i probably would have left at 1400 and went to wait at RU (arriving likely around 1530) until 1800 for the alumni meeting. i wouldn&#x27;t see myself sitting around until 1600 to go back when they open back up because then i would just have to immediately leave. either way, it makes sense that i didn&#x27;t go. i tried to set up an appt with the bridge clinic but they said that i needed a referral from my case manager so i texted my case manager about that. still haven&#x27;t done the walkin at integral care but i will, i am quite certain. maybe not this week, because i want to be able to go to new obsession tomorrow and the nexxt dat and spend a meaningful amount of time there. i just have to not drink a ton of coffee throughout the day today and go to bed earlier. the issue is i have been staying up until like 5 or 6 working on shit with ai and then i sleep for like 5 hours and i am super tired when i wake up and don&#x27;t want to get up. so if i just go to sleep earlier, then i should hopefully be able to wake up earlier. i&#x27;ll find out soon enough, i hope</p>
+<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>
+<div class="problem"><p class="prob-text">staying up until like 5 or 6 working on shit with ai, then sleeping for like 5 hours and super tired when i wake up and don&#x27;t want to get up
+ <span class="status status-open">open</span>
+</p>
+<p class="hyp"><strong>where from:</strong> staying up until 5 or 6 working on ai stuff, sleeping only ~5 hours</p>
+<p class="hyp"><strong>what might help:</strong> not drink a ton of coffee throughout the day and go to bed earlier, so i can wake up earlier</p>
+<p class="hyp"><strong>note:</strong> Dec 4 verdict: partial — bed earlier worked (asleep ~01:00-02:00 vs 05:00), but staying awake didn&#x27;t: first wake 07:10 via my roommate, fell back asleep twice, only really up when Nik knocked. coffee fetched but not drunk (too hot). still open — the stay-awake half is the unsolved part; external wake-ups (my roommate, Nik) are what actually got him up.</p>
+<ul class="followups">
+<li><span class="fu-time">13:27 CST Dec 4</span> — still there · tried: went to bed a little earlier (asleep ~01:00-02:00 instead of 05:00); asked my roommate to wake me up; went downstairs and got coffee · didn&#x27;t work · partial: asleep ~01:00-02:00, not 05:00 — bed-earlier half worked. first wake 07:10 with my roommate&#x27;s help, then fell back asleep, woke ~09:00, fell asleep again, finally up when Nik knocked. did wake up and tried to stay awake — went downstairs and got coffee but didn&#x27;t drink it (too hot, waiting for it to cool), fell asleep. don&#x27;t know why I didn&#x27;t just put ice in it.</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="log-entry">
+<p class="log-head">15:37 CST · audio</p>
+<p class="log-title">can&#x27;t recall</p>
+<p class="log-summary">three guitar takes for suno — neo-folky, calm and understated, with lyrics about remembering</p>
+<p class="log-body">i want you to take these three audio files and then put them in suno together and have it generate something based off of them. i don&#x27;t want it to invent a whole bunch of things, i basically want it to just make something based off of these three guitar things and be centered around just that. it can be like understated and calm and you know like say neo folky and it&#x27;s about the guitars. i wanted to have like just some very simple folky vocal patterns but i want it to be neo folk, like i want it to be a little experimental but with folk style energy, bodily percussion and acoustic percussion and acoustic instrumentation, stuff like that. i am trusting you on this one, i don&#x27;t want to necessarily hear about all the things, i want you to make all the decisions for it and then embed it in the page as my lifelog thing. you can include the lyrics or whatever that i write, you can also like use the lyrics to help you decide how to structure the style prompt and everything else too.
+
+lyrics:
+
+oh i remember a lot
+but i don&#x27;t remember much
+i know what i thought
+but i don&#x27;t know much
+ain&#x27;t bitter bout the lot
+ain&#x27;t bitter about much
+but i remember what i fought
+for, i remember the touch
+
+oh i can&#x27;t quite recall
+that order seems too tall
+i can&#x27;t always guarantee
+that i will be faithfully
+replicating the thing as it happened
+the actions that amassed then
+but i can guarantee that my action
+will always proceed with passion
+
+can&#x27;t recall, not sure i should
+want to even if i could
+can&#x27;t waste my time forever
+looping around another never
+
+can&#x27;t recall, not sure i should
+want to even if i could
+can&#x27;t waste my time forever
+looping around another never</p>
+</div>
+</article>
+<article class="day" id="day-2026-12-01">
+<div class="day-head"><h3>2026-12-01</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">14:30 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">0</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>well. energetic. okay. Admittedly a little wired from the coffee I drank, but it&#x27;s only been like 2 1/2 cups so it&#x27;s not jittery.</dd></div>
+<div><dt>emotional</dt><dd>hopeful, optimistic, etc.</dd></div>
+<div><dt>mental</dt><dd>present. focused.</dd></div>
+<div><dt>spiritual</dt><dd>mostly.</dd></div></dl>
+<p class="process"><strong>process:</strong> I got moved out of my room into a different room with someone that my peer support specialist introduced me to when I came back and named my roommate or something like that he&#x27;s working all the time so he&#x27;s busy and but he&#x27;s trying to stay on the straighten and narrow too, so I think it&#x27;d be a good environment. this is a time where I feel like you genuinely happy and like contented about things you know, I don&#x27;t know how it&#x27;s gonna be terrible, but I don&#x27;t think that&#x27;s gonna be the case. I don&#x27;t think Nik would have such a positive opinion of him and would have wanted us to be roommates together if there wasn&#x27;t genuine potential. but I also know that it&#x27;s entirely on me as far as my half of it goes and you know I gotta do. I gotta clean up my side of the road and keep my side of the road clean you know like the way I show up does matter and a lot of my life. I haven&#x27;t really paid much attention to that, but I think it would be a lot easier to show up in an environment where someone isn&#x27;t expecting me to show up any specific kind of way</p>
+<p class="note-line"><strong>note:</strong> processing is dictated not typed. so it will be likely looser.</p>
+</div>
+<div class="log-entry">
+<p class="log-head">15:17 CST · text</p>
+<p class="log-summary">asked about Esperanza community single-occupancy dwelling, said yes — exactly what i asked for in treatment</p>
+<p class="log-body">i want to capture the fact that the person running this place asked me earlier like yeah they put me in a new room, but they also asked me if i would be interested in going to Esperanza community and having a single occupancy dwelling which is exactly what i was asking my peer support specialist for when i was still in treatment and that&#x27;s just really amazing i told them yes absolutely i mean i&#x27;m happy with this, but i kind of wanted Esperanza community to begin with</p>
+</div>
+</article>
+<article class="day" id="day-2026-11-30">
+<div class="day-head"><h3>2026-11-30</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">12:43 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">1</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>hungry, feeling well though given how sick i felt the last week</dd></div>
+<div><dt>emotional</dt><dd>tempered, focused on progress</dd></div>
+<div><dt>mental</dt><dd>present; focused as well</dd></div>
+<div><dt>spiritual</dt><dd>mostly</dd></div></dl>
+<p class="process"><strong>process:</strong> this morning i got to go and speak with nik, and doing that always sets my day up for success. being able to process my emotions and what i went through with another human present is so invaluable. i have also come to realize the importance of other people. like i repeat the recovery truisms and all that, but the last five days have been me sitting here in my room, not going out, barely interacting with people, and simultaneously they have been the days i&#x27;ve been most depressed since leaving PHP. the presence of other people is a huge double edged sword, i reasoned out, after talking to nik. being an introvert most of my life, i have often operated on the principle that i prefer to be away from people, and that the depressed state i exist in was just my natural state. but as it turns out, a lot of it may simply be due to a lack of connection. and therefore, i realize that if i don&#x27;t spend enough time around other people, i will naturally start to slide back into that state. but the other side of this realization is that if i am starting to feel bad, there&#x27;s a strong possibility just going to go see a healthy friend in a safe environment can completely eliminate that. it can be damning or it can be liberating, it&#x27;s all in how you look at it; if anything, it&#x27;s both. always, and it is up to you to maintain the balance. a little anious because i have to go to my meeting with my case manager, my case manager, and let her know that yet again i have not done the thing for going to integral care and the bridge clinic. i also slacked on the meetings; i set a gtoal of attending 3 a week but i think that two is sufficient for me. the problem is on saturday i did not make it to bouldin group because i was still sick and feeling out of it, plus, the honest truth is i just didn&#x27;t realize it was coming up when it was. normally i get the notifications on my phoen from tacitus and that helps me more than any calendar or whatever ever has. i need to go through my phone and turn off all notifications then start reenabling them on a case by ase basis only as necessary. that or i can do a backup and then restore it and that should get me to the default state with regards to notifications at least. either way, that&#x27;ll be pending getting the new chrager and cause for it i am waiting on.</p>
+<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>
+<div class="problem"><p class="prob-text">a little anxious about the meeting with my case manager, my case manager — having to tell her i haven&#x27;t done the Integral Care / Bridge Clinic thing yet
+ <span class="status status-resolved">resolved</span>
+</p>
+<p class="hyp"><strong>where from:</strong> having to tell my case manager i yet again haven&#x27;t done the Integral Care / Bridge Clinic thing</p>
+<ul class="followups">
+<li><span class="fu-time">14:50 CST Dec 2</span> — gone · tried: went to the meeting with my case manager · worked · summary check-in; confirmed goals, updated them as necessary (2 meetings a week instead of 3, AA meetings), signed off. reported Dec 2.</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="log-entry">
+<p class="log-head">15:45 CST · text</p>
+<p class="log-summary">getting hardchats running permanently on aws, want to brainstorm projects for a permanent host</p>
+<p class="log-body">oh yeah, also im working with the aws thing to get hardchats running permanently so i can always have access to it. i need to brainstorm some more projects i can work on and run now that i have a permanent host somewhere.</p>
+</div>
+<div class="log-entry">
+<p class="log-head">15:45 CST · text</p>
+<p class="log-summary">back to iop and counselor today, good talk earlier, new phone charger and phone working again</p>
+<p class="log-body">time to go back to iop and also see my counselor today. i talked to my peer support specialist earlier as i had mentioned in the cad/pems thing. it was a good thing, i needed the interaction with another human being. i got a new charger for my phone and my phone is working which is cool. that&#x27;s all i got right now for the lifelog.</p>
+</div>
+<div class="log-entry">
+<p class="log-head">15:45 CST · idea</p>
+<p class="log-summary">speech-to-music thing: extract rhythm, harmony, and melodic contour from speech and render it as audio</p>
+<p class="log-body">i want a thing that can turn speech into music. not like a generative model but something that extracts some sort of rhythm/harmony/melodic contour out of speech and renders it as a basic audio thing.</p>
+</div>
+</article>
+<article class="day" id="day-2026-11-29">
+<div class="day-head"><h3>2026-11-29</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">12:52 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">1</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">2</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>i&#x27;m pretty okay. i think the sickness is mostly gone.</dd></div>
+<div><dt>emotional</dt><dd>sorta empty / hollow due to a lack of much meaningful human interaction. can&#x27;t wait for monday to start my routine up again</dd></div>
+<div><dt>mental</dt><dd>present, alert</dd></div>
+<div><dt>spiritual</dt><dd>mostly</dd></div></dl>
+<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>
+<div class="problem"><p class="prob-text">lacking meaningful human interaction, taking a toll; sorta empty / hollow
+ <span class="status status-unknown">unknown</span>
+</p>
+<p class="hyp"><strong>where from:</strong> spent the last almost week inside basically in/on my bed, not going out — lack of connection (my Nov 30 realization: a lot of the depressed state may simply be due to a lack of connection)</p>
+<p class="hyp"><strong>what might help:</strong> go see a healthy friend in a safe environment (my Nov 30 realization)</p>
+</div>
+</div>
+</div>
+</article>
+<article class="day" id="day-2026-11-28">
+<div class="day-head"><h3>2026-11-28</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">12:44 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">0</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">2</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>mostly ok. still slightly sick i think</dd></div>
+<div><dt>emotional</dt><dd>sort of numb while also annoyed, my roommate is back after 3 days. no reason to be annoyed at that but i am.</dd></div>
+<div><dt>mental</dt><dd>focused, determined to accomplish something today other than just laying here and sleeping</dd></div>
+<div><dt>spiritual</dt><dd>mostly!</dd></div></dl>
+<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>
+<div class="problem"><p class="prob-text">woke up feeling kinda upset with the world
+ <span class="status status-unknown">unknown</span>
+</p>
+<p class="hyp"><strong>what might help:</strong> determined to accomplish something today other than just laying here and sleeping</p>
+</div>
+</div>
+</div>
+</article>
+<article class="day" id="day-2026-11-27">
+<div class="day-head"><h3>2026-11-27</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">13:04 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">1</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">5</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>still sick, but less so.</dd></div>
+<div><dt>emotional</dt><dd>restless, but not irritable or discontent. just kinda tired of being in the same place and doing nothing.</dd></div>
+<div><dt>mental</dt><dd>present, but a little foggy; active though.</dd></div>
+<div><dt>spiritual</dt><dd>mostly.</dd></div></dl>
+<p class="process"><strong>process:</strong> last night one of the guards came banging on my door complaining about what i was doing in the lobby. i had no idea what the hell he was talking about; i had been in my room all day long. but he kept on insisting that i knew and that i had whatever shared context he assumed i had. eventually he revealed the issue was me putting narcan, etc, stickers up around the lobby and building. admittedly i did put quite a few up, but, they&#x27;re just stickers. i told him i had no more left and i wasn&#x27;t going to therefore, but he kept insisting that i needed to stop as though i was still doing it. it really kinda pissed me off, but i kept saying, yes, i won&#x27;t do it anymore, i&#x27;m sorry. but i also stood by, they&#x27;re just stickers. he complained about me putting a sticker on their expensive machine (maybe the metal detector, maybe the housing for the check in tablet, idk) and all i could say is &quot;they&#x27;re just stickers. it&#x27;s not going to damage the damn thing. you can just take them off.&quot; i went out this morning and briefly looked and noticed that EVERY SINGLE STICKER was gone. admittedly it was a few stickers that were from the artist from new obsession i had been putting up, but the majority of it was cforr carry narcan stickers, espeically on the containers in the building that had narcan inside of them. i need to talk to the people that work in the day time, or the people that run this place and see what&#x27;s up. i have no problem with not putting stickers up, i have no problem with being asked not to put stickers up, but i do have a problem with someone coming to my door around 2200 and aggressively demanding i know exactly what they&#x27;re talking about (when the fact of the matter is i hadn&#x27;t put any stickers up in over 24-36 hours so it&#x27;s not like i had any frame of reference to share with their demands), and i really do have a problem with them acting like putting up harmless stickers to promote the carrying of narcan is some grave offense. it could have been handled more delicately, or more sensibly.</p>
+<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>
+<div class="problem"><p class="prob-text">yet another day sitting in bed and doing nothing, should be doing something with my time
+ <span class="status status-unknown">unknown</span>
+</p>
+<p class="hyp"><strong>where from:</strong> stuck inside / sitting in bed; also stepping outside and seeing all the stickers gone</p>
+<p class="hyp"><strong>what might help:</strong> make some time to talk to my child, anticipate the D will drop</p>
+</div>
+<div class="problem"><p class="prob-text">guard banging on my door around 2200 aggressively demanding i stop the stickers, and every single sticker gone the next morning
+ <span class="status status-unknown">unknown</span>
+</p>
+<p class="hyp"><strong>where from:</strong> guard assumed shared context i didn&#x27;t have, and treated harmless narcan stickers as a grave offense</p>
+<p class="hyp"><strong>what might help:</strong> talk to the daytime staff, or the people that run the place, and see what&#x27;s up</p>
+</div>
+</div>
+</div>
+</article>
+<article class="day" id="day-2026-11-26">
+<div class="day-head"><h3>2026-11-26</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">13:58 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">0</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">2</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>sick. sore throat, general malaise, and a cough. don&#x27;t feel well.</dd></div>
+<div><dt>emotional</dt><dd>sad and kinda lonely</dd></div>
+<div><dt>mental</dt><dd>functional but reluctant</dd></div>
+<div><dt>spiritual</dt><dd>Mostly</dd></div></dl>
+<p class="process"><strong>process:</strong> im really upset that I don&#x27;t get to go see my friends and I missed out on the Thanksgiving activities at RU. I had been looking forward to going to see my recovery friends on Thanksgiving for well over a month now. it&#x27;s the first time I&#x27;ve ever really looked forward to doing something on a holiday in a long time. maybe ever in my adult life. holidays have always been just another day to me. and today still is just another day. but it was going to be a special just another day for once and I feel like that got taken from me. I feel sad. but I don&#x27;t feel despair, I don&#x27;t feel self hatred, I don&#x27;t feel restless irritable or discontent. I just feel sad. and I think I&#x27;m okay with that because this is a reasonable time to feel sad, and that&#x27;s the only emotion I really feel from it. I&#x27;m not used to having sad occur in its own without other things interjecting and making the situation worse, so this is honestly kinda nice. it&#x27;s okay to not be okay.</p>
+<p class="note-line"><strong>note:</strong> missed Nov 25 prompt; answering Nov 26 prompt</p>
+<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>
+<div class="problem"><p class="prob-text">upset that i&#x27;m not going to be able to go to my friend&#x27;s for Thanksgiving and i missed out on the RU Thanksgiving
+ <span class="status status-unknown">unknown</span>
+</p>
+<p class="hyp"><strong>where from:</strong> couldn&#x27;t go because sick — sore throat, general malaise, cough</p>
+</div>
+</div>
+</div>
+</article>
+<article class="day" id="day-2026-11-24">
+<div class="day-head"><h3>2026-11-24</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">13:29 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">0</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">1</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>awake, but kinda sick. sore throat, runny Nose</dd></div>
+<div><dt>emotional</dt><dd>wary, the last few days have had some turbulence to them so I feel on guard.</dd></div>
+<div><dt>mental</dt><dd>focused and determined. trying to focus on solutions rather than problems.</dd></div>
+<div><dt>spiritual</dt><dd>mostly.</dd></div></dl>
+<p class="process"><strong>process:</strong> last night I had the situation with my roommate and it made me feel some type of way. I also had some tension during process group and so that then the issue with my roommate has me kinda on guard for more stress but I&#x27;m doing my best to not let it too unfairly color my perceptions of reality</p>
+<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>
+<div class="problem"><p class="prob-text">on guard for more stress after the roommate situation last night and tension during process group
+ <span class="status status-unknown">unknown</span>
+</p>
+<p class="hyp"><strong>where from:</strong> the roommate situation and the tension during process group</p>
+<p class="hyp"><strong>what might help:</strong> doing my best to not let it too unfairly color my perceptions of reality</p>
+</div>
+</div>
+</div>
+</article>
+<article class="day" id="day-2026-11-23">
+<div class="day-head"><h3>2026-11-23</h3></div>
+<div class="entry">
+<p class="entry-head"><span class="entry-time">12:33 CST</span> <span class="chip" style="border-color:#41ff70">💉 <b style="color:#41ff70">0</b></span> <span class="chip" style="border-color:#ffb000">😬 <b style="color:#ffb000">2</b></span> <span class="chip" style="border-color:#ff2e88">😔 <b style="color:#ff2e88">0</b></span></p>
+<dl class="pems"><div><dt>physical</dt><dd>Sorta tense.</dd></div>
+<div><dt>emotional</dt><dd>Nervous, but in a good way</dd></div>
+<div><dt>mental</dt><dd>Alert</dd></div>
+<div><dt>spiritual</dt><dd>Mostly (always my answer)</dd></div></dl>
+</div>
+</article>
+</section>
+<footer><p class="note">rendered on demand from <a href="https://api.casuconsulto.click/cads/entries.json">entries.json</a> &middot; <a href="https://api.casuconsulto.click/cads/entries.csv">entries.csv</a> &middot; <a href="https://api.casuconsulto.click/cads/entries.txt">entries.txt</a> &middot; <a href="https://api.casuconsulto.click/cads/measures.json">measures.json</a> &middot; <a href="https://api.casuconsulto.click/cads/manifest.json">manifest.json</a> &middot; <a href="https://daily.casuconsulto.click/lifelog.json">lifelog.json</a> — add ?format=json or ?format=txt to this page's url for the dumb-client versions.</p></footer>
+</div>
+<script>
+(function(){
+  var btn=document.getElementById('themeToggle');
+  function sync(){var t=document.documentElement.getAttribute('data-theme')||'dark';
+    if(btn){btn.setAttribute('aria-pressed',t==='light'?'true':'false');
+    btn.textContent=t==='light'?'\u25d0 dark':'\u25d0 paper';}}
+  if(btn){btn.addEventListener('click',function(){
+    var t=document.documentElement.getAttribute('data-theme')==='light'?'dark':'light';
+    document.documentElement.setAttribute('data-theme',t);
+    try{window.localStorage.setItem('casuconsulto-theme',t);}catch(e){}
+    sync();});}
+  sync();
+  document.querySelectorAll('[data-toggle-series]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var name=b.getAttribute('data-toggle-series');
+      var on=b.getAttribute('aria-pressed')!=='false';
+      b.setAttribute('aria-pressed',on?'false':'true');
+      document.querySelectorAll('[data-series="'+name+'"]').forEach(function(g){
+        g.style.display=on?'none':'';});
+    });});
+  document.querySelectorAll('[data-marker-toggle]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var wrap=b.closest('.battery-chart');
+      var emoji=!wrap||wrap.getAttribute('data-marker-mode')!=='emoji';
+      if(wrap){wrap.setAttribute('data-marker-mode',emoji?'emoji':'dot');}
+      b.setAttribute('aria-pressed',emoji?'true':'false');
+      b.textContent=emoji?'points: emoji':'points: dots';
+    });});
+})();
+</script>
+</body>
+</html>

@@ -128,7 +128,13 @@ def build_plates():
     # static pages emit the same tags (SHARED_TAGS above). Only the
     # casu themes boot snippet (scripts[0]) copied verbatim, attrs included
     # (data-host/data-default-theme/data-fonts ride on the tag; dec 13 2026).
-    head_theme = "<script" + scripts[0][0] + ">" + scripts[0][1] + "</script>"
+    # the boot comment line above the snippet in index.html is not part of
+    # the script block, so re-emit it here or regen silently drops it.
+    boot_comment = ("<!-- casu themes boot snippet: paste inline in <head>, "
+                    "before theme css. contract: CONTRACT.md in "
+                    "ozmos343/themes. regenerate when definitions change. -->")
+    head_theme = (boot_comment + "\n<script" + scripts[0][0] + ">"
+                  + scripts[0][1] + "</script>")
 
     plates = ["01","02","03","04","05","07","08","09","10","11","12","13",
               "14","15","16","17","18","19","20","21","23","24","25","26","27",
@@ -158,10 +164,10 @@ def build_plates():
     <link rel="stylesheet" href="/assets/shared/css/living-background.css" />
     <link rel="stylesheet" href="/assets/site.css" />
     <style>{style}{extra_css}</style>
-<link rel="stylesheet" href="/assets/shared/css/themes-hub.css">
+  <link rel="stylesheet" href="/assets/shared/css/themes-hub.css">
 <link rel="stylesheet" href="https://themes.casuconsulto.click/selector.css">
 <script src="https://themes.casuconsulto.click/selector.js" defer></script>
-  </head>
+</head>
   <body>
     {chrome}
 {body_inner}
@@ -250,6 +256,7 @@ def build_plates():
     idx_body = f"""<section class="index-view open" id="indexView" aria-label="Plate index">
       <div class="index-top">
         <a class="hub-link" href="https://casuconsulto.click">← all projects</a>
+        <button id="themeToggle" type="button">◐ theme</button>
         <h2>All plates</h2>
         <p class="count">31 views &middot; 30 plates + group shot &middot; plate 06 analysis only &middot; <a href="../">interactive viewer</a></p>
       </div>

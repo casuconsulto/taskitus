@@ -14,7 +14,7 @@ const HOST = 'plates';
 // adopted entry pages: all 34 html (index + plates/*)
 const PAGES = readdirSync(ROOT, { recursive: true }).filter(f => f.endsWith('.html')).map(f => f.split('\\').join('/')).sort();
 const BODY_CSS = 'assets/site.css'; // where body{background/color} lives
-const NO_BUTTON = ['plates/index.html']; // pages with no #themeToggle (known)
+const NO_BUTTON = []; // every page carries #themeToggle (plates/index too, via gen.py)
 
 let pass = 0, fail = 0;
 function ok(cond, label) {
@@ -61,12 +61,20 @@ ok(helper.includes('opts.onCancel = closePanel'), 'cancel reverts and closes pan
 const fonts = readdirSync(join(ROOT, 'assets/fonts')).filter(f => f.endsWith('.woff2'));
 ok(fonts.length === 19, '19 vendored font files (got ' + fonts.length + ')');
 ok(fonts.includes('heavydata-regular.woff2'), 'heavydata font file vendored (lsdj preferred)');
-// boot snippet knows the whole catalogue + heavydata, on every page:
-// a lsdj pick must not fall back to hub on plates/NN.html.
+// boot snippet knows the whole catalogue + the full font set, on
+// every page: a lsdj/famitracker/sunvox pick must not fall back to
+// hub (or a fallback font) on plates/NN.html. data-fonts must carry
+// all 14 slugs in catalogue order, matching the selector FONTS list
+// and the other hub-language adopters — plates shipped 12 (missing
+// departuremono/monoid) dec 13 2026 because this only checked
+// heavydata. exact-match, so a dropped/reordered slug fails loudly.
+const EXPECTED_FONTS = 'gohu,bigblueterm,shuretechmono,system,proggyclean,3270,lekton,daddytimemono,hack,fantasquesansm,mononoki,heavydata,departuremono,monoid';
 for (const rel of PAGES) {
   const html = readFileSync(join(ROOT, rel), 'utf8');
   ok(html.includes('"lsdj":{"font":"heavydata"') && html.includes('"nanoloop"'), rel + ': boot BOOT has lsdj/nanoloop');
-  ok(/data-fonts="[^"]*heavydata"/.test(html), rel + ': boot data-fonts has heavydata');
+  ok(html.includes('"famitracker":{"font":"departuremono"') && html.includes('"sunvox":{"font":"monoid"'), rel + ': boot BOOT has famitracker/sunvox');
+  const m = html.match(new RegExp(`<script data-host="${HOST}" data-default-theme="hub" data-fonts="([^"]*)">`));
+  ok(m && m[1] === EXPECTED_FONTS, rel + ': boot data-fonts is the full 14-font set (got ' + (m && m[1]) + ')');
 }
 
 // reskin proof: hub vs paper vs terminal --bg/--ink all differ,

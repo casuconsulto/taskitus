@@ -85,7 +85,7 @@ check('js/app.js: keyboard import carries the same cache version',
 
 // ---------------------------------------------------------------- vendoring
 check('material.css: provenance header names source + commit',
-  materialCss.startsWith('/* vendored from ozmos343/themes material.css @ e753fc6'));
+  materialCss.startsWith('/* vendored from ozmos343/themes material.css @ 9388ec0'));
 if (fs.existsSync(path.join(THEMES_REPO, 'material.css'))) {
   const central = fs.readFileSync(path.join(THEMES_REPO, 'material.css'), 'utf8');
   check('material.css: verbatim below the provenance header',
@@ -140,8 +140,8 @@ check('bindings: neutral fallbacks are trackist base values',
   bindingCode.includes('padding: var(--theme-density-row-padding-y, 8px)') &&
   bindingCode.includes('var(--theme-border-emphasis-width, 2px)') &&
   bindingCode.includes('var(--theme-border-width, 1px)'));
-check('material.css: prefers-reduced-motion stills the texture layer',
-  /@media \(prefers-reduced-motion: reduce\) \{\s*body::before \{\s*animation: none;/.test(materialCss));
+check('material.css: prefers-reduced-motion kills every slot',
+  /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?body::before,[\s\S]*?html\.theme-enter body,[\s\S]*?animation: none !important;/.test(materialCss));
 check('material.css: texture layer is fixed, behind content, non-interactive',
   /body::before \{[^}]*position: fixed;[^}]*z-index: -1;[^}]*pointer-events: none;/.test(materialCss));
 
@@ -243,8 +243,10 @@ check('nanoloop material: thin, no texture/shadow, wide heading tracking',
   S.nanoloop['--theme-texture-image'] === 'none' &&
   S.nanoloop['--theme-heading-text-shadow'] === 'none' &&
   S.nanoloop['--theme-typography-heading-letter-spacing'] === '.18em');
-check('hub material: halftone, chroma heading shadow, 2px boxed',
-  S.hub['--theme-texture-kind'] === 'halftone' &&
+check('hub material: living texture (resting halftone), chroma heading shadow, 2px boxed',
+  S.hub['--theme-texture-kind'] === 'living' &&
+  S.hub['--theme-texture-resting'] === 'halftone' &&
+  S.hub['--theme-anim-theme-enter-name'] === 'glyph-settle' &&
   S.hub['--theme-heading-text-shadow'].includes('2px 0') &&
   S.hub['--theme-border-width'] === '2px' &&
   S.hub['--theme-typography-button-case'] === 'uppercase');

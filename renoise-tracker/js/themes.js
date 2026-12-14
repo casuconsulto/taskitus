@@ -275,9 +275,56 @@ function buildSelect(sel, items, groups) {
   }
 }
 
+// animation slots (dec 13 2026 batch): the theme-enter slot
+// plays on load (boot equivalent — trackist has no boot
+// snippet) and on pick, same contract as the hosted selector:
+// html.theme-enter class + casu:theme-enter event, removed on
+// animationend/timeout. stillness themes (milky/nanoloop
+// select-only) state no enter name and play nothing. vars come
+// from themes-material.css; the keyframes live in the vendored
+// material.css. reduced-motion kills it in css.
+let enterTimer = null;
+function playThemeEnter(theme) {
+  const root = document.documentElement;
+  let name = '', duration = '';
+  try {
+    const cs = getComputedStyle(root);
+    name = cs.getPropertyValue('--theme-anim-theme-enter-name').trim();
+    duration = cs.getPropertyValue(
+      '--theme-anim-theme-enter-duration').trim();
+  } catch { /* no computed style (tests): stillness */ }
+  root.classList.remove('theme-enter');
+  if (!name || name === 'none') return;
+  void root.offsetWidth; // restart the animation on re-pick
+  root.classList.add('theme-enter');
+  root.dataset.enterBoot = theme;
+  try {
+    document.dispatchEvent(new CustomEvent('casu:theme-enter',
+      { detail: { theme } }));
+  } catch { /* event is advisory */ }
+  const ms = duration.endsWith('ms') ? parseFloat(duration)
+    : duration.endsWith('s') ? parseFloat(duration) * 1000 : 0;
+  const done = () => {
+    if (root.dataset.enterBoot !== theme) return;
+    delete root.dataset.enterBoot;
+    root.classList.remove('theme-enter');
+  };
+  if (document.body) {
+    document.body.addEventListener('animationend', function onEnd(e) {
+      if (e.target === document.body) {
+        document.body.removeEventListener('animationend', onEnd);
+        done();
+      }
+    });
+  }
+  clearTimeout(enterTimer);
+  enterTimer = setTimeout(done, (ms || 0) + 50);
+}
+
 export function applyTheme(name, persist = true) {
   const value = isTheme(name) ? name : 'renoise';
   document.documentElement.dataset.theme = value;
+  playThemeEnter(value);
   const sel = document.getElementById('themeSelect');
   if (sel) sel.value = value;
   const row = document.getElementById('paletteRow');

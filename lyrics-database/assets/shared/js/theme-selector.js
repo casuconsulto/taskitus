@@ -13,6 +13,12 @@
      casuconsulto-theme light/dark pick is adopted into the
      casu-theme cookie per CONTRACT.md (light->paper, dark->hub);
      the boot snippet already painted it pre-paint.
+   - animation slots (CONTRACT.md "animation slots", dec 13 2026
+     pilot): the panel carries the open/close hooks —
+     .material-open on open, .material-close on close, hiding
+     immediately when the theme states no close animation and on
+     animationend/timeout when it does. theme-enter itself is
+     the hosted selector's + boot snippet's job, not this mount's.
    - hub easter egg: with data-gate="pet" the button stays hidden
      until the pet mini-glitch (button.casu-pet, upper left) has
      been poked data-pokes times (default 7). hub default face is
@@ -72,16 +78,59 @@
     mountEl = document.createElement('div');
     panel.appendChild(head);
     panel.appendChild(mountEl);
-    document.body.appendChild(panel);
+    /* append to <html>, not <body>: during theme-enter the
+       animated body is a containing block, so a fixed panel
+       inside it anchors to the body and jumps by the scroll
+       offset for the enter's duration (measured on plates
+       dec 13 2026: top 28px -> -573px at scrollY 600, back
+       after). outside body it stays fixed to the viewport. */
+    document.documentElement.appendChild(panel);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !panel.hidden) closePanel();
     });
     return panel;
   }
 
+  /* open/close slot hooks: read the computed animation the
+     theme actually states; stillness = no waiting, ever. */
+  function slotMs(el) {
+    var cs = window.getComputedStyle(el);
+    if (!cs || !cs.animationName || cs.animationName === 'none') {
+      return 0;
+    }
+    var dur = parseFloat(cs.animationDuration) || 0;
+    var delay = parseFloat(cs.animationDelay) || 0;
+    return (dur + delay) * 1000;
+  }
+
+  function hookSlot(el, cls, done) {
+    el.classList.remove('material-open', 'material-close');
+    void el.offsetWidth; // re-trigger restarts the animation
+    el.classList.add(cls);
+    var ms = slotMs(el);
+    if (!ms) {
+      el.classList.remove(cls);
+      if (done) done();
+      return;
+    }
+    var finished = false;
+    var finish = function () {
+      if (finished) return;
+      finished = true;
+      el.removeEventListener('animationend', onEnd);
+      el.classList.remove(cls);
+      if (done) done();
+    };
+    var onEnd = function (e) { if (e.target === el) finish(); };
+    el.addEventListener('animationend', onEnd);
+    setTimeout(finish, ms + 50);
+  }
+
   function openPanel() {
     ensurePanel();
     panel.hidden = false;
+    panel.style.pointerEvents = '';
+    hookSlot(panel, 'material-open');
     if (!window.CasuThemes) {
       mountEl.innerHTML = '<p class="casu-unavailable">theme ' +
         'selector unavailable right now — your current theme ' +
@@ -100,11 +149,17 @@
   }
 
   function closePanel() {
-    if (panel) panel.hidden = true;
     /* destroying the mount reverts any unapplied draft preview
-       (contract: preview writes nothing, apply persists). */
+       (contract: preview writes nothing, apply persists). revert
+       first, so a close animation plays in the committed theme. */
     if (mounted && mounted.destroy) mounted.destroy();
     mounted = null;
+    if (!panel || panel.hidden) return;
+    panel.style.pointerEvents = 'none';
+    hookSlot(panel, 'material-close', function () {
+      panel.hidden = true;
+      panel.style.pointerEvents = '';
+    });
   }
 
   /* legacy adoption: one hidden mount on load transcribes a
@@ -142,7 +197,9 @@
         pet.className = 'casu-pet';
         pet.textContent = '◐';
         pet.setAttribute('aria-label', 'pet mini-glitch');
-        document.body.appendChild(pet);
+        /* <html>, not <body>: fixed chrome must not jump during
+           theme-enter (see ensurePanel). */
+        document.documentElement.appendChild(pet);
       }
       var pokes = 0;
       var need = parseInt(cfg.pokes || '7', 10);

@@ -125,7 +125,10 @@ for (let i = 0; i < THEMES.length; i++) {
 // spot anchors: the pilot themes' signature moves, named so a
 // regression says what flattened.
 const anchors = [
-  ['vhs', 'motion', 'theme-tracking-drift'],
+  // animation pilot dec 13 2026: vhs ambient slot
+  // (tracking-roll) supersedes legacy motion tracking-drift;
+  // body::before now animates the ambient slot name.
+  ['vhs', 'motion', 'theme-anim-tracking-roll'],
   ['playa', 'panelBorderStyle', 'dotted'],
   ['gameboy', 'panelRadius', '0px'],
   ['lsdj', 'panelBorderWidth', '3px'],

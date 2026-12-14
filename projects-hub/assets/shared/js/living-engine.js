@@ -162,7 +162,9 @@
   /* ---- state --------------------------------------------------- */
   var stored = null;
   try { stored = window.localStorage.getItem(STORAGE_KEY); } catch (e) {}
-  var enabled = stored !== 'off' && !reduced;
+  /* reduced motion stills the field, it does not switch it off:
+     enabled is the user's toggle only; running() gates motion. */
+  var enabled = stored !== 'off';
   var active = false;
   var timers = [];
   function later(fn, ms) {

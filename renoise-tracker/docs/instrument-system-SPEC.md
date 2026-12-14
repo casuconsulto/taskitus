@@ -33,6 +33,9 @@ how to read this: every claim is labelled.
 - **[oz]** dec 13 ~17:01: prototype one live synth + parameter
   commands first, then spec the system informed by the
   prototype. this document is that spec.
+- **[oz]** dec 13 ~18:13: besides setting parameters directly,
+  record automation while the song is playing (section 6.3,
+  amendment same day).
 - **[proved]** prototype shipped to dev/preview dec 13 evening
   (commits 5e1037a6..638717e4 on trackist-themes, cache
   live-synth-1): one live subtractive synth instrument, P/Q
@@ -358,6 +361,69 @@ generalizes filterEnvAmt/filterDecay into full adsr only if
 oz's ear asks; env amount + decay proved expressive enough for
 the acid demo shape.
 
+### 6.3 automation recording
+
+**[oz]** dec 13 2026 ~18:13: besides setting parameters
+directly (commands typed into the pattern), you should be
+able to record automation while the song is playing.
+**[tacitus]** design, unbuilt:
+
+- **capture**: while transport plays and REC is on, moving a
+  parameter slider/knob (sampler live-synth sliders first;
+  later any bound control, incl. an automation instrument's
+  macro) writes parameter commands into the pattern at the
+  playhead. the gesture is heard live exactly as today —
+  recording only adds the writing. REC off or transport
+  stopped: sliders behave as now (edit base value, autosave),
+  nothing is written to the pattern.
+- **what gets written**: `P<idx>` set commands quantized to
+  the line grid, thinned — at most one command per parameter
+  per line, value = the slider position at that line (last
+  sample in the line wins). a continuous sweep therefore
+  becomes a staircase of sets; **[open]** whether a sweep
+  should instead write one `Q<idx>` slide per line toward the
+  line-end value (smoother, but slide semantics are
+  tick-stepped from the previous value, so the recorded
+  curve and the heard curve differ subtly). tacitus leans
+  P-sets first: what you see in the pattern is what plays,
+  and thinning keeps patterns readable. effect column: first
+  free effect column on the instrument's track — **[open]**
+  which track when the instrument plays on several (the
+  track of the most recent note of that instrument? the
+  cursor track?); a command on a track where the instrument
+  isn't ringing still applies per scope rules (section 4.2),
+  so any is correct, but predictability argues cursor track
+  if it carries the instrument, else most-recent-note track.
+- **overwrite vs merge**: recording over existing commands
+  for the same parameter replaces them on the lines the
+  gesture touches (punch-in); other parameters' commands and
+  classic effects on those lines are untouched. **[open]**
+  merge/offset mode (recorded value offsets existing curve)
+  — deferred until punch-in proves insufficient.
+- **undo**: one recording pass (playhead start to transport
+  stop, or loop wrap) is one undo unit, restoring the exact
+  prior effect columns. **[proved ground truth]** trackist
+  has no general undo today, so this needs at least a
+  scoped snapshot: effect columns of touched lines before
+  first write, restored on undo. **[open]** whether that
+  scoped undo ships alone or waits for general undo.
+- **automation-instrument capture**: the same path records a
+  macro knob's movement as P/Q commands on the automation
+  instrument's own track (its parameter is the macro value),
+  so a performed macro sweep becomes pattern data and the
+  bindings replay it. lfo/step/envelope sources are not
+  recorded — they are already data.
+- **loop recording**: with pattern/range loop on, each pass
+  overwrites the same lines (last pass wins), matching
+  punch-in; **[open]** take-keeping (keep best pass) is out
+  of scope until asked.
+- **feedback**: lines written during recording flash/mark in
+  the grid as the playhead passes, and the slider shows a
+  recording indicator while REC + playing, so it is never
+  ambiguous whether a gesture is being captured. panic
+  (shift+esc) stops transport and ends the pass, keeping
+  what was written.
+
 ## 7. file format and compatibility
 
 **[proved]** prototype format, xrns:
@@ -500,6 +566,10 @@ command/binding core is shared, so reordering is cheap.
    non-deterministic?
 9. nano param list filtering by lane instrument?
 10. phase order: meta pads vs fm vs automation first?
+11. automation recording (6.3): P-set staircase vs Q-slide
+    per line? which track receives commands when the
+    instrument plays on several? scoped undo alone or wait
+    for general undo? merge/offset mode ever?
 
 ## 12. what the prototype did not prove
 

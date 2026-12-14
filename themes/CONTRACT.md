@@ -306,6 +306,118 @@ adopter obligations:
   `@name` bindings (the hub-language material set), so a project
   can vendor `material.css` against either vocabulary.
 
+## animation slots
+
+dec 13 2026 (oz approved pilot: synthwave, vhs, phosphor,
+paper, gameboy): per-theme animation per interaction, stated in
+the definition's top-level `animation` map — slots `ambient`,
+`theme-enter`, `hover`, `press`, `focus`, `open`, `close`,
+`select`, `toggle`. every slot optional; omitted is stillness
+identity (paper has no hover, on purpose). `drag` is out of the
+pilot. schema, caps, named library, custom-keyframes escape
+hatch, and the motion-token migration are in `schema.md`,
+"animation slots". the generator emits `--theme-anim-<slot>`
+shorthand vars plus `-name`/`-duration`/`-easing`/`-intensity`
+per slot in canonical and adapter output; `material.css` binds
+them to generic roles. no per-theme selectors anywhere.
+
+adopter obligations:
+
+- **vendor the current `material.css`** with the generated theme
+  css, same as the material layer. bindings: ambient on the
+  texture layer (`body::before`, falling back to the legacy
+  `--theme-motion-animation` so old theme css keeps moving),
+  hover/press/focus on controls (`button, input, select,
+  textarea, [data-material="control"]`, disabled excluded from
+  hover/press), open/close/select/toggle on the hooks below.
+  specificity stays one class/element deep; component css later
+  at equal weight wins, except reduced-motion (below).
+- **theme-enter trigger**: whoever applies a theme — selector
+  preview/apply, boot on first paint, a bespoke picker — adds
+  the class `theme-enter` to `<html>` after setting
+  `data-theme`, dispatches `casu:theme-enter` on `document`
+  with `detail: { theme: <id> }`, and removes the class on
+  `body`'s `animationend` or a timeout of slot duration + delay
+  + 50ms, whichever first. re-triggering means remove, force
+  reflow, re-add. the class is transient, never a state: fill
+  is `backwards`, so a missed removal is visually harmless, but
+  a stale class blocks the next enter. enter never blocks
+  reading or clicking; it is transform/opacity/filter/clip
+  only. caveat: during enter (≤1600ms) the animated body is a
+  containing block, so `position: fixed` descendants anchor to
+  body for that moment — surfaces with fixed chrome should
+  eyeball it (phase 2 plates/selector check).
+- **open/close hooks**: add `.material-open` or
+  `data-material-state="open"` to a panel/modal as it opens
+  (`dialog[open]` binds automatically), `.material-close` /
+  `data-material-state="close"` as it closes; remove the hook
+  on `animationend`. close fill is `forwards`: hide the element
+  on `animationend`/timeout, the animation will not do it.
+- **select/toggle hooks**: `aria-selected="true"`,
+  `.material-selected`, or `data-material-state="selected"`;
+  `aria-pressed="true"`, `aria-checked="true"`,
+  `input[type="checkbox"]:checked`, `.material-on`, or
+  `data-material-state="on"`. the animation runs when the state
+  starts matching and holds its end state while it matches;
+  items already selected/on at first paint animate once on
+  load — that is the contract, not a bug, unless a surface
+  proves otherwise.
+- **reduced motion always wins**: `material.css` kills every
+  slot binding under `prefers-reduced-motion: reduce` with
+  `animation: none !important`. themes cannot opt out,
+  adopters must not re-enable, triggers/hooks may still cycle
+  harmlessly.
+- **bespoke roles** may consume `--theme-anim-<slot>*` vars
+  directly in component css; caps still hold because they live
+  in the definition. custom keyframes arrive namespaced
+  (`theme-anim-<theme-id>-<slot>`) in the generated css.
+- **migration**: legacy `structure.motion` synthesizes
+  `animation.ambient` when ambient is unstated; stating both is
+  rejected. `--theme-motion-animation` keeps emitting (derived
+  from ambient when motion is retired) for old vendored
+  `material.css`. cookie/boot state is unchanged — animation is
+  definition data, never preference state.
+
+phase 1 was themes-repo only: schema, generator, library, pilot
+definitions. phase 2 (dec 13 2026) wired the trigger/hooks into
+selector + boot and the plates preview, and deployed:
+
+- **catalogue/boot map carry enter timing**: each theme entry
+  gains `enter: {durationMs, delayMs} | null` (null = stillness)
+  so appliers can arm the removal timeout without parsing css.
+- **selector**: draft pick (card, random, shuffle) plays the
+  draft theme's enter — re-picking the previewed card replays
+  it, that is how you audition it. palette/font previews do
+  not. apply replays enter (commitment, not just preview).
+  cancel replays the committed enter only when the revert
+  actually changes theme; a palette/font-only cancel stays
+  quiet, and cancelling back to a stillness theme plays
+  nothing. mount never plays enter — boot owns first paint,
+  and the hidden legacy-adoption mount must not replay it.
+  stillness themes never get the class or the event.
+- **boot**: the resolved theme's enter plays on load. boot adds
+  `.theme-enter` right after `data-theme`, pre-paint, so the
+  first painted frame is the enter's first frame (fill
+  backwards) — no flash of un-entered page. the event dispatch
+  and removal arming wait for DOMContentLoaded (no body, no
+  listeners in `<head>`; deferred scripts run before it, so
+  listeners exist). the removal timeout runs from
+  DOMContentLoaded and can outlive the animation by the parse
+  gap; harmless under fill backwards, and `animationend`
+  normally wins. `data-enter-boot` marks boot's enter so a
+  selector enter played in the first second is not removed by
+  boot's timer. every navigation re-enters: that is the saved
+  theme announcing itself, ≤1600ms, never blocking. a surface
+  that finds it noisy opts out by not regenerating its boot
+  snippet — but then it is off-contract, documented here.
+- **panel hooks**: the shared hub-language mount
+  (`theme-selector.js`) adds `.material-open` when the selector
+  panel opens and `.material-close` when it closes, hiding
+  immediately when the theme has no close animation and on
+  `animationend`/timeout when it does. selector cards carry
+  `.material-selected` alongside `.casu-selected`; the font-lock
+  checkbox binds toggle via `:checked`.
+
 ## the living background
 
 dec 13 2026 (oz ~18:31–18:51 cst): the hub's primary identity is

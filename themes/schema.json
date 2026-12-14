@@ -636,7 +636,626 @@
             "duration": {
               "type": "string",
               "default": "8s",
-              "description": "css time; material.css always respects prefers-reduced-motion"
+              "description": "css time; legacy ambient motion, superseded by animation.ambient (migration alias). material.css always respects prefers-reduced-motion"
+            }
+          }
+        }
+      }
+    },
+    "animation": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "per-theme animation slots (dec 13 2026 pilot): omitted slot = stillness identity; drag is out of the pilot. stating ambient plus a non-none structure.motion is rejected (migration). see schema.md animation slots.",
+      "properties": {
+        "ambient": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "enum": [
+                "chroma-jitter",
+                "crt-warmup",
+                "flicker",
+                "glow-bloom",
+                "grid-rush",
+                "grid-scroll",
+                "ink-bleed",
+                "page-unfold",
+                "scan-crawl",
+                "shadow-collapse",
+                "sprite-hop",
+                "tracking-roll",
+                "tracking-settle"
+              ],
+              "description": "named library animation; exactly one of name/keyframes. each name declares its slots (generate.py enforces)."
+            },
+            "keyframes": {
+              "type": "object",
+              "description": "constrained custom keyframes: stops from/to/percent, properties only transform/opacity/filter/clip-path/background-position (generate.py enforces)."
+            },
+            "duration": {
+              "type": "string",
+              "description": "css time, required. caps: ambient 2000ms-120s, theme-enter <=1600ms, open/close <=900ms, hover/press/focus/select/toggle <=600ms."
+            },
+            "easing": {
+              "type": "string",
+              "default": "linear ambient, ease-out else",
+              "description": "named easing, steps(n[, start|end]), or cubic-bezier with x in 0-1."
+            },
+            "intensity": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "default": 0.5,
+              "description": "amplitude multiplier; ambient <=0.6. 0 rejected: omit the slot for stillness."
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "reverse",
+                "alternate",
+                "alternate-reverse"
+              ],
+              "default": "normal"
+            },
+            "delay": {
+              "type": "string",
+              "default": "0ms",
+              "description": "css time; caps ambient/theme-enter <=1000ms, open/close <=300ms, interactive <=150ms."
+            },
+            "iteration": {
+              "type": [
+                "number",
+                "string"
+              ],
+              "default": "infinite ambient/focus, 1 else",
+              "description": "number >0 <=10, or 'infinite' (ambient/focus only)."
+            }
+          }
+        },
+        "theme-enter": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "enum": [
+                "chroma-jitter",
+                "crt-warmup",
+                "flicker",
+                "glow-bloom",
+                "grid-rush",
+                "grid-scroll",
+                "ink-bleed",
+                "page-unfold",
+                "scan-crawl",
+                "shadow-collapse",
+                "sprite-hop",
+                "tracking-roll",
+                "tracking-settle"
+              ],
+              "description": "named library animation; exactly one of name/keyframes. each name declares its slots (generate.py enforces)."
+            },
+            "keyframes": {
+              "type": "object",
+              "description": "constrained custom keyframes: stops from/to/percent, properties only transform/opacity/filter/clip-path/background-position (generate.py enforces)."
+            },
+            "duration": {
+              "type": "string",
+              "description": "css time, required. caps: ambient 2000ms-120s, theme-enter <=1600ms, open/close <=900ms, hover/press/focus/select/toggle <=600ms."
+            },
+            "easing": {
+              "type": "string",
+              "default": "linear ambient, ease-out else",
+              "description": "named easing, steps(n[, start|end]), or cubic-bezier with x in 0-1."
+            },
+            "intensity": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "default": 0.5,
+              "description": "amplitude multiplier; ambient <=0.6. 0 rejected: omit the slot for stillness."
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "reverse",
+                "alternate",
+                "alternate-reverse"
+              ],
+              "default": "normal"
+            },
+            "delay": {
+              "type": "string",
+              "default": "0ms",
+              "description": "css time; caps ambient/theme-enter <=1000ms, open/close <=300ms, interactive <=150ms."
+            },
+            "iteration": {
+              "type": [
+                "number",
+                "string"
+              ],
+              "default": "infinite ambient/focus, 1 else",
+              "description": "number >0 <=10, or 'infinite' (ambient/focus only)."
+            }
+          }
+        },
+        "hover": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "enum": [
+                "chroma-jitter",
+                "crt-warmup",
+                "flicker",
+                "glow-bloom",
+                "grid-rush",
+                "grid-scroll",
+                "ink-bleed",
+                "page-unfold",
+                "scan-crawl",
+                "shadow-collapse",
+                "sprite-hop",
+                "tracking-roll",
+                "tracking-settle"
+              ],
+              "description": "named library animation; exactly one of name/keyframes. each name declares its slots (generate.py enforces)."
+            },
+            "keyframes": {
+              "type": "object",
+              "description": "constrained custom keyframes: stops from/to/percent, properties only transform/opacity/filter/clip-path/background-position (generate.py enforces)."
+            },
+            "duration": {
+              "type": "string",
+              "description": "css time, required. caps: ambient 2000ms-120s, theme-enter <=1600ms, open/close <=900ms, hover/press/focus/select/toggle <=600ms."
+            },
+            "easing": {
+              "type": "string",
+              "default": "linear ambient, ease-out else",
+              "description": "named easing, steps(n[, start|end]), or cubic-bezier with x in 0-1."
+            },
+            "intensity": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "default": 0.5,
+              "description": "amplitude multiplier; ambient <=0.6. 0 rejected: omit the slot for stillness."
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "reverse",
+                "alternate",
+                "alternate-reverse"
+              ],
+              "default": "normal"
+            },
+            "delay": {
+              "type": "string",
+              "default": "0ms",
+              "description": "css time; caps ambient/theme-enter <=1000ms, open/close <=300ms, interactive <=150ms."
+            },
+            "iteration": {
+              "type": [
+                "number",
+                "string"
+              ],
+              "default": "infinite ambient/focus, 1 else",
+              "description": "number >0 <=10, or 'infinite' (ambient/focus only)."
+            }
+          }
+        },
+        "press": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "enum": [
+                "chroma-jitter",
+                "crt-warmup",
+                "flicker",
+                "glow-bloom",
+                "grid-rush",
+                "grid-scroll",
+                "ink-bleed",
+                "page-unfold",
+                "scan-crawl",
+                "shadow-collapse",
+                "sprite-hop",
+                "tracking-roll",
+                "tracking-settle"
+              ],
+              "description": "named library animation; exactly one of name/keyframes. each name declares its slots (generate.py enforces)."
+            },
+            "keyframes": {
+              "type": "object",
+              "description": "constrained custom keyframes: stops from/to/percent, properties only transform/opacity/filter/clip-path/background-position (generate.py enforces)."
+            },
+            "duration": {
+              "type": "string",
+              "description": "css time, required. caps: ambient 2000ms-120s, theme-enter <=1600ms, open/close <=900ms, hover/press/focus/select/toggle <=600ms."
+            },
+            "easing": {
+              "type": "string",
+              "default": "linear ambient, ease-out else",
+              "description": "named easing, steps(n[, start|end]), or cubic-bezier with x in 0-1."
+            },
+            "intensity": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "default": 0.5,
+              "description": "amplitude multiplier; ambient <=0.6. 0 rejected: omit the slot for stillness."
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "reverse",
+                "alternate",
+                "alternate-reverse"
+              ],
+              "default": "normal"
+            },
+            "delay": {
+              "type": "string",
+              "default": "0ms",
+              "description": "css time; caps ambient/theme-enter <=1000ms, open/close <=300ms, interactive <=150ms."
+            },
+            "iteration": {
+              "type": [
+                "number",
+                "string"
+              ],
+              "default": "infinite ambient/focus, 1 else",
+              "description": "number >0 <=10, or 'infinite' (ambient/focus only)."
+            }
+          }
+        },
+        "focus": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "enum": [
+                "chroma-jitter",
+                "crt-warmup",
+                "flicker",
+                "glow-bloom",
+                "grid-rush",
+                "grid-scroll",
+                "ink-bleed",
+                "page-unfold",
+                "scan-crawl",
+                "shadow-collapse",
+                "sprite-hop",
+                "tracking-roll",
+                "tracking-settle"
+              ],
+              "description": "named library animation; exactly one of name/keyframes. each name declares its slots (generate.py enforces)."
+            },
+            "keyframes": {
+              "type": "object",
+              "description": "constrained custom keyframes: stops from/to/percent, properties only transform/opacity/filter/clip-path/background-position (generate.py enforces)."
+            },
+            "duration": {
+              "type": "string",
+              "description": "css time, required. caps: ambient 2000ms-120s, theme-enter <=1600ms, open/close <=900ms, hover/press/focus/select/toggle <=600ms."
+            },
+            "easing": {
+              "type": "string",
+              "default": "linear ambient, ease-out else",
+              "description": "named easing, steps(n[, start|end]), or cubic-bezier with x in 0-1."
+            },
+            "intensity": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "default": 0.5,
+              "description": "amplitude multiplier; ambient <=0.6. 0 rejected: omit the slot for stillness."
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "reverse",
+                "alternate",
+                "alternate-reverse"
+              ],
+              "default": "normal"
+            },
+            "delay": {
+              "type": "string",
+              "default": "0ms",
+              "description": "css time; caps ambient/theme-enter <=1000ms, open/close <=300ms, interactive <=150ms."
+            },
+            "iteration": {
+              "type": [
+                "number",
+                "string"
+              ],
+              "default": "infinite ambient/focus, 1 else",
+              "description": "number >0 <=10, or 'infinite' (ambient/focus only)."
+            }
+          }
+        },
+        "open": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "enum": [
+                "chroma-jitter",
+                "crt-warmup",
+                "flicker",
+                "glow-bloom",
+                "grid-rush",
+                "grid-scroll",
+                "ink-bleed",
+                "page-unfold",
+                "scan-crawl",
+                "shadow-collapse",
+                "sprite-hop",
+                "tracking-roll",
+                "tracking-settle"
+              ],
+              "description": "named library animation; exactly one of name/keyframes. each name declares its slots (generate.py enforces)."
+            },
+            "keyframes": {
+              "type": "object",
+              "description": "constrained custom keyframes: stops from/to/percent, properties only transform/opacity/filter/clip-path/background-position (generate.py enforces)."
+            },
+            "duration": {
+              "type": "string",
+              "description": "css time, required. caps: ambient 2000ms-120s, theme-enter <=1600ms, open/close <=900ms, hover/press/focus/select/toggle <=600ms."
+            },
+            "easing": {
+              "type": "string",
+              "default": "linear ambient, ease-out else",
+              "description": "named easing, steps(n[, start|end]), or cubic-bezier with x in 0-1."
+            },
+            "intensity": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "default": 0.5,
+              "description": "amplitude multiplier; ambient <=0.6. 0 rejected: omit the slot for stillness."
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "reverse",
+                "alternate",
+                "alternate-reverse"
+              ],
+              "default": "normal"
+            },
+            "delay": {
+              "type": "string",
+              "default": "0ms",
+              "description": "css time; caps ambient/theme-enter <=1000ms, open/close <=300ms, interactive <=150ms."
+            },
+            "iteration": {
+              "type": [
+                "number",
+                "string"
+              ],
+              "default": "infinite ambient/focus, 1 else",
+              "description": "number >0 <=10, or 'infinite' (ambient/focus only)."
+            }
+          }
+        },
+        "close": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "enum": [
+                "chroma-jitter",
+                "crt-warmup",
+                "flicker",
+                "glow-bloom",
+                "grid-rush",
+                "grid-scroll",
+                "ink-bleed",
+                "page-unfold",
+                "scan-crawl",
+                "shadow-collapse",
+                "sprite-hop",
+                "tracking-roll",
+                "tracking-settle"
+              ],
+              "description": "named library animation; exactly one of name/keyframes. each name declares its slots (generate.py enforces)."
+            },
+            "keyframes": {
+              "type": "object",
+              "description": "constrained custom keyframes: stops from/to/percent, properties only transform/opacity/filter/clip-path/background-position (generate.py enforces)."
+            },
+            "duration": {
+              "type": "string",
+              "description": "css time, required. caps: ambient 2000ms-120s, theme-enter <=1600ms, open/close <=900ms, hover/press/focus/select/toggle <=600ms."
+            },
+            "easing": {
+              "type": "string",
+              "default": "linear ambient, ease-out else",
+              "description": "named easing, steps(n[, start|end]), or cubic-bezier with x in 0-1."
+            },
+            "intensity": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "default": 0.5,
+              "description": "amplitude multiplier; ambient <=0.6. 0 rejected: omit the slot for stillness."
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "reverse",
+                "alternate",
+                "alternate-reverse"
+              ],
+              "default": "normal"
+            },
+            "delay": {
+              "type": "string",
+              "default": "0ms",
+              "description": "css time; caps ambient/theme-enter <=1000ms, open/close <=300ms, interactive <=150ms."
+            },
+            "iteration": {
+              "type": [
+                "number",
+                "string"
+              ],
+              "default": "infinite ambient/focus, 1 else",
+              "description": "number >0 <=10, or 'infinite' (ambient/focus only)."
+            }
+          }
+        },
+        "select": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "enum": [
+                "chroma-jitter",
+                "crt-warmup",
+                "flicker",
+                "glow-bloom",
+                "grid-rush",
+                "grid-scroll",
+                "ink-bleed",
+                "page-unfold",
+                "scan-crawl",
+                "shadow-collapse",
+                "sprite-hop",
+                "tracking-roll",
+                "tracking-settle"
+              ],
+              "description": "named library animation; exactly one of name/keyframes. each name declares its slots (generate.py enforces)."
+            },
+            "keyframes": {
+              "type": "object",
+              "description": "constrained custom keyframes: stops from/to/percent, properties only transform/opacity/filter/clip-path/background-position (generate.py enforces)."
+            },
+            "duration": {
+              "type": "string",
+              "description": "css time, required. caps: ambient 2000ms-120s, theme-enter <=1600ms, open/close <=900ms, hover/press/focus/select/toggle <=600ms."
+            },
+            "easing": {
+              "type": "string",
+              "default": "linear ambient, ease-out else",
+              "description": "named easing, steps(n[, start|end]), or cubic-bezier with x in 0-1."
+            },
+            "intensity": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "default": 0.5,
+              "description": "amplitude multiplier; ambient <=0.6. 0 rejected: omit the slot for stillness."
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "reverse",
+                "alternate",
+                "alternate-reverse"
+              ],
+              "default": "normal"
+            },
+            "delay": {
+              "type": "string",
+              "default": "0ms",
+              "description": "css time; caps ambient/theme-enter <=1000ms, open/close <=300ms, interactive <=150ms."
+            },
+            "iteration": {
+              "type": [
+                "number",
+                "string"
+              ],
+              "default": "infinite ambient/focus, 1 else",
+              "description": "number >0 <=10, or 'infinite' (ambient/focus only)."
+            }
+          }
+        },
+        "toggle": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "enum": [
+                "chroma-jitter",
+                "crt-warmup",
+                "flicker",
+                "glow-bloom",
+                "grid-rush",
+                "grid-scroll",
+                "ink-bleed",
+                "page-unfold",
+                "scan-crawl",
+                "shadow-collapse",
+                "sprite-hop",
+                "tracking-roll",
+                "tracking-settle"
+              ],
+              "description": "named library animation; exactly one of name/keyframes. each name declares its slots (generate.py enforces)."
+            },
+            "keyframes": {
+              "type": "object",
+              "description": "constrained custom keyframes: stops from/to/percent, properties only transform/opacity/filter/clip-path/background-position (generate.py enforces)."
+            },
+            "duration": {
+              "type": "string",
+              "description": "css time, required. caps: ambient 2000ms-120s, theme-enter <=1600ms, open/close <=900ms, hover/press/focus/select/toggle <=600ms."
+            },
+            "easing": {
+              "type": "string",
+              "default": "linear ambient, ease-out else",
+              "description": "named easing, steps(n[, start|end]), or cubic-bezier with x in 0-1."
+            },
+            "intensity": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "default": 0.5,
+              "description": "amplitude multiplier; ambient <=0.6. 0 rejected: omit the slot for stillness."
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "reverse",
+                "alternate",
+                "alternate-reverse"
+              ],
+              "default": "normal"
+            },
+            "delay": {
+              "type": "string",
+              "default": "0ms",
+              "description": "css time; caps ambient/theme-enter <=1000ms, open/close <=300ms, interactive <=150ms."
+            },
+            "iteration": {
+              "type": [
+                "number",
+                "string"
+              ],
+              "default": "infinite ambient/focus, 1 else",
+              "description": "number >0 <=10, or 'infinite' (ambient/focus only)."
             }
           }
         }

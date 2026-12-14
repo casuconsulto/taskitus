@@ -27,6 +27,7 @@ says which.
 | `colors` | object | required | the theme's colors — for a multi-palette theme, its default palette. |
 | `colorsDark` | object | none | dark color set for `scheme: "auto"` themes (dashboard classic): subset override resolved over `colors`, emitted under `@media (prefers-color-scheme: dark)`, contrast-gated like `colors`. rejected unless scheme is `auto`. |
 | `structure` | object | all defaults | the reskin tokens. |
+| `animation` | object | `{}` (stillness) | per-theme animation slots (dec 13 2026 pilot, below). top-level, not a structure group: slots are a map of named behaviours, not flat tokens. every slot optional; omitted = the theme is still there, on purpose. |
 | `palettes` | array | `[]` | color schemes inside the theme. empty = single-palette theme (playa, hub). |
 | `defaultPalette` | string | first palette | palette id used when none is stored. |
 | `escapeHatch` | object | none | bespoke css, with a required `reason`. last resort. |
@@ -252,7 +253,7 @@ background". retune parameters derive from the picked theme's
 texture kind/intensity, motion, and colors — not from a per-theme
 hand table — so a new theme retunes correctly by stating its
 material honestly.
-| `structure.motion.kind` | `none` \| `tracking-drift` \| `flicker` | `none` | vhs tracking band crawls; flicker is crt brightness wobble through the texture's own opacity |
+| `structure.motion.kind` | `none` \| `tracking-drift` \| `flicker` | `none` | legacy ambient-only motion: vhs tracking band crawls; flicker is crt brightness wobble through the texture's own opacity. superseded by `animation.ambient` (below); kept as a migration alias, not a second system |
 | `structure.motion.duration` | css time | `8s` | one drift/flicker cycle. `material.css` always disables motion under `prefers-reduced-motion` — the token cannot opt out |
 
 recipes are generator-owned gradient stacks baked from the
@@ -267,6 +268,212 @@ identity, not palette. `overlay`/`background` kinds predate this
 layer and stay for projects rendering their own overlays;
 material adopters should treat texture as the successor and not
 render both.
+
+## animation slots (dec 13 2026 pilot, oz approved)
+
+texture is what a theme is made of; animation slots are how it
+moves when something happens. synthwave's grid should scroll and
+its controls should bloom; paper should do almost nothing, and
+that nothing is also identity. a theme states, per interaction,
+which named animation plays — or states nothing, and is still
+there. **omitted slot = stillness identity**, not a missing
+feature: paper has no hover because ink does not jitter, and the
+definition says so by absence (pinned in tests, documented in
+the pilot table below).
+
+`drag` is explicitly out of the pilot: dragging is
+pointer-tracked continuous motion, not a slot animation with a
+duration, and bolting it onto this taxonomy would fake it.
+`drag` as a slot name is rejected like any unknown slot.
+
+```json
+"animation": {
+  "ambient":     { "name": "grid-scroll", "duration": "12s",
+                   "easing": "linear", "intensity": 0.35 },
+  "theme-enter": { "name": "grid-rush", "duration": "900ms",
+                   "easing": "ease-out", "intensity": 0.8 },
+  "hover":       { "name": "glow-bloom", "duration": "320ms",
+                   "easing": "ease-out", "intensity": 0.7 }
+}
+```
+
+### slots, roles, caps
+
+caps are validated, not clamped, same as texture intensity: a
+definition asking for more is a definition to fix. durations are
+ceilings because interaction animation that outstays the
+interaction is lag with branding.
+
+| slot | generic role (`material.css` binding) | duration | delay | iteration | intensity |
+|---|---|---|---|---|---|
+| `ambient` | texture layer (`body::before`) | 2000ms–120s per cycle | ≤1000ms | `infinite` allowed, default | ≤0.6 |
+| `theme-enter` | `body` while `<html>` carries `.theme-enter` | ≤1600ms | ≤1000ms | finite | ≤1 |
+| `hover` | controls `:hover` (not `:disabled`) | ≤600ms | ≤150ms | finite | ≤1 |
+| `press` | controls `:active` (not `:disabled`) | ≤600ms | ≤150ms | finite | ≤1 |
+| `focus` | controls `:focus-visible` | ≤600ms per cycle | ≤150ms | `infinite` allowed, default | ≤1 |
+| `open` | panels/modal opening (hooks below) | ≤900ms | ≤300ms | finite | ≤1 |
+| `close` | panels/modal closing (hooks below) | ≤900ms | ≤300ms | finite | ≤1 |
+| `select` | selected items (`aria-selected`, hooks) | ≤600ms | ≤150ms | finite | ≤1 |
+| `toggle` | toggled-on controls (`aria-pressed`/`aria-checked`/`:checked`, hooks) | ≤600ms | ≤150ms | finite | ≤1 |
+
+the ambient floor (2000ms) is a strobe guard: an ambient cycle
+faster than that is flashing, not weather. the ambient intensity
+cap matches texture's 0.6 legibility cap — ambient animation
+paints on the texture layer, under the text, forever.
+`theme-enter` at ≤1600ms never blocks reading: it animates
+`transform`/`opacity`/`filter`/`clip-path` only, content is
+present and clickable throughout, and fill is `backwards` (the
+first frame holds during delay; after the end the body returns
+to its natural styles, so a stale trigger class cannot leave a
+permanent filter/transform containing block behind). fill per
+slot is generator-owned: `ambient`/`focus` none (they loop),
+`theme-enter`/`open` backwards, `close` forwards (the app hides
+the element on `animationend`), `hover`/`press`/`select`/
+`toggle` both (the end state holds while the state holds).
+
+### slot definition fields
+
+| field | type | default | meaning |
+|---|---|---|---|
+| `name` | library name | — | named animation from the library below. exactly one of `name` / `keyframes` |
+| `keyframes` | object | — | constrained custom keyframes (escape hatch, below) |
+| `duration` | css time | required | one cycle; caps above |
+| `easing` | easing | `linear` ambient, `ease-out` else | `linear ease ease-in ease-out ease-in-out step-start step-end`, `steps(n[, start\|end])` (n 1–60), or `cubic-bezier(x1,y1,x2,y2)` with x in 0–1. anything else rejected |
+| `intensity` | number >0 | `0.5` | amplitude multiplier, exposed to keyframes as `--theme-anim-intensity`. 0 is rejected: a stated slot that cannot be seen is a dead token — omit the slot for stillness |
+| `direction` | `normal` \| `reverse` \| `alternate` \| `alternate-reverse` | `normal` | css animation-direction |
+| `delay` | css time | `0ms` | caps above; interactive slots answer fast or not at all |
+| `iteration` | number >0, ≤10, or `"infinite"` | `infinite` ambient/focus, `1` else | `"infinite"` anywhere else is rejected — a hover that loops forever is ambient wearing a costume |
+
+unknown slots, unknown names, a library name in a slot it does
+not declare, unknown fields, over-cap values, and bad easings
+are all validation errors.
+
+### the named library
+
+keyframes live in `material.css` as `@keyframes theme-anim-<name>`,
+bound to roles through vars only — no per-theme selectors.
+every library keyframe animates only `transform`, `opacity`,
+`filter`, `clip-path`, and `background-position`: no layout
+shift, pointer events unaffected. amplitude scales with
+`--theme-anim-intensity`, which the binding sets from the slot's
+intensity var; loop-distance names (grid-scroll, tracking-roll)
+keep their distance fixed to the texture period multiple so the
+loop point stays invisible, and intensity scales their
+brightness/opacity wobble instead. ambient names paint through
+the texture layer and respect `--theme-texture-opacity` as
+their base, like the legacy motion keyframes did.
+
+| name | slots | what it does |
+|---|---|---|
+| `grid-scroll` | ambient | texture grid drifts downward one period-multiple, opacity breathing slightly |
+| `tracking-roll` | ambient | tracking band crawls (legacy drift distance) with a brightness catch as it passes |
+| `flicker` | ambient | crt brightness wobble through texture opacity; at the 0.6 cap the dip matches legacy flicker depth |
+| `grid-rush` | theme-enter, open | rush toward the viewer: scale/clip settle, saturation surge decaying |
+| `crt-warmup` | theme-enter, open | crt turn-on: bright horizontal line expands to full frame, color warming in |
+| `tracking-settle` | theme-enter, open, close | mis-tracked frame judders, then settles into registration |
+| `ink-bleed` | theme-enter, open, close | ink soaking into paper: blur/contrast resolve, slight rise |
+| `page-unfold` | open, close, theme-enter | page tips open around its centre, clip revealing |
+| `glow-bloom` | hover, focus, select, toggle, open | accent glow blooms around the control, 1px lift |
+| `chroma-jitter` | hover, press, select, toggle | chromatic split judders ±2px and re-registers |
+| `scan-crawl` | focus, hover, select | scanline shadow crawls down the control, brightness wave |
+| `sprite-hop` | theme-enter, hover, press, select, toggle | two-hop sprite bounce; pair with `steps()` easing for pixel feel |
+| `shadow-collapse` | press, toggle, select, close | control translates into its hard shadow (transform only — box-shadow is not animated) |
+
+### custom keyframes (constrained escape hatch)
+
+for a movement no library name describes, a slot may state
+`keyframes` instead of `name`:
+
+```json
+"hover": {
+  "duration": "300ms", "intensity": 0.6,
+  "keyframes": {
+    "0%":   { "transform": "translateY(0)" },
+    "50%":  { "transform": "translateY(calc(-4px * var(--theme-anim-intensity)))",
+              "opacity": 0.9 },
+    "100%": { "transform": "translateY(0)" }
+  }
+}
+```
+
+stops are `from`/`to`/percentages 0–100, at least two, no
+duplicates after normalization. stop properties are whitelisted
+to `transform`, `opacity`, `filter`, `clip-path`,
+`background-position` — layout properties (`width`, `margin`,
+`top`, …) and everything else are rejected, because a theme
+must never move the page furniture. values are emitted safely:
+`url()`, `var()` other than `--theme-anim-intensity` /
+`--theme-texture-opacity`, `expression()`, `!important`, and
+statement-breaking characters are rejected. the generator emits
+custom keyframes namespaced as
+`@keyframes theme-anim-<theme-id>-<slot>` in canonical and
+adapter output alike, so two themes' custom hovers never
+collide in a vendored bundle. prefer a library name; if three
+themes want the same custom movement, it graduates to the
+library.
+
+### migration: motion token → animation.ambient
+
+the legacy `structure.motion` token is ambient-only animation
+before slots existed. migration rules, in order:
+
+1. `animation.ambient` stated and `motion.kind` non-`none`:
+   **rejected** — two ambient definitions is ambiguity, not
+   layering. remove the motion token.
+2. `animation.ambient` omitted, `motion.kind` non-`none`: the
+   generator synthesizes ambient from motion —
+   `tracking-drift` → `tracking-roll`, `flicker` → `flicker`,
+   duration preserved, easing `linear` / `steps(1, end)`
+   respectively, intensity 0.5. a theme may add hover/enter
+   slots without restating its ambient.
+3. neither stated: stillness. no ambient var animation.
+4. legacy output is preserved for old vendored `material.css`
+   copies: `--theme-motion-animation` is still emitted — from
+   the motion token when stated, else derived from a stated
+   ambient whose name has a legacy equivalent (`grid-scroll` /
+   `tracking-roll` → `theme-tracking-drift`, `flicker` →
+   `theme-flicker`, same duration), else `none`. new
+   `material.css` reads `--theme-anim-ambient` and falls back to
+   `--theme-motion-animation`, so old theme css + new material
+   and new theme css + old material both keep moving.
+5. the living-background retune derivation reads
+   `--theme-anim-ambient-name` as well as `--theme-motion-kind`,
+   so hub-site weather under synthwave/vhs/phosphor keeps its
+   emphasis after their motion tokens retire.
+
+cookie/boot are untouched: animation is definition data, not
+preference state. nothing about slots enters the `casu-theme`
+cookie.
+
+### reduced motion
+
+mandatory, no opt-out, same as motion: `material.css` kills
+every slot binding under `prefers-reduced-motion: reduce`
+(`animation: none !important` on the texture layer, theme-enter
+body, control hover/press/focus, and open/close/select/toggle
+hooks). themes cannot opt out; adopters must not re-enable.
+the trigger class/hooks may still be added and removed —
+harmless, and surfaces may skip adding them via `matchMedia`.
+
+### generated vars
+
+per slot, canonical and adapter output alike (adapter projects
+may also bind them via `_structureVars` `@anim-<slot>…` names):
+
+- `--theme-anim-<slot>`: the shorthand
+  (`theme-anim-grid-scroll 12s linear 0ms infinite normal none`),
+  or `none` when the slot is omitted/synthesized-absent.
+- `--theme-anim-<slot>-name`: library/custom name, or `none`.
+- `--theme-anim-<slot>-duration`: css time, `0ms` when omitted.
+- `--theme-anim-<slot>-easing`: easing, `ease` when omitted.
+- `--theme-anim-<slot>-intensity`: number, `0` when omitted.
+
+`material.css` bindings set `--theme-anim-intensity` from the
+slot's intensity var on the animated element; that is the var
+library and custom keyframes read. adopters' own component css
+may consume the slot vars directly for bespoke roles — that is
+supported, and the caps still hold because the definition is
+where caps live.
 
 ## palettes
 
@@ -325,6 +532,10 @@ canonical generation emits, per theme:
   generic roles with no per-theme selectors. everything else
   component-shaped (topbar, markers, density) stays the adopting
   project's language layer.
+- animation slot vars (above): `--theme-anim-<slot>` shorthand
+  plus `-name`/`-duration`/`-easing`/`-intensity` per slot,
+  `none`/`0ms`/`ease`/`0` for omitted slots, and any custom
+  keyframes as namespaced `@keyframes theme-anim-<id>-<slot>`.
 - escape-hatch css, verbatim, last.
 
 adapter generation (`--adapter dashboard`) emits the project's
@@ -349,10 +560,13 @@ materially, not just chromatically.
 ## pilot identities (dec 13 2026)
 
 six themes carry the material pilot; a signature test pins them
-pairwise distinct in at least four of sixteen material properties,
-so collapsing two back into palette swaps fails ci, not oz's eye.
+pairwise distinct in at least four of the material properties
+(nineteen since the living texture, twenty-eight since the
+animation slots added the nine slot names), so collapsing two
+back into palette swaps fails ci, not oz's eye.
 
-- **vhs** — tracking texture (0.38) + tracking-drift motion,
+- **vhs** — tracking texture (0.38) + tracking motion (now
+  `animation.ambient: tracking-roll`, see animation pilot),
   chroma uppercase headings, dashed separators, boxed sections.
   neon pink/cyan unchanged.
 - **gameboy** — 3px solid roles, square, halftone grain, offset
@@ -384,10 +598,12 @@ them and the rest.
 the pilot proved the layer; the batch gives every theme a
 material identity and extracts trackist's remaining eight themes.
 the signature test now pins all 24 themes pairwise distinct in at
-least four of the sixteen material properties (276 pairs, minimum
-observed 5, no exceptions — closest: bbs/fasttracker2,
-nanoloop/milky, nanoloop/renoise). every definition states border
-roles, texture, motion, and chrome explicitly; no neutral
+least four of the material properties (sixteen at the batch,
+nineteen with living, twenty-eight with animation slot names;
+276 pairs, minimum observed 5 at the batch, no exceptions —
+closest: bbs/fasttracker2, nanoloop/milky, nanoloop/renoise).
+every definition states border roles, texture, motion (or its
+`animation.ambient` successor), and chrome explicitly; no neutral
 defaults left unexplained.
 
 central ten (colors/palettes untouched except midnight's shadow,
@@ -399,8 +615,9 @@ none -> soft):
   the living background is the identity, halftone its resting
   texture. definition now states `texture.kind: "living"`
   (density 0.16, all five effect tiers, resting halftone).
-- **phosphor** — scanlines (0.3, 3px) + flicker motion (4s,
-  wobbles through the texture opacity, never above it), glow
+- **phosphor** — scanlines (0.3, 3px) + flicker (4s, wobbles
+  through the texture opacity, never above it; now
+  `animation.ambient: flicker`), glow
   uppercase headings, rounded crt radius.
 - **terminal** — dense plain: faint scanlines eased to 0.12,
   flat square panels, no shadow, compact 8px rows, `$ ` marker.
@@ -414,8 +631,9 @@ none -> soft):
   uppercase headings, compact.
 - **midnight** — glass/soft: glass cards (blur 8px) over a soft
   shadow, no grain, lowercase headings/buttons, roomy.
-- **synthwave** — 24px grid floor eased to 0.26, drifting slowly
-  (tracking-drift 12s), dashed separators, glow headings.
+- **synthwave** — 24px grid floor eased to 0.26, scrolling
+  slowly (`animation.ambient: grid-scroll` 12s, superseding
+  tracking-drift), dashed separators, glow headings.
 - **studio** — console: groove panels/separators, outset
   controls, 6px accent edge kept, fine 4px halftone grille,
   dense uppercase.
@@ -462,3 +680,38 @@ toward text in 12% steps until it clears the gate on surface
 with margin; ratios land 4.75-5.57:1 on surface. the
 34-palette library staying trackist-local remains the open
 call; these are single-default-palette definitions.
+
+## animation pilot identities (dec 13 2026, oz approved)
+
+five themes carry the slot pilot; the other nineteen state no
+`animation` and are still in every slot until their batch.
+durations/intensities are judgment calls, listed here so oz's
+eyeball pass argues with numbers, not vibes. the signature test
+counts the nine slot names, and the pilot five are pinned
+pairwise distinct including animation.
+
+| theme | slot | name | duration | easing | intensity | notes |
+|---|---|---|---|---|---|---|
+| synthwave | ambient | grid-scroll | 12s | linear | 0.35 | supersedes motion tracking-drift 12s: same period, grid-specific, softer wobble |
+| synthwave | theme-enter | grid-rush | 900ms | ease-out | 0.8 | |
+| synthwave | hover | glow-bloom | 320ms | ease-out | 0.7 | |
+| vhs | ambient | tracking-roll | 7s | linear | 0.45 | supersedes motion tracking-drift 7s: same distance/duration, brightness catch added |
+| vhs | theme-enter | tracking-settle | 700ms | steps(6, end) | 0.8 | stepped judder into registration |
+| vhs | hover | chroma-jitter | 240ms | steps(2, end) | 0.6 | iteration 2, then re-registered |
+| phosphor | ambient | flicker | 4s | steps(1, end) | 0.4 | supersedes motion flicker 4s; dip shallower than legacy (0.70× texture opacity vs legacy 0.55×) — intentionally softer, oz eyeball decides |
+| phosphor | theme-enter | crt-warmup | 1100ms | ease-out | 0.85 | |
+| phosphor | focus | scan-crawl | 600ms | linear | 0.35 | infinite while focused; duration at the focus cap |
+| paper | theme-enter | ink-bleed | 900ms | ease-out | 0.6 | |
+| paper | open | page-unfold | 520ms | ease-out | 0.7 | close deliberately omitted: a page opens, it does not theatrically close |
+| gameboy | theme-enter | sprite-hop | 480ms | steps(4, end) | 0.9 | |
+| gameboy | hover | sprite-hop | 240ms | steps(2, end) | 0.35 | decision: hover hops small — a gameboy control is a sprite, it bounces; glow would be synthwave's language |
+| gameboy | press | shadow-collapse | 120ms | steps(2, end) | 1.0 | collapses into the 4px hard shadow, held while pressed |
+
+paper states no hover, press, focus, select, toggle, ambient,
+or close slot — stillness is the identity, ink does not jitter
+on hover. that absence is the spec, pinned by test so a future
+batch cannot quietly give paper a bounce. synthwave/vhs/
+phosphor motion tokens are removed in the same change (the
+conflict rule above); legacy `--theme-motion-animation` keeps
+deriving for old vendored material.css. paper/gameboy motion
+stays `none`, stated.

@@ -112,6 +112,93 @@ LIVING_DENSITY_MAX = 0.4
 LIVING_EFFECTS = ["pockets", "ripples", "matrix", "scan", "vhs"]
 LIVING_TOKENS = ("density", "glyph", "effects", "resting")
 
+# animation slots (dec 13 2026 pilot, oz approved): per-theme
+# animation per interaction. texture is what a theme is made of;
+# slots are how it moves when something happens. every slot is
+# optional — omitted is stillness identity (paper has no hover,
+# on purpose), not a missing feature. drag is explicitly out of
+# the pilot: pointer-tracked continuous motion is not a slot
+# animation with a duration. caps are validated, not clamped,
+# same as texture intensity. spec: schema.md "animation slots".
+ANIMATION_SLOTS = ["ambient", "theme-enter", "hover", "press",
+                   "focus", "open", "close", "select", "toggle"]
+
+# the named library: name -> slots it may play in. keyframes live
+# in material.css as @keyframes theme-anim-<name>, bound to
+# generic roles through vars only. every library keyframe
+# animates only transform/opacity/filter/clip-path/
+# background-position — no layout shift, pointer events intact.
+ANIMATION_LIBRARY = {
+    "grid-scroll": ["ambient"],
+    "tracking-roll": ["ambient"],
+    "flicker": ["ambient"],
+    "grid-rush": ["theme-enter", "open"],
+    "crt-warmup": ["theme-enter", "open"],
+    "tracking-settle": ["theme-enter", "open", "close"],
+    "ink-bleed": ["theme-enter", "open", "close"],
+    "page-unfold": ["open", "close", "theme-enter"],
+    "glow-bloom": ["hover", "focus", "select", "toggle", "open"],
+    "chroma-jitter": ["hover", "press", "select", "toggle"],
+    "scan-crawl": ["focus", "hover", "select"],
+    "sprite-hop": ["theme-enter", "hover", "press", "select",
+                   "toggle"],
+    "shadow-collapse": ["press", "toggle", "select", "close"],
+}
+
+# duration ceilings per slot (ms): interaction animation that
+# outstays the interaction is lag with branding. ambient has a
+# floor instead of a tight ceiling — a cycle faster than 2s is
+# flashing, not weather (strobe guard).
+ANIMATION_DURATION_MAX_MS = {
+    "ambient": 120000, "theme-enter": 1600, "hover": 600,
+    "press": 600, "focus": 600, "open": 900, "close": 900,
+    "select": 600, "toggle": 600,
+}
+ANIMATION_AMBIENT_MIN_MS = 2000
+# delay ceilings: interactive slots answer fast or not at all.
+ANIMATION_DELAY_MAX_MS = {
+    "ambient": 1000, "theme-enter": 1000, "hover": 150,
+    "press": 150, "focus": 150, "open": 300, "close": 300,
+    "select": 150, "toggle": 150,
+}
+# ambient paints under the text forever; its intensity cap
+# matches texture's legibility cap.
+ANIMATION_AMBIENT_INTENSITY_MAX = 0.6
+ANIMATION_INFINITE_SLOTS = ("ambient", "focus")
+ANIMATION_DIRECTIONS = ["normal", "reverse", "alternate",
+                        "alternate-reverse"]
+ANIMATION_EASINGS = ["linear", "ease", "ease-in", "ease-out",
+                     "ease-in-out", "step-start", "step-end"]
+ANIMATION_FIELDS = {"name", "keyframes", "duration", "easing",
+                    "intensity", "direction", "delay", "iteration"}
+# custom keyframes may only animate these — a theme must never
+# move the page furniture (layout properties are rejected).
+ANIMATION_KEYFRAME_PROPS = ["transform", "opacity", "filter",
+                            "clip-path", "background-position"]
+ANIMATION_KEYFRAME_VARS = {"--theme-anim-intensity",
+                           "--theme-texture-opacity"}
+# fill is generator-owned per slot: looping slots none,
+# enter/open backwards (no permanent containing block from a
+# stale trigger class), close forwards (app hides on
+# animationend), state slots both (end holds while state holds).
+ANIMATION_FILL = {
+    "ambient": "none", "theme-enter": "backwards",
+    "hover": "both", "press": "both", "focus": "none",
+    "open": "backwards", "close": "forwards", "select": "both",
+    "toggle": "both",
+}
+# legacy motion token -> ambient name (migration), and the
+# reverse for deriving --theme-motion-animation for old vendored
+# material.css copies.
+MOTION_TO_AMBIENT = {"tracking-drift": "tracking-roll",
+                     "flicker": "flicker"}
+AMBIENT_TO_LEGACY = {"grid-scroll": ("theme-tracking-drift",
+                                     "linear"),
+                     "tracking-roll": ("theme-tracking-drift",
+                                       "linear"),
+                     "flicker": ("theme-flicker",
+                                 "steps(1, end)")}
+
 # the css-native border-style family. groove/ridge/inset/outset are
 # the bevels: they render from the border color alone, no extra
 # tokens, which is why the role enum is exactly this set.
@@ -147,7 +234,7 @@ ENUMS = {
 }
 
 TOP_KEYS = {"id", "name", "description", "origin", "scheme",
-            "font", "colors",
+            "font", "colors", "animation",
             "colorsDark", "structure", "palettes", "defaultPalette",
             "escapeHatch"}
 
@@ -391,6 +478,324 @@ def _check_structure(structure):
                 f"kind 'living' (dead tokens on a static texture)")
 
 
+def _time_ms(value):
+    """css time string -> milliseconds, or None if not a time."""
+    if not isinstance(value, str) or not TIME.match(value.strip()):
+        return None
+    value = value.strip()
+    if value.endswith("ms"):
+        return float(value[:-2])
+    return float(value[:-1]) * 1000
+
+
+def _check_easing(value, where):
+    if value in ANIMATION_EASINGS:
+        return
+    if isinstance(value, str):
+        m = re.fullmatch(
+            r"steps\(\s*(\d+)\s*(?:,\s*(start|end)\s*)?\)",
+            value)
+        if m and 1 <= int(m.group(1)) <= 60:
+            return
+        m = re.fullmatch(
+            r"cubic-bezier\(\s*([\d.]+)\s*,\s*(-?[\d.]+)\s*,"
+            r"\s*([\d.]+)\s*,\s*(-?[\d.]+)\s*\)", value)
+        if m and 0 <= float(m.group(1)) <= 1 and \
+                0 <= float(m.group(3)) <= 1:
+            return
+    raise ThemeError(
+        f"{where}: unknown easing {value!r} (named easings, "
+        f"steps(n[, start|end]), or cubic-bezier with x in 0-1)")
+
+
+def _check_keyframes(keyframes, where):
+    """constrained custom keyframes: whitelisted properties only,
+    values safe to emit verbatim into generated css."""
+    if not isinstance(keyframes, dict) or len(keyframes) < 2:
+        raise ThemeError(
+            f"{where}: keyframes must be an object with at least "
+            f"two stops")
+    seen = set()
+    for stop, decls in keyframes.items():
+        pct = _keyframe_pct(stop)
+        if pct is None:
+            raise ThemeError(
+                f"{where}: bad keyframe stop {stop!r} "
+                f"(from/to/percentage 0-100)")
+        if pct in seen:
+            raise ThemeError(
+                f"{where}: duplicate keyframe stop {stop!r}")
+        seen.add(pct)
+        if not isinstance(decls, dict) or not decls:
+            raise ThemeError(
+                f"{where}[{stop!r}]: must be a non-empty object")
+        for prop, value in decls.items():
+            at = f"{where}[{stop!r}].{prop}"
+            if prop not in ANIMATION_KEYFRAME_PROPS:
+                raise ThemeError(
+                    f"{at}: property not allowed in custom "
+                    f"keyframes (only "
+                    f"{ANIMATION_KEYFRAME_PROPS}; layout "
+                    f"properties would move the page furniture)")
+            if isinstance(value, bool) or \
+                    not isinstance(value, (str, int, float)):
+                raise ThemeError(f"{at}: must be a string or number")
+            text = str(value).strip()
+            # safe emission: no statement breakers, no url()/
+            # expression()/!important, var() only for the two
+            # animation vars the binding guarantees.
+            if not re.fullmatch(r"[a-zA-Z0-9\s.,()%\-+/*#]+", text):
+                raise ThemeError(
+                    f"{at}: unsafe keyframe value {value!r}")
+            for var in re.findall(r"var\(\s*(--[a-z0-9-]+)", text):
+                if var not in ANIMATION_KEYFRAME_VARS:
+                    raise ThemeError(
+                        f"{at}: var({var}) not allowed in custom "
+                        f"keyframes (only "
+                        f"{sorted(ANIMATION_KEYFRAME_VARS)})")
+            if re.search(r"url\s*\(|expression\s*\(", text):
+                raise ThemeError(
+                    f"{at}: unsafe keyframe value {value!r}")
+            if prop == "opacity":
+                try:
+                    number = float(text)
+                except ValueError:
+                    number = None
+                if number is not None and not 0 <= number <= 1:
+                    raise ThemeError(
+                        f"{at}: opacity must be 0-1, got {value!r}")
+
+
+def _keyframe_pct(stop):
+    if stop == "from":
+        return 0.0
+    if stop == "to":
+        return 100.0
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)%", str(stop))
+    if m and 0 <= float(m.group(1)) <= 100:
+        return float(m.group(1))
+    return None
+
+
+def _check_animation(theme):
+    """validate the top-level animation slot map (schema.md).
+
+    strict like everything else: unknown slots/names/fields are
+    rejected, caps are ceilings not clamps, infinite iteration
+    only where looping is the point (ambient/focus), and stating
+    both animation.ambient and a non-none motion token is
+    ambiguity, not layering (migration rule 1).
+    """
+    animation = theme.get("animation")
+    if animation is None:
+        return
+    if not isinstance(animation, dict):
+        raise ThemeError("animation: must be an object of slots")
+    unknown = set(animation) - set(ANIMATION_SLOTS)
+    if unknown:
+        raise ThemeError(
+            f"animation: unknown slots {sorted(unknown)} "
+            f"(slots are {ANIMATION_SLOTS}; drag is out of the "
+            f"pilot)")
+    motion = (theme.get("structure") or {}).get("motion") or {}
+    if "ambient" in animation and \
+            motion.get("kind", "none") != "none":
+        raise ThemeError(
+            "animation.ambient + structure.motion: two ambient "
+            "definitions — remove the motion token (migration: "
+            "schema.md animation slots)")
+    for slot, spec in animation.items():
+        where = f"animation.{slot}"
+        if not isinstance(spec, dict):
+            raise ThemeError(f"{where}: must be an object")
+        unknown = set(spec) - ANIMATION_FIELDS
+        if unknown:
+            raise ThemeError(
+                f"{where}: unknown fields {sorted(unknown)}")
+        has_name = "name" in spec
+        has_keyframes = "keyframes" in spec
+        if has_name == has_keyframes:
+            raise ThemeError(
+                f"{where}: exactly one of name / keyframes")
+        if has_name:
+            name = spec["name"]
+            if name not in ANIMATION_LIBRARY:
+                raise ThemeError(
+                    f"{where}.name: unknown animation {name!r} "
+                    f"(library: {sorted(ANIMATION_LIBRARY)}, or "
+                    f"state custom keyframes)")
+            if slot not in ANIMATION_LIBRARY[name]:
+                raise ThemeError(
+                    f"{where}.name: {name!r} does not play in "
+                    f"the {slot} slot (declared for "
+                    f"{ANIMATION_LIBRARY[name]})")
+        else:
+            _check_keyframes(spec["keyframes"],
+                             f"{where}.keyframes")
+        duration = _time_ms(spec.get("duration"))
+        if duration is None or duration <= 0:
+            raise ThemeError(
+                f"{where}.duration: required css time, got "
+                f"{spec.get('duration')!r}")
+        cap = ANIMATION_DURATION_MAX_MS[slot]
+        if duration > cap:
+            raise ThemeError(
+                f"{where}.duration: {spec['duration']} over the "
+                f"{slot} cap of {cap}ms (caps are ceilings, not "
+                f"clamps — schema.md animation slots)")
+        if slot == "ambient" and \
+                duration < ANIMATION_AMBIENT_MIN_MS:
+            raise ThemeError(
+                f"{where}.duration: ambient cycle under "
+                f"{ANIMATION_AMBIENT_MIN_MS}ms is flashing, not "
+                f"weather (strobe guard)")
+        if "easing" in spec:
+            _check_easing(spec["easing"], f"{where}.easing")
+        if "intensity" in spec:
+            intensity = spec["intensity"]
+            if not isinstance(intensity, (int, float)) or \
+                    isinstance(intensity, bool):
+                raise ThemeError(
+                    f"{where}.intensity: must be a number")
+            limit = ANIMATION_AMBIENT_INTENSITY_MAX \
+                if slot == "ambient" else 1
+            if not 0 < intensity <= limit:
+                raise ThemeError(
+                    f"{where}.intensity: must be >0 and "
+                    f"<={limit} for {slot} (0 is a dead token — "
+                    f"omit the slot for stillness)")
+        if "direction" in spec and \
+                spec["direction"] not in ANIMATION_DIRECTIONS:
+            raise ThemeError(
+                f"{where}.direction: not in "
+                f"{ANIMATION_DIRECTIONS}")
+        if "delay" in spec:
+            delay = _time_ms(spec["delay"])
+            if delay is None or delay < 0 or \
+                    delay > ANIMATION_DELAY_MAX_MS[slot]:
+                raise ThemeError(
+                    f"{where}.delay: must be a css time "
+                    f"0-{ANIMATION_DELAY_MAX_MS[slot]}ms for "
+                    f"{slot}, got {spec['delay']!r}")
+        if "iteration" in spec:
+            iteration = spec["iteration"]
+            if iteration == "infinite":
+                if slot not in ANIMATION_INFINITE_SLOTS:
+                    raise ThemeError(
+                        f"{where}.iteration: infinite only for "
+                        f"{ANIMATION_INFINITE_SLOTS} — a looping "
+                        f"{slot} is ambient wearing a costume")
+            elif not isinstance(iteration, (int, float)) or \
+                    isinstance(iteration, bool) or \
+                    not 0 < iteration <= 10:
+                raise ThemeError(
+                    f"{where}.iteration: number >0 and <=10, or "
+                    f"'infinite' where allowed")
+
+
+def resolved_animation(theme):
+    """slot -> resolved definition, defaults filled, ambient
+    synthesized from the legacy motion token when unstated
+    (migration rule 2). omitted slots are absent here; the
+    generator emits stillness vars for them."""
+    given = theme.get("animation") or {}
+    out = {}
+    for slot in ANIMATION_SLOTS:
+        spec = given.get(slot)
+        if spec is None and slot == "ambient":
+            motion = (theme.get("structure") or {}).get(
+                "motion") or {}
+            kind = motion.get("kind", "none")
+            if kind != "none":
+                spec = {
+                    "name": MOTION_TO_AMBIENT[kind],
+                    "duration": motion.get("duration", "8s"),
+                    "easing": "steps(1, end)" if kind == "flicker"
+                    else "linear",
+                    "intensity": 0.5,
+                }
+        if spec is None:
+            continue
+        custom = "keyframes" in spec
+        out[slot] = {
+            "name": "custom" if custom else spec["name"],
+            "css_name": f"theme-anim-{theme['id']}-{slot}"
+            if custom else f"theme-anim-{spec['name']}",
+            "keyframes": spec.get("keyframes"),
+            "duration": spec["duration"],
+            "easing": spec.get(
+                "easing",
+                "linear" if slot == "ambient" else "ease-out"),
+            "intensity": spec.get("intensity", 0.5),
+            "direction": spec.get("direction", "normal"),
+            "delay": spec.get("delay", "0ms"),
+            "iteration": spec.get(
+                "iteration",
+                "infinite" if slot in ANIMATION_INFINITE_SLOTS
+                else 1),
+            "fill": ANIMATION_FILL[slot],
+        }
+    return out
+
+
+def animation_vars(theme):
+    """--theme-anim-* vars for every slot, stated or still.
+
+    stillness is stated as vars (none/0ms/ease/0) so material.css
+    and adopter css can read slots unconditionally, and the
+    distinctness signature can count slot names.
+    """
+    resolved = resolved_animation(theme)
+    out = {}
+    for slot in ANIMATION_SLOTS:
+        spec = resolved.get(slot)
+        if spec is None:
+            out[f"--theme-anim-{slot}"] = "none"
+            out[f"--theme-anim-{slot}-name"] = "none"
+            out[f"--theme-anim-{slot}-duration"] = "0ms"
+            out[f"--theme-anim-{slot}-easing"] = "ease"
+            out[f"--theme-anim-{slot}-intensity"] = "0"
+        else:
+            iteration = spec["iteration"]
+            if iteration != "infinite":
+                iteration = f"{iteration:g}"
+            out[f"--theme-anim-{slot}"] = (
+                f"{spec['css_name']} {spec['duration']} "
+                f"{spec['easing']} {spec['delay']} {iteration} "
+                f"{spec['direction']} {spec['fill']}")
+            out[f"--theme-anim-{slot}-name"] = spec["name"]
+            out[f"--theme-anim-{slot}-duration"] = spec["duration"]
+            out[f"--theme-anim-{slot}-easing"] = spec["easing"]
+            out[f"--theme-anim-{slot}-intensity"] = \
+                f"{spec['intensity']:g}"
+    return out
+
+
+def custom_keyframes_css(theme):
+    """namespaced @keyframes for custom slot definitions, so two
+    themes' custom hovers never collide in a vendored bundle."""
+    lines = []
+    for slot, spec in resolved_animation(theme).items():
+        if not spec["keyframes"]:
+            continue
+        lines.append(f"/* {theme['id']} custom {slot} keyframes "
+                     f"(constrained escape hatch) */")
+        lines.append(f"@keyframes {spec['css_name']} {{")
+        stops = sorted(spec["keyframes"].items(),
+                       key=lambda kv: _keyframe_pct(kv[0]))
+        for stop, decls in stops:
+            pct = _keyframe_pct(stop)
+            label = f"{pct:g}%"
+            body = "; ".join(
+                f"{prop}: {decls[prop]}"
+                for prop in ANIMATION_KEYFRAME_PROPS
+                if prop in decls)
+            lines.append(f"  {label} {{ {body}; }}")
+        lines.append("}")
+        lines.append("")
+    return lines
+
+
 def validate(theme):
     """validate a parsed theme definition; raise ThemeError if bad.
 
@@ -437,6 +842,7 @@ def validate(theme):
         _check_colors(theme["colorsDark"], "colorsDark",
                       required=False)
     _check_structure(theme.get("structure"))
+    _check_animation(theme)
     palettes = theme.get("palettes", [])
     if not isinstance(palettes, list):
         raise ThemeError("palettes: must be an array")
@@ -547,7 +953,7 @@ def _mix(color, pct):
     return f"color-mix(in srgb, {color} {pct}%, transparent)"
 
 
-def material_vars(structure, colors):
+def material_vars(structure, colors, animation=None):
     """rendered material vars: tokens -> css material.css can paint.
 
     the diagnosis behind the material layer (dec 13 2026): structure
@@ -623,15 +1029,23 @@ def material_vars(structure, colors):
             f"0 1px, transparent 1px 4px)")
         size, opacity = "auto", str(tex["intensity"])
 
+    # legacy motion var: old vendored material.css copies read
+    # --theme-motion-animation, so it keeps emitting — from the
+    # motion token when stated, else derived from a stated
+    # ambient with a legacy equivalent (migration rule 4).
     motion = structure["motion"]
-    if motion["kind"] == "none":
-        animation = "none"
-    elif motion["kind"] == "tracking-drift":
-        animation = (f"theme-tracking-drift {motion['duration']} "
-                     f"linear infinite")
-    else:  # flicker
-        animation = (f"theme-flicker {motion['duration']} "
-                     f"steps(1, end) infinite")
+    if motion["kind"] == "tracking-drift":
+        legacy_animation = (f"theme-tracking-drift "
+                            f"{motion['duration']} linear infinite")
+    elif motion["kind"] == "flicker":
+        legacy_animation = (f"theme-flicker {motion['duration']} "
+                            f"steps(1, end) infinite")
+    else:
+        ambient = (animation or {}).get("ambient") or {}
+        legacy = AMBIENT_TO_LEGACY.get(ambient.get("name"))
+        legacy_animation = (
+            f"{legacy[0]} {ambient['duration']} {legacy[1]} "
+            f"infinite" if legacy else "none")
 
     heading_shadow = {
         "none": "none",
@@ -704,7 +1118,7 @@ def material_vars(structure, colors):
         "--theme-texture-image": image,
         "--theme-texture-size": size,
         "--theme-texture-opacity": opacity,
-        "--theme-motion-animation": animation,
+        "--theme-motion-animation": legacy_animation,
         "--theme-heading-text-shadow": heading_shadow,
         "--theme-card-shadow": card_shadow,
         "--theme-card-backdrop-filter": backdrop,
@@ -740,7 +1154,9 @@ MATERIAL_VAR_NAMES = {
     "selection-bg", "selection-fg", "focus-color",
     "living-density", "living-glyph", "living-effects",
     "living-resting",
-}
+} | {f"anim-{slot}{suffix}" for slot in ANIMATION_SLOTS
+     for suffix in ("", "-name", "-duration", "-easing",
+                    "-intensity")}
 
 
 def generate(theme, adapter=None):
@@ -823,8 +1239,11 @@ def generate(theme, adapter=None):
                     value = json.dumps(value, ensure_ascii=False)  # content strings; css has no \u escapes
                 lines.append(
                     f"  --theme-{group}-{_kebab(token)}: {value};")
-        for var, value in material_vars(
-                structure, resolved_colors(theme)).items():
+        rendered = material_vars(structure,
+                                 resolved_colors(theme),
+                                 resolved_animation(theme))
+        rendered.update(animation_vars(theme))
+        for var, value in rendered.items():
             lines.append(f"  {var}: {value};")
         if adapter:
             for var, path in (adapter.get("_structureVars")
@@ -876,6 +1295,7 @@ def generate(theme, adapter=None):
             lines.append(f':root[data-theme="{tid}"] button'
                          f"{{{';'.join(decls)}}}")
         lines.append("")
+        lines.extend(custom_keyframes_css(theme))
 
     hatch = theme.get("escapeHatch")
     if hatch:

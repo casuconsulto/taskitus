@@ -1,5 +1,6 @@
 /* material.css — the shared material layer for casuconsulto.click
-   themes (dec 13 2026 pilot, oz approved).
+   themes (dec 13 2026 pilot, oz approved; animation slots added
+   dec 13 2026, oz approved pilot).
 
    why this file exists: theme structure tokens were emitted as
    --theme-* vars and then nothing rendered them, so themes felt
@@ -15,15 +16,20 @@
    - vendor this file next to your generated theme css, link both.
      theme css first (it defines the vars), material.css after.
    - stacking: the texture layer is body::before, position fixed,
-     z-index: -1, pointer-events: none. it paints behind body
-     content but above the html background. if your body (or a
-     wrapper) paints its own opaque background, the texture hides
-     behind it — put the page ground on html, or on body with the
-     understanding that body::before at z-index -1 still paints
-     above body's own background but below body's content. do not
-     give body a transform/filter/will-change: that creates a
-     containing block and the fixed layer stops covering the
-     viewport on scroll.
+     z-index: -1, pointer-events: none. this file also sets
+     body { isolation: isolate } so body is a stacking context
+     and the layer paints above body's own background but below
+     body's content. without it, an opaque body background hides
+     the texture entirely (measured on plates dec 13 2026:
+     synthwave grid + ambient invisible, screencast frames
+     byte-identical, until isolation landed). consequence:
+     z-index inside body no longer competes with elements
+     outside body — fixed chrome that must beat page content
+     (the selector panel) belongs on <html>, which also keeps
+     it out of the theme-enter containing block. do not give
+     body a transform/filter/will-change outside theme-enter:
+     that creates a containing block and fixed layers stop
+     covering the viewport on scroll.
    - roles: add .card/.panel/.pane/.sheet or data-material="panel"
      to panels, .material-separator to hairline dividers. headings,
      controls, hr, dialog, ::selection, and :focus-visible bind
@@ -36,6 +42,12 @@
 /* --- texture layer ------------------------------------------------
    behind content, never interactive, animated only when the theme
    asks (motion token -> --theme-motion-animation). */
+body {
+  /* stacking context so body::before (z-index -1) paints above
+     body's background, below content. see header. */
+  isolation: isolate;
+}
+
 body::before {
   content: "";
   position: fixed;
@@ -45,7 +57,13 @@ body::before {
   background-image: var(--theme-texture-image, none);
   background-size: var(--theme-texture-size, auto);
   opacity: var(--theme-texture-opacity, 0);
-  animation: var(--theme-motion-animation, none);
+  --theme-anim-intensity: var(--theme-anim-ambient-intensity, 1);
+  /* ambient slot; fallback keeps pre-slots theme css (which only
+     emits --theme-motion-animation) moving. generated css always
+     states --theme-anim-ambient, none included, so stated
+     stillness never falls through to legacy motion. */
+  animation: var(--theme-anim-ambient,
+                 var(--theme-motion-animation, none));
 }
 
 /* tracking-drift: the mis-tracked band crawls downward. 168px is
@@ -69,13 +87,6 @@ body::before {
   48% { opacity: var(--theme-texture-opacity, 0); }
   79% { opacity: calc(var(--theme-texture-opacity, 0) * 0.6); }
   81% { opacity: var(--theme-texture-opacity, 0); }
-}
-
-/* motion is decoration; the user's setting wins over the theme. */
-@media (prefers-reduced-motion: reduce) {
-  body::before {
-    animation: none;
-  }
 }
 
 /* living texture: while the engine runs it sets .living-on on
@@ -150,4 +161,402 @@ hr, .material-separator {
   outline-style: solid;
   outline-color: var(--theme-focus-color, currentColor);
   outline-offset: var(--theme-focus-outline-offset, 2px);
+}
+
+/* --- animation slots ------------------------------------------------
+   dec 13 2026 pilot (oz approved): per-theme animation per
+   interaction, stated in the definition, emitted as
+   --theme-anim-<slot> vars, bound here to generic roles. no
+   per-theme selectors. omitted slot = stillness identity: the
+   var is none and nothing moves, on purpose (paper hover).
+   library keyframes animate only transform/opacity/filter/
+   clip-path/background-position — no layout shift, pointer
+   events unaffected. amplitude scales with
+   --theme-anim-intensity, which each binding sets from its
+   slot's intensity var; loop-distance ambient names keep their
+   distance fixed to a texture-period multiple so the loop point
+   stays invisible, intensity scales their wobble instead.
+   contract + hooks: CONTRACT.md, "animation slots". */
+
+/* ambient: texture layer (binding above, with legacy fallback).
+   grid-scroll drifts the grid one period-multiple downward;
+   96px is a multiple of common grid scales (16/24/32px). */
+@keyframes theme-anim-grid-scroll {
+  0% {
+    background-position: 0 0;
+    opacity: var(--theme-texture-opacity, 0);
+  }
+  100% { opacity: var(--theme-texture-opacity, 0); }
+  50% {
+    opacity: calc(var(--theme-texture-opacity, 0) *
+                  (1 - 0.18 * var(--theme-anim-intensity, 1)));
+  }
+  100% { background-position: 0 96px; }
+}
+
+/* tracking-roll: the mis-tracked band crawls the legacy drift
+   distance, brightness catching as it passes. */
+@keyframes theme-anim-tracking-roll {
+  0% {
+    background-position: 0 0;
+    filter: brightness(1);
+  }
+  92% { filter: brightness(1); }
+  94% {
+    filter: brightness(calc(1 + 0.3 *
+                            var(--theme-anim-intensity, 1)));
+  }
+  96% { filter: brightness(1); }
+  100% {
+    background-position: 0 168px;
+    filter: brightness(1);
+  }
+}
+
+/* flicker: crt wobble through the texture's own opacity, never
+   above it. at the 0.6 ambient cap the dip is 0.55x, matching
+   legacy flicker depth; pilot phosphor runs 0.4 (0.70x). */
+@keyframes theme-anim-flicker {
+  0%, 100% { opacity: var(--theme-texture-opacity, 0); }
+  8% {
+    opacity: calc(var(--theme-texture-opacity, 0) *
+                  (1 - 0.75 * var(--theme-anim-intensity, 1)));
+  }
+  10% { opacity: var(--theme-texture-opacity, 0); }
+  46% {
+    opacity: calc(var(--theme-texture-opacity, 0) *
+                  (1 - 0.42 * var(--theme-anim-intensity, 1)));
+  }
+  48% { opacity: var(--theme-texture-opacity, 0); }
+  79% {
+    opacity: calc(var(--theme-texture-opacity, 0) *
+                  (1 - 0.67 * var(--theme-anim-intensity, 1)));
+  }
+  81% { opacity: var(--theme-texture-opacity, 0); }
+}
+
+/* theme-enter names. enter animates body under html.theme-enter
+   (trigger contract in CONTRACT.md); fill backwards, content
+   readable and clickable throughout. */
+@keyframes theme-anim-grid-rush {
+  from {
+    opacity: calc(1 - 0.25 * var(--theme-anim-intensity, 1));
+    transform: scale(calc(1 + 0.02 *
+                          var(--theme-anim-intensity, 1)));
+    filter: saturate(calc(1 + 0.5 *
+                          var(--theme-anim-intensity, 1)))
+            brightness(calc(1 + 0.15 *
+                            var(--theme-anim-intensity, 1)));
+    clip-path: inset(calc(2.5% *
+                          var(--theme-anim-intensity, 1)) 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: saturate(1) brightness(1);
+    clip-path: inset(0 0);
+  }
+}
+
+@keyframes theme-anim-crt-warmup {
+  0% {
+    clip-path: inset(calc(49% *
+                          var(--theme-anim-intensity, 1)) 0);
+    filter: brightness(calc(1 + 1.2 *
+                            var(--theme-anim-intensity, 1)))
+            saturate(0);
+    opacity: calc(1 - 0.3 * var(--theme-anim-intensity, 1));
+  }
+  35% {
+    clip-path: inset(calc(36% *
+                          var(--theme-anim-intensity, 1)) 0);
+    filter: brightness(calc(1 + 0.6 *
+                            var(--theme-anim-intensity, 1)))
+            saturate(calc(0.4 *
+                          var(--theme-anim-intensity, 1)));
+    opacity: 1;
+  }
+  70% {
+    clip-path: inset(calc(6% *
+                          var(--theme-anim-intensity, 1)) 0);
+    filter: brightness(calc(1 + 0.15 *
+                            var(--theme-anim-intensity, 1)))
+            saturate(calc(0.7 + 0.3 *
+                          var(--theme-anim-intensity, 1)));
+  }
+  100% {
+    clip-path: inset(0 0);
+    filter: brightness(1) saturate(1);
+    opacity: 1;
+  }
+}
+
+@keyframes theme-anim-tracking-settle {
+  0% {
+    transform: translate(calc(-3px *
+                              var(--theme-anim-intensity, 1)),
+                         calc(-6px *
+                              var(--theme-anim-intensity, 1)))
+               skewX(calc(0.6deg *
+                          var(--theme-anim-intensity, 1)));
+    filter: brightness(calc(1 + 0.18 *
+                            var(--theme-anim-intensity, 1)))
+            contrast(calc(1 + 0.12 *
+                          var(--theme-anim-intensity, 1)));
+    clip-path: inset(calc(4% *
+                          var(--theme-anim-intensity, 1)) 0 0 0);
+  }
+  40% {
+    transform: translate(calc(2px *
+                              var(--theme-anim-intensity, 1)),
+                         calc(2px *
+                              var(--theme-anim-intensity, 1)));
+    clip-path: inset(0 0 calc(3% *
+                               var(--theme-anim-intensity, 1)) 0);
+  }
+  70% {
+    transform: translate(calc(-1px *
+                              var(--theme-anim-intensity, 1)), 0);
+    filter: brightness(calc(1 + 0.06 *
+                            var(--theme-anim-intensity, 1)));
+    clip-path: inset(0 0);
+  }
+  100% {
+    transform: translate(0, 0) skewX(0);
+    filter: brightness(1) contrast(1);
+    clip-path: inset(0 0);
+  }
+}
+
+@keyframes theme-anim-ink-bleed {
+  from {
+    opacity: calc(1 - 0.85 * var(--theme-anim-intensity, 1));
+    filter: blur(calc(3px * var(--theme-anim-intensity, 1)))
+            contrast(calc(1 - 0.12 *
+                          var(--theme-anim-intensity, 1)));
+    transform: translateY(calc(4px *
+                               var(--theme-anim-intensity, 1)));
+  }
+  to {
+    opacity: 1;
+    filter: blur(0) contrast(1);
+    transform: translateY(0);
+  }
+}
+
+@keyframes theme-anim-page-unfold {
+  from {
+    opacity: calc(1 - 0.7 * var(--theme-anim-intensity, 1));
+    transform: rotateX(calc(-9deg *
+                            var(--theme-anim-intensity, 1)))
+               translateY(calc(6px *
+                               var(--theme-anim-intensity, 1)));
+    clip-path: inset(0 0 calc(12% *
+                              var(--theme-anim-intensity, 1)) 0);
+  }
+  to {
+    opacity: 1;
+    transform: rotateX(0) translateY(0);
+    clip-path: inset(0 0);
+  }
+}
+
+/* interaction names: hover/press/focus/select/toggle. */
+@keyframes theme-anim-glow-bloom {
+  from {
+    transform: translateY(0);
+    filter: brightness(1)
+            drop-shadow(0 0 0 transparent);
+  }
+  to {
+    transform: translateY(calc(-1px *
+                               var(--theme-anim-intensity, 1)));
+    filter: brightness(calc(1 + 0.12 *
+                            var(--theme-anim-intensity, 1)))
+            drop-shadow(0 0 calc(10px *
+                                 var(--theme-anim-intensity, 1))
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 70%,
+                                  transparent));
+  }
+}
+
+@keyframes theme-anim-chroma-jitter {
+  0%, 100% {
+    transform: translateX(0);
+    filter: drop-shadow(0 0 0 transparent)
+            drop-shadow(0 0 0 transparent);
+  }
+  25% {
+    transform: translateX(calc(2px *
+                               var(--theme-anim-intensity, 1)));
+    filter: drop-shadow(calc(2px *
+                             var(--theme-anim-intensity, 1)) 0 0
+                        color-mix(in srgb,
+                                  var(--theme-selection-bg,
+                                      currentColor) 65%,
+                                  transparent))
+            drop-shadow(calc(-2px *
+                             var(--theme-anim-intensity, 1)) 0 0
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 65%,
+                                  transparent));
+  }
+  50% {
+    transform: translateX(calc(-2px *
+                               var(--theme-anim-intensity, 1)));
+    filter: drop-shadow(calc(-2px *
+                             var(--theme-anim-intensity, 1)) 0 0
+                        color-mix(in srgb,
+                                  var(--theme-selection-bg,
+                                      currentColor) 65%,
+                                  transparent))
+            drop-shadow(calc(2px *
+                             var(--theme-anim-intensity, 1)) 0 0
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 65%,
+                                  transparent));
+  }
+  75% {
+    transform: translateX(calc(1px *
+                               var(--theme-anim-intensity, 1)));
+  }
+}
+
+@keyframes theme-anim-scan-crawl {
+  0% {
+    filter: brightness(1)
+            drop-shadow(0 calc(-4px *
+                               var(--theme-anim-intensity, 1)) 0
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 55%,
+                                  transparent));
+  }
+  50% {
+    filter: brightness(calc(1 + 0.1 *
+                            var(--theme-anim-intensity, 1)))
+            drop-shadow(0 0 0
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 55%,
+                                  transparent));
+  }
+  100% {
+    filter: brightness(1)
+            drop-shadow(0 calc(4px *
+                               var(--theme-anim-intensity, 1)) 0
+                        color-mix(in srgb,
+                                  var(--theme-focus-color,
+                                      currentColor) 55%,
+                                  transparent));
+  }
+}
+
+@keyframes theme-anim-sprite-hop {
+  0%, 100% { transform: translateY(0); }
+  30% {
+    transform: translateY(calc(-8px *
+                               var(--theme-anim-intensity, 1)));
+  }
+  55% { transform: translateY(0); }
+  75% {
+    transform: translateY(calc(-4px *
+                               var(--theme-anim-intensity, 1)));
+  }
+}
+
+/* shadow-collapse: the control translates into its hard shadow.
+   transform only — box-shadow itself is not animated. */
+@keyframes theme-anim-shadow-collapse {
+  from { transform: translate(0, 0); }
+  to {
+    transform: translate(calc(3px *
+                              var(--theme-anim-intensity, 1)),
+                         calc(3px *
+                              var(--theme-anim-intensity, 1)));
+    filter: brightness(calc(1 - 0.04 *
+                            var(--theme-anim-intensity, 1)));
+  }
+}
+
+/* slot bindings. order matters where states overlap on one
+   element: press beats hover beats focus beats select/toggle;
+   the loser resumes when the winner's state ends. */
+html.theme-enter body {
+  --theme-anim-intensity:
+    var(--theme-anim-theme-enter-intensity, 1);
+  animation: var(--theme-anim-theme-enter, none);
+}
+
+dialog[open], .material-open, [data-material-state="open"] {
+  --theme-anim-intensity: var(--theme-anim-open-intensity, 1);
+  animation: var(--theme-anim-open, none);
+}
+
+.material-close, [data-material-state="close"] {
+  --theme-anim-intensity: var(--theme-anim-close-intensity, 1);
+  animation: var(--theme-anim-close, none);
+}
+
+[aria-selected="true"], .material-selected,
+[data-material-state="selected"] {
+  --theme-anim-intensity: var(--theme-anim-select-intensity, 1);
+  animation: var(--theme-anim-select, none);
+}
+
+[aria-pressed="true"], [aria-checked="true"],
+input[type="checkbox"]:checked, .material-on,
+[data-material-state="on"] {
+  --theme-anim-intensity: var(--theme-anim-toggle-intensity, 1);
+  animation: var(--theme-anim-toggle, none);
+}
+
+button:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, [data-material="control"]:focus-visible {
+  --theme-anim-intensity: var(--theme-anim-focus-intensity, 1);
+  animation: var(--theme-anim-focus, none);
+}
+
+button:not(:disabled):hover, input:not(:disabled):hover,
+select:not(:disabled):hover, textarea:not(:disabled):hover,
+[data-material="control"]:hover {
+  --theme-anim-intensity: var(--theme-anim-hover-intensity, 1);
+  animation: var(--theme-anim-hover, none);
+}
+
+button:not(:disabled):active, input:not(:disabled):active,
+select:not(:disabled):active, textarea:not(:disabled):active,
+[data-material="control"]:active {
+  --theme-anim-intensity: var(--theme-anim-press-intensity, 1);
+  animation: var(--theme-anim-press, none);
+}
+
+/* reduced motion is mandatory: every slot dies, themes cannot
+   opt out, adopters must not re-enable. !important because this
+   is the user's setting winning over theme and component css. */
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  html.theme-enter body,
+  dialog[open], .material-open, [data-material-state="open"],
+  .material-close, [data-material-state="close"],
+  [aria-selected="true"], .material-selected,
+  [data-material-state="selected"],
+  [aria-pressed="true"], [aria-checked="true"],
+  input[type="checkbox"]:checked, .material-on,
+  [data-material-state="on"],
+  button:focus-visible, input:focus-visible,
+  select:focus-visible, textarea:focus-visible,
+  [data-material="control"]:focus-visible,
+  button:not(:disabled):hover, input:not(:disabled):hover,
+  select:not(:disabled):hover, textarea:not(:disabled):hover,
+  [data-material="control"]:hover,
+  button:not(:disabled):active, input:not(:disabled):active,
+  select:not(:disabled):active, textarea:not(:disabled):active,
+  [data-material="control"]:active {
+    animation: none !important;
+  }
 }

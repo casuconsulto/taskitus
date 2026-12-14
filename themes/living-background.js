@@ -120,6 +120,11 @@
     var intensity = parseFloat(
       cssVar(cs, ['--theme-texture-intensity'], '0.2')) || 0;
     var motion = cssVar(cs, ['--theme-motion-kind'], 'none');
+    /* animation slots (dec 13 2026): pilot themes retired the
+       motion token into animation.ambient; read its name too so
+       hub-site weather keeps its emphasis under them. */
+    var ambient = cssVar(cs, ['--theme-anim-ambient-name'],
+                         'none');
     var row = RETUNE[kind] || RETUNE.none;
     var density, effects, emphasis = row[2];
     if (kind === 'living') {
@@ -131,8 +136,11 @@
       density = clamp(row[0] + (intensity - 0.2) * 0.12, 0.05, 0.24);
       effects = row[1];
     }
-    if (motion === 'tracking-drift') emphasis *= 1.3;
-    if (motion === 'flicker') emphasis *= 1.15;
+    if (motion === 'tracking-drift' || ambient === 'tracking-roll'
+        || ambient === 'grid-scroll') emphasis *= 1.3;
+    if (motion === 'flicker' || ambient === 'flicker') {
+      emphasis *= 1.15;
+    }
     if (window.innerWidth < 560) density *= 0.8; /* phone budget */
     var glyph = toRgb(cssVar(cs,
       ['--theme-living-glyph', '--theme-text', '--ink'], '#eceade'),

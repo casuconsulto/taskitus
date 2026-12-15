@@ -71,6 +71,22 @@ if (CFG.gate) ok(css.includes('.casu-pet'), 'pet mini-glitch css');
   ok(!html.includes('living-background.css'), 'index: old living css gone');
   ok(html.includes('id="bgToggle"'), 'bg toggle kept');
   ok(shell === html, 'api shell byte-identical to index');
+  // material ambient must survive site mode (oz dec 15 2026:
+  // synthwave had no movement on hub home). html.living-on kills
+  // body::before (texture + --theme-anim-ambient) to stop the
+  // living resting texture double-painting the glyph field; that
+  // suppression is only for living-kind themes. site mode runs
+  // under every theme, so gating living-on on active alone
+  // stills synthwave's grid-scroll (and every animated theme).
+  const engine = readFileSync(join(DIR, 'assets/shared/js/living-engine.js'), 'utf8');
+  ok(engine.includes("root.classList.toggle('living-on',\n      active && enabled && params.kind === 'living');"),
+     'living-on gated on living-kind theme, not site-mode active');
+  ok(css.includes('--theme-anim-ambient: theme-anim-grid-scroll 12s'),
+     'synthwave ambient token vendored');
+  ok(css.includes('@keyframes theme-anim-grid-scroll'),
+     'grid-scroll keyframes vendored');
+  ok(css.includes('animation: var(--theme-anim-ambient,'),
+     'material body::before binds ambient slot');
 }
 
 console.log(`${CFG.host}: ${pass} passed, ${fail} failed (${pages.length} pages)`);

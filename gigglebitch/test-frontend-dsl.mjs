@@ -155,11 +155,15 @@ const pieces = [
   extractLine(mainJs, /let sliderActive = /),
   extractFn(mainJs, "paramEditStart"),
   extractFn(mainJs, "paramEditEnd"),
+  extractFn(mainJs, "bacchusTables"),
+  extractFn(mainJs, "bacchusRangeString"),
+  extractFn(mainJs, "bacchusEffects"),
   extractFn(mainJs, "regEffects"),
   extractFn(mainJs, "regEffect"),
   extractFn(mainJs, "isEffect"),
   extractLine(mainJs, /const SLIDER_MAX = /),
   extractLine(mainJs, /const PX_PARAMS = /),
+  extractFn(mainJs, "pxParams"),
   extractFn(mainJs, "regDefault"),
   extractFn(mainJs, "randomRange"),
   extractFn(mainJs, "fxSpec"),
@@ -309,10 +313,10 @@ const docStub = { calls: [],
 // delegates to fetchImpl, so each render test can stub the api.
 let fetchImpl = null;
 const fetchStub = (url, opts) => fetchImpl(url, opts);
-const factory = new Function("PRESETS", "REGISTRY", "state", "dslTextEl", "document", "fetch",
+const factory = new Function("PRESETS", "REGISTRY", "state", "dslTextEl", "document", "fetch", "window",
   "const API_BASE = \"https://api.casuconsulto.click\";\nfunction onDslInput(){}\nfunction scheduleRender(){}\nlet validateCalls = 0;\nfunction scheduleValidate(){ validateCalls++; }\nfunction $(id) { return document.getElementById(id); }\nfunction renderLayers(){}\nlet toastCalls = [];\nfunction toast(m){ toastCalls.push(m); }\nfunction highlightDSL(){}\nfunction refreshSpinner(){}\nconst dslErrorEl = (document && document.getElementById('dslError')) || { textContent: '' };\nfunction scheduleDocs(){}\nconst dslCompleteEl = { classList: { add(){}, remove(){} } };\nlet showCompletionCalls = 0;\nfunction showCompletion(){ showCompletionCalls++; return true; }\nlet busyOn = false;\nconst busyEl = { classList: { add(){ busyOn = true; }, remove(){ busyOn = false; } } };\nconst readoutEl = { textContent: \"\" };\nlet drawCalls = [];\nconst stage = { width: 0, height: 0 };\nconst stageCtx = { drawImage(bmp){ drawCalls.push(bmp); } };\nasync function createImageBitmap(blob){ return { width: 800, height: 533, close(){} }; }\nlet layerSeq = 0;\nlet validateTimer = null;\nconst dslStatusEl = { textContent: '' };\nlet dslErrorLines = new Set();\n" + pieces +
-  "\nreturn { parseDSL, layerToLine, buildParamControl, buildFxPicker, touchParam, stackToDSL, classifyLine, parseNumToken, parseValueToken, parseRange, resolveAllRanges, cloneLayer, newLayer, stepNumText, numberSpanAtCaret, nudgeAtCaret, canonDsl, mirrorStackFromText, refreshDslState, syncDsl, dslDirtyValue: () => dslDirty, deleteLayerRow, spliceMuteLine, spliceDuplicateLine, setValidation, dslStatusText: () => dslStatusEl.textContent, topLevelLineIndexes, paramEditStart, paramEditEnd, regEffects, fxSpec, paramDisplayValue, paramValueFromRaw, fxPickerEntries, describeAtCaret, scrollTopForItem, moveCompletionSel, blendSection, docStripHtml, insertArgAtCaret, slotItems, completionAnchorValid, acceptCompletion, hideCompletion, setCompState: (v) => { compState = v; }, compStateValue: () => compState, showCompletionCalls: () => showCompletionCalls, renderNow, renderStreamed, mintRenderSessionId, renderSessionId: () => RENDER_SESSION_ID, readoutEl, busyOn: () => busyOn, toastCalls: () => toastCalls, drawCalls: () => drawCalls, setRenderTimeout: (ms) => { RENDER_TIMEOUT_MS = ms; }, builderWebUserId, builderStoredSessionParse, builderSessionExpired, builderTurnPayload, builderPreviewUrl, mixedReplaceBoundary, createMixedReplaceParser, validateCalls: () => validateCalls, goToDefinition, findAllUses, renameName, isNameUse, dslErrorText: () => dslErrorEl.textContent, buildIdeState, parseIdeState, applyIdeState, ideIdbOpen, ideIdbPut, ideIdbGet, ideIdbDelete, saveIdeState, scheduleIdeSave, restoreIdeState, setSource, loadDemo, stripDslComment, logicalDslLines, dslLineNumbers, authB64urlEncode, authB64urlDecode, authSessionGet, authSessionSet, authSessionClear, authConfiguredProviders, authHandleValid, authEmailValid, authPasswordValid, authProviderName, authWebAuthnOptions, authCredentialToJson, LAYOUT_LS_KEY, LAYOUT_MOBILE_MAX, layoutStored, layoutStore, layoutInitial, layoutOther, CASU_FONTS, casuMountConfig };");
-const { parseDSL, layerToLine, buildParamControl, buildFxPicker, touchParam, stackToDSL, classifyLine, stepNumText, numberSpanAtCaret, nudgeAtCaret, canonDsl, mirrorStackFromText, refreshDslState, syncDsl, dslDirtyValue, deleteLayerRow, spliceMuteLine, spliceDuplicateLine, setValidation, dslStatusText, topLevelLineIndexes, paramEditStart, paramEditEnd, regEffects, fxSpec, paramDisplayValue, paramValueFromRaw, fxPickerEntries, describeAtCaret, scrollTopForItem, moveCompletionSel, blendSection, docStripHtml, insertArgAtCaret, slotItems, completionAnchorValid, acceptCompletion, hideCompletion, setCompState, compStateValue, showCompletionCalls, renderNow, renderStreamed, mintRenderSessionId, renderSessionId, readoutEl, busyOn, toastCalls, drawCalls, setRenderTimeout, newLayer, cloneLayer, builderWebUserId, builderStoredSessionParse, builderSessionExpired, builderTurnPayload, builderPreviewUrl, mixedReplaceBoundary, createMixedReplaceParser, parseRange, validateCalls, goToDefinition, findAllUses, renameName, isNameUse, dslErrorText, buildIdeState, parseIdeState, applyIdeState, ideIdbOpen, ideIdbPut, ideIdbGet, ideIdbDelete, saveIdeState, scheduleIdeSave, restoreIdeState, setSource, loadDemo, stripDslComment, logicalDslLines, dslLineNumbers, authB64urlEncode, authB64urlDecode, authSessionGet, authSessionSet, authSessionClear, authConfiguredProviders, authHandleValid, authEmailValid, authPasswordValid, authProviderName, authWebAuthnOptions, authCredentialToJson, LAYOUT_LS_KEY, LAYOUT_MOBILE_MAX, layoutStored, layoutStore, layoutInitial, layoutOther, CASU_FONTS, casuMountConfig } = factory(PRESETS, REGISTRY, state, stubEl, docStub, fetchStub);
+  "\nreturn { parseDSL, layerToLine, buildParamControl, buildFxPicker, touchParam, stackToDSL, classifyLine, parseNumToken, parseValueToken, parseRange, resolveAllRanges, cloneLayer, newLayer, stepNumText, numberSpanAtCaret, nudgeAtCaret, canonDsl, mirrorStackFromText, refreshDslState, syncDsl, dslDirtyValue: () => dslDirty, deleteLayerRow, spliceMuteLine, spliceDuplicateLine, setValidation, dslStatusText: () => dslStatusEl.textContent, topLevelLineIndexes, paramEditStart, paramEditEnd, regEffects, regBlends, regPalettes, regKeywords, regDetectors, pxParams, fxSpec, paramDisplayValue, paramValueFromRaw, fxPickerEntries, describeAtCaret, scrollTopForItem, moveCompletionSel, blendSection, docStripHtml, insertArgAtCaret, slotItems, completionAnchorValid, acceptCompletion, hideCompletion, setCompState: (v) => { compState = v; }, compStateValue: () => compState, showCompletionCalls: () => showCompletionCalls, renderNow, renderStreamed, mintRenderSessionId, renderSessionId: () => RENDER_SESSION_ID, readoutEl, busyOn: () => busyOn, toastCalls: () => toastCalls, drawCalls: () => drawCalls, setRenderTimeout: (ms) => { RENDER_TIMEOUT_MS = ms; }, builderWebUserId, builderStoredSessionParse, builderSessionExpired, builderTurnPayload, builderPreviewUrl, mixedReplaceBoundary, createMixedReplaceParser, validateCalls: () => validateCalls, goToDefinition, findAllUses, renameName, isNameUse, dslErrorText: () => dslErrorEl.textContent, buildIdeState, parseIdeState, applyIdeState, ideIdbOpen, ideIdbPut, ideIdbGet, ideIdbDelete, saveIdeState, scheduleIdeSave, restoreIdeState, setSource, loadDemo, stripDslComment, logicalDslLines, dslLineNumbers, authB64urlEncode, authB64urlDecode, authSessionGet, authSessionSet, authSessionClear, authConfiguredProviders, authHandleValid, authEmailValid, authPasswordValid, authProviderName, authWebAuthnOptions, authCredentialToJson, LAYOUT_LS_KEY, LAYOUT_MOBILE_MAX, layoutStored, layoutStore, layoutInitial, layoutOther, CASU_FONTS, casuMountConfig };");
+const { parseDSL, layerToLine, buildParamControl, buildFxPicker, touchParam, stackToDSL, classifyLine, stepNumText, numberSpanAtCaret, nudgeAtCaret, canonDsl, mirrorStackFromText, refreshDslState, syncDsl, dslDirtyValue, deleteLayerRow, spliceMuteLine, spliceDuplicateLine, setValidation, dslStatusText, topLevelLineIndexes, paramEditStart, paramEditEnd, regEffects, regBlends, regPalettes, regKeywords, regDetectors, pxParams, fxSpec, paramDisplayValue, paramValueFromRaw, fxPickerEntries, describeAtCaret, scrollTopForItem, moveCompletionSel, blendSection, docStripHtml, insertArgAtCaret, slotItems, completionAnchorValid, acceptCompletion, hideCompletion, setCompState, compStateValue, showCompletionCalls, renderNow, renderStreamed, mintRenderSessionId, renderSessionId, readoutEl, busyOn, toastCalls, drawCalls, setRenderTimeout, newLayer, cloneLayer, builderWebUserId, builderStoredSessionParse, builderSessionExpired, builderTurnPayload, builderPreviewUrl, mixedReplaceBoundary, createMixedReplaceParser, parseRange, validateCalls, goToDefinition, findAllUses, renameName, isNameUse, dslErrorText, buildIdeState, parseIdeState, applyIdeState, ideIdbOpen, ideIdbPut, ideIdbGet, ideIdbDelete, saveIdeState, scheduleIdeSave, restoreIdeState, setSource, loadDemo, stripDslComment, logicalDslLines, dslLineNumbers, authB64urlEncode, authB64urlDecode, authSessionGet, authSessionSet, authSessionClear, authConfiguredProviders, authHandleValid, authEmailValid, authPasswordValid, authProviderName, authWebAuthnOptions, authCredentialToJson, LAYOUT_LS_KEY, LAYOUT_MOBILE_MAX, layoutStored, layoutStore, layoutInitial, layoutOther, CASU_FONTS, casuMountConfig } = factory(PRESETS, REGISTRY, state, stubEl, docStub, fetchStub);
 
 let pass = 0, fail = 0;
 function check(name, ok, extra = "") {
@@ -691,6 +695,37 @@ const fbEffects = fb.regEffects().map((e) => e.name);
 check("FX fallback offers blur/edges/invert (registry down)",
   ["blur", "edges", "invert"].every((n) => fbEffects.includes(n)), fbEffects.join(","));
 check("live registry lists every effect the registry advertises", regEffects().length === REGISTRY.effects.length, "got " + regEffects().length + ", registry has " + REGISTRY.effects.length);
+// bacchus-nauer: generated tables + driver land in assets/, and the
+// reg* offline fallbacks read them (live registry still wins above)
+const bacchusTablesMod = await import("./assets/bacchus-tables.mjs");
+const bacchusDriver = await import("./assets/bacchus-driver.mjs");
+check("bacchus tables: hash stamp + 29 prims",
+  bacchusTablesMod.DECLARATION_HASH === "3702125133efd823" && bacchusTablesMod.TABLES.prims.length === 29,
+  bacchusTablesMod.DECLARATION_HASH);
+const fb2 = factory(PRESETS, null, { seed: 343, layers: [], definitions: [] }, stubEl, docStub, fetchStub,
+  { BACCHUS: { TABLES: bacchusTablesMod.TABLES, DECLARATION_HASH: bacchusTablesMod.DECLARATION_HASH } });
+check("bacchus fallback: regEffects from generated tables (29, registry shape)",
+  fb2.regEffects().length === 29
+  && fb2.regEffects().find((e) => e.name === "scanline").params[0].range === "1 to 100"
+  && fb2.regEffects().find((e) => e.name === "channel_shift").params[0].percent === true,
+  fb2.regEffects().map((e) => e.name).join(","));
+check("bacchus fallback: keywords include sub/alias/?/$/!/parens with docs",
+  ["sub", "alias", "?", "$", "!", "parens"].every((k) => fb2.regKeywords().some((x) => x.name === k && x.description)),
+  fb2.regKeywords().map((k) => k.name).join(","));
+check("bacchus fallback: blends carry descriptions, palettes + detectors from tables",
+  fb2.regBlends().length === 20 && fb2.regBlends().every((b) => b.description)
+  && fb2.regPalettes().length === 16 && fb2.regDetectors().length === 4,
+  fb2.regPalettes().join(","));
+check("bacchus fallback: px params derive from slot units",
+  ["cell", "wavelength", "window", "shift", "max_gap", "radius"].every((n) => fb2.pxParams().includes(n))
+  && fb2.pxParams().length === 6,
+  fb2.pxParams().join(","));
+const conts = bacchusDriver.continuations(bacchusTablesMod.TABLES, "layer scanline ", 15);
+check("bacchus driver: continuations after effect offer its slots",
+  conts.some((c) => c.name === "bands"), JSON.stringify(conts.map((c) => c.name)));
+const diag = bacchusDriver.diagnostics(bacchusTablesMod.TABLES, "layer scanlien bands 12");
+check("bacchus driver: diagnostics carry stable codes",
+  diag.length > 0 && diag[0].code === "unknown-prim", JSON.stringify(diag));
 // nudging the new params follows the registry ranges
 function nudgeAt(text, caret, dir) {
   stubEl.value = text;

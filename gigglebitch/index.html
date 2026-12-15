@@ -4305,9 +4305,53 @@ function refreshDslState() {
 }
 
 /* ----- the registry, with local fallbacks ----- */
+/* bacchus-nauer generated tables (assets/bacchus-tables.mjs,
+   generated from gigglebitch-core's declaration.json, hash-stamped
+   there) load as a module and land on window.BACCHUS with the js
+   driver runtime (assets/bacchus-driver.mjs). the live registry
+   still wins when it answers — it carries the custom-palette
+   splice — but every offline fallback below now reads the
+   generated tables instead of a hand list; the bundled FX table
+   fabrication is the last resort if the module itself failed.
+   slot analysis / docs-at-caret / nudging still run the ide's own
+   classifyLine machinery; swapping those to the driver query
+   functions (continuations/docsAtCaret/nudge, already exposed on
+   window.BACCHUS) is the next migration step. */
+function bacchusTables() {
+  return (typeof window !== "undefined" && window.BACCHUS && window.BACCHUS.TABLES) || null;
+}
+function bacchusRangeString(rng) {
+  if (!rng) return undefined;
+  if (rng.min != null && rng.max != null) return rng.min + " to " + rng.max;
+  if (rng.min != null) return rng.min + " and up";
+  if (rng.max != null) return "up to " + rng.max;
+  return undefined;
+}
+/* generated prims in registry-entry shape, so slotItems/docs/
+   fxSpec consume them exactly like the live registry. cached on
+   the tables object — regEffects is called per classified word. */
+function bacchusEffects() {
+  const t = bacchusTables();
+  if (!t) return null;
+  if (!t._effectsCache) {
+    t._effectsCache = t.prims.map((prim) => ({
+      name: prim.name, description: prim.description || "",
+      params: (prim.slots || []).map((slot) => ({
+        name: slot.name, type: slot.type, description: slot.description || "",
+        range: bacchusRangeString(slot.range),
+        default: "default" in slot ? slot.default : null,
+        values: slot.values || (slot.valuesRef ? (t.enums[slot.valuesRef] || []).map((e) => e.name) : undefined),
+        percent: !!slot.percent,
+      })),
+    }));
+  }
+  return t._effectsCache;
+}
 function regEffects() {
   if (REGISTRY && Array.isArray(REGISTRY.effects)) return REGISTRY.effects;
-  /* offline fallback, fabricated from the bundled table. the
+  const generated = bacchusEffects();
+  if (generated) return generated;
+  /* last-resort fallback, fabricated from the bundled table. the
      range speaks the registry's units: radians for a degree
      param (the bundled table speaks degrees, fxSpec converts
      back), and "x and up" for an uncapped one, so the fabricated
@@ -4333,6 +4377,8 @@ function isParamOf(fxName, paramName) {
 }
 function regBlends() {
   if (REGISTRY && Array.isArray(REGISTRY.blends)) return REGISTRY.blends;
+  const t = bacchusTables();
+  if (t && t.enums && Array.isArray(t.enums.blends)) return t.enums.blends;
   return BLENDS.map((b) => ({ name: b, description: "" }));
 }
 /* the footer blend count, from the live registry (regBlends) —
@@ -4344,10 +4390,15 @@ function renderBlendCount() {
 }
 function regPalettes() {
   if (REGISTRY && Array.isArray(REGISTRY.palettes)) return REGISTRY.palettes;
+  const t = bacchusTables();
+  const catalog = t && (t.catalogs || []).find((c) => c.name === "palettes");
+  if (catalog && Array.isArray(catalog.entries)) return catalog.entries;
   return Object.keys(PALETTES);
 }
 function regKeywords() {
   if (REGISTRY && Array.isArray(REGISTRY.keywords)) return REGISTRY.keywords;
+  const t = bacchusTables();
+  if (t && Array.isArray(t.keywords)) return t.keywords;
   return [
     { name: "layer", description: "starts a layer line: layer <effect> <param> <value> ... .", usage: "layer scanline bands 12 blend screen 80%" },
     { name: "use", description: "re-uses a layer or a preset at the point it appears.", usage: "use grain" },
@@ -4359,6 +4410,8 @@ function regKeywords() {
 }
 function regDetectors() {
   if (REGISTRY && Array.isArray(REGISTRY.detectors)) return REGISTRY.detectors;
+  const t = bacchusTables();
+  if (t && t.enums && Array.isArray(t.enums.detectors)) return t.enums.detectors.map((e) => e.name);
   return DETECTORS;
 }
 function parseRange(str) {
@@ -4370,6 +4423,19 @@ function parseRange(str) {
   return null;
 }
 const PX_PARAMS = ["cell", "wavelength", "window", "shift", "max_gap", "radius"];
+/* px-taking params derive from the generated tables (slot unit
+   "px") when they have loaded; the hand list above is only the
+   pre-module fallback. */
+function pxParams() {
+  const t = bacchusTables();
+  if (!t) return PX_PARAMS;
+  if (!t._pxCache) {
+    const names = new Set();
+    for (const prim of t.prims) for (const slot of prim.slots || []) if (slot.unit === "px") names.add(slot.name);
+    t._pxCache = [...names];
+  }
+  return t._pxCache;
+}
 
 /* ----- one line, classified ----- */
 function isNumToken(tok) {
@@ -4826,7 +4892,7 @@ function exampleValue(rp) {
 }
 function numericHint(rp) {
   let h = "a number — 50% is a percent, 1/2 a fraction";
-  if (rp && PX_PARAMS.indexOf(rp.name) >= 0) h += ", 10px is pixels";
+  if (rp && pxParams().indexOf(rp.name) >= 0) h += ", 10px is pixels";
   if (rp && rp.range) h += " — range " + rp.range;
   return h + ".";
 }
@@ -7561,6 +7627,17 @@ restoreIdeState().then((restored) => {
   }
 })();
 
+</script>
+<script type="module">
+/* bacchus-nauer: generated declaration tables + the generic js
+   driver runtime. reg* fallbacks in the main script read
+   window.BACCHUS.TABLES; the driver query functions are exposed
+   for the slot-analysis/docs/nudge swap that follows. regenerate
+   assets/bacchus-tables.mjs from gigglebitch-core's
+   declaration.json (bacchus generate), never hand-edit it. */
+import { TABLES, DECLARATION_HASH } from "/assets/bacchus-tables.mjs";
+import { continuations, docsAtCaret, diagnostics, nudge } from "/assets/bacchus-driver.mjs";
+window.BACCHUS = { TABLES, DECLARATION_HASH, continuations, docsAtCaret, diagnostics, nudge };
 </script>
 <script src="/assets/shared/js/glyph-field.js" data-quiet-sel=".topbar, .panel, .transport, .stage-wrap, footer, #toast"></script>
 <script src="/assets/shared/js/living-background.js"></script>

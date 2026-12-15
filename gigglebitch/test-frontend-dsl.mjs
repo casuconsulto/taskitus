@@ -1,8 +1,13 @@
 // Node harness: extract the frontend's pure DSL functions from index.html
 // and test them against the bundle + the API registry. No DOM needed:
-// the editor's DOM-facing parts (slotItems, highlightDSL, the completion
-// popup) are NOT covered here — they get a browser check. nudgeAtCaret
-// runs against a stub textarea.
+// the editor's DOM-facing parts (highlightDSL, the completion popup
+// rendering) are NOT covered here — they get a browser check.
+// nudgeAtCaret runs against a stub textarea. since the bacchus-nauer
+// gap-4 swap, slotItems/describeAtCaret/stepNumText/rename run the
+// real generated driver (assets/bacchus-driver.mjs + tables) injected
+// as window.BACCHUS with call counters, so the tests pin the swapped
+// paths actually calling the driver — not dead code beside the old
+// machinery, which is deleted.
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -136,8 +141,6 @@ const pieces = [
   extractFn(mainJs, "scrollTopForItem"),
   extractFn(mainJs, "moveCompletionSel"),
   extractFn(mainJs, "stepNumText"),
-  extractFn(mainJs, "reduceFraction"),
-  extractFn(mainJs, "gcd"),
   extractFn(mainJs, "findNumberAt"),
   extractFn(mainJs, "numberSpanAtCaret"),
   extractFn(mainJs, "nudgeAtCaret"),
@@ -152,7 +155,6 @@ const pieces = [
   extractFn(mainJs, "spliceMuteLine"),
   extractFn(mainJs, "spliceDuplicateLine"),
   extractFn(mainJs, "deleteLayerRow"),
-  extractFn(mainJs, "isNameUse"),
   extractFn(mainJs, "findDefinitionLine"),
   extractFn(mainJs, "goToDefinition"),
   extractFn(mainJs, "findAllUses"),
@@ -160,6 +162,7 @@ const pieces = [
   extractLine(mainJs, /let sliderActive = /),
   extractFn(mainJs, "paramEditStart"),
   extractFn(mainJs, "paramEditEnd"),
+  extractFn(mainJs, "bacchus"),
   extractFn(mainJs, "bacchusTables"),
   extractFn(mainJs, "bacchusRangeString"),
   extractFn(mainJs, "bacchusEffects"),
@@ -175,8 +178,6 @@ const pieces = [
   extractFn(mainJs, "paramDisplayValue"),
   extractFn(mainJs, "paramValueFromRaw"),
   extractFn(mainJs, "exampleValue"),
-  extractFn(mainJs, "numericHint"),
-  extractFn(mainJs, "definedLayerNames"),
   extractFn(mainJs, "slotItems"),
   extractFn(mainJs, "completionAnchorValid"),
   extractFn(mainJs, "acceptCompletion"),
@@ -328,10 +329,28 @@ const docStub = { calls: [],
 // delegates to fetchImpl, so each render test can stub the api.
 let fetchImpl = null;
 const fetchStub = (url, opts) => fetchImpl(url, opts);
+// the real driver, wrapped with call counters so the pinning
+// checks at the end can prove the swapped services call it.
+const bacchusCalls = {};
+const bacchusTablesTop = await import("./assets/bacchus-tables.mjs");
+const bacchusDriverTop = await import("./assets/bacchus-driver.mjs");
+const BACCHUS = { TABLES: bacchusTablesTop.TABLES,
+                  DECLARATION_HASH: bacchusTablesTop.DECLARATION_HASH };
+for (const name of ["continuations", "docsAtCaret", "diagnostics", "nudge",
+                    "definitions", "nameUses", "rename", "stepNumberText",
+                    "numberSpanAt", "exampleValue", "primArgs", "enumList",
+                    "slotDocs"]) {
+  bacchusCalls[name] = 0;
+  BACCHUS[name] = (...args) => {
+    bacchusCalls[name]++;
+    return bacchusDriverTop[name](...args);
+  };
+}
+const windowStub = { BACCHUS };
 const factory = new Function("PRESETS", "REGISTRY", "state", "dslTextEl", "document", "fetch", "window",
   "const API_BASE = \"https://api.casuconsulto.click\";\nfunction onDslInput(){}\nfunction scheduleRender(){}\nlet validateCalls = 0;\nfunction scheduleValidate(){ validateCalls++; }\nfunction $(id) { return document.getElementById(id); }\nfunction renderLayers(){}\nlet toastCalls = [];\nfunction toast(m){ toastCalls.push(m); }\nfunction highlightDSL(){}\nfunction refreshSpinner(){}\nconst dslErrorEl = (document && document.getElementById('dslError')) || { textContent: '' };\nfunction scheduleDocs(){}\nconst dslCompleteEl = { classList: { add(){}, remove(){} } };\nlet showCompletionCalls = 0;\nfunction showCompletion(){ showCompletionCalls++; return true; }\nlet busyOn = false;\nconst busyEl = { classList: { add(){ busyOn = true; }, remove(){ busyOn = false; } } };\nconst readoutEl = { textContent: \"\" };\nlet drawCalls = [];\nconst stage = { width: 0, height: 0 };\nconst stageCtx = { drawImage(bmp){ drawCalls.push(bmp); } };\nasync function createImageBitmap(blob){ return { width: 800, height: 533, close(){} }; }\nlet layerSeq = 0;\nlet validateTimer = null;\nconst dslStatusEl = { textContent: '' };\nlet dslErrorLines = new Set();\n" + pieces +
-  "\nreturn { parseDSL, layerToLine, buildParamControl, buildFxPicker, touchParam, stackToDSL, classifyLine, parseNumToken, parseValueToken, parseRange, resolveAllRanges, cloneLayer, newLayer, stepNumText, numberSpanAtCaret, nudgeAtCaret, canonDsl, mirrorStackFromText, refreshDslState, syncDsl, dslDirtyValue: () => dslDirty, deleteLayerRow, spliceMuteLine, spliceDuplicateLine, setValidation, dslStatusText: () => dslStatusEl.textContent, topLevelLineIndexes, paramEditStart, paramEditEnd, regEffects, regBlends, regPalettes, regKeywords, regDetectors, pxParams, fxSpec, paramDisplayValue, paramValueFromRaw, fxPickerEntries, describeAtCaret, scrollTopForItem, moveCompletionSel, blendSection, docStripHtml, insertArgAtCaret, slotItems, completionAnchorValid, acceptCompletion, hideCompletion, setCompState: (v) => { compState = v; }, compStateValue: () => compState, showCompletionCalls: () => showCompletionCalls, renderNow, renderStreamed, mintRenderSessionId, renderSessionId: () => RENDER_SESSION_ID, readoutEl, busyOn: () => busyOn, toastCalls: () => toastCalls, drawCalls: () => drawCalls, setRenderTimeout: (ms) => { RENDER_TIMEOUT_MS = ms; }, builderWebUserId, builderStoredSessionParse, builderSessionExpired, builderTurnPayload, builderPreviewUrl, mixedReplaceBoundary, createMixedReplaceParser, validateCalls: () => validateCalls, goToDefinition, findAllUses, renameName, isNameUse, dslErrorText: () => dslErrorEl.textContent, buildIdeState, parseIdeState, applyIdeState, ideIdbOpen, ideIdbPut, ideIdbGet, ideIdbDelete, saveIdeState, scheduleIdeSave, restoreIdeState, setSource, loadDemo, stripDslComment, logicalDslLines, dslLineNumbers, authB64urlEncode, authB64urlDecode, authSessionGet, authSessionSet, authSessionClear, authConfiguredProviders, authHandleValid, authEmailValid, authPasswordValid, authProviderName, authWebAuthnOptions, authCredentialToJson, LAYOUT_LS_KEY, LAYOUT_MOBILE_MAX, layoutStored, layoutStore, layoutInitial, layoutOther, CASU_FONTS, casuMountConfig };");
-const { parseDSL, layerToLine, buildParamControl, buildFxPicker, touchParam, stackToDSL, classifyLine, stepNumText, numberSpanAtCaret, nudgeAtCaret, canonDsl, mirrorStackFromText, refreshDslState, syncDsl, dslDirtyValue, deleteLayerRow, spliceMuteLine, spliceDuplicateLine, setValidation, dslStatusText, topLevelLineIndexes, paramEditStart, paramEditEnd, regEffects, regBlends, regPalettes, regKeywords, regDetectors, pxParams, fxSpec, paramDisplayValue, paramValueFromRaw, fxPickerEntries, describeAtCaret, scrollTopForItem, moveCompletionSel, blendSection, docStripHtml, insertArgAtCaret, slotItems, completionAnchorValid, acceptCompletion, hideCompletion, setCompState, compStateValue, showCompletionCalls, renderNow, renderStreamed, mintRenderSessionId, renderSessionId, readoutEl, busyOn, toastCalls, drawCalls, setRenderTimeout, newLayer, cloneLayer, builderWebUserId, builderStoredSessionParse, builderSessionExpired, builderTurnPayload, builderPreviewUrl, mixedReplaceBoundary, createMixedReplaceParser, parseRange, validateCalls, goToDefinition, findAllUses, renameName, isNameUse, dslErrorText, buildIdeState, parseIdeState, applyIdeState, ideIdbOpen, ideIdbPut, ideIdbGet, ideIdbDelete, saveIdeState, scheduleIdeSave, restoreIdeState, setSource, loadDemo, stripDslComment, logicalDslLines, dslLineNumbers, authB64urlEncode, authB64urlDecode, authSessionGet, authSessionSet, authSessionClear, authConfiguredProviders, authHandleValid, authEmailValid, authPasswordValid, authProviderName, authWebAuthnOptions, authCredentialToJson, LAYOUT_LS_KEY, LAYOUT_MOBILE_MAX, layoutStored, layoutStore, layoutInitial, layoutOther, CASU_FONTS, casuMountConfig } = factory(PRESETS, REGISTRY, state, stubEl, docStub, fetchStub);
+  "\nreturn { parseDSL, layerToLine, buildParamControl, buildFxPicker, touchParam, stackToDSL, classifyLine, parseNumToken, parseValueToken, parseRange, resolveAllRanges, cloneLayer, newLayer, stepNumText, numberSpanAtCaret, nudgeAtCaret, canonDsl, mirrorStackFromText, refreshDslState, syncDsl, dslDirtyValue: () => dslDirty, deleteLayerRow, spliceMuteLine, spliceDuplicateLine, setValidation, dslStatusText: () => dslStatusEl.textContent, topLevelLineIndexes, paramEditStart, paramEditEnd, regEffects, regBlends, regPalettes, regKeywords, regDetectors, pxParams, fxSpec, paramDisplayValue, paramValueFromRaw, fxPickerEntries, describeAtCaret, scrollTopForItem, moveCompletionSel, blendSection, docStripHtml, insertArgAtCaret, slotItems, completionAnchorValid, acceptCompletion, hideCompletion, setCompState: (v) => { compState = v; }, compStateValue: () => compState, showCompletionCalls: () => showCompletionCalls, renderNow, renderStreamed, mintRenderSessionId, renderSessionId: () => RENDER_SESSION_ID, readoutEl, busyOn: () => busyOn, toastCalls: () => toastCalls, drawCalls: () => drawCalls, setRenderTimeout: (ms) => { RENDER_TIMEOUT_MS = ms; }, builderWebUserId, builderStoredSessionParse, builderSessionExpired, builderTurnPayload, builderPreviewUrl, mixedReplaceBoundary, createMixedReplaceParser, validateCalls: () => validateCalls, goToDefinition, findAllUses, renameName, dslErrorText: () => dslErrorEl.textContent, buildIdeState, parseIdeState, applyIdeState, ideIdbOpen, ideIdbPut, ideIdbGet, ideIdbDelete, saveIdeState, scheduleIdeSave, restoreIdeState, setSource, loadDemo, stripDslComment, logicalDslLines, dslLineNumbers, authB64urlEncode, authB64urlDecode, authSessionGet, authSessionSet, authSessionClear, authConfiguredProviders, authHandleValid, authEmailValid, authPasswordValid, authProviderName, authWebAuthnOptions, authCredentialToJson, LAYOUT_LS_KEY, LAYOUT_MOBILE_MAX, layoutStored, layoutStore, layoutInitial, layoutOther, CASU_FONTS, casuMountConfig };");
+const { parseDSL, layerToLine, buildParamControl, buildFxPicker, touchParam, stackToDSL, classifyLine, stepNumText, numberSpanAtCaret, nudgeAtCaret, canonDsl, mirrorStackFromText, refreshDslState, syncDsl, dslDirtyValue, deleteLayerRow, spliceMuteLine, spliceDuplicateLine, setValidation, dslStatusText, topLevelLineIndexes, paramEditStart, paramEditEnd, regEffects, regBlends, regPalettes, regKeywords, regDetectors, pxParams, fxSpec, paramDisplayValue, paramValueFromRaw, fxPickerEntries, describeAtCaret, scrollTopForItem, moveCompletionSel, blendSection, docStripHtml, insertArgAtCaret, slotItems, completionAnchorValid, acceptCompletion, hideCompletion, setCompState, compStateValue, showCompletionCalls, renderNow, renderStreamed, mintRenderSessionId, renderSessionId, readoutEl, busyOn, toastCalls, drawCalls, setRenderTimeout, newLayer, cloneLayer, builderWebUserId, builderStoredSessionParse, builderSessionExpired, builderTurnPayload, builderPreviewUrl, mixedReplaceBoundary, createMixedReplaceParser, parseRange, validateCalls, goToDefinition, findAllUses, renameName, dslErrorText, buildIdeState, parseIdeState, applyIdeState, ideIdbOpen, ideIdbPut, ideIdbGet, ideIdbDelete, saveIdeState, scheduleIdeSave, restoreIdeState, setSource, loadDemo, stripDslComment, logicalDslLines, dslLineNumbers, authB64urlEncode, authB64urlDecode, authSessionGet, authSessionSet, authSessionClear, authConfiguredProviders, authHandleValid, authEmailValid, authPasswordValid, authProviderName, authWebAuthnOptions, authCredentialToJson, LAYOUT_LS_KEY, LAYOUT_MOBILE_MAX, layoutStored, layoutStore, layoutInitial, layoutOther, CASU_FONTS, casuMountConfig } = factory(PRESETS, REGISTRY, state, stubEl, docStub, fetchStub, windowStub);
 
 let pass = 0, fail = 0;
 function check(name, ok, extra = "") {
@@ -376,12 +395,15 @@ check("goToDefinition lands on a paren alias def line", stubEl.selectionStart ==
 dslSet("sub celshade(edge: 30%) {\n  edges(mode: sobel, threshold: $edge)\n}\ncelshade\n");
 goToDefinition("celshade");
 check("goToDefinition lands on a sub def line", stubEl.selectionStart === 0, "sel=" + stubEl.selectionStart);
-check("isNameUse: first token is a name", isNameUse(["softblur", "(", "radius"], 0) === true, "");
-check("isNameUse: token after ( is not a name", isNameUse(["softblur", "(", "radius", ":", "8"], 2) === false, "");
-check("isNameUse: token after layer that is an effect is not a name", isNameUse(["layer", "blur", "radius"], 1) === false, "");
-check("isNameUse: token after layer that is an alias is a name", isNameUse(["layer", "softblur", "radius"], 1) === true, "");
-check("isNameUse: token after as in a trailing as is a name", isNameUse(["blur", "(", ")", "as", "soft"], 4) === true, "");
-check("isNameUse: token after as in a name-first line that is an effect is not", isNameUse(["soft", "as", "blur"], 2) === false, "");
+// name-position analysis is the driver's nameUses now (gap 4)
+const nameUsesOf = (text, name) =>
+  bacchusDriverTop.nameUses(bacchusTablesTop.TABLES, text, name).length;
+check("nameUses: first token is a name", nameUsesOf("softblur(radius: 8)", "softblur") === 1, "");
+check("nameUses: token after ( is not a name", nameUsesOf("softblur(radius: 8)", "radius") === 0, "");
+check("nameUses: token after layer that is an effect is not a name", nameUsesOf("layer blur radius 8", "blur") === 0, "");
+check("nameUses: token after layer that is an alias is a name", nameUsesOf("layer softblur radius 8", "softblur") === 1, "");
+check("nameUses: token after as in a trailing as is a name", nameUsesOf("blur() as soft", "soft") === 1, "");
+check("nameUses: token after as in a name-first line that is an effect is not", nameUsesOf("soft as blur", "blur") === 0, "");
 
 // §32 — sub/alias panel write-back materialises a default arg
 // (Dec 6, 2026): a panel edit to an argument that is not explicit
@@ -814,7 +836,12 @@ check("footer: no blend list anymore — plain help text, Photoshop named, count
   && !html.includes("blending modes — the full list")
   && html.includes("Photoshop's blend mode suite") && html.includes('id="blendCount"')
   && !html.includes("7 blend modes"), "");
-check("autocomplete offers blend before fade", html.indexOf('push("blend ", "keyword"') > 0 && html.indexOf('push("blend ", "keyword"') < html.indexOf('push("fade ", "keyword"'), "");
+check("autocomplete offers blend before fade", (() => {
+  stubEl.value = "layer scanline bands 12 ";
+  stubEl.selectionStart = stubEl.selectionEnd = stubEl.value.length;
+  const names = slotItems().items.map((i) => i.label);
+  return names.indexOf("blend") >= 0 && names.indexOf("blend") < names.indexOf("fade");
+})(), "");
 
 // 13. guide blend list starts collapsed behind an expander
 let dh = docStripHtml(docAt(fadeLine, fadeLine.indexOf("fade") + 1), false);
@@ -1433,7 +1460,7 @@ check("accept splices the completion in", stubEl.value === "layer scanline bands
 check("accept goes through execCommand (undoable)", docStub.calls.length === 1 && docStub.calls[0][0] === "insertText" && docStub.calls[0][2] === "12 ", JSON.stringify(docStub.calls));
 check("accept clears the dropdown state", compStateValue() === null, "");
 // the fallback: no editing engine, a direct splice instead.
-const noDoc = factory(PRESETS, REGISTRY, state, stubEl, undefined);
+const noDoc = factory(PRESETS, REGISTRY, state, stubEl, undefined, fetchStub, windowStub);
 stubEl.value = "layer scanline bands 1";
 stubEl.selectionStart = stubEl.selectionEnd = stubEl.value.length;
 const slot2 = noDoc.slotItems();
@@ -2653,6 +2680,41 @@ state.layers = []; state.definitions = [];
     /#dslText, #dslHighlight\{\s*font-family:"GohuFont"/.test(html));
   check("theme: no autocomplete=off anywhere",
     !html.includes('autocomplete="off"'));
+}
+
+// gap-4 pinning: the swapped editor services actually call the
+// generated driver, and the old ide analysis machinery is gone
+// (no dual paths silently diverging).
+{
+  const before = { ...bacchusCalls };
+  stubEl.value = "layer scanline bands 12 fade screen 80%";
+  stubEl.selectionStart = stubEl.selectionEnd = stubEl.value.length;
+  slotItems();
+  stubEl.selectionStart = stubEl.selectionEnd = 10;
+  describeAtCaret();
+  stepNumText("0.35", 1, false, null);
+  stubEl.value = "alias softblur blur(radius: ?)\nsoftblur 12\n";
+  findAllUses("softblur");
+  renameName("softblur", "softy");
+  check("gap4: slotItems calls driver continuations",
+    bacchusCalls.continuations > before.continuations, JSON.stringify(bacchusCalls));
+  check("gap4: describeAtCaret calls driver docsAtCaret",
+    bacchusCalls.docsAtCaret > before.docsAtCaret, "");
+  check("gap4: stepNumText calls driver stepNumberText",
+    bacchusCalls.stepNumberText > before.stepNumberText, "");
+  check("gap4: findAllUses calls driver nameUses",
+    bacchusCalls.nameUses > before.nameUses, "");
+  check("gap4: renameName calls driver rename",
+    bacchusCalls.rename > before.rename, "");
+  check("gap4: old ide analysis machinery deleted",
+    !html.includes("function isNameUse") &&
+    !html.includes("function reduceFraction") &&
+    !html.includes("function numericHint") &&
+    !html.includes("function definedLayerNames") &&
+    !html.includes("const offerEffects = () => {\n    for (const fx of regEffects())"), "");
+  check("gap4: preview badge is hostname-gated to vercel.app",
+    html.includes("preview — under development") &&
+    html.includes("\\.vercel\\.app$"), "");
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -4,10 +4,15 @@
 // popup) are NOT covered here — they get a browser check. nudgeAtCaret
 // runs against a stub textarea.
 import { readFileSync, existsSync } from "node:fs";
-import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const HOME = homedir();
-const html = readFileSync(`${HOME}/workspace/vercel-apps/gigglebitch/index.html`, "utf8");
+// paths resolve relative to this file, so the harness runs from a
+// clean checkout of this directory alone — it used to read the
+// registry from an untracked primitives.json in the gigglebitch-api
+// checkout, which broke any checkout without that stray file.
+const HERE = dirname(fileURLToPath(import.meta.url));
+const html = readFileSync(join(HERE, "index.html"), "utf8");
 const mainJs = html.match(/<script>([\s\S]*?)<\/script>/g)
   .map((s) => s.replace(/^<script>/, "").replace(/<\/script>$/, ""))
   .find((s) => s.includes("const FX = "));
@@ -251,7 +256,17 @@ const pieces = [
 // bundle + registry as the page would see them
 const bundleSrc = html.match(/const BUILTIN_PRESETS = (\{.*?\});\n/s)[1];
 const PRESETS = JSON.parse(bundleSrc);
-const REGISTRY = JSON.parse(readFileSync(`${HOME}/workspace/gigglebitch-api/primitives.json`, "utf8"));
+// the registry fixture is the generated primitives.json checked in
+// beside this test (bacchus-nauer registry payload, spec §4.12 —
+// same bytes as gigglebitch-core's package copy). its declaration
+// hash must match the generated tables the page loads, so the two
+// vendored artifacts cannot drift apart silently.
+const REGISTRY = JSON.parse(readFileSync(join(HERE, "primitives.json"), "utf8"));
+const tablesHash = readFileSync(join(HERE, "assets", "bacchus-tables.mjs"), "utf8")
+  .match(/DECLARATION_HASH = "([0-9a-f]+)"/)?.[1];
+if (!tablesHash || REGISTRY.declaration_hash !== tablesHash) {
+  throw new Error(`primitives.json declaration_hash ${REGISTRY.declaration_hash} != bacchus-tables.mjs ${tablesHash} — regenerate both from the declaration`);
+}
 
 let layerSeq = 0;
 const state = { seed: 343, layers: [], definitions: [] };
@@ -700,7 +715,7 @@ check("live registry lists every effect the registry advertises", regEffects().l
 const bacchusTablesMod = await import("./assets/bacchus-tables.mjs");
 const bacchusDriver = await import("./assets/bacchus-driver.mjs");
 check("bacchus tables: hash stamp + 29 prims",
-  bacchusTablesMod.DECLARATION_HASH === "3702125133efd823" && bacchusTablesMod.TABLES.prims.length === 29,
+  bacchusTablesMod.DECLARATION_HASH === REGISTRY.declaration_hash && bacchusTablesMod.TABLES.prims.length === 29,
   bacchusTablesMod.DECLARATION_HASH);
 const fb2 = factory(PRESETS, null, { seed: 343, layers: [], definitions: [] }, stubEl, docStub, fetchStub,
   { BACCHUS: { TABLES: bacchusTablesMod.TABLES, DECLARATION_HASH: bacchusTablesMod.DECLARATION_HASH } });
@@ -1686,7 +1701,7 @@ check("unset font_size is omitted from the DSL", layerToLine(fsLayer) === "layer
 fsLayer.params.font_size.v = 20; fsLayer.params.font_size.set = true;
 check("set font_size is written to the DSL", layerToLine(fsLayer) === "layer ascii font_size 20", JSON.stringify(layerToLine(fsLayer)));
 check("panel controls read the display value, not null", html.includes("paramDisplayValue(sp, st)") && html.includes("paramValueFromRaw(sp, raw)"), "");
-const siteCss = readFileSync(`${HOME}/workspace/vercel-apps/gigglebitch/assets/site.css`, "utf8");
+const siteCss = readFileSync(join(HERE, "assets", "site.css"), "utf8");
 check("unset slider reads as inactive", siteCss.includes('.param.unset input[type="range"]'), "");
 
 // 27. blank line poisons dslDirty + arg click inserts a value (Dec 5, 2026).
@@ -2570,7 +2585,7 @@ state.layers = []; state.definitions = [];
 
   // vendored css: whole catalogue, palettes, hub/paper identity
   const themeCss = readFileSync(
-    `${HOME}/workspace/vercel-apps/gigglebitch/assets/themes-gigglebitch.css`,
+    join(HERE, "assets", "themes-gigglebitch.css"),
     "utf8");
   const themeIds = ["hub", "phosphor", "terminal", "bbs", "classic",
     "gameboy", "c64", "vhs", "paper", "midnight", "synthwave",
@@ -2607,9 +2622,9 @@ state.layers = []; state.definitions = [];
   };
   check("theme fonts: woff2 vendored for every non-system slug",
     Object.values(fontFiles).every((f) => existsSync(
-      `${HOME}/workspace/vercel-apps/gigglebitch/assets/fonts/${f}`)));
+      join(HERE, "assets", "fonts", f))));
   check("theme fonts: symbols fallback vendored",
-    existsSync(`${HOME}/workspace/vercel-apps/gigglebitch/assets/fonts/symbols-regular.woff2`));
+    existsSync(join(HERE, "assets", "fonts", "symbols-regular.woff2")));
   check("theme fonts: data-font stack per slug",
     CASU_FONTS.every((slug) =>
       html.includes(`:root[data-font="${slug}"]`)));

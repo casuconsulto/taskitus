@@ -449,15 +449,19 @@ const ATTRIBUTE_SET = new Set<string>(GENERATED_PRIM_NAMES);
 const LAYOUTS = new Set(enumNames("layouts"));
 const GRANULARITY_WORDS = new Set(enumNames("granularities"));
 // DSL easing name (underscored) -> playground easing. The dsl knows
-// exactly the renderer five (declared in the bacchus-nauer tables,
-// ENUMS.easings); quad/cubic out both land on the playground's
-// easeOut. Internal easeIn/snap have no dsl spelling — see EASING_OUT.
+// exactly the declared seven (bacchus-nauer tables, ENUMS.easings);
+// quad/cubic out both land on the playground's easeOut. ease-in-cubic
+// and snap joined the declared set 2026-12-15 (bacchus-nauer gap 5)
+// so every internal easing round-trips: easeIn <-> ease-in-cubic,
+// snap <-> snap (see EASING_OUT).
 const EASING_IN: Record<string, EasingId> = {
   linear: "linear",
   ease_out_quad: "easeOut",
   ease_out_cubic: "easeOut",
   ease_in_out_cubic: "easeInOut",
   ease_out_back: "backOut",
+  ease_in_cubic: "easeIn",
+  snap: "snap",
 };
 const NAMED_COLORS: Record<string, string> = Object.fromEntries(
   TABLES.enums.colors.map((e) => [e.name, e.description]),
@@ -2033,15 +2037,12 @@ export function parseDsl(source: string): ParsedDsl {
 // `start` extension clause, emitted only when non-zero.
 // ---------------------------------------------------------------------------
 
-// DECISION NEEDED (bacchus-nauer slice 1): internal easeIn and snap
-// have no dsl easing — the language knows only the renderer five, so
-// serializing a move with either emits text the parser (python and
-// this one) now rejects. Mapping them to the nearest valid easing
-// (easeIn -> ease-in-out-cubic?, snap -> ease-out-cubic?) is lossy
-// and the serializer has no warning channel to say so, so it is not
-// done silently here. Options: add a warnings return to the
-// serializer and map with a warning, drop easeIn/snap from the
-// playground easing picker, or extend the dsl/renderer easing set.
+// Every internal easing has a declared dsl spelling (ease-in-cubic
+// and snap were added to the declaration, both parsers, and the
+// renderer 2026-12-15, bacchus-nauer gap 5), so the serializer's
+// output always reparses — here and in the python parser. The one
+// lossy direction is inbound: ease-out-quad and ease-out-cubic both
+// land on easeOut and serialize back as ease-out-cubic.
 const EASING_OUT: Record<EasingId, string> = {
   linear: "linear",
   easeIn: "ease-in-cubic",

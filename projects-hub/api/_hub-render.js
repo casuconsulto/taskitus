@@ -106,6 +106,10 @@ function renderCard(data, p, num) {
   lines.push('        </div>');
   lines.push('        <h3>' + escHtml(p.title) + '</h3>');
   lines.push('        <p>' + escHtml(p.summary) + '</p>');
+  // category labels: the one back-of-card fact the front lacked
+  // before the flip was removed (oz, dec 15 2026).
+  lines.push('        <p class="card-meta">filed under ' +
+    escHtml(catLabels(data, p).join(', ')) + '</p>');
   lines.push('        <div class="detail">');
   (p.details || []).forEach(function (d) {
     lines.push('          <p>' + escHtml(d) + '</p>');

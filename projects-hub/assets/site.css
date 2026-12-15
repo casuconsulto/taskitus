@@ -249,38 +249,25 @@ h2::before{content:"▸ ";color:var(--green);text-shadow:none}
 .proj-link{display:inline-flex;align-items:center;gap:7px;margin-top:16px;font-weight:700;font-size:.92rem;min-height:44px;color:var(--green)}
 .proj-link svg{flex:none}
 
-/* ---------- window chrome: title bars + flip faces ---------- */
-.titlebar{display:flex;align-items:center;gap:8px;background:var(--surface-3);border-bottom:var(--border);padding:7px 10px;cursor:pointer;font-size:.72rem;letter-spacing:.05em;color:var(--ink);user-select:none}
-.titlebar:hover{border-bottom-color:var(--pink)}
+/* ---------- window chrome: title bars, single-sided cards ----------
+   Cards used to flip to a second reading on title-bar hover (oz,
+   dec 15 2026: mousing over things and making them flip is
+   annoying, and it makes the cards harder to read). One side now:
+   everything the back carried (status, tags, open link) was
+   already on the front except the category labels, which ride
+   the front as .card-meta. Hover affordance is border accent
+   only — nothing moves, nothing swaps. */
+.titlebar{display:flex;align-items:center;gap:8px;background:var(--surface-3);border-bottom:var(--border);padding:7px 10px;font-size:.72rem;letter-spacing:.05em;color:var(--ink);user-select:none}
 .tb-light{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
 .tb-light.tone-green{background:var(--green);box-shadow:0 0 7px var(--green)}
 .tb-light.tone-amber{background:var(--amber);box-shadow:0 0 7px var(--amber)}
 .tb-num{font-weight:800;color:var(--muted)}
 .tb-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tb-flip{color:var(--cyan);font-weight:700;flex:none}
 .tb-ctl{color:var(--muted);flex:none}
-.face-b{display:none}
-.card.flipped .face-a{display:none}
-.card.flipped .face-b{display:block}
-.featured.flipped .face-a{display:none}
-.featured.flipped .face-b{display:block;grid-column:1/-1}
-/* hover flip on pointer devices: hovering a card's title bar shows its
-   second reading (the script's .flipped class keeps it up while the
-   pointer stays anywhere in the card, and a click locks it). Touch
-   devices have no hover, so tap/click remains their path. */
+.card-meta{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);margin:0 0 12px}
 @media (hover:hover) and (pointer:fine){
-  .card:has(> .titlebar:hover) .face-a{display:none}
-  .card:has(> .titlebar:hover) .face-b{display:block}
-  .featured:has(> .titlebar:hover) .face-a{display:none}
-  .featured:has(> .titlebar:hover) .face-b{display:block;grid-column:1/-1}
+  .card:hover,.featured:hover{border-color:var(--acc)}
 }
-.fb-label{font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--pink);margin:2px 0 12px}
-.fb-rows{margin:0;border-top:1px solid var(--line)}
-.fb-rows>div{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:9px 2px;border-bottom:1px solid var(--line)}
-.fb-rows dt{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding-top:2px}
-.fb-rows dd{margin:0;font-size:.9rem;color:var(--ink)}
-.fb-note{font-size:.8rem;color:var(--muted);margin:12px 0 0}
-.face-b .proj-link{margin-top:12px}
 
 /* ---------- featured window ---------- */
 .featured{position:relative;background:var(--surface);border:var(--border);box-shadow:var(--shadow);padding:70px 28px 28px;display:grid;grid-template-columns:1.2fr .8fr;gap:28px}
@@ -299,9 +286,6 @@ h2::before{content:"▸ ";color:var(--green);text-shadow:none}
 .card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .card h3{font-family:var(--font-display);text-transform:uppercase;font-size:1.35rem;font-weight:800;letter-spacing:.02em;margin:10px 0 8px;line-height:1.2}
 .card p{color:var(--muted);margin:0 0 12px;font-size:.93rem}
-.card .face{display:flex;flex-direction:column;flex:1}
-.card .face-b{display:none}
-.card.flipped .face-b{display:block}
 .card .detail{font-size:.88rem;border-top:1px solid var(--line);padding-top:12px;margin-top:auto}
 .card .detail p{margin:0 0 8px}
 .card .detail p:last-child{margin-bottom:0}
@@ -387,16 +371,10 @@ footer p{margin:0;color:var(--muted);font-size:.84rem;font-family:var(--font-mon
 }
 .card h3::before, .featured h3::before{ color:var(--acc); clip-path:inset(8% 0 72% 0); }
 .card h3::after, .featured h3::after{ color:var(--ink); clip-path:inset(62% 0 12% 0); }
-/* the displaced heading copy shows only when the heading itself is
-   hovered (or the card holds focus) — not on any hover over the whole
-   card. the old whole-card trigger put a displaced band across the
-   heading on every card click/hover, where it read as the click tear
-   crossing over the text and stayed put while the pointer sat there.
-   the glitch-on-heading-hover itself is unchanged. */
-.card h3:hover::before, .card:focus-within h3::before,
-.featured h3:hover::before, .featured:focus-within h3::before{ opacity:.95; transform:translateX(-6px); }
-.card h3:hover::after, .card:focus-within h3::after,
-.featured h3:hover::after, .featured:focus-within h3::after{ opacity:.8; transform:translateX(5px); }
+/* heading displacement copies stay hidden: hover/focus used to
+   displace them, removed with the card flip (oz, dec 15 2026) —
+   hover must not move or overlay text someone is reading. the
+   copies remain for the measured glitch engine's chrome effects. */
 /* ——— per-room single accents ———
    The room is the card's first room category in data-cat order
    (systems, music, writing), set by script. The accent carries the

@@ -219,5 +219,25 @@ const petRule = (themesCss.match(/\.casu-pet\{[^}]*\}/) || [''])[0];
 check('pet positioned over sysmark', /top:10px/.test(petRule) && /left:10px/.test(petRule), petRule);
 check('pet is 40x40 poke target', /width:40px/.test(petRule) && /height:40px/.test(petRule), petRule);
 
+// --- no hover flip: single-sided cards (oz dec 15 2026) ---
+// mousing over cards flipped them to a second reading; annoying
+// and harder to read. one side now. the back's only unique fact
+// (category labels) rides the front as .card-meta; status, tags
+// and the open link were already on the front.
+check('card front carries filed-under meta',
+  firstCard.includes('class="card-meta">filed under '));
+check('card meta names the category label',
+  firstCard.includes('filed under ' + R.catLabels(seed, seed.projects[1]).join(', ')));
+check('no flip classes in page', !/flipped|face-b|face-a|tb-flip/.test(indexHtml));
+check('no flip css', !/flipped|face-b|face-a|tb-flip|:has\(> \.titlebar:hover\)/.test(siteCss));
+check('no hover transform on cards',
+  !/\.card:hover[^{]*\{[^}]*transform/.test(siteCss) &&
+  !/\.featured:hover[^{]*\{[^}]*transform/.test(siteCss));
+check('titlebar is not a control',
+  !indexHtml.includes('aria-label", "Flip card') &&
+  indexHtml.includes('bar.setAttribute("aria-hidden", "true")'));
+check('static cards carry card-meta',
+  (indexHtml.match(/class="card-meta"/g) || []).length >= N - 1);
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

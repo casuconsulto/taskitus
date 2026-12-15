@@ -2,9 +2,37 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/router.js": {
-      "includeFiles": "{themes,selector}/**"
+      "includeFiles": "{themes,selector,v2}/**"
     }
   },
+  "headers": [
+    {
+      "source": "/v2/manifest.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, s-maxage=300, stale-while-revalidate=86400"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
+      "source": "/v2/themes/:id/style.css",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, s-maxage=300, stale-while-revalidate=86400"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "destination": "/api/router",
@@ -41,6 +69,10 @@
     {
       "destination": "/api/router",
       "source": "/v1/:path*"
+    },
+    {
+      "destination": "/api/router",
+      "source": "/v2/:path*"
     }
   ]
 }

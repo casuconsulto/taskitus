@@ -1,0 +1,146 @@
+/* sunvox theme — generated from ozmos343/themes
+   (themes/sunvox.json). regenerate, don't hand-edit:
+   python3 generate.py themes/sunvox.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: monoid). */
+
+/* sunvox: modular patchbay: dotted ground, dashed module cards, pink glow on active elements. extracted from trackist (default palette oxocarbon). */
+:root[data-theme="sunvox"] {
+  --theme-background: #161616;
+  --theme-surface: #252626;
+  --theme-surface-raised: #2c2c2d;
+  --theme-separator: #393a3a;
+  --theme-border: #464748;
+  --theme-border-strong: #be95ff;
+  --theme-dim: #656567;
+  --theme-text: #f2f4f8;
+  --theme-muted: #8f9092;
+  --theme-positive: #33b1ff;
+  --theme-warning: #ee5396;
+  --theme-attention: #52273a;
+  --theme-highlight: #be95ff;
+  --theme-info: #ff7eb6;
+  --theme-danger: #3ddbd9;
+  --theme-tint: #2c2c2d;
+  --theme-tint-active: #3e3e3f;
+  --theme-on-positive: #000000;
+  --theme-on-info: #000000;
+  --theme-on-highlight: #000000;
+}
+
+/* sunvox structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="sunvox"] {
+  color-scheme: dark;
+  --theme-radius-card: 4px;
+  --theme-radius-control: 3px;
+  --theme-radius-sheet: 4px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-border-panel-style: dashed;
+  --theme-border-control-style: dashed;
+  --theme-border-separator-style: dashed;
+  --theme-shadow-style: glow;
+  --theme-shadow-value: 0 0 14px rgba(190,149,255,.35);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .12em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: .04em;
+  --theme-typography-heading-shadow: glow;
+  --theme-typography-line-height: 1.55;
+  --theme-markers-section: "◎ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: highlight;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 11px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: halftone;
+  --theme-texture-intensity: 0.3;
+  --theme-texture-scale: 16px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: radial-gradient(circle, color-mix(in srgb, #f2f4f8 60%, transparent) 1px, transparent 1.6px);
+  --theme-texture-size: 16px 16px;
+  --theme-texture-opacity: 0.3;
+  --theme-motion-animation: none;
+  --theme-heading-text-shadow: 0 0 12px color-mix(in srgb, #ff7eb6 65%, transparent), 0 0 3px color-mix(in srgb, #ff7eb6 65%, transparent);
+  --theme-card-shadow: 0 0 14px rgba(190,149,255,.35);
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #252626;
+  --theme-card-border-width: 1px;
+  --theme-card-border-color: #464748;
+  --theme-control-border-color: #be95ff;
+  --theme-separator-color: #393a3a;
+  --theme-selection-bg: #be95ff;
+  --theme-selection-fg: #161616;
+  --theme-focus-color: #be95ff;
+  --theme-living-density: 0;
+  --theme-living-glyph: #f2f4f8;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: theme-anim-dot-drift 16s linear 0ms infinite normal none;
+  --theme-anim-ambient-name: dot-drift;
+  --theme-anim-ambient-duration: 16s;
+  --theme-anim-ambient-easing: linear;
+  --theme-anim-ambient-intensity: 0.35;
+  --theme-anim-theme-enter: none;
+  --theme-anim-theme-enter-name: none;
+  --theme-anim-theme-enter-duration: 0ms;
+  --theme-anim-theme-enter-easing: ease;
+  --theme-anim-theme-enter-intensity: 0;
+  --theme-anim-hover: theme-anim-glow-bloom 300ms ease-out 0ms 1 normal both;
+  --theme-anim-hover-name: glow-bloom;
+  --theme-anim-hover-duration: 300ms;
+  --theme-anim-hover-easing: ease-out;
+  --theme-anim-hover-intensity: 0.55;
+  --theme-anim-press: none;
+  --theme-anim-press-name: none;
+  --theme-anim-press-duration: 0ms;
+  --theme-anim-press-easing: ease;
+  --theme-anim-press-intensity: 0;
+  --theme-anim-focus: none;
+  --theme-anim-focus-name: none;
+  --theme-anim-focus-duration: 0ms;
+  --theme-anim-focus-easing: ease;
+  --theme-anim-focus-intensity: 0;
+  --theme-anim-open: none;
+  --theme-anim-open-name: none;
+  --theme-anim-open-duration: 0ms;
+  --theme-anim-open-easing: ease;
+  --theme-anim-open-intensity: 0;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: theme-anim-accent-flash 420ms ease-out 0ms 1 normal both;
+  --theme-anim-select-name: accent-flash;
+  --theme-anim-select-duration: 420ms;
+  --theme-anim-select-easing: ease-out;
+  --theme-anim-select-intensity: 0.85;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="sunvox"] ::selection{background: var(--theme-highlight);color: var(--theme-background)}
+:root[data-theme="sunvox"] :focus-visible{outline:2px solid var(--theme-highlight);outline-offset:2px}
+:root[data-theme="sunvox"] h1,:root[data-theme="sunvox"] h2{text-transform:uppercase;letter-spacing:.12em}
+:root[data-theme="sunvox"] button{letter-spacing:.04em}

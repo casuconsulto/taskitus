@@ -1,0 +1,130 @@
+{
+  "id": "classic",
+  "name": "Classic",
+  "description": "The original dashboard look, light and dark.",
+  "origin": "dashboard",
+  "scheme": "auto",
+  "font": {
+    "preferred": "system"
+  },
+  "colors": {
+    "background": "#f6f7f3",
+    "surface": "#fff",
+    "surfaceRaised": "#eff1e6",
+    "separator": "#e8eae2",
+    "border": "#e8eae2",
+    "borderStrong": "#e1e5da",
+    "dim": "#5e615b",
+    "text": "#242722",
+    "muted": "#5e615b",
+    "positive": "#2e7d32",
+    "warning": "#8a6d1b",
+    "attention": "#f5e9a6",
+    "highlight": "#eadf9f",
+    "info": "#315bea",
+    "danger": "#c2274b",
+    "tint": "#eef2ff",
+    "tintActive": "#eff3e8",
+    "onPositive": "#f6f7f3",
+    "onInfo": "#f6f7f3",
+    "onHighlight": "#242722"
+  },
+  "colorsDark": {
+    "background": "#1c1e1a",
+    "surface": "#262824",
+    "surfaceRaised": "#2c3325",
+    "separator": "#3a3d36",
+    "border": "#3a3d36",
+    "borderStrong": "#3a3d36",
+    "dim": "#a9afa6",
+    "text": "#eceee8",
+    "muted": "#a9afa6",
+    "positive": "#41ff70",
+    "warning": "#e8d488",
+    "attention": "#4a4423",
+    "highlight": "#6b622f",
+    "info": "#859ef3",
+    "danger": "#ff2e88",
+    "tint": "#26315e",
+    "tintActive": "#2c3325",
+    "onPositive": "#1c1e1a",
+    "onInfo": "#1c1e1a",
+    "onHighlight": "#eceee8"
+  },
+  "structure": {
+    "border": {
+      "width": "2px",
+      "emphasisWidth": "2px",
+      "panelStyle": "groove",
+      "controlStyle": "outset",
+      "separatorStyle": "ridge"
+    },
+    "shadow": {
+      "style": "soft",
+      "value": "0 6px 24px #28302104"
+    },
+    "typography": {
+      "headingCase": "none",
+      "headingLetterSpacing": "0",
+      "buttonCase": "none",
+      "buttonLetterSpacing": "0",
+      "headingShadow": "none",
+      "lineHeight": 1.55
+    },
+    "markers": {
+      "section": ""
+    },
+    "selection": {
+      "background": "default",
+      "color": "default"
+    },
+    "density": {
+      "scale": "roomy",
+      "rowPaddingY": "11px"
+    },
+    "chrome": {
+      "topbar": "plain",
+      "card": "beveled"
+    },
+    "radius": {
+      "card": "16px",
+      "control": "10px",
+      "sheet": "16px"
+    },
+    "texture": {
+      "kind": "paper",
+      "intensity": 0.1,
+      "scale": "6px"
+    },
+    "motion": {
+      "kind": "none"
+    }
+  },
+  "animation": {
+    "theme-enter": {
+      "name": "window-unfold",
+      "duration": "560ms",
+      "easing": "ease-out",
+      "intensity": 0.7
+    },
+    "hover": {
+      "name": "bevel-highlight",
+      "duration": "180ms",
+      "easing": "ease-out",
+      "intensity": 0.6
+    },
+    "press": {
+      "name": "bevel-press",
+      "duration": "140ms",
+      "easing": "ease-out",
+      "intensity": 0.65
+    },
+    "open": {
+      "name": "window-unfold",
+      "duration": "420ms",
+      "easing": "ease-out",
+      "intensity": 0.8
+    }
+  },
+  "palettes": []
+}

@@ -1,0 +1,95 @@
+{
+  "id": "protracker",
+  "name": "ProTracker",
+  "description": "amiga workbench: dithered fills, chunky square gadgets, blue frame, orange accents. extracted from trackist (default palette amiga).",
+  "origin": "trackist",
+  "scheme": "dark",
+  "font": {
+    "preferred": "bigblueterm"
+  },
+  "colors": {
+    "background": "#0055aa",
+    "surface": "#1261b0",
+    "surfaceRaised": "#1a66b2",
+    "separator": "#2970b8",
+    "border": "#387abd",
+    "borderStrong": "#66ccff",
+    "dim": "#8ab1d8",
+    "text": "#ffffff",
+    "muted": "#d5e3f1",
+    "positive": "#66ff66",
+    "warning": "#ffcc00",
+    "attention": "#47637a",
+    "highlight": "#ff66cc",
+    "info": "#66ccff",
+    "danger": "#ff5555",
+    "tint": "#1a66b2",
+    "tintActive": "#2e74b9",
+    "onPositive": "#000000",
+    "onInfo": "#000000",
+    "onHighlight": "#000000"
+  },
+  "structure": {
+    "border": {
+      "width": "2px",
+      "emphasisWidth": "3px",
+      "panelStyle": "solid",
+      "controlStyle": "outset",
+      "separatorStyle": "solid"
+    },
+    "shadow": {
+      "style": "hard",
+      "value": "3px 3px 0 rgba(0,0,0,.6)"
+    },
+    "typography": {
+      "headingCase": "uppercase",
+      "headingLetterSpacing": ".08em",
+      "buttonCase": "uppercase",
+      "buttonLetterSpacing": ".04em",
+      "headingShadow": "none",
+      "lineHeight": 1.45
+    },
+    "markers": {
+      "section": "● "
+    },
+    "selection": {
+      "background": "warning",
+      "color": "background"
+    },
+    "density": {
+      "scale": "compact",
+      "rowPaddingY": "9px"
+    },
+    "chrome": {
+      "card": "boxed"
+    },
+    "radius": {
+      "card": "0px",
+      "control": "0px",
+      "sheet": "0px"
+    },
+    "texture": {
+      "kind": "halftone",
+      "intensity": 0.28,
+      "scale": "4px"
+    },
+    "motion": {
+      "kind": "none"
+    }
+  },
+  "animation": {
+    "ambient": {
+      "name": "dither-shimmer",
+      "duration": "5s",
+      "easing": "steps(4, end)",
+      "intensity": 0.35
+    },
+    "theme-enter": {
+      "name": "workbench-open",
+      "duration": "640ms",
+      "easing": "steps(6, end)",
+      "intensity": 0.8
+    }
+  },
+  "palettes": []
+}

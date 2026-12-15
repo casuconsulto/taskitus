@@ -1,0 +1,145 @@
+/* hub theme — generated from ozmos343/themes
+   (themes/hub.json). regenerate, don't hand-edit:
+   python3 generate.py themes/hub.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: gohu). */
+
+/* hub: The site language — living background, hard shadows. */
+:root[data-theme="hub"] {
+  --theme-background: #050505;
+  --theme-surface: #0b0b0a;
+  --theme-surface-raised: #0e0e0c;
+  --theme-separator: #33332a;
+  --theme-border: #33332a;
+  --theme-border-strong: #3d3d33;
+  --theme-dim: #a3a294;
+  --theme-text: #eceade;
+  --theme-muted: #a3a294;
+  --theme-positive: #00ff66;
+  --theme-warning: #ffb000;
+  --theme-attention: #3a2c07;
+  --theme-highlight: #e8a020;
+  --theme-info: #00e5d0;
+  --theme-danger: #ff5d5d;
+  --theme-tint: #0d2b18;
+  --theme-tint-active: #0d2b18;
+  --theme-on-positive: #050505;
+  --theme-on-info: #050505;
+  --theme-on-highlight: #eceade;
+}
+
+/* hub structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="hub"] {
+  color-scheme: dark;
+  --theme-radius-card: 3px;
+  --theme-radius-control: 2px;
+  --theme-radius-sheet: 3px;
+  --theme-border-width: 2px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 2px;
+  --theme-border-panel-style: solid;
+  --theme-border-control-style: solid;
+  --theme-border-separator-style: solid;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 6px 6px 0 rgba(0,0,0,.9);
+  --theme-overlay-kind: halftone;
+  --theme-overlay-intensity: 0.3;
+  --theme-background-kind: halftone;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .04em;
+  --theme-typography-heading-shadow: chroma;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "▸ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: block-blink;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: boxed;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: living;
+  --theme-texture-intensity: 0.25;
+  --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: radial-gradient(circle, color-mix(in srgb, #eceade 60%, transparent) 1px, transparent 1.6px);
+  --theme-texture-size: 6px 6px;
+  --theme-texture-opacity: 0.25;
+  --theme-motion-animation: none;
+  --theme-heading-text-shadow: 2px 0 color-mix(in srgb, #e8a020 75%, transparent), -2px 0 color-mix(in srgb, #00e5d0 75%, transparent);
+  --theme-card-shadow: 6px 6px 0 rgba(0,0,0,.9);
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #0b0b0a;
+  --theme-card-border-width: 2px;
+  --theme-card-border-color: #3d3d33;
+  --theme-control-border-color: #3d3d33;
+  --theme-separator-color: #33332a;
+  --theme-selection-bg: #e8a020;
+  --theme-selection-fg: #050505;
+  --theme-focus-color: #00e5d0;
+  --theme-living-density: 0.16;
+  --theme-living-glyph: #eceade;
+  --theme-living-effects: pockets ripples matrix scan vhs;
+  --theme-living-resting: halftone;
+  --theme-anim-ambient: none;
+  --theme-anim-ambient-name: none;
+  --theme-anim-ambient-duration: 0ms;
+  --theme-anim-ambient-easing: ease;
+  --theme-anim-ambient-intensity: 0;
+  --theme-anim-theme-enter: theme-anim-glyph-settle 700ms steps(7, end) 0ms 1 normal backwards;
+  --theme-anim-theme-enter-name: glyph-settle;
+  --theme-anim-theme-enter-duration: 700ms;
+  --theme-anim-theme-enter-easing: steps(7, end);
+  --theme-anim-theme-enter-intensity: 0.55;
+  --theme-anim-hover: none;
+  --theme-anim-hover-name: none;
+  --theme-anim-hover-duration: 0ms;
+  --theme-anim-hover-easing: ease;
+  --theme-anim-hover-intensity: 0;
+  --theme-anim-press: theme-anim-ripple 320ms ease-out 0ms 1 normal both;
+  --theme-anim-press-name: ripple;
+  --theme-anim-press-duration: 320ms;
+  --theme-anim-press-easing: ease-out;
+  --theme-anim-press-intensity: 0.7;
+  --theme-anim-focus: none;
+  --theme-anim-focus-name: none;
+  --theme-anim-focus-duration: 0ms;
+  --theme-anim-focus-easing: ease;
+  --theme-anim-focus-intensity: 0;
+  --theme-anim-open: none;
+  --theme-anim-open-name: none;
+  --theme-anim-open-duration: 0ms;
+  --theme-anim-open-easing: ease;
+  --theme-anim-open-intensity: 0;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: none;
+  --theme-anim-select-name: none;
+  --theme-anim-select-duration: 0ms;
+  --theme-anim-select-easing: ease;
+  --theme-anim-select-intensity: 0;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="hub"] ::selection{background: var(--theme-highlight);color: var(--theme-background)}
+:root[data-theme="hub"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="hub"] button{text-transform:uppercase;letter-spacing:.04em}

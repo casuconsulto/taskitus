@@ -1,0 +1,88 @@
+{
+  "id": "paper",
+  "name": "Paper",
+  "description": "Typewriter ink on a ruled sheet.",
+  "origin": "dashboard",
+  "scheme": "light",
+  "font": {
+    "preferred": "daddytimemono"
+  },
+  "colors": {
+    "background": "#f7f2e7",
+    "surface": "#fffdf4",
+    "surfaceRaised": "#f1ead8",
+    "separator": "#ddd3bd",
+    "border": "#ddd3bd",
+    "borderStrong": "#cfc4a6",
+    "dim": "#625e4e",
+    "text": "#26221a",
+    "muted": "#625e4e",
+    "positive": "#366c2d",
+    "warning": "#705916",
+    "attention": "#f3e5bb",
+    "highlight": "#d9c586",
+    "info": "#2f4d8a",
+    "danger": "#b03a2e",
+    "tint": "#ece5d3",
+    "tintActive": "#e9ecd9",
+    "onPositive": "#f7f2e7",
+    "onInfo": "#f7f2e7",
+    "onHighlight": "#26221a"
+  },
+  "structure": {
+    "border": {
+      "width": "1px",
+      "style": "dashed",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "dotted"
+    },
+    "shadow": {
+      "style": "hard",
+      "value": "0 2px 0 rgba(38,34,26,.1)"
+    },
+    "typography": {
+      "headingLetterSpacing": ".01em",
+      "lineHeight": 1.65
+    },
+    "markers": {
+      "section": "§ "
+    },
+    "selection": {
+      "background": "warning",
+      "color": "background"
+    },
+    "density": {
+      "scale": "roomy",
+      "rowPaddingY": "14px"
+    },
+    "radius": {
+      "card": "2px",
+      "control": "1px",
+      "sheet": "2px"
+    },
+    "texture": {
+      "kind": "ruled",
+      "intensity": 0.32,
+      "scale": "28px"
+    },
+    "motion": {
+      "kind": "none"
+    }
+  },
+  "animation": {
+    "theme-enter": {
+      "name": "ink-bleed",
+      "duration": "900ms",
+      "easing": "ease-out",
+      "intensity": 0.6
+    },
+    "open": {
+      "name": "page-unfold",
+      "duration": "520ms",
+      "easing": "ease-out",
+      "intensity": 0.7
+    }
+  },
+  "palettes": []
+}

@@ -1,0 +1,146 @@
+/* c64 theme — generated from ozmos343/themes
+   (themes/c64.json). regenerate, don't hand-edit:
+   python3 generate.py themes/c64.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: shuretechmono). */
+
+/* c64: Commodore blue, screen frame and all. */
+:root[data-theme="c64"] {
+  --theme-background: #352879;
+  --theme-surface: #3a2f8f;
+  --theme-surface-raised: #2a2070;
+  --theme-separator: #7c70da;
+  --theme-border: #7c70da;
+  --theme-border-strong: #7c70da;
+  --theme-dim: #c9c5e7;
+  --theme-text: #b8b0e8;
+  --theme-muted: #c9c5e7;
+  --theme-positive: #6ee86e;
+  --theme-warning: #e8e06e;
+  --theme-attention: #7c70da;
+  --theme-highlight: #b8b0e8;
+  --theme-info: #b2aae5;
+  --theme-danger: #ffb8b8;
+  --theme-tint: #2a2070;
+  --theme-tint-active: #2a2070;
+  --theme-on-positive: #352879;
+  --theme-on-info: #352879;
+  --theme-on-highlight: #100c25;
+}
+
+/* c64 structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="c64"] {
+  color-scheme: dark;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 3px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 3px;
+  --theme-border-panel-style: solid;
+  --theme-border-control-style: solid;
+  --theme-border-separator-style: double;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 4px 4px 0 rgba(0,0,0,.35);
+  --theme-overlay-kind: frame;
+  --theme-overlay-intensity: 1;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .06em;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .04em;
+  --theme-typography-heading-shadow: offset;
+  --theme-typography-line-height: 1.45;
+  --theme-markers-section: "█ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 10px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: boxed-sections;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: grid;
+  --theme-texture-intensity: 0.16;
+  --theme-texture-scale: 16px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: linear-gradient(color-mix(in srgb, #b8b0e8 45%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, #b8b0e8 45%, transparent) 1px, transparent 1px);
+  --theme-texture-size: 16px 16px;
+  --theme-texture-opacity: 0.16;
+  --theme-motion-animation: none;
+  --theme-heading-text-shadow: 3px 3px 0 color-mix(in srgb, #b8b0e8 80%, transparent);
+  --theme-card-shadow: 4px 4px 0 rgba(0,0,0,.35);
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #3a2f8f;
+  --theme-card-border-width: 3px;
+  --theme-card-border-color: #7c70da;
+  --theme-control-border-color: #7c70da;
+  --theme-separator-color: #7c70da;
+  --theme-selection-bg: #b8b0e8;
+  --theme-selection-fg: #352879;
+  --theme-focus-color: #b2aae5;
+  --theme-living-density: 0;
+  --theme-living-glyph: #b8b0e8;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: theme-anim-raster-bar 9s linear 0ms infinite normal none;
+  --theme-anim-ambient-name: raster-bar;
+  --theme-anim-ambient-duration: 9s;
+  --theme-anim-ambient-easing: linear;
+  --theme-anim-ambient-intensity: 0.4;
+  --theme-anim-theme-enter: theme-anim-load-stripes 1000ms steps(10, end) 0ms 1 normal backwards;
+  --theme-anim-theme-enter-name: load-stripes;
+  --theme-anim-theme-enter-duration: 1000ms;
+  --theme-anim-theme-enter-easing: steps(10, end);
+  --theme-anim-theme-enter-intensity: 0.85;
+  --theme-anim-hover: none;
+  --theme-anim-hover-name: none;
+  --theme-anim-hover-duration: 0ms;
+  --theme-anim-hover-easing: ease;
+  --theme-anim-hover-intensity: 0;
+  --theme-anim-press: none;
+  --theme-anim-press-name: none;
+  --theme-anim-press-duration: 0ms;
+  --theme-anim-press-easing: ease;
+  --theme-anim-press-intensity: 0;
+  --theme-anim-focus: none;
+  --theme-anim-focus-name: none;
+  --theme-anim-focus-duration: 0ms;
+  --theme-anim-focus-easing: ease;
+  --theme-anim-focus-intensity: 0;
+  --theme-anim-open: none;
+  --theme-anim-open-name: none;
+  --theme-anim-open-duration: 0ms;
+  --theme-anim-open-easing: ease;
+  --theme-anim-open-intensity: 0;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: none;
+  --theme-anim-select-name: none;
+  --theme-anim-select-duration: 0ms;
+  --theme-anim-select-easing: ease;
+  --theme-anim-select-intensity: 0;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="c64"] ::selection{background: var(--theme-highlight);color: var(--theme-background)}
+:root[data-theme="c64"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="c64"] h1,:root[data-theme="c64"] h2{text-transform:uppercase;letter-spacing:.06em}
+:root[data-theme="c64"] button{text-transform:uppercase;letter-spacing:.04em}

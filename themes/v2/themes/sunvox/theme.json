@@ -1,0 +1,106 @@
+{
+  "id": "sunvox",
+  "name": "SunVox",
+  "description": "modular patchbay: dotted ground, dashed module cards, pink glow on active elements. extracted from trackist (default palette oxocarbon).",
+  "origin": "trackist",
+  "scheme": "dark",
+  "font": {
+    "preferred": "monoid"
+  },
+  "colors": {
+    "background": "#161616",
+    "surface": "#252626",
+    "surfaceRaised": "#2c2c2d",
+    "separator": "#393a3a",
+    "border": "#464748",
+    "borderStrong": "#be95ff",
+    "dim": "#656567",
+    "text": "#f2f4f8",
+    "muted": "#8f9092",
+    "positive": "#33b1ff",
+    "warning": "#ee5396",
+    "attention": "#52273a",
+    "highlight": "#be95ff",
+    "info": "#ff7eb6",
+    "danger": "#3ddbd9",
+    "tint": "#2c2c2d",
+    "tintActive": "#3e3e3f",
+    "onPositive": "#000000",
+    "onInfo": "#000000",
+    "onHighlight": "#000000"
+  },
+  "structure": {
+    "border": {
+      "width": "1px",
+      "emphasisWidth": "1px",
+      "panelStyle": "dashed",
+      "controlStyle": "dashed",
+      "separatorStyle": "dashed"
+    },
+    "shadow": {
+      "style": "glow",
+      "value": "0 0 14px rgba(190,149,255,.35)"
+    },
+    "typography": {
+      "headingCase": "uppercase",
+      "headingLetterSpacing": ".12em",
+      "buttonCase": "none",
+      "buttonLetterSpacing": ".04em",
+      "headingShadow": "glow",
+      "lineHeight": 1.55
+    },
+    "markers": {
+      "section": "◎ "
+    },
+    "selection": {
+      "background": "highlight",
+      "color": "background"
+    },
+    "focus": {
+      "outlineWidth": "2px",
+      "outlineColor": "highlight",
+      "outlineOffset": "2px"
+    },
+    "density": {
+      "scale": "normal",
+      "rowPaddingY": "11px"
+    },
+    "chrome": {
+      "card": "plain"
+    },
+    "radius": {
+      "card": "4px",
+      "control": "3px",
+      "sheet": "4px"
+    },
+    "texture": {
+      "kind": "halftone",
+      "intensity": 0.3,
+      "scale": "16px"
+    },
+    "motion": {
+      "kind": "none"
+    }
+  },
+  "animation": {
+    "ambient": {
+      "name": "dot-drift",
+      "duration": "16s",
+      "easing": "linear",
+      "intensity": 0.35
+    },
+    "hover": {
+      "name": "glow-bloom",
+      "duration": "300ms",
+      "easing": "ease-out",
+      "intensity": 0.55
+    },
+    "select": {
+      "name": "accent-flash",
+      "duration": "420ms",
+      "easing": "ease-out",
+      "intensity": 0.85
+    }
+  },
+  "palettes": []
+}

@@ -1,0 +1,108 @@
+{
+  "id": "gameboy",
+  "name": "Game Boy",
+  "description": "DMG greens, chunky pixels.",
+  "origin": "dashboard",
+  "scheme": "light",
+  "font": {
+    "preferred": "proggyclean"
+  },
+  "colors": {
+    "background": "#9bbc0f",
+    "surface": "#8bac0f",
+    "surfaceRaised": "#8bac0f",
+    "separator": "#306230",
+    "border": "#306230",
+    "borderStrong": "#0f380f",
+    "dim": "#122412",
+    "text": "#0f380f",
+    "muted": "#122412",
+    "positive": "#0b280b",
+    "warning": "#122412",
+    "attention": "#306230",
+    "highlight": "#0f380f",
+    "info": "#0f380f",
+    "danger": "#0b280b",
+    "tint": "#9bbc0f",
+    "tintActive": "#8bac0f",
+    "onPositive": "#9bbc0f",
+    "onInfo": "#9bbc0f",
+    "onHighlight": "#bae212"
+  },
+  "structure": {
+    "border": {
+      "width": "3px",
+      "emphasisWidth": "3px",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "solid"
+    },
+    "shadow": {
+      "style": "hard",
+      "value": "4px 4px 0 #0f380f"
+    },
+    "overlay": {
+      "kind": "halftone",
+      "intensity": 0.25
+    },
+    "background": {
+      "kind": "halftone"
+    },
+    "typography": {
+      "headingCase": "uppercase",
+      "headingLetterSpacing": ".05em",
+      "buttonCase": "uppercase",
+      "buttonLetterSpacing": ".04em",
+      "lineHeight": 1.45,
+      "headingShadow": "offset"
+    },
+    "markers": {
+      "section": "▶ "
+    },
+    "selection": {
+      "background": "text",
+      "color": "background"
+    },
+    "density": {
+      "scale": "compact",
+      "rowPaddingY": "9px"
+    },
+    "radius": {
+      "card": "0px",
+      "control": "0px",
+      "sheet": "0px"
+    },
+    "texture": {
+      "kind": "halftone",
+      "intensity": 0.22,
+      "scale": "6px"
+    },
+    "motion": {
+      "kind": "none"
+    },
+    "chrome": {
+      "card": "boxed"
+    }
+  },
+  "animation": {
+    "theme-enter": {
+      "name": "sprite-hop",
+      "duration": "480ms",
+      "easing": "steps(4, end)",
+      "intensity": 0.9
+    },
+    "hover": {
+      "name": "sprite-hop",
+      "duration": "240ms",
+      "easing": "steps(2, end)",
+      "intensity": 0.35
+    },
+    "press": {
+      "name": "shadow-collapse",
+      "duration": "120ms",
+      "easing": "steps(2, end)",
+      "intensity": 1.0
+    }
+  },
+  "palettes": []
+}

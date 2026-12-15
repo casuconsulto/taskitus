@@ -1,0 +1,146 @@
+/* studio theme — generated from ozmos343/themes
+   (themes/studio.json). regenerate, don't hand-edit:
+   python3 generate.py themes/studio.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: hack). */
+
+/* studio: DAW / mixing console — channel strips, faders, VU meters. */
+:root[data-theme="studio"] {
+  --theme-background: #17181a;
+  --theme-surface: #1f2023;
+  --theme-surface-raised: #1a1b1e;
+  --theme-separator: #2e2f33;
+  --theme-border: #2e2f33;
+  --theme-border-strong: #3a3b40;
+  --theme-dim: #a9a69f;
+  --theme-text: #e8e6e1;
+  --theme-muted: #a9a69f;
+  --theme-positive: #7ac74f;
+  --theme-warning: #ffb000;
+  --theme-attention: #2b2110;
+  --theme-highlight: #8a6d1b;
+  --theme-info: #ffb000;
+  --theme-danger: #ec7578;
+  --theme-tint: #33270a;
+  --theme-tint-active: #14260f;
+  --theme-on-positive: #17181a;
+  --theme-on-info: #17181a;
+  --theme-on-highlight: #e8e6e1;
+}
+
+/* studio structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="studio"] {
+  color-scheme: dark;
+  --theme-radius-card: 6px;
+  --theme-radius-control: 4px;
+  --theme-radius-sheet: 6px;
+  --theme-border-width: 2px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 6px;
+  --theme-border-panel-style: groove;
+  --theme-border-control-style: outset;
+  --theme-border-separator-style: groove;
+  --theme-shadow-style: inset;
+  --theme-shadow-value: 0 4px 0 rgba(0,0,0,.45);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .09em;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .06em;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.45;
+  --theme-markers-section: "● ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: warning;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 10px;
+  --theme-chrome-topbar: boxed;
+  --theme-chrome-card: accent-edge;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: halftone;
+  --theme-texture-intensity: 0.12;
+  --theme-texture-scale: 4px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: radial-gradient(circle, color-mix(in srgb, #e8e6e1 60%, transparent) 1px, transparent 1.6px);
+  --theme-texture-size: 4px 4px;
+  --theme-texture-opacity: 0.12;
+  --theme-motion-animation: none;
+  --theme-heading-text-shadow: none;
+  --theme-card-shadow: inset 6px 0 0 #8a6d1b, 0 4px 0 rgba(0,0,0,.45);
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #1f2023;
+  --theme-card-border-width: 2px;
+  --theme-card-border-color: #2e2f33;
+  --theme-control-border-color: #3a3b40;
+  --theme-separator-color: #2e2f33;
+  --theme-selection-bg: #ffb000;
+  --theme-selection-fg: #17181a;
+  --theme-focus-color: #ffb000;
+  --theme-living-density: 0;
+  --theme-living-glyph: #e8e6e1;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: none;
+  --theme-anim-ambient-name: none;
+  --theme-anim-ambient-duration: 0ms;
+  --theme-anim-ambient-easing: ease;
+  --theme-anim-ambient-intensity: 0;
+  --theme-anim-theme-enter: none;
+  --theme-anim-theme-enter-name: none;
+  --theme-anim-theme-enter-duration: 0ms;
+  --theme-anim-theme-enter-easing: ease;
+  --theme-anim-theme-enter-intensity: 0;
+  --theme-anim-hover: theme-anim-vu-bounce 420ms ease-out 0ms 1 normal both;
+  --theme-anim-hover-name: vu-bounce;
+  --theme-anim-hover-duration: 420ms;
+  --theme-anim-hover-easing: ease-out;
+  --theme-anim-hover-intensity: 0.75;
+  --theme-anim-press: theme-anim-bevel-press 110ms ease-in 0ms 1 normal both;
+  --theme-anim-press-name: bevel-press;
+  --theme-anim-press-duration: 110ms;
+  --theme-anim-press-easing: ease-in;
+  --theme-anim-press-intensity: 0.85;
+  --theme-anim-focus: none;
+  --theme-anim-focus-name: none;
+  --theme-anim-focus-duration: 0ms;
+  --theme-anim-focus-easing: ease;
+  --theme-anim-focus-intensity: 0;
+  --theme-anim-open: none;
+  --theme-anim-open-name: none;
+  --theme-anim-open-duration: 0ms;
+  --theme-anim-open-easing: ease;
+  --theme-anim-open-intensity: 0;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: none;
+  --theme-anim-select-name: none;
+  --theme-anim-select-duration: 0ms;
+  --theme-anim-select-easing: ease;
+  --theme-anim-select-intensity: 0;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="studio"] ::selection{background: var(--theme-warning);color: var(--theme-background)}
+:root[data-theme="studio"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="studio"] h1,:root[data-theme="studio"] h2{text-transform:uppercase;letter-spacing:.09em}
+:root[data-theme="studio"] button{text-transform:uppercase;letter-spacing:.06em}

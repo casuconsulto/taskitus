@@ -1,0 +1,146 @@
+/* protracker theme — generated from ozmos343/themes
+   (themes/protracker.json). regenerate, don't hand-edit:
+   python3 generate.py themes/protracker.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: bigblueterm). */
+
+/* protracker: amiga workbench: dithered fills, chunky square gadgets, blue frame, orange accents. extracted from trackist (default palette amiga). */
+:root[data-theme="protracker"] {
+  --theme-background: #0055aa;
+  --theme-surface: #1261b0;
+  --theme-surface-raised: #1a66b2;
+  --theme-separator: #2970b8;
+  --theme-border: #387abd;
+  --theme-border-strong: #66ccff;
+  --theme-dim: #8ab1d8;
+  --theme-text: #ffffff;
+  --theme-muted: #d5e3f1;
+  --theme-positive: #66ff66;
+  --theme-warning: #ffcc00;
+  --theme-attention: #47637a;
+  --theme-highlight: #ff66cc;
+  --theme-info: #66ccff;
+  --theme-danger: #ff5555;
+  --theme-tint: #1a66b2;
+  --theme-tint-active: #2e74b9;
+  --theme-on-positive: #000000;
+  --theme-on-info: #000000;
+  --theme-on-highlight: #000000;
+}
+
+/* protracker structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="protracker"] {
+  color-scheme: dark;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 2px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 3px;
+  --theme-border-panel-style: solid;
+  --theme-border-control-style: outset;
+  --theme-border-separator-style: solid;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 3px 3px 0 rgba(0,0,0,.6);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .08em;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .04em;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.45;
+  --theme-markers-section: "● ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: warning;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 9px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: boxed;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: halftone;
+  --theme-texture-intensity: 0.28;
+  --theme-texture-scale: 4px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: radial-gradient(circle, color-mix(in srgb, #ffffff 60%, transparent) 1px, transparent 1.6px);
+  --theme-texture-size: 4px 4px;
+  --theme-texture-opacity: 0.28;
+  --theme-motion-animation: none;
+  --theme-heading-text-shadow: none;
+  --theme-card-shadow: 3px 3px 0 rgba(0,0,0,.6);
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #1261b0;
+  --theme-card-border-width: 3px;
+  --theme-card-border-color: #66ccff;
+  --theme-control-border-color: #66ccff;
+  --theme-separator-color: #2970b8;
+  --theme-selection-bg: #ffcc00;
+  --theme-selection-fg: #0055aa;
+  --theme-focus-color: #66ccff;
+  --theme-living-density: 0;
+  --theme-living-glyph: #ffffff;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: theme-anim-dither-shimmer 5s steps(4, end) 0ms infinite normal none;
+  --theme-anim-ambient-name: dither-shimmer;
+  --theme-anim-ambient-duration: 5s;
+  --theme-anim-ambient-easing: steps(4, end);
+  --theme-anim-ambient-intensity: 0.35;
+  --theme-anim-theme-enter: theme-anim-workbench-open 640ms steps(6, end) 0ms 1 normal backwards;
+  --theme-anim-theme-enter-name: workbench-open;
+  --theme-anim-theme-enter-duration: 640ms;
+  --theme-anim-theme-enter-easing: steps(6, end);
+  --theme-anim-theme-enter-intensity: 0.8;
+  --theme-anim-hover: none;
+  --theme-anim-hover-name: none;
+  --theme-anim-hover-duration: 0ms;
+  --theme-anim-hover-easing: ease;
+  --theme-anim-hover-intensity: 0;
+  --theme-anim-press: none;
+  --theme-anim-press-name: none;
+  --theme-anim-press-duration: 0ms;
+  --theme-anim-press-easing: ease;
+  --theme-anim-press-intensity: 0;
+  --theme-anim-focus: none;
+  --theme-anim-focus-name: none;
+  --theme-anim-focus-duration: 0ms;
+  --theme-anim-focus-easing: ease;
+  --theme-anim-focus-intensity: 0;
+  --theme-anim-open: none;
+  --theme-anim-open-name: none;
+  --theme-anim-open-duration: 0ms;
+  --theme-anim-open-easing: ease;
+  --theme-anim-open-intensity: 0;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: none;
+  --theme-anim-select-name: none;
+  --theme-anim-select-duration: 0ms;
+  --theme-anim-select-easing: ease;
+  --theme-anim-select-intensity: 0;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="protracker"] ::selection{background: var(--theme-warning);color: var(--theme-background)}
+:root[data-theme="protracker"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="protracker"] h1,:root[data-theme="protracker"] h2{text-transform:uppercase;letter-spacing:.08em}
+:root[data-theme="protracker"] button{text-transform:uppercase;letter-spacing:.04em}

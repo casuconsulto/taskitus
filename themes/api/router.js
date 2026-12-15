@@ -16,9 +16,27 @@
 //   GET /material.css     GET /v1/material.css
 //   GET /living-background.js/.css (+ /v1/...)
 //   GET /healthz
+//   GET /v2/manifest.json                     (cors *)
+//   GET /v2/themes/<id>/style.css             (short cache)
+//   GET /v2/themes/<id>/style.<hash>.css      (immutable, cors *)
 // landing page + og image are static files (index.html,
 // og-image.png); vercel.json rewrites only the routes above here.
+//
+// v2 (SPEC-V2.md slice 1) serves the committed bundles build_v2.py
+// generates under v2/: manifest + per-theme css, one theme per
+// fetch instead of the whole catalogue. the hashed url is the one
+// properties link; its hash is sha256(style.css)[:12] and a wrong
+// hash 404s rather than serving different bytes under an immutable
+// header. the hashed file does not exist on disk on purpose — on
+// vercel the static filesystem wins over rewrites (the
+// /material.css precedent, verified live dec 15 2026), so a static
+// hashed file would shadow this router and lose the immutable
+// header. manifest + unhashed style.css DO exist on disk (the
+// generic preview host serves them statically), so vercel.json
+// carries matching headers for those two paths to keep the spec
+// cache policy whichever layer answers.
 
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildCatalogue, CONTRACT_VERSION }
@@ -29,6 +47,86 @@ import {
 
 const CACHE =
   'public, s-maxage=300, stale-while-revalidate=86400';
+// v2 cache policy (SPEC-V2.md): hashed css immutable for a year,
+// unhashed alias short — debugging only, properties link hashed.
+const IMMUTABLE = 'public, max-age=31536000, immutable';
+const SHORT =
+  'public, max-age=300, s-maxage=300, stale-while-revalidate=86400';
+
+const V2_ROUTES = [
+  '/v2/manifest.json',
+  '/v2/themes/<id>/style.css',
+  '/v2/themes/<id>/style.<hash>.css',
+];
+
+function json404(body) {
+  return {
+    status: 404,
+    contentType: 'application/json; charset=utf-8',
+    body: JSON.stringify(body) + '\n',
+    headers: { 'Cache-Control': CACHE },
+  };
+}
+
+/**
+ * v2 bundle routes, served from the committed v2/ tree. returns
+ * null for non-v2 paths so the v1 routing below stays untouched.
+ */
+function routeV2(path, root) {
+  if (path !== '/v2' && !path.startsWith('/v2/')) return null;
+
+  if (path === '/v2/manifest.json') {
+    let body;
+    try {
+      body = readFileSync(join(root, 'v2', 'manifest.json'), 'utf8');
+    } catch (e) {
+      return json404({ error: 'manifest not built', routes: V2_ROUTES });
+    }
+    return {
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      body,
+      headers: {
+        'Cache-Control': CACHE,
+        'Access-Control-Allow-Origin': '*',
+      },
+    };
+  }
+
+  const css = path.match(
+    /^\/v2\/themes\/([a-z0-9][a-z0-9-]*)\/style(?:\.([0-9a-f]{12}))?\.css$/);
+  if (css) {
+    const [, id, hash] = css;
+    let body;
+    try {
+      body = readFileSync(
+        join(root, 'v2', 'themes', id, 'style.css'), 'utf8');
+    } catch (e) {
+      return json404({ error: `unknown theme ${id}`, routes: V2_ROUTES });
+    }
+    if (hash) {
+      const actual = createHash('sha256').update(body)
+        .digest('hex').slice(0, 12);
+      if (hash !== actual) {
+        return json404({
+          error: `unknown hash for ${id}`,
+          current: `/v2/themes/${id}/style.${actual}.css`,
+        });
+      }
+    }
+    return {
+      status: 200,
+      contentType: 'text/css; charset=utf-8',
+      body,
+      headers: {
+        'Cache-Control': hash ? IMMUTABLE : SHORT,
+        'Access-Control-Allow-Origin': '*',
+      },
+    };
+  }
+
+  return json404({ error: 'not found', routes: V2_ROUTES });
+}
 
 function safeRead(path) {
   // a missing static asset must never take the selector down:
@@ -63,6 +161,8 @@ function loadAll(root) {
  */
 export function route(pathname, root = process.cwd()) {
   let path = pathname;
+  const v2 = routeV2(path, root);
+  if (v2) return v2;
   const versioned = path.match(/^\/v(\d+)(\/.*)$/);
   if (versioned) {
     if (Number(versioned[1]) !== CONTRACT_VERSION) {
@@ -90,7 +190,7 @@ export function route(pathname, root = process.cwd()) {
       contentType: 'application/json; charset=utf-8',
       body: JSON.stringify({
         error: 'not found',
-        routes: known.concat(known.map((r) => '/v1' + r)),
+        routes: known.concat(known.map((r) => '/v1' + r), V2_ROUTES),
       }) + '\n',
       headers: { 'Cache-Control': CACHE },
     };

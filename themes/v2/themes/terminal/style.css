@@ -1,0 +1,968 @@
+/* terminal theme — generated from ozmos343/themes
+   (themes/terminal.json). regenerate, don't hand-edit:
+   python3 generate.py themes/terminal.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: mononoki). */
+
+/* terminal: Classic terminal colour schemes. */
+:root[data-theme="terminal"] {
+  --theme-background: #002b36;
+  --theme-surface: #09323d;
+  --theme-surface-raised: #113942;
+  --theme-separator: #002b36;
+  --theme-border: #002b36;
+  --theme-border-strong: #1a4049;
+  --theme-dim: #a6b4b7;
+  --theme-text: #94a3a4;
+  --theme-muted: #a6b4b7;
+  --theme-positive: #a0b700;
+  --theme-warning: #dea800;
+  --theme-attention: #113942;
+  --theme-highlight: #1a4049;
+  --theme-info: #2eb1a8;
+  --theme-danger: #ec918f;
+  --theme-tint: #113942;
+  --theme-tint-active: #113942;
+  --theme-on-positive: #002b36;
+  --theme-on-info: #002b36;
+  --theme-on-highlight: #94a3a4;
+}
+
+/* terminal / Afterglow */
+:root[data-theme="terminal"][data-palette="afterglow"] {
+  --theme-background: #212121;
+  --theme-surface: #2d2d2d;
+  --theme-surface-raised: #383838;
+  --theme-separator: #505050;
+  --theme-border: #505050;
+  --theme-border-strong: #444444;
+  --theme-dim: #b5b5b5;
+  --theme-text: #d0d0d0;
+  --theme-muted: #b5b5b5;
+  --theme-positive: #a5b57b;
+  --theme-warning: #e5b567;
+  --theme-attention: #383838;
+  --theme-highlight: #444444;
+  --theme-info: #7dd6cf;
+  --theme-danger: #dba1a1;
+  --theme-tint: #383838;
+  --theme-tint-active: #383838;
+  --theme-on-positive: #212121;
+  --theme-on-info: #212121;
+  --theme-on-highlight: #d0d0d0;
+}
+
+/* terminal / Argonaut */
+:root[data-theme="terminal"][data-palette="argonaut"] {
+  --theme-background: #0e1019;
+  --theme-surface: #1f2028;
+  --theme-surface-raised: #2d2e35;
+  --theme-separator: #444444;
+  --theme-border: #444444;
+  --theme-border-strong: #3e3f45;
+  --theme-dim: #b7b4b2;
+  --theme-text: #fffaf4;
+  --theme-muted: #b7b4b2;
+  --theme-positive: #8ce10b;
+  --theme-warning: #ffb900;
+  --theme-attention: #2d2e35;
+  --theme-highlight: #3e3f45;
+  --theme-info: #00d8eb;
+  --theme-danger: #ff666f;
+  --theme-tint: #2d2e35;
+  --theme-tint-active: #2d2e35;
+  --theme-on-positive: #0e1019;
+  --theme-on-info: #0e1019;
+  --theme-on-highlight: #fffaf4;
+}
+
+/* terminal / Atom */
+:root[data-theme="terminal"][data-palette="atom"] {
+  --theme-background: #161719;
+  --theme-surface: #222325;
+  --theme-surface-raised: #2d2e2f;
+  --theme-separator: #000000;
+  --theme-border: #000000;
+  --theme-border-strong: #393a3c;
+  --theme-dim: #a5a7a6;
+  --theme-text: #c5c8c6;
+  --theme-muted: #a5a7a6;
+  --theme-positive: #87c38a;
+  --theme-warning: #ffd7b1;
+  --theme-attention: #2d2e2f;
+  --theme-highlight: #393a3c;
+  --theme-info: #85befd;
+  --theme-danger: #fd5ff1;
+  --theme-tint: #2d2e2f;
+  --theme-tint-active: #2d2e2f;
+  --theme-on-positive: #161719;
+  --theme-on-info: #161719;
+  --theme-on-highlight: #c5c8c6;
+}
+
+/* terminal / Ayu Dark */
+:root[data-theme="terminal"][data-palette="ayu-dark"] {
+  --theme-background: #0b0e14;
+  --theme-surface: #181a1f;
+  --theme-surface-raised: #222529;
+  --theme-separator: #686868;
+  --theme-border: #686868;
+  --theme-border-strong: #2f3134;
+  --theme-dim: #9d9c9a;
+  --theme-text: #bfbdb6;
+  --theme-muted: #9d9c9a;
+  --theme-positive: #7fd962;
+  --theme-warning: #f9af4f;
+  --theme-attention: #222529;
+  --theme-highlight: #2f3134;
+  --theme-info: #90e1c6;
+  --theme-danger: #eb757b;
+  --theme-tint: #222529;
+  --theme-tint-active: #222529;
+  --theme-on-positive: #0b0e14;
+  --theme-on-info: #0b0e14;
+  --theme-on-highlight: #bfbdb6;
+}
+
+/* terminal / Ayu Light */
+:root[data-theme="terminal"][data-palette="ayu-light"] {
+  color-scheme: light;
+  --theme-background: #f8f9fa;
+  --theme-surface: #edeef0;
+  --theme-surface-raised: #e4e5e7;
+  --theme-separator: #686868;
+  --theme-border: #686868;
+  --theme-border-strong: #d9dbdc;
+  --theme-dim: #535759;
+  --theme-text: #5c6166;
+  --theme-muted: #535759;
+  --theme-positive: #396523;
+  --theme-warning: #764c0c;
+  --theme-attention: #e4e5e7;
+  --theme-highlight: #d9dbdc;
+  --theme-info: #2a7159;
+  --theme-danger: #ae191a;
+  --theme-tint: #e4e5e7;
+  --theme-tint-active: #e4e5e7;
+  --theme-on-positive: #f8f9fa;
+  --theme-on-info: #f8f9fa;
+  --theme-on-highlight: #5c6166;
+}
+
+/* terminal / Ayu Mirage */
+:root[data-theme="terminal"][data-palette="ayu-mirage"] {
+  --theme-background: #1f2430;
+  --theme-surface: #2b303a;
+  --theme-surface-raised: #353a43;
+  --theme-separator: #686868;
+  --theme-border: #686868;
+  --theme-border-strong: #42454d;
+  --theme-dim: #b6b6b4;
+  --theme-text: #cccac2;
+  --theme-muted: #b6b6b4;
+  --theme-positive: #87d96c;
+  --theme-warning: #facc6e;
+  --theme-attention: #353a43;
+  --theme-highlight: #42454d;
+  --theme-info: #90e1c6;
+  --theme-danger: #f2a298;
+  --theme-tint: #353a43;
+  --theme-tint-active: #353a43;
+  --theme-on-positive: #1f2430;
+  --theme-on-info: #1f2430;
+  --theme-on-highlight: #cccac2;
+}
+
+/* terminal / Batman */
+:root[data-theme="terminal"][data-palette="batman"] {
+  --theme-background: #1b1d1e;
+  --theme-surface: #212324;
+  --theme-surface-raised: #262829;
+  --theme-separator: #505354;
+  --theme-border: #505354;
+  --theme-border-strong: #2c2d2e;
+  --theme-dim: #a2a2a2;
+  --theme-text: #939393;
+  --theme-muted: #a2a2a2;
+  --theme-positive: #c8be46;
+  --theme-warning: #f4fd22;
+  --theme-attention: #262829;
+  --theme-highlight: #2c2d2e;
+  --theme-info: #959391;
+  --theme-danger: #e6dc44;
+  --theme-tint: #262829;
+  --theme-tint-active: #262829;
+  --theme-on-positive: #1b1d1e;
+  --theme-on-info: #1b1d1e;
+  --theme-on-highlight: #939393;
+}
+
+/* terminal / Catppuccin Frappe */
+:root[data-theme="terminal"][data-palette="catppuccin-frappe"] {
+  --theme-background: #303446;
+  --theme-surface: #3a3f52;
+  --theme-surface-raised: #44485d;
+  --theme-separator: #626880;
+  --theme-border: #626880;
+  --theme-border-strong: #4e5369;
+  --theme-dim: #ccd0e0;
+  --theme-text: #c6d0f5;
+  --theme-muted: #ccd0e0;
+  --theme-positive: #b7da9f;
+  --theme-warning: #edd8b1;
+  --theme-attention: #44485d;
+  --theme-highlight: #4e5369;
+  --theme-info: #81c8be;
+  --theme-danger: #f3bebf;
+  --theme-tint: #44485d;
+  --theme-tint-active: #44485d;
+  --theme-on-positive: #303446;
+  --theme-on-info: #303446;
+  --theme-on-highlight: #c6d0f5;
+}
+
+/* terminal / Catppuccin Latte */
+:root[data-theme="terminal"][data-palette="catppuccin-latte"] {
+  color-scheme: light;
+  --theme-background: #eff1f5;
+  --theme-surface: #e4e6eb;
+  --theme-surface-raised: #dadce3;
+  --theme-separator: #acb0be;
+  --theme-border: #acb0be;
+  --theme-border-strong: #ced1d9;
+  --theme-dim: #50515f;
+  --theme-text: #4c4f69;
+  --theme-muted: #50515f;
+  --theme-positive: #27601a;
+  --theme-warning: #73490f;
+  --theme-attention: #dadce3;
+  --theme-highlight: #ced1d9;
+  --theme-info: #11686d;
+  --theme-danger: #a20b2c;
+  --theme-tint: #dadce3;
+  --theme-tint-active: #dadce3;
+  --theme-on-positive: #eff1f5;
+  --theme-on-info: #eff1f5;
+  --theme-on-highlight: #4c4f69;
+}
+
+/* terminal / Catppuccin Macchiato */
+:root[data-theme="terminal"][data-palette="catppuccin-macchiato"] {
+  --theme-background: #24273a;
+  --theme-surface: #303347;
+  --theme-surface-raised: #3a3d52;
+  --theme-separator: #5b6078;
+  --theme-border: #5b6078;
+  --theme-border-strong: #45495f;
+  --theme-dim: #bdc2d5;
+  --theme-text: #cad3f5;
+  --theme-muted: #bdc2d5;
+  --theme-positive: #a6da95;
+  --theme-warning: #eed49f;
+  --theme-attention: #3a3d52;
+  --theme-highlight: #45495f;
+  --theme-info: #8bd5ca;
+  --theme-danger: #f2abb5;
+  --theme-tint: #3a3d52;
+  --theme-tint-active: #3a3d52;
+  --theme-on-positive: #24273a;
+  --theme-on-info: #24273a;
+  --theme-on-highlight: #cad3f5;
+}
+
+/* terminal / Catppuccin Mocha */
+:root[data-theme="terminal"][data-palette="catppuccin-mocha"] {
+  --theme-background: #1e1e2e;
+  --theme-surface: #2a2b3c;
+  --theme-surface-raised: #353648;
+  --theme-separator: #585b70;
+  --theme-border: #585b70;
+  --theme-border-strong: #414356;
+  --theme-dim: #b0b6c9;
+  --theme-text: #cdd6f4;
+  --theme-muted: #b0b6c9;
+  --theme-positive: #a6e3a1;
+  --theme-warning: #f9e2af;
+  --theme-attention: #353648;
+  --theme-highlight: #414356;
+  --theme-info: #94e2d5;
+  --theme-danger: #f494af;
+  --theme-tint: #353648;
+  --theme-tint-active: #353648;
+  --theme-on-positive: #1e1e2e;
+  --theme-on-info: #1e1e2e;
+  --theme-on-highlight: #cdd6f4;
+}
+
+/* terminal / Dracula */
+:root[data-theme="terminal"][data-palette="dracula"] {
+  --theme-background: #282a36;
+  --theme-surface: #373843;
+  --theme-surface-raised: #43454e;
+  --theme-separator: #6272a4;
+  --theme-border: #6272a4;
+  --theme-border-strong: #52535c;
+  --theme-dim: #c9c9c9;
+  --theme-text: #f8f8f2;
+  --theme-muted: #c9c9c9;
+  --theme-positive: #50fa7b;
+  --theme-warning: #f1fa8c;
+  --theme-attention: #43454e;
+  --theme-highlight: #52535c;
+  --theme-info: #8be9fd;
+  --theme-danger: #ffa7a7;
+  --theme-tint: #43454e;
+  --theme-tint-active: #43454e;
+  --theme-on-positive: #282a36;
+  --theme-on-info: #282a36;
+  --theme-on-highlight: #f8f8f2;
+}
+
+/* terminal / Everforest Dark */
+:root[data-theme="terminal"][data-palette="everforest-dark"] {
+  --theme-background: #232a2e;
+  --theme-surface: #2f3537;
+  --theme-surface-raised: #3a3e3e;
+  --theme-separator: #a6b0a0;
+  --theme-border: #a6b0a0;
+  --theme-border-strong: #464947;
+  --theme-dim: #c2beb2;
+  --theme-text: #d3c6aa;
+  --theme-muted: #c2beb2;
+  --theme-positive: #acc387;
+  --theme-warning: #dfc48f;
+  --theme-attention: #3a3e3e;
+  --theme-highlight: #464947;
+  --theme-info: #83c092;
+  --theme-danger: #eda1a1;
+  --theme-tint: #3a3e3e;
+  --theme-tint-active: #3a3e3e;
+  --theme-on-positive: #232a2e;
+  --theme-on-info: #232a2e;
+  --theme-on-highlight: #d3c6aa;
+}
+
+/* terminal / Everforest Light */
+:root[data-theme="terminal"][data-palette="everforest-light"] {
+  color-scheme: light;
+  --theme-background: #efebd4;
+  --theme-surface: #e5e2cd;
+  --theme-surface-raised: #dcdac7;
+  --theme-separator: #a6b0a0;
+  --theme-border: #a6b0a0;
+  --theme-border-strong: #d2d1c0;
+  --theme-dim: #4b5356;
+  --theme-text: #526066;
+  --theme-muted: #4b5356;
+  --theme-positive: #495b2d;
+  --theme-warning: #674e1d;
+  --theme-attention: #dcdac7;
+  --theme-highlight: #d2d1c0;
+  --theme-info: #33633f;
+  --theme-danger: #a11f22;
+  --theme-tint: #dcdac7;
+  --theme-tint-active: #dcdac7;
+  --theme-on-positive: #efebd4;
+  --theme-on-info: #efebd4;
+  --theme-on-highlight: #526066;
+}
+
+/* terminal / Gruvbox Dark */
+:root[data-theme="terminal"][data-palette="gruvbox-dark"] {
+  --theme-background: #282828;
+  --theme-surface: #363532;
+  --theme-surface-raised: #413f3a;
+  --theme-separator: #928374;
+  --theme-border: #928374;
+  --theme-border-strong: #4f4c44;
+  --theme-dim: #c8c1ae;
+  --theme-text: #ebdbb2;
+  --theme-muted: #c8c1ae;
+  --theme-positive: #c3c221;
+  --theme-warning: #e9be6c;
+  --theme-attention: #413f3a;
+  --theme-highlight: #4f4c44;
+  --theme-info: #94b994;
+  --theme-danger: #f2a8a5;
+  --theme-tint: #413f3a;
+  --theme-tint-active: #413f3a;
+  --theme-on-positive: #282828;
+  --theme-on-info: #282828;
+  --theme-on-highlight: #ebdbb2;
+}
+
+/* terminal / Gruvbox Light */
+:root[data-theme="terminal"][data-palette="gruvbox-light"] {
+  color-scheme: light;
+  --theme-background: #fbf1c7;
+  --theme-surface: #eee4bd;
+  --theme-surface-raised: #e2d9b4;
+  --theme-separator: #928374;
+  --theme-border: #928374;
+  --theme-border-strong: #d5ccaa;
+  --theme-dim: #535046;
+  --theme-text: #3c3836;
+  --theme-muted: #535046;
+  --theme-positive: #53520e;
+  --theme-warning: #6d4d10;
+  --theme-attention: #e2d9b4;
+  --theme-highlight: #d5ccaa;
+  --theme-info: #3f6140;
+  --theme-danger: #9f1c17;
+  --theme-tint: #e2d9b4;
+  --theme-tint-active: #e2d9b4;
+  --theme-on-positive: #fbf1c7;
+  --theme-on-info: #fbf1c7;
+  --theme-on-highlight: #3c3836;
+}
+
+/* terminal / Kanagawa */
+:root[data-theme="terminal"][data-palette="kanagawa"] {
+  --theme-background: #1f1f28;
+  --theme-surface: #2c2c32;
+  --theme-surface-raised: #38373b;
+  --theme-separator: #727169;
+  --theme-border: #727169;
+  --theme-border-strong: #454445;
+  --theme-dim: #bab8aa;
+  --theme-text: #dcd7ba;
+  --theme-muted: #bab8aa;
+  --theme-positive: #9cb294;
+  --theme-warning: #ccb58a;
+  --theme-attention: #38373b;
+  --theme-highlight: #454445;
+  --theme-info: #88aaa0;
+  --theme-danger: #de9597;
+  --theme-tint: #38373b;
+  --theme-tint-active: #38373b;
+  --theme-on-positive: #1f1f28;
+  --theme-on-info: #1f1f28;
+  --theme-on-highlight: #dcd7ba;
+}
+
+/* terminal / Kanagawa Lotus */
+:root[data-theme="terminal"][data-palette="kanagawa-lotus"] {
+  color-scheme: light;
+  --theme-background: #f2ecbc;
+  --theme-surface: #e7e1b6;
+  --theme-surface-raised: #ddd8b1;
+  --theme-separator: #8a8980;
+  --theme-border: #8a8980;
+  --theme-border-strong: #d2ceaa;
+  --theme-dim: #535252;
+  --theme-text: #545464;
+  --theme-muted: #535252;
+  --theme-positive: #455531;
+  --theme-warning: #56512d;
+  --theme-attention: #ddd8b1;
+  --theme-highlight: #d2ceaa;
+  --theme-info: #445d58;
+  --theme-danger: #952b3a;
+  --theme-tint: #ddd8b1;
+  --theme-tint-active: #ddd8b1;
+  --theme-on-positive: #f2ecbc;
+  --theme-on-info: #f2ecbc;
+  --theme-on-highlight: #545464;
+}
+
+/* terminal / Monokai */
+:root[data-theme="terminal"][data-palette="monokai"] {
+  --theme-background: #272822;
+  --theme-surface: #363730;
+  --theme-surface-raised: #43443d;
+  --theme-separator: #6e7066;
+  --theme-border: #6e7066;
+  --theme-border-strong: #52534b;
+  --theme-dim: #c7c8be;
+  --theme-text: #fdfff1;
+  --theme-muted: #c7c8be;
+  --theme-positive: #a6e22e;
+  --theme-warning: #e6db74;
+  --theme-attention: #43443d;
+  --theme-highlight: #52534b;
+  --theme-info: #66d9ef;
+  --theme-danger: #fc9dc0;
+  --theme-tint: #43443d;
+  --theme-tint-active: #43443d;
+  --theme-on-positive: #272822;
+  --theme-on-info: #272822;
+  --theme-on-highlight: #fdfff1;
+}
+
+/* terminal / Night Owl */
+:root[data-theme="terminal"][data-palette="night-owl"] {
+  --theme-background: #011627;
+  --theme-surface: #102435;
+  --theme-surface-raised: #1d3040;
+  --theme-separator: #575656;
+  --theme-border: #575656;
+  --theme-border-strong: #2c3e4e;
+  --theme-dim: #9ca7b4;
+  --theme-text: #d6deeb;
+  --theme-muted: #9ca7b4;
+  --theme-positive: #22da6e;
+  --theme-warning: #addb67;
+  --theme-attention: #1d3040;
+  --theme-highlight: #2c3e4e;
+  --theme-info: #21c7a8;
+  --theme-danger: #f37875;
+  --theme-tint: #1d3040;
+  --theme-tint-active: #1d3040;
+  --theme-on-positive: #011627;
+  --theme-on-info: #011627;
+  --theme-on-highlight: #d6deeb;
+}
+
+/* terminal / Nord */
+:root[data-theme="terminal"][data-palette="nord"] {
+  --theme-background: #2e3440;
+  --theme-surface: #3a404c;
+  --theme-surface-raised: #444a56;
+  --theme-separator: #4c566a;
+  --theme-border: #4c566a;
+  --theme-border-strong: #505662;
+  --theme-dim: #cdd0d6;
+  --theme-text: #d8dee9;
+  --theme-muted: #cdd0d6;
+  --theme-positive: #c2d4b3;
+  --theme-warning: #f1dbae;
+  --theme-attention: #444a56;
+  --theme-highlight: #505662;
+  --theme-info: #8fc4d3;
+  --theme-danger: #e5bfc3;
+  --theme-tint: #444a56;
+  --theme-tint-active: #444a56;
+  --theme-on-positive: #2e3440;
+  --theme-on-info: #2e3440;
+  --theme-on-highlight: #d8dee9;
+}
+
+/* terminal / One Dark */
+:root[data-theme="terminal"][data-palette="one-dark"] {
+  --theme-background: #21252b;
+  --theme-surface: #2b2f35;
+  --theme-surface-raised: #33373e;
+  --theme-separator: #767676;
+  --theme-border: #767676;
+  --theme-border-strong: #3d4149;
+  --theme-dim: #b3b6bd;
+  --theme-text: #abb2bf;
+  --theme-muted: #b3b6bd;
+  --theme-positive: #98c379;
+  --theme-warning: #e5c07b;
+  --theme-attention: #33373e;
+  --theme-highlight: #3d4149;
+  --theme-info: #56b6c2;
+  --theme-danger: #e9969d;
+  --theme-tint: #33373e;
+  --theme-tint-active: #33373e;
+  --theme-on-positive: #21252b;
+  --theme-on-info: #21252b;
+  --theme-on-highlight: #abb2bf;
+}
+
+/* terminal / One Light */
+:root[data-theme="terminal"][data-palette="one-light"] {
+  color-scheme: light;
+  --theme-background: #fafafa;
+  --theme-surface: #eceded;
+  --theme-surface-raised: #e1e1e2;
+  --theme-separator: #000000;
+  --theme-border: #000000;
+  --theme-border-strong: #d3d4d5;
+  --theme-dim: #545659;
+  --theme-text: #383a42;
+  --theme-muted: #545659;
+  --theme-positive: #2a6226;
+  --theme-warning: #685224;
+  --theme-attention: #e1e1e2;
+  --theme-highlight: #d3d4d5;
+  --theme-info: #016894;
+  --theme-danger: #a6231b;
+  --theme-tint: #e1e1e2;
+  --theme-tint-active: #e1e1e2;
+  --theme-on-positive: #fafafa;
+  --theme-on-info: #fafafa;
+  --theme-on-highlight: #383a42;
+}
+
+/* terminal / Oxocarbon */
+:root[data-theme="terminal"][data-palette="oxocarbon"] {
+  --theme-background: #161616;
+  --theme-surface: #252626;
+  --theme-surface-raised: #333333;
+  --theme-separator: #585858;
+  --theme-border: #585858;
+  --theme-border-strong: #424243;
+  --theme-dim: #b0b1b4;
+  --theme-text: #f2f4f8;
+  --theme-muted: #b0b1b4;
+  --theme-positive: #33b1ff;
+  --theme-warning: #f381b3;
+  --theme-attention: #333333;
+  --theme-highlight: #424243;
+  --theme-info: #ff7eb6;
+  --theme-danger: #3ddbd9;
+  --theme-tint: #333333;
+  --theme-tint-active: #333333;
+  --theme-on-positive: #161616;
+  --theme-on-info: #161616;
+  --theme-on-highlight: #f2f4f8;
+}
+
+/* terminal / Rose Pine */
+:root[data-theme="terminal"][data-palette="rose-pine"] {
+  --theme-background: #191724;
+  --theme-surface: #272533;
+  --theme-surface-raised: #33313f;
+  --theme-separator: #6e6a86;
+  --theme-border: #6e6a86;
+  --theme-border-strong: #413f4e;
+  --theme-dim: #b0aebf;
+  --theme-text: #e0def4;
+  --theme-muted: #b0aebf;
+  --theme-positive: #66adcb;
+  --theme-warning: #f6c177;
+  --theme-attention: #33313f;
+  --theme-highlight: #413f4e;
+  --theme-info: #ebbcba;
+  --theme-danger: #ee8aa7;
+  --theme-tint: #33313f;
+  --theme-tint-active: #33313f;
+  --theme-on-positive: #191724;
+  --theme-on-info: #191724;
+  --theme-on-highlight: #e0def4;
+}
+
+/* terminal / Rose Pine Dawn */
+:root[data-theme="terminal"][data-palette="rose-pine-dawn"] {
+  color-scheme: light;
+  --theme-background: #faf4ed;
+  --theme-surface: #efe9e5;
+  --theme-surface-raised: #e5dfde;
+  --theme-separator: #9893a5;
+  --theme-border: #9893a5;
+  --theme-border-strong: #d9d4d6;
+  --theme-dim: #59546b;
+  --theme-text: #575279;
+  --theme-muted: #59546b;
+  --theme-positive: #235c73;
+  --theme-warning: #784b0c;
+  --theme-attention: #e5dfde;
+  --theme-highlight: #d9d4d6;
+  --theme-info: #a63934;
+  --theme-danger: #8c4358;
+  --theme-tint: #e5dfde;
+  --theme-tint-active: #e5dfde;
+  --theme-on-positive: #faf4ed;
+  --theme-on-info: #faf4ed;
+  --theme-on-highlight: #575279;
+}
+
+/* terminal / Rose Pine Moon */
+:root[data-theme="terminal"][data-palette="rose-pine-moon"] {
+  --theme-background: #232136;
+  --theme-surface: #302e43;
+  --theme-surface-raised: #3c3a4f;
+  --theme-separator: #6e6a86;
+  --theme-border: #6e6a86;
+  --theme-border-strong: #49475c;
+  --theme-dim: #bebccc;
+  --theme-text: #e0def4;
+  --theme-muted: #bebccc;
+  --theme-positive: #7ab7d0;
+  --theme-warning: #f6c177;
+  --theme-attention: #3c3a4f;
+  --theme-highlight: #49475c;
+  --theme-info: #ea9a97;
+  --theme-danger: #f093ad;
+  --theme-tint: #3c3a4f;
+  --theme-tint-active: #3c3a4f;
+  --theme-on-positive: #232136;
+  --theme-on-info: #232136;
+  --theme-on-highlight: #e0def4;
+}
+
+/* terminal / Solarized Dark */
+:root[data-theme="terminal"][data-palette="solarized-dark"] {
+  --theme-background: #002b36;
+  --theme-surface: #09323d;
+  --theme-surface-raised: #113942;
+  --theme-separator: #002b36;
+  --theme-border: #002b36;
+  --theme-border-strong: #1a4049;
+  --theme-dim: #a6b4b7;
+  --theme-text: #94a3a4;
+  --theme-muted: #a6b4b7;
+  --theme-positive: #a0b700;
+  --theme-warning: #dea800;
+  --theme-attention: #113942;
+  --theme-highlight: #1a4049;
+  --theme-info: #2eb1a8;
+  --theme-danger: #ec918f;
+  --theme-tint: #113942;
+  --theme-tint-active: #113942;
+  --theme-on-positive: #002b36;
+  --theme-on-info: #002b36;
+  --theme-on-highlight: #94a3a4;
+}
+
+/* terminal / Solarized Light */
+:root[data-theme="terminal"][data-palette="solarized-light"] {
+  color-scheme: light;
+  --theme-background: #fdf6e3;
+  --theme-surface: #f2eddc;
+  --theme-surface-raised: #e9e6d7;
+  --theme-separator: #002b36;
+  --theme-border: #002b36;
+  --theme-border-strong: #dfddd0;
+  --theme-dim: #4c5c60;
+  --theme-text: #54666b;
+  --theme-muted: #4c5c60;
+  --theme-positive: #505c00;
+  --theme-warning: #6e5300;
+  --theme-attention: #e9e6d7;
+  --theme-highlight: #dfddd0;
+  --theme-info: #1d716a;
+  --theme-danger: #a71f1c;
+  --theme-tint: #e9e6d7;
+  --theme-tint-active: #e9e6d7;
+  --theme-on-positive: #fdf6e3;
+  --theme-on-info: #fdf6e3;
+  --theme-on-highlight: #54666b;
+}
+
+/* terminal / Tango Dark */
+:root[data-theme="terminal"][data-palette="tango-dark"] {
+  --theme-background: #000000;
+  --theme-surface: #121212;
+  --theme-surface-raised: #212121;
+  --theme-separator: #555753;
+  --theme-border: #555753;
+  --theme-border-strong: #333333;
+  --theme-dim: #b2b2b2;
+  --theme-text: #ffffff;
+  --theme-muted: #b2b2b2;
+  --theme-positive: #53a406;
+  --theme-warning: #c4a000;
+  --theme-attention: #212121;
+  --theme-highlight: #333333;
+  --theme-info: #06a2a4;
+  --theme-danger: #ff3333;
+  --theme-tint: #212121;
+  --theme-tint-active: #212121;
+  --theme-on-positive: #000000;
+  --theme-on-info: #000000;
+  --theme-on-highlight: #ffffff;
+}
+
+/* terminal / Tokyo Night */
+:root[data-theme="terminal"][data-palette="tokyo-night"] {
+  --theme-background: #1a1b26;
+  --theme-surface: #262734;
+  --theme-surface-raised: #303241;
+  --theme-separator: #414868;
+  --theme-border: #414868;
+  --theme-border-strong: #3b3e4f;
+  --theme-dim: #a7adc7;
+  --theme-text: #c0caf5;
+  --theme-muted: #a7adc7;
+  --theme-positive: #9ece6a;
+  --theme-warning: #e0af68;
+  --theme-attention: #303241;
+  --theme-highlight: #3b3e4f;
+  --theme-info: #7dcfff;
+  --theme-danger: #f98a9e;
+  --theme-tint: #303241;
+  --theme-tint-active: #303241;
+  --theme-on-positive: #1a1b26;
+  --theme-on-info: #1a1b26;
+  --theme-on-highlight: #c0caf5;
+}
+
+/* terminal / Tomorrow Night */
+:root[data-theme="terminal"][data-palette="tomorrow-night"] {
+  --theme-background: #1d1f21;
+  --theme-surface: #292b2d;
+  --theme-surface-raised: #333536;
+  --theme-separator: #000000;
+  --theme-border: #000000;
+  --theme-border-strong: #3f4142;
+  --theme-dim: #b2b3b2;
+  --theme-text: #c5c8c6;
+  --theme-muted: #b2b3b2;
+  --theme-positive: #b5bd68;
+  --theme-warning: #f0c674;
+  --theme-attention: #333536;
+  --theme-highlight: #3f4142;
+  --theme-info: #8abeb7;
+  --theme-danger: #dc9494;
+  --theme-tint: #333536;
+  --theme-tint-active: #333536;
+  --theme-on-positive: #1d1f21;
+  --theme-on-info: #1d1f21;
+  --theme-on-highlight: #c5c8c6;
+}
+
+/* terminal / Tomorrow Night Bright */
+:root[data-theme="terminal"][data-palette="tomorrow-night-bright"] {
+  --theme-background: #000000;
+  --theme-surface: #101010;
+  --theme-surface-raised: #1e1e1e;
+  --theme-separator: #000000;
+  --theme-border: #000000;
+  --theme-border-strong: #2f2f2f;
+  --theme-dim: #a4a4a4;
+  --theme-text: #eaeaea;
+  --theme-muted: #a4a4a4;
+  --theme-positive: #b9ca4a;
+  --theme-warning: #e7c547;
+  --theme-attention: #1e1e1e;
+  --theme-highlight: #2f2f2f;
+  --theme-info: #70c0b1;
+  --theme-danger: #db666b;
+  --theme-tint: #1e1e1e;
+  --theme-tint-active: #1e1e1e;
+  --theme-on-positive: #000000;
+  --theme-on-info: #000000;
+  --theme-on-highlight: #eaeaea;
+}
+
+/* terminal / Ubuntu */
+:root[data-theme="terminal"][data-palette="ubuntu"] {
+  --theme-background: #300a24;
+  --theme-surface: #3d1a32;
+  --theme-surface-raised: #49283e;
+  --theme-separator: #555753;
+  --theme-border: #555753;
+  --theme-border-strong: #56384c;
+  --theme-dim: #b5aab0;
+  --theme-text: #eeeeec;
+  --theme-muted: #b5aab0;
+  --theme-positive: #5db807;
+  --theme-warning: #cea800;
+  --theme-attention: #49283e;
+  --theme-highlight: #56384c;
+  --theme-info: #07b5b8;
+  --theme-danger: #ff7b7b;
+  --theme-tint: #49283e;
+  --theme-tint-active: #49283e;
+  --theme-on-positive: #300a24;
+  --theme-on-info: #300a24;
+  --theme-on-highlight: #eeeeec;
+}
+
+/* terminal structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="terminal"] {
+  color-scheme: dark;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-border-panel-style: solid;
+  --theme-border-control-style: solid;
+  --theme-border-separator-style: solid;
+  --theme-shadow-style: none;
+  --theme-shadow-value: none;
+  --theme-overlay-kind: scanlines;
+  --theme-overlay-intensity: 0.15;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: 0;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.45;
+  --theme-markers-section: "$ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: block-blink;
+  --theme-selection-background: positive;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 8px;
+  --theme-chrome-topbar: pane;
+  --theme-chrome-card: flat;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: scanlines;
+  --theme-texture-intensity: 0.12;
+  --theme-texture-scale: 3px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: repeating-linear-gradient(0deg, color-mix(in srgb, #94a3a4 65%, transparent) 0 1px, transparent 1px 3px);
+  --theme-texture-size: auto;
+  --theme-texture-opacity: 0.12;
+  --theme-motion-animation: none;
+  --theme-heading-text-shadow: none;
+  --theme-card-shadow: none;
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #09323d;
+  --theme-card-border-width: 1px;
+  --theme-card-border-color: #002b36;
+  --theme-control-border-color: #1a4049;
+  --theme-separator-color: #002b36;
+  --theme-selection-bg: #a0b700;
+  --theme-selection-fg: #002b36;
+  --theme-focus-color: #2eb1a8;
+  --theme-living-density: 0;
+  --theme-living-glyph: #94a3a4;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: none;
+  --theme-anim-ambient-name: none;
+  --theme-anim-ambient-duration: 0ms;
+  --theme-anim-ambient-easing: ease;
+  --theme-anim-ambient-intensity: 0;
+  --theme-anim-theme-enter: theme-anim-type-in 900ms steps(24, end) 0ms 1 normal backwards;
+  --theme-anim-theme-enter-name: type-in;
+  --theme-anim-theme-enter-duration: 900ms;
+  --theme-anim-theme-enter-easing: steps(24, end);
+  --theme-anim-theme-enter-intensity: 0.7;
+  --theme-anim-hover: none;
+  --theme-anim-hover-name: none;
+  --theme-anim-hover-duration: 0ms;
+  --theme-anim-hover-easing: ease;
+  --theme-anim-hover-intensity: 0;
+  --theme-anim-press: none;
+  --theme-anim-press-name: none;
+  --theme-anim-press-duration: 0ms;
+  --theme-anim-press-easing: ease;
+  --theme-anim-press-intensity: 0;
+  --theme-anim-focus: theme-anim-blink 600ms steps(1, end) 0ms infinite normal none;
+  --theme-anim-focus-name: blink;
+  --theme-anim-focus-duration: 600ms;
+  --theme-anim-focus-easing: steps(1, end);
+  --theme-anim-focus-intensity: 0.8;
+  --theme-anim-open: none;
+  --theme-anim-open-name: none;
+  --theme-anim-open-duration: 0ms;
+  --theme-anim-open-easing: ease;
+  --theme-anim-open-intensity: 0;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: none;
+  --theme-anim-select-name: none;
+  --theme-anim-select-duration: 0ms;
+  --theme-anim-select-easing: ease;
+  --theme-anim-select-intensity: 0;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="terminal"] ::selection{background: var(--theme-positive);color: var(--theme-background)}
+:root[data-theme="terminal"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}

@@ -1,0 +1,145 @@
+/* milky theme — generated from ozmos343/themes
+   (themes/milky.json). regenerate, don't hand-edit:
+   python3 generate.py themes/milky.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: mononoki). */
+
+/* milky: milkytracker / openmpt modern classic: soft pill controls, floating rounded panels, calm density. extracted from trackist (default palette one-dark). */
+:root[data-theme="milky"] {
+  --theme-background: #21252b;
+  --theme-surface: #2b2f35;
+  --theme-surface-raised: #2f333a;
+  --theme-separator: #373c43;
+  --theme-border: #3f444c;
+  --theme-border-strong: #56b6c2;
+  --theme-dim: #6c727c;
+  --theme-text: #abb2bf;
+  --theme-muted: #949ba7;
+  --theme-positive: #98c379;
+  --theme-warning: #e5c07b;
+  --theme-attention: #585041;
+  --theme-highlight: #c678dd;
+  --theme-info: #56b6c2;
+  --theme-danger: #e06c75;
+  --theme-tint: #2f333a;
+  --theme-tint-active: #3a3e46;
+  --theme-on-positive: #000000;
+  --theme-on-info: #000000;
+  --theme-on-highlight: #000000;
+}
+
+/* milky structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="milky"] {
+  color-scheme: dark;
+  --theme-radius-card: 14px;
+  --theme-radius-control: 999px;
+  --theme-radius-sheet: 16px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-border-panel-style: solid;
+  --theme-border-control-style: solid;
+  --theme-border-separator-style: solid;
+  --theme-shadow-style: soft;
+  --theme-shadow-value: 0 6px 24px rgba(0,0,0,.4);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: .01em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.6;
+  --theme-markers-section: "";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: info;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: roomy;
+  --theme-density-row-padding-y: 13px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: none;
+  --theme-texture-intensity: 0;
+  --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: none;
+  --theme-texture-size: auto;
+  --theme-texture-opacity: 0;
+  --theme-motion-animation: none;
+  --theme-heading-text-shadow: none;
+  --theme-card-shadow: 0 6px 24px rgba(0,0,0,.4);
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #2b2f35;
+  --theme-card-border-width: 1px;
+  --theme-card-border-color: #3f444c;
+  --theme-control-border-color: #56b6c2;
+  --theme-separator-color: #373c43;
+  --theme-selection-bg: #56b6c2;
+  --theme-selection-fg: #21252b;
+  --theme-focus-color: #56b6c2;
+  --theme-living-density: 0;
+  --theme-living-glyph: #abb2bf;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: none;
+  --theme-anim-ambient-name: none;
+  --theme-anim-ambient-duration: 0ms;
+  --theme-anim-ambient-easing: ease;
+  --theme-anim-ambient-intensity: 0;
+  --theme-anim-theme-enter: none;
+  --theme-anim-theme-enter-name: none;
+  --theme-anim-theme-enter-duration: 0ms;
+  --theme-anim-theme-enter-easing: ease;
+  --theme-anim-theme-enter-intensity: 0;
+  --theme-anim-hover: none;
+  --theme-anim-hover-name: none;
+  --theme-anim-hover-duration: 0ms;
+  --theme-anim-hover-easing: ease;
+  --theme-anim-hover-intensity: 0;
+  --theme-anim-press: none;
+  --theme-anim-press-name: none;
+  --theme-anim-press-duration: 0ms;
+  --theme-anim-press-easing: ease;
+  --theme-anim-press-intensity: 0;
+  --theme-anim-focus: none;
+  --theme-anim-focus-name: none;
+  --theme-anim-focus-duration: 0ms;
+  --theme-anim-focus-easing: ease;
+  --theme-anim-focus-intensity: 0;
+  --theme-anim-open: none;
+  --theme-anim-open-name: none;
+  --theme-anim-open-duration: 0ms;
+  --theme-anim-open-easing: ease;
+  --theme-anim-open-intensity: 0;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: theme-anim-soft-pulse 480ms ease-in-out 0ms 1 normal both;
+  --theme-anim-select-name: soft-pulse;
+  --theme-anim-select-duration: 480ms;
+  --theme-anim-select-easing: ease-in-out;
+  --theme-anim-select-intensity: 0.5;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="milky"] ::selection{background: var(--theme-info);color: var(--theme-background)}
+:root[data-theme="milky"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="milky"] h1,:root[data-theme="milky"] h2{letter-spacing:.01em}

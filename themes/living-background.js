@@ -610,7 +610,18 @@
     document.body.classList.toggle('lb-inactive', !active);
     document.body.classList.toggle('lb-hide', OFF === 'hide');
     document.body.classList.toggle('bg-off', !enabled);
-    root.classList.toggle('living-on', active && enabled);
+    /* living-on stands the material texture layer down
+       (material.css: html.living-on body::before) so the living
+       resting texture never double-paints the glyph field. only
+       living-kind themes have that resting texture: in site mode
+       active is true under every theme, and gating on active
+       alone also killed non-living themes' texture + ambient
+       animation (oz dec 15 2026: synthwave grid-scroll still on
+       hub home, moving everywhere the engine is theme-mode).
+       non-living themes keep their animated texture under the
+       retuned field. */
+    root.classList.toggle('living-on',
+      active && enabled && params.kind === 'living');
     root.dataset.livingEffects = active
       ? params.effects.join(' ') : 'none';
     root.style.setProperty('--lb-acc',

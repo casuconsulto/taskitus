@@ -1,0 +1,146 @@
+/* midnight theme — generated from ozmos343/themes
+   (themes/midnight.json). regenerate, don't hand-edit:
+   python3 generate.py themes/midnight.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: lekton). */
+
+/* midnight: Dark and minimal, almost no chrome. */
+:root[data-theme="midnight"] {
+  --theme-background: #0b0e13;
+  --theme-surface: #10141b;
+  --theme-surface-raised: #0e1219;
+  --theme-separator: #1e242e;
+  --theme-border: #1e242e;
+  --theme-border-strong: #232a36;
+  --theme-dim: #8e96a2;
+  --theme-text: #d7dde6;
+  --theme-muted: #8e96a2;
+  --theme-positive: #4caf7d;
+  --theme-warning: #c9a227;
+  --theme-attention: #1d1a10;
+  --theme-highlight: #4a4020;
+  --theme-info: #7aa2f7;
+  --theme-danger: #dd6f7d;
+  --theme-tint: #16203a;
+  --theme-tint-active: #121c16;
+  --theme-on-positive: #0b0e13;
+  --theme-on-info: #0b0e13;
+  --theme-on-highlight: #d7dde6;
+}
+
+/* midnight structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="midnight"] {
+  color-scheme: dark;
+  --theme-radius-card: 14px;
+  --theme-radius-control: 8px;
+  --theme-radius-sheet: 14px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-border-panel-style: solid;
+  --theme-border-control-style: solid;
+  --theme-border-separator-style: solid;
+  --theme-shadow-style: soft;
+  --theme-shadow-value: 0 12px 32px rgba(0,0,0,.45);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: lowercase;
+  --theme-typography-heading-letter-spacing: .02em;
+  --theme-typography-button-case: lowercase;
+  --theme-typography-button-letter-spacing: .02em;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.6;
+  --theme-markers-section: "";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: info;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: roomy;
+  --theme-density-row-padding-y: 14px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: glass;
+  --theme-chrome-card-blur: 8px;
+  --theme-texture-kind: none;
+  --theme-texture-intensity: 0;
+  --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: none;
+  --theme-texture-size: auto;
+  --theme-texture-opacity: 0;
+  --theme-motion-animation: none;
+  --theme-heading-text-shadow: none;
+  --theme-card-shadow: 0 12px 32px rgba(0,0,0,.45);
+  --theme-card-backdrop-filter: blur(8px);
+  --theme-card-background: color-mix(in srgb, #10141b 72%, transparent);
+  --theme-card-border-width: 1px;
+  --theme-card-border-color: #232a36;
+  --theme-control-border-color: #232a36;
+  --theme-separator-color: #1e242e;
+  --theme-selection-bg: #7aa2f7;
+  --theme-selection-fg: #0b0e13;
+  --theme-focus-color: #7aa2f7;
+  --theme-living-density: 0;
+  --theme-living-glyph: #d7dde6;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: none;
+  --theme-anim-ambient-name: none;
+  --theme-anim-ambient-duration: 0ms;
+  --theme-anim-ambient-easing: ease;
+  --theme-anim-ambient-intensity: 0;
+  --theme-anim-theme-enter: none;
+  --theme-anim-theme-enter-name: none;
+  --theme-anim-theme-enter-duration: 0ms;
+  --theme-anim-theme-enter-easing: ease;
+  --theme-anim-theme-enter-intensity: 0;
+  --theme-anim-hover: theme-anim-glow-bloom 600ms ease 0ms 1 normal both;
+  --theme-anim-hover-name: glow-bloom;
+  --theme-anim-hover-duration: 600ms;
+  --theme-anim-hover-easing: ease;
+  --theme-anim-hover-intensity: 0.35;
+  --theme-anim-press: none;
+  --theme-anim-press-name: none;
+  --theme-anim-press-duration: 0ms;
+  --theme-anim-press-easing: ease;
+  --theme-anim-press-intensity: 0;
+  --theme-anim-focus: none;
+  --theme-anim-focus-name: none;
+  --theme-anim-focus-duration: 0ms;
+  --theme-anim-focus-easing: ease;
+  --theme-anim-focus-intensity: 0;
+  --theme-anim-open: theme-anim-glass-sheen 700ms ease-out 0ms 1 normal backwards;
+  --theme-anim-open-name: glass-sheen;
+  --theme-anim-open-duration: 700ms;
+  --theme-anim-open-easing: ease-out;
+  --theme-anim-open-intensity: 0.55;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: none;
+  --theme-anim-select-name: none;
+  --theme-anim-select-duration: 0ms;
+  --theme-anim-select-easing: ease;
+  --theme-anim-select-intensity: 0;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="midnight"] ::selection{background: var(--theme-info);color: var(--theme-background)}
+:root[data-theme="midnight"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="midnight"] h1,:root[data-theme="midnight"] h2{text-transform:lowercase;letter-spacing:.02em}
+:root[data-theme="midnight"] button{text-transform:lowercase;letter-spacing:.02em}

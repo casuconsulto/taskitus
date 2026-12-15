@@ -1,0 +1,145 @@
+/* vhs theme — generated from ozmos343/themes
+   (themes/vhs.json). regenerate, don't hand-edit:
+   python3 generate.py themes/vhs.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: hack). */
+
+/* vhs: Tracking lines, neon pink and cyan. */
+:root[data-theme="vhs"] {
+  --theme-background: #0d0d12;
+  --theme-surface: #14141d;
+  --theme-surface-raised: #10101a;
+  --theme-separator: #2c2c3d;
+  --theme-border: #2c2c3d;
+  --theme-border-strong: #3d3d55;
+  --theme-dim: #9a97ad;
+  --theme-text: #f2f0fa;
+  --theme-muted: #9a97ad;
+  --theme-positive: #00ff9d;
+  --theme-warning: #ffe14d;
+  --theme-attention: #2e1030;
+  --theme-highlight: #ff2fb3;
+  --theme-info: #00e5ff;
+  --theme-danger: #ff2fb3;
+  --theme-tint: #122b36;
+  --theme-tint-active: #0f2b26;
+  --theme-on-positive: #0d0d12;
+  --theme-on-info: #0d0d12;
+  --theme-on-highlight: #f2f0fa;
+}
+
+/* vhs structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="vhs"] {
+  color-scheme: dark;
+  --theme-radius-card: 6px;
+  --theme-radius-control: 4px;
+  --theme-radius-sheet: 6px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 2px;
+  --theme-border-panel-style: solid;
+  --theme-border-control-style: solid;
+  --theme-border-separator-style: dashed;
+  --theme-shadow-style: glow;
+  --theme-shadow-value: 0 0 16px rgba(255,47,179,.15);
+  --theme-overlay-kind: scanlines;
+  --theme-overlay-intensity: 0.35;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .05em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: chroma;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "▶ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: boxed-sections;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: tracking;
+  --theme-texture-intensity: 0.38;
+  --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: repeating-linear-gradient(0deg, color-mix(in srgb, #ff2fb3 50%, transparent) 0 2px, transparent 2px calc(6px * 14)), repeating-linear-gradient(0deg, color-mix(in srgb, #00e5ff 45%, transparent) 0 1px, transparent 1px 6px);
+  --theme-texture-size: auto;
+  --theme-texture-opacity: 0.38;
+  --theme-motion-animation: theme-tracking-drift 7s linear infinite;
+  --theme-heading-text-shadow: 2px 0 color-mix(in srgb, #ff2fb3 75%, transparent), -2px 0 color-mix(in srgb, #00e5ff 75%, transparent);
+  --theme-card-shadow: 0 0 16px rgba(255,47,179,.15);
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #14141d;
+  --theme-card-border-width: 2px;
+  --theme-card-border-color: #3d3d55;
+  --theme-control-border-color: #3d3d55;
+  --theme-separator-color: #2c2c3d;
+  --theme-selection-bg: #ff2fb3;
+  --theme-selection-fg: #0d0d12;
+  --theme-focus-color: #00e5ff;
+  --theme-living-density: 0;
+  --theme-living-glyph: #f2f0fa;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: theme-anim-tracking-roll 7s linear 0ms infinite normal none;
+  --theme-anim-ambient-name: tracking-roll;
+  --theme-anim-ambient-duration: 7s;
+  --theme-anim-ambient-easing: linear;
+  --theme-anim-ambient-intensity: 0.45;
+  --theme-anim-theme-enter: theme-anim-tracking-settle 700ms steps(6, end) 0ms 1 normal backwards;
+  --theme-anim-theme-enter-name: tracking-settle;
+  --theme-anim-theme-enter-duration: 700ms;
+  --theme-anim-theme-enter-easing: steps(6, end);
+  --theme-anim-theme-enter-intensity: 0.8;
+  --theme-anim-hover: theme-anim-chroma-jitter 240ms steps(2, end) 0ms 2 normal both;
+  --theme-anim-hover-name: chroma-jitter;
+  --theme-anim-hover-duration: 240ms;
+  --theme-anim-hover-easing: steps(2, end);
+  --theme-anim-hover-intensity: 0.6;
+  --theme-anim-press: none;
+  --theme-anim-press-name: none;
+  --theme-anim-press-duration: 0ms;
+  --theme-anim-press-easing: ease;
+  --theme-anim-press-intensity: 0;
+  --theme-anim-focus: none;
+  --theme-anim-focus-name: none;
+  --theme-anim-focus-duration: 0ms;
+  --theme-anim-focus-easing: ease;
+  --theme-anim-focus-intensity: 0;
+  --theme-anim-open: none;
+  --theme-anim-open-name: none;
+  --theme-anim-open-duration: 0ms;
+  --theme-anim-open-easing: ease;
+  --theme-anim-open-intensity: 0;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: none;
+  --theme-anim-select-name: none;
+  --theme-anim-select-duration: 0ms;
+  --theme-anim-select-easing: ease;
+  --theme-anim-select-intensity: 0;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="vhs"] ::selection{background: var(--theme-highlight);color: var(--theme-background)}
+:root[data-theme="vhs"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="vhs"] h1,:root[data-theme="vhs"] h2{text-transform:uppercase;letter-spacing:.05em}

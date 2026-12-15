@@ -1,0 +1,112 @@
+{
+  "id": "hub",
+  "name": "Hub",
+  "description": "The site language — living background, hard shadows.",
+  "origin": "dashboard",
+  "scheme": "dark",
+  "font": {
+    "preferred": "gohu"
+  },
+  "colors": {
+    "background": "#050505",
+    "surface": "#0b0b0a",
+    "surfaceRaised": "#0e0e0c",
+    "separator": "#33332a",
+    "border": "#33332a",
+    "borderStrong": "#3d3d33",
+    "dim": "#a3a294",
+    "text": "#eceade",
+    "muted": "#a3a294",
+    "positive": "#00ff66",
+    "warning": "#ffb000",
+    "attention": "#3a2c07",
+    "highlight": "#e8a020",
+    "info": "#00e5d0",
+    "danger": "#ff5d5d",
+    "tint": "#0d2b18",
+    "tintActive": "#0d2b18",
+    "onPositive": "#050505",
+    "onInfo": "#050505",
+    "onHighlight": "#eceade"
+  },
+  "structure": {
+    "border": {
+      "width": "2px",
+      "emphasisWidth": "2px",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "solid"
+    },
+    "shadow": {
+      "style": "hard",
+      "value": "6px 6px 0 rgba(0,0,0,.9)"
+    },
+    "overlay": {
+      "kind": "halftone",
+      "intensity": 0.3
+    },
+    "background": {
+      "kind": "halftone"
+    },
+    "typography": {
+      "headingCase": "none",
+      "headingLetterSpacing": "0",
+      "buttonCase": "uppercase",
+      "buttonLetterSpacing": ".04em",
+      "headingShadow": "chroma",
+      "lineHeight": 1.5
+    },
+    "markers": {
+      "section": "▸ ",
+      "cursor": "block-blink"
+    },
+    "selection": {
+      "background": "highlight",
+      "color": "background"
+    },
+    "focus": {
+      "outlineWidth": "2px",
+      "outlineColor": "info",
+      "outlineOffset": "2px"
+    },
+    "density": {
+      "scale": "normal",
+      "rowPaddingY": "12px"
+    },
+    "chrome": {
+      "card": "boxed"
+    },
+    "radius": {
+      "card": "3px",
+      "control": "2px",
+      "sheet": "3px"
+    },
+    "texture": {
+      "kind": "living",
+      "intensity": 0.25,
+      "scale": "6px",
+      "density": 0.16,
+      "glyph": "text",
+      "effects": "pockets ripples matrix scan vhs",
+      "resting": "halftone"
+    },
+    "motion": {
+      "kind": "none"
+    }
+  },
+  "animation": {
+    "theme-enter": {
+      "name": "glyph-settle",
+      "duration": "700ms",
+      "easing": "steps(7, end)",
+      "intensity": 0.55
+    },
+    "press": {
+      "name": "ripple",
+      "duration": "320ms",
+      "easing": "ease-out",
+      "intensity": 0.7
+    }
+  },
+  "palettes": []
+}

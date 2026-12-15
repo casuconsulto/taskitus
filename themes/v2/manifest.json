@@ -1,0 +1,883 @@
+{
+  "v": 2,
+  "generated": "2026-12-15T21:24:15Z",
+  "themes": [
+    {
+      "id": "hub",
+      "name": "Hub",
+      "description": "The site language — living background, hard shadows.",
+      "origin": "dashboard",
+      "scheme": "dark",
+      "font": "gohu",
+      "swatches": {
+        "background": "#050505",
+        "surface": "#0b0b0a",
+        "text": "#eceade",
+        "positive": "#00ff66",
+        "highlight": "#e8a020",
+        "info": "#00e5d0"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "living",
+      "enter": {
+        "durationMs": 700,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/hub/style.3a8dcfeac7a6.css",
+      "bytes": 5504
+    },
+    {
+      "id": "phosphor",
+      "name": "Phosphor",
+      "description": "CRT glow in green, amber or white.",
+      "origin": "dashboard",
+      "scheme": "dark",
+      "font": "gohu",
+      "swatches": {
+        "background": "#020a04",
+        "surface": "#04150a",
+        "text": "#b9ffc9",
+        "positive": "#00ff66",
+        "highlight": "#8a6d1b",
+        "info": "#00e5a0"
+      },
+      "defaultPalette": "green",
+      "palettes": [
+        {
+          "id": "green",
+          "name": "Green",
+          "scheme": "dark"
+        },
+        {
+          "id": "amber",
+          "name": "Amber",
+          "scheme": "dark"
+        },
+        {
+          "id": "white",
+          "name": "White",
+          "scheme": "dark"
+        }
+      ],
+      "material": "css",
+      "enter": {
+        "durationMs": 1100,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/phosphor/style.079f0f294386.css",
+      "bytes": 7727
+    },
+    {
+      "id": "terminal",
+      "name": "Terminal",
+      "description": "Classic terminal colour schemes.",
+      "origin": "dashboard",
+      "scheme": "dark",
+      "font": "mononoki",
+      "swatches": {
+        "background": "#002b36",
+        "surface": "#09323d",
+        "text": "#94a3a4",
+        "positive": "#a0b700",
+        "highlight": "#1a4049",
+        "info": "#2eb1a8"
+      },
+      "defaultPalette": "solarized-dark",
+      "palettes": [
+        {
+          "id": "afterglow",
+          "name": "Afterglow",
+          "scheme": "dark"
+        },
+        {
+          "id": "argonaut",
+          "name": "Argonaut",
+          "scheme": "dark"
+        },
+        {
+          "id": "atom",
+          "name": "Atom",
+          "scheme": "dark"
+        },
+        {
+          "id": "ayu-dark",
+          "name": "Ayu Dark",
+          "scheme": "dark"
+        },
+        {
+          "id": "ayu-light",
+          "name": "Ayu Light",
+          "scheme": "light"
+        },
+        {
+          "id": "ayu-mirage",
+          "name": "Ayu Mirage",
+          "scheme": "dark"
+        },
+        {
+          "id": "batman",
+          "name": "Batman",
+          "scheme": "dark"
+        },
+        {
+          "id": "catppuccin-frappe",
+          "name": "Catppuccin Frappe",
+          "scheme": "dark"
+        },
+        {
+          "id": "catppuccin-latte",
+          "name": "Catppuccin Latte",
+          "scheme": "light"
+        },
+        {
+          "id": "catppuccin-macchiato",
+          "name": "Catppuccin Macchiato",
+          "scheme": "dark"
+        },
+        {
+          "id": "catppuccin-mocha",
+          "name": "Catppuccin Mocha",
+          "scheme": "dark"
+        },
+        {
+          "id": "dracula",
+          "name": "Dracula",
+          "scheme": "dark"
+        },
+        {
+          "id": "everforest-dark",
+          "name": "Everforest Dark",
+          "scheme": "dark"
+        },
+        {
+          "id": "everforest-light",
+          "name": "Everforest Light",
+          "scheme": "light"
+        },
+        {
+          "id": "gruvbox-dark",
+          "name": "Gruvbox Dark",
+          "scheme": "dark"
+        },
+        {
+          "id": "gruvbox-light",
+          "name": "Gruvbox Light",
+          "scheme": "light"
+        },
+        {
+          "id": "kanagawa",
+          "name": "Kanagawa",
+          "scheme": "dark"
+        },
+        {
+          "id": "kanagawa-lotus",
+          "name": "Kanagawa Lotus",
+          "scheme": "light"
+        },
+        {
+          "id": "monokai",
+          "name": "Monokai",
+          "scheme": "dark"
+        },
+        {
+          "id": "night-owl",
+          "name": "Night Owl",
+          "scheme": "dark"
+        },
+        {
+          "id": "nord",
+          "name": "Nord",
+          "scheme": "dark"
+        },
+        {
+          "id": "one-dark",
+          "name": "One Dark",
+          "scheme": "dark"
+        },
+        {
+          "id": "one-light",
+          "name": "One Light",
+          "scheme": "light"
+        },
+        {
+          "id": "oxocarbon",
+          "name": "Oxocarbon",
+          "scheme": "dark"
+        },
+        {
+          "id": "rose-pine",
+          "name": "Rose Pine",
+          "scheme": "dark"
+        },
+        {
+          "id": "rose-pine-dawn",
+          "name": "Rose Pine Dawn",
+          "scheme": "light"
+        },
+        {
+          "id": "rose-pine-moon",
+          "name": "Rose Pine Moon",
+          "scheme": "dark"
+        },
+        {
+          "id": "solarized-dark",
+          "name": "Solarized Dark",
+          "scheme": "dark"
+        },
+        {
+          "id": "solarized-light",
+          "name": "Solarized Light",
+          "scheme": "light"
+        },
+        {
+          "id": "tango-dark",
+          "name": "Tango Dark",
+          "scheme": "dark"
+        },
+        {
+          "id": "tokyo-night",
+          "name": "Tokyo Night",
+          "scheme": "dark"
+        },
+        {
+          "id": "tomorrow-night",
+          "name": "Tomorrow Night",
+          "scheme": "dark"
+        },
+        {
+          "id": "tomorrow-night-bright",
+          "name": "Tomorrow Night Bright",
+          "scheme": "dark"
+        },
+        {
+          "id": "ubuntu",
+          "name": "Ubuntu",
+          "scheme": "dark"
+        }
+      ],
+      "material": "css",
+      "enter": {
+        "durationMs": 900,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/terminal/style.3a6b988c2294.css",
+      "bytes": 28260
+    },
+    {
+      "id": "bbs",
+      "name": "BBS",
+      "description": "Old-school ANSI board colours.",
+      "origin": "dashboard",
+      "scheme": "dark",
+      "font": "bigblueterm",
+      "swatches": {
+        "background": "#00002b",
+        "surface": "#000040",
+        "text": "#e8e8d0",
+        "positive": "#00ff66",
+        "highlight": "#ffd700",
+        "info": "#00ffff"
+      },
+      "defaultPalette": "ansi",
+      "palettes": [
+        {
+          "id": "ansi",
+          "name": "ANSI Blue",
+          "scheme": "dark"
+        },
+        {
+          "id": "teal",
+          "name": "Teal",
+          "scheme": "dark"
+        },
+        {
+          "id": "magenta",
+          "name": "Magenta",
+          "scheme": "dark"
+        },
+        {
+          "id": "mono",
+          "name": "Mono",
+          "scheme": "dark"
+        },
+        {
+          "id": "amber",
+          "name": "Amber Phosphor",
+          "scheme": "dark"
+        },
+        {
+          "id": "green",
+          "name": "Green Phosphor",
+          "scheme": "dark"
+        },
+        {
+          "id": "white",
+          "name": "White Phosphor",
+          "scheme": "dark"
+        },
+        {
+          "id": "c64",
+          "name": "Commodore 64",
+          "scheme": "dark"
+        }
+      ],
+      "material": "css",
+      "enter": {
+        "durationMs": 1100,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/bbs/style.7b60a90264bd.css",
+      "bytes": 10696
+    },
+    {
+      "id": "classic",
+      "name": "Classic",
+      "description": "The original dashboard look, light and dark.",
+      "origin": "dashboard",
+      "scheme": "auto",
+      "font": "system",
+      "swatches": {
+        "background": "#f6f7f3",
+        "surface": "#fff",
+        "text": "#242722",
+        "positive": "#2e7d32",
+        "highlight": "#eadf9f",
+        "info": "#315bea"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 560,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/classic/style.e9dd3994c5ef.css",
+      "bytes": 6234
+    },
+    {
+      "id": "gameboy",
+      "name": "Game Boy",
+      "description": "DMG greens, chunky pixels.",
+      "origin": "dashboard",
+      "scheme": "light",
+      "font": "proggyclean",
+      "swatches": {
+        "background": "#9bbc0f",
+        "surface": "#8bac0f",
+        "text": "#0f380f",
+        "positive": "#0b280b",
+        "highlight": "#0f380f",
+        "info": "#0f380f"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 480,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/gameboy/style.fe20df997b44.css",
+      "bytes": 5628
+    },
+    {
+      "id": "c64",
+      "name": "C64",
+      "description": "Commodore blue, screen frame and all.",
+      "origin": "dashboard",
+      "scheme": "dark",
+      "font": "shuretechmono",
+      "swatches": {
+        "background": "#352879",
+        "surface": "#3a2f8f",
+        "text": "#b8b0e8",
+        "positive": "#6ee86e",
+        "highlight": "#b8b0e8",
+        "info": "#b2aae5"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 1000,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/c64/style.41c8dd4ba1eb.css",
+      "bytes": 5612
+    },
+    {
+      "id": "vhs",
+      "name": "VHS",
+      "description": "Tracking lines, neon pink and cyan.",
+      "origin": "dashboard",
+      "scheme": "dark",
+      "font": "hack",
+      "swatches": {
+        "background": "#0d0d12",
+        "surface": "#14141d",
+        "text": "#f2f0fa",
+        "positive": "#00ff9d",
+        "highlight": "#ff2fb3",
+        "info": "#00e5ff"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 700,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/vhs/style.597d01b3e76e.css",
+      "bytes": 5745
+    },
+    {
+      "id": "paper",
+      "name": "Paper",
+      "description": "Typewriter ink on a ruled sheet.",
+      "origin": "dashboard",
+      "scheme": "light",
+      "font": "daddytimemono",
+      "swatches": {
+        "background": "#f7f2e7",
+        "surface": "#fffdf4",
+        "text": "#26221a",
+        "positive": "#366c2d",
+        "highlight": "#d9c586",
+        "info": "#2f4d8a"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 900,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/paper/style.657c8ec07b7f.css",
+      "bytes": 5540
+    },
+    {
+      "id": "midnight",
+      "name": "Midnight",
+      "description": "Dark and minimal, almost no chrome.",
+      "origin": "dashboard",
+      "scheme": "dark",
+      "font": "lekton",
+      "swatches": {
+        "background": "#0b0e13",
+        "surface": "#10141b",
+        "text": "#d7dde6",
+        "positive": "#4caf7d",
+        "highlight": "#4a4020",
+        "info": "#7aa2f7"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": null,
+      "css": "/v2/themes/midnight/style.85befa787b15.css",
+      "bytes": 5434
+    },
+    {
+      "id": "synthwave",
+      "name": "Synthwave",
+      "description": "Pink and cyan over a grid sunset.",
+      "origin": "dashboard",
+      "scheme": "dark",
+      "font": "fantasquesansm",
+      "swatches": {
+        "background": "#160a2e",
+        "surface": "#1f1140",
+        "text": "#f5e9ff",
+        "positive": "#00ffa3",
+        "highlight": "#ff2fb3",
+        "info": "#00e5ff"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 900,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/synthwave/style.361b3dc326a8.css",
+      "bytes": 5824
+    },
+    {
+      "id": "studio",
+      "name": "Studio",
+      "description": "DAW / mixing console — channel strips, faders, VU meters.",
+      "origin": "dashboard",
+      "scheme": "dark",
+      "font": "hack",
+      "swatches": {
+        "background": "#17181a",
+        "surface": "#1f2023",
+        "text": "#e8e6e1",
+        "positive": "#7ac74f",
+        "highlight": "#8a6d1b",
+        "info": "#ffb000"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": null,
+      "css": "/v2/themes/studio/style.43e52cdac7d9.css",
+      "bytes": 5524
+    },
+    {
+      "id": "helm",
+      "name": "Helm",
+      "description": "Futuristic control surface — HUD glass and glowing readouts.",
+      "origin": "dashboard",
+      "scheme": "dark",
+      "font": "3270",
+      "swatches": {
+        "background": "#04090f",
+        "surface": "#0a1926",
+        "text": "#d6f4ff",
+        "positive": "#00ff9d",
+        "highlight": "#00b3cc",
+        "info": "#00e5ff"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": null,
+      "css": "/v2/themes/helm/style.a5ed1fdb16ab.css",
+      "bytes": 5777
+    },
+    {
+      "id": "playa",
+      "name": "Playa",
+      "description": "la.playa's current look, kept exactly: true black, pale mint text, phosphor green + teal cyan + hot pink. the default before themes existed.",
+      "origin": "la.playa",
+      "scheme": "dark",
+      "font": "gohu",
+      "swatches": {
+        "background": "#050505",
+        "surface": "#0a0a0a",
+        "text": "#d8ffe9",
+        "positive": "#00ff66",
+        "highlight": "#ff00c8",
+        "info": "#00e5d0"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 950,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/playa/style.bdab675e7a25.css",
+      "bytes": 5168
+    },
+    {
+      "id": "lsdj",
+      "name": "LSDJ",
+      "description": "little sound dj: dmg greens, heavydata, chunky square panels.",
+      "origin": "trackist",
+      "scheme": "light",
+      "font": "heavydata",
+      "swatches": {
+        "background": "#9bbc0f",
+        "surface": "#91b30f",
+        "text": "#0f380f",
+        "positive": "#306230",
+        "highlight": "#7a3a5a",
+        "info": "#1f5a4a"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 420,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/lsdj/style.220bc3d0c326.css",
+      "bytes": 5661
+    },
+    {
+      "id": "nanoloop",
+      "name": "Nanoloop",
+      "description": "nanoloop minimal: near-black, thin lines, wide-tracked caps, no grain.",
+      "origin": "trackist",
+      "scheme": "dark",
+      "font": "gohu",
+      "swatches": {
+        "background": "#0a0a0a",
+        "surface": "#1a1a1a",
+        "text": "#e8e8e8",
+        "positive": "#b8e6b8",
+        "highlight": "#ff9ecf",
+        "info": "#8fd8e8"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": null,
+      "css": "/v2/themes/nanoloop/style.6baea4a3c4b7.css",
+      "bytes": 5315
+    },
+    {
+      "id": "renoise",
+      "name": "Renoise",
+      "description": "modern daw: glossy rounded panels, amber transport, led readout. extracted from trackist (default palette renoise).",
+      "origin": "trackist",
+      "scheme": "dark",
+      "font": "gohu",
+      "swatches": {
+        "background": "#121214",
+        "surface": "#1f1f22",
+        "text": "#d0d0d8",
+        "positive": "#44bb44",
+        "highlight": "#ff5e8a",
+        "info": "#33aacc"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 800,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/renoise/style.463348246103.css",
+      "bytes": 5394
+    },
+    {
+      "id": "fasttracker2",
+      "name": "FastTracker II",
+      "description": "dos text-mode panel: double rules, inset fields, dense uppercase, zero radius. extracted from trackist (default palette tango-dark).",
+      "origin": "trackist",
+      "scheme": "dark",
+      "font": "proggyclean",
+      "swatches": {
+        "background": "#000000",
+        "surface": "#121212",
+        "text": "#ffffff",
+        "positive": "#4e9a06",
+        "highlight": "#75507b",
+        "info": "#06989a"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 760,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/fasttracker2/style.37d84e8c910d.css",
+      "bytes": 5673
+    },
+    {
+      "id": "impulse",
+      "name": "Impulse Tracker",
+      "description": "bevelled grey chrome: sunken panels, raised controls, groove separators, carved from one slab. extracted from trackist (default palette tomorrow-night).",
+      "origin": "trackist",
+      "scheme": "dark",
+      "font": "3270",
+      "swatches": {
+        "background": "#1d1f21",
+        "surface": "#292b2d",
+        "text": "#c5c8c6",
+        "positive": "#b5bd68",
+        "highlight": "#b294bb",
+        "info": "#8abeb7"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 620,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/impulse/style.2e1b58661b42.css",
+      "bytes": 5947
+    },
+    {
+      "id": "protracker",
+      "name": "ProTracker",
+      "description": "amiga workbench: dithered fills, chunky square gadgets, blue frame, orange accents. extracted from trackist (default palette amiga).",
+      "origin": "trackist",
+      "scheme": "dark",
+      "font": "bigblueterm",
+      "swatches": {
+        "background": "#0055aa",
+        "surface": "#1261b0",
+        "text": "#ffffff",
+        "positive": "#66ff66",
+        "highlight": "#ff66cc",
+        "info": "#66ccff"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 640,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/protracker/style.496757dd5e5d.css",
+      "bytes": 5664
+    },
+    {
+      "id": "milky",
+      "name": "MilkyTracker",
+      "description": "milkytracker / openmpt modern classic: soft pill controls, floating rounded panels, calm density. extracted from trackist (default palette one-dark).",
+      "origin": "trackist",
+      "scheme": "dark",
+      "font": "mononoki",
+      "swatches": {
+        "background": "#21252b",
+        "surface": "#2b2f35",
+        "text": "#abb2bf",
+        "positive": "#98c379",
+        "highlight": "#c678dd",
+        "info": "#56b6c2"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": null,
+      "css": "/v2/themes/milky/style.f3424c6d1a21.css",
+      "bytes": 5290
+    },
+    {
+      "id": "famitracker",
+      "name": "FamiTracker",
+      "description": "nes dark room: red accent language, pixel-step shadows, faint scanlines. extracted from trackist (default palette nes).",
+      "origin": "trackist",
+      "scheme": "dark",
+      "font": "departuremono",
+      "swatches": {
+        "background": "#101014",
+        "surface": "#212124",
+        "text": "#fcfcfc",
+        "positive": "#00d800",
+        "highlight": "#f85898",
+        "info": "#00b8f8"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": null,
+      "css": "/v2/themes/famitracker/style.95e5367662f4.css",
+      "bytes": 5764
+    },
+    {
+      "id": "deflemask",
+      "name": "DefleMask",
+      "description": "chiptune console: clean flat panels, big touch targets, channel colour-coded edge. extracted from trackist (default palette night-owl).",
+      "origin": "trackist",
+      "scheme": "dark",
+      "font": "hack",
+      "swatches": {
+        "background": "#011627",
+        "surface": "#102435",
+        "text": "#d6deeb",
+        "positive": "#22da6e",
+        "highlight": "#c792ea",
+        "info": "#21c7a8"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": {
+        "durationMs": 700,
+        "delayMs": 0
+      },
+      "css": "/v2/themes/deflemask/style.c03780a5f0ee.css",
+      "bytes": 5581
+    },
+    {
+      "id": "sunvox",
+      "name": "SunVox",
+      "description": "modular patchbay: dotted ground, dashed module cards, pink glow on active elements. extracted from trackist (default palette oxocarbon).",
+      "origin": "trackist",
+      "scheme": "dark",
+      "font": "monoid",
+      "swatches": {
+        "background": "#161616",
+        "surface": "#252626",
+        "text": "#f2f4f8",
+        "positive": "#33b1ff",
+        "highlight": "#be95ff",
+        "info": "#ff7eb6"
+      },
+      "defaultPalette": null,
+      "palettes": [],
+      "material": "css",
+      "enter": null,
+      "css": "/v2/themes/sunvox/style.1e48ff9d81c7.css",
+      "bytes": 5742
+    }
+  ],
+  "fonts": [
+    {
+      "slug": "3270"
+    },
+    {
+      "slug": "bigblueterm"
+    },
+    {
+      "slug": "daddytimemono"
+    },
+    {
+      "slug": "departuremono"
+    },
+    {
+      "slug": "fantasquesansm"
+    },
+    {
+      "slug": "gohu"
+    },
+    {
+      "slug": "hack"
+    },
+    {
+      "slug": "heavydata"
+    },
+    {
+      "slug": "lekton"
+    },
+    {
+      "slug": "monoid"
+    },
+    {
+      "slug": "mononoki"
+    },
+    {
+      "slug": "proggyclean"
+    },
+    {
+      "slug": "shuretechmono"
+    },
+    {
+      "slug": "system"
+    }
+  ],
+  "order": [
+    "hub",
+    "phosphor",
+    "terminal",
+    "bbs",
+    "classic",
+    "gameboy",
+    "c64",
+    "vhs",
+    "paper",
+    "midnight",
+    "synthwave",
+    "studio",
+    "helm",
+    "playa",
+    "lsdj",
+    "nanoloop",
+    "renoise",
+    "fasttracker2",
+    "impulse",
+    "protracker",
+    "milky",
+    "famitracker",
+    "deflemask",
+    "sunvox"
+  ]
+}

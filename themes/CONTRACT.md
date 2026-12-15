@@ -161,7 +161,36 @@ every theme. (learned from dashboard adoption, Dec 11, 2026.)
 
 ## the component
 
-hosted, always fresh:
+universal single include (oz dec 15 2026 — the selector is one
+includable component, never recreated per project). one tag is
+the whole integration: toggle, one-apply sheet
+(theme · palette · font), `selector.css` injection from the
+script's own origin, legacy adoption on load, material
+open/close hooks, pet gate if asked:
+
+```html
+<script src="https://themes.casuconsulto.click/v1/selector.js"
+        defer data-casu-selector data-host="blog"
+        data-default-theme="hub"
+        data-fonts="gohu,mononoki"></script>
+```
+
+optional attributes: `data-themes` (subset), `data-toggle`
+(selector for an existing button; default `#themeToggle` if the
+page has one, else a fixed `◐ theme` toggle is created),
+`data-gate="pet"` + `data-pokes` (hub easter egg),
+`data-css="none"` (page links selector.css itself). sheet labels
+render lowercase. the boot snippet above is still pasted inline
+in `<head>` — pre-paint cannot wait on the network — and theme
+css + fonts + material.css are still vendored per project for
+first paint. everything else about the selector is this
+component's job; a project that hand-wires a panel or vendors a
+mount wrapper is off-contract and should migrate (delete the
+wrapper, keep boot + vendored css, swap in the one tag).
+
+manual mount remains for surfaces with their own sheet chrome
+(dashboard theme/customize sheets, readonly `/view`): hosted,
+always fresh, no `data-casu-selector`, call `CasuThemes.mount`:
 
 ```html
 <link rel="stylesheet" href="https://themes.casuconsulto.click/selector.css">

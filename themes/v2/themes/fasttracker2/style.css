@@ -1,0 +1,146 @@
+/* fasttracker2 theme — generated from ozmos343/themes
+   (themes/fasttracker2.json). regenerate, don't hand-edit:
+   python3 generate.py themes/fasttracker2.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: proggyclean). */
+
+/* fasttracker2: dos text-mode panel: double rules, inset fields, dense uppercase, zero radius. extracted from trackist (default palette tango-dark). */
+:root[data-theme="fasttracker2"] {
+  --theme-background: #000000;
+  --theme-surface: #121212;
+  --theme-surface-raised: #1a1a1a;
+  --theme-separator: #292929;
+  --theme-border: #383838;
+  --theme-border-strong: #c4a000;
+  --theme-dim: #5b5b5b;
+  --theme-text: #ffffff;
+  --theme-muted: #8c8c8c;
+  --theme-positive: #4e9a06;
+  --theme-warning: #c4a000;
+  --theme-attention: #372d00;
+  --theme-highlight: #75507b;
+  --theme-info: #06989a;
+  --theme-danger: #cc0000;
+  --theme-tint: #1a1a1a;
+  --theme-tint-active: #2e2e2e;
+  --theme-on-positive: #000000;
+  --theme-on-info: #000000;
+  --theme-on-highlight: #ffffff;
+}
+
+/* fasttracker2 structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="fasttracker2"] {
+  color-scheme: dark;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 3px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 3px;
+  --theme-border-panel-style: double;
+  --theme-border-control-style: inset;
+  --theme-border-separator-style: double;
+  --theme-shadow-style: inset;
+  --theme-shadow-value: inset 1px 1px 0 rgba(255,255,255,.28), inset -1px -1px 0 rgba(0,0,0,.65);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .14em;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .08em;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.4;
+  --theme-markers-section: "■ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: warning;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 8px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: boxed;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: none;
+  --theme-texture-intensity: 0;
+  --theme-texture-scale: 6px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: none;
+  --theme-texture-size: auto;
+  --theme-texture-opacity: 0;
+  --theme-motion-animation: none;
+  --theme-heading-text-shadow: none;
+  --theme-card-shadow: inset 1px 1px 0 rgba(255,255,255,.28), inset -1px -1px 0 rgba(0,0,0,.65);
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #121212;
+  --theme-card-border-width: 3px;
+  --theme-card-border-color: #c4a000;
+  --theme-control-border-color: #c4a000;
+  --theme-separator-color: #292929;
+  --theme-selection-bg: #c4a000;
+  --theme-selection-fg: #000000;
+  --theme-focus-color: #06989a;
+  --theme-living-density: 0;
+  --theme-living-glyph: #ffffff;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: none;
+  --theme-anim-ambient-name: none;
+  --theme-anim-ambient-duration: 0ms;
+  --theme-anim-ambient-easing: ease;
+  --theme-anim-ambient-intensity: 0;
+  --theme-anim-theme-enter: theme-anim-load-stripes 760ms steps(12, end) 0ms 1 normal backwards;
+  --theme-anim-theme-enter-name: load-stripes;
+  --theme-anim-theme-enter-duration: 760ms;
+  --theme-anim-theme-enter-easing: steps(12, end);
+  --theme-anim-theme-enter-intensity: 0.7;
+  --theme-anim-hover: none;
+  --theme-anim-hover-name: none;
+  --theme-anim-hover-duration: 0ms;
+  --theme-anim-hover-easing: ease;
+  --theme-anim-hover-intensity: 0;
+  --theme-anim-press: theme-anim-bevel-press 80ms steps(2, end) 0ms 1 normal both;
+  --theme-anim-press-name: bevel-press;
+  --theme-anim-press-duration: 80ms;
+  --theme-anim-press-easing: steps(2, end);
+  --theme-anim-press-intensity: 0.95;
+  --theme-anim-focus: none;
+  --theme-anim-focus-name: none;
+  --theme-anim-focus-duration: 0ms;
+  --theme-anim-focus-easing: ease;
+  --theme-anim-focus-intensity: 0;
+  --theme-anim-open: none;
+  --theme-anim-open-name: none;
+  --theme-anim-open-duration: 0ms;
+  --theme-anim-open-easing: ease;
+  --theme-anim-open-intensity: 0;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: none;
+  --theme-anim-select-name: none;
+  --theme-anim-select-duration: 0ms;
+  --theme-anim-select-easing: ease;
+  --theme-anim-select-intensity: 0;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="fasttracker2"] ::selection{background: var(--theme-warning);color: var(--theme-background)}
+:root[data-theme="fasttracker2"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="fasttracker2"] h1,:root[data-theme="fasttracker2"] h2{text-transform:uppercase;letter-spacing:.14em}
+:root[data-theme="fasttracker2"] button{text-transform:uppercase;letter-spacing:.08em}

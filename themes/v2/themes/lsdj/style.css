@@ -1,0 +1,146 @@
+/* lsdj theme — generated from ozmos343/themes
+   (themes/lsdj.json). regenerate, don't hand-edit:
+   python3 generate.py themes/lsdj.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: heavydata). */
+
+/* lsdj: little sound dj: dmg greens, heavydata, chunky square panels. */
+:root[data-theme="lsdj"] {
+  --theme-background: #9bbc0f;
+  --theme-surface: #91b30f;
+  --theme-surface-raised: #95b70f;
+  --theme-separator: #7c9f0f;
+  --theme-border: #7c9f0f;
+  --theme-border-strong: #306230;
+  --theme-dim: #3e640f;
+  --theme-text: #0f380f;
+  --theme-muted: #1a421a;
+  --theme-positive: #306230;
+  --theme-warning: #7a5c00;
+  --theme-attention: #306230;
+  --theme-highlight: #7a3a5a;
+  --theme-info: #1f5a4a;
+  --theme-danger: #8a2a2a;
+  --theme-tint: #95b70f;
+  --theme-tint-active: #82a40f;
+  --theme-on-positive: #ffffff;
+  --theme-on-info: #ffffff;
+  --theme-on-highlight: #ffffff;
+}
+
+/* lsdj structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="lsdj"] {
+  color-scheme: light;
+  --theme-radius-card: 0px;
+  --theme-radius-control: 0px;
+  --theme-radius-sheet: 0px;
+  --theme-border-width: 3px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 3px;
+  --theme-border-panel-style: solid;
+  --theme-border-control-style: solid;
+  --theme-border-separator-style: solid;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 4px 4px 0 #0f380f;
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .08em;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .04em;
+  --theme-typography-heading-shadow: offset;
+  --theme-typography-line-height: 1.45;
+  --theme-markers-section: "▸ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: text;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: compact;
+  --theme-density-row-padding-y: 8px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: boxed;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: grid;
+  --theme-texture-intensity: 0.18;
+  --theme-texture-scale: 8px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: linear-gradient(color-mix(in srgb, #0f380f 45%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, #0f380f 45%, transparent) 1px, transparent 1px);
+  --theme-texture-size: 8px 8px;
+  --theme-texture-opacity: 0.18;
+  --theme-motion-animation: none;
+  --theme-heading-text-shadow: 3px 3px 0 color-mix(in srgb, #7a3a5a 80%, transparent);
+  --theme-card-shadow: 4px 4px 0 #0f380f;
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #91b30f;
+  --theme-card-border-width: 3px;
+  --theme-card-border-color: #306230;
+  --theme-control-border-color: #306230;
+  --theme-separator-color: #7c9f0f;
+  --theme-selection-bg: #0f380f;
+  --theme-selection-fg: #9bbc0f;
+  --theme-focus-color: #1f5a4a;
+  --theme-living-density: 0;
+  --theme-living-glyph: #0f380f;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: none;
+  --theme-anim-ambient-name: none;
+  --theme-anim-ambient-duration: 0ms;
+  --theme-anim-ambient-easing: ease;
+  --theme-anim-ambient-intensity: 0;
+  --theme-anim-theme-enter: theme-anim-grid-pop 420ms steps(4, end) 0ms 1 normal backwards;
+  --theme-anim-theme-enter-name: grid-pop;
+  --theme-anim-theme-enter-duration: 420ms;
+  --theme-anim-theme-enter-easing: steps(4, end);
+  --theme-anim-theme-enter-intensity: 0.85;
+  --theme-anim-hover: theme-anim-blink 360ms steps(1, end) 0ms 2 normal both;
+  --theme-anim-hover-name: blink;
+  --theme-anim-hover-duration: 360ms;
+  --theme-anim-hover-easing: steps(1, end);
+  --theme-anim-hover-intensity: 0.6;
+  --theme-anim-press: none;
+  --theme-anim-press-name: none;
+  --theme-anim-press-duration: 0ms;
+  --theme-anim-press-easing: ease;
+  --theme-anim-press-intensity: 0;
+  --theme-anim-focus: none;
+  --theme-anim-focus-name: none;
+  --theme-anim-focus-duration: 0ms;
+  --theme-anim-focus-easing: ease;
+  --theme-anim-focus-intensity: 0;
+  --theme-anim-open: none;
+  --theme-anim-open-name: none;
+  --theme-anim-open-duration: 0ms;
+  --theme-anim-open-easing: ease;
+  --theme-anim-open-intensity: 0;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: theme-anim-blink 480ms steps(1, end) 0ms 2 normal both;
+  --theme-anim-select-name: blink;
+  --theme-anim-select-duration: 480ms;
+  --theme-anim-select-easing: steps(1, end);
+  --theme-anim-select-intensity: 0.8;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="lsdj"] ::selection{background: var(--theme-text);color: var(--theme-background)}
+:root[data-theme="lsdj"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="lsdj"] h1,:root[data-theme="lsdj"] h2{text-transform:uppercase;letter-spacing:.08em}
+:root[data-theme="lsdj"] button{text-transform:uppercase;letter-spacing:.04em}

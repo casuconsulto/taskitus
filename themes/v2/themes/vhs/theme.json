@@ -1,0 +1,96 @@
+{
+  "id": "vhs",
+  "name": "VHS",
+  "description": "Tracking lines, neon pink and cyan.",
+  "origin": "dashboard",
+  "scheme": "dark",
+  "font": {
+    "preferred": "hack"
+  },
+  "colors": {
+    "background": "#0d0d12",
+    "surface": "#14141d",
+    "surfaceRaised": "#10101a",
+    "separator": "#2c2c3d",
+    "border": "#2c2c3d",
+    "borderStrong": "#3d3d55",
+    "dim": "#9a97ad",
+    "text": "#f2f0fa",
+    "muted": "#9a97ad",
+    "positive": "#00ff9d",
+    "warning": "#ffe14d",
+    "attention": "#2e1030",
+    "highlight": "#ff2fb3",
+    "info": "#00e5ff",
+    "danger": "#ff2fb3",
+    "tint": "#122b36",
+    "tintActive": "#0f2b26",
+    "onPositive": "#0d0d12",
+    "onInfo": "#0d0d12",
+    "onHighlight": "#f2f0fa"
+  },
+  "structure": {
+    "shadow": {
+      "style": "glow",
+      "value": "0 0 16px rgba(255,47,179,.15)"
+    },
+    "overlay": {
+      "kind": "scanlines",
+      "intensity": 0.35
+    },
+    "typography": {
+      "headingCase": "uppercase",
+      "headingLetterSpacing": ".05em",
+      "headingShadow": "chroma"
+    },
+    "markers": {
+      "section": "▶ "
+    },
+    "selection": {
+      "background": "highlight",
+      "color": "background"
+    },
+    "chrome": {
+      "card": "boxed-sections"
+    },
+    "radius": {
+      "card": "6px",
+      "control": "4px",
+      "sheet": "6px"
+    },
+    "border": {
+      "width": "1px",
+      "emphasisWidth": "2px",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "dashed"
+    },
+    "texture": {
+      "kind": "tracking",
+      "intensity": 0.38,
+      "scale": "6px"
+    }
+  },
+  "animation": {
+    "ambient": {
+      "name": "tracking-roll",
+      "duration": "7s",
+      "easing": "linear",
+      "intensity": 0.45
+    },
+    "theme-enter": {
+      "name": "tracking-settle",
+      "duration": "700ms",
+      "easing": "steps(6, end)",
+      "intensity": 0.8
+    },
+    "hover": {
+      "name": "chroma-jitter",
+      "duration": "240ms",
+      "easing": "steps(2, end)",
+      "intensity": 0.6,
+      "iteration": 2
+    }
+  },
+  "palettes": []
+}

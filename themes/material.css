@@ -91,10 +91,14 @@ body::before {
   81% { opacity: var(--theme-texture-opacity, 0); }
 }
 
-/* living texture: while the engine runs it sets .living-on on
-   <html> and the static (resting) texture layer stands down, so
-   grain and glyph field never double-paint. engine off / absent /
-   reduced-motion: the resting recipe above is what paints. */
+/* living texture: while a living-kind theme is picked and the
+   engine runs, it sets .living-on on <html> and the static
+   (resting) texture layer stands down, so grain and glyph field
+   never double-paint. non-living themes never get .living-on —
+   in site mode (hub) their texture + ambient animation paint
+   under the retuned field (dec 15 2026 synthwave fix). engine
+   off / absent / reduced-motion: the resting recipe above is
+   what paints. */
 html.living-on body::before {
   opacity: 0;
   animation: none;

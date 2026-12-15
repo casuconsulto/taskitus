@@ -1,0 +1,99 @@
+{
+  "id": "c64",
+  "name": "C64",
+  "description": "Commodore blue, screen frame and all.",
+  "origin": "dashboard",
+  "scheme": "dark",
+  "font": {
+    "preferred": "shuretechmono"
+  },
+  "colors": {
+    "background": "#352879",
+    "surface": "#3a2f8f",
+    "surfaceRaised": "#2a2070",
+    "separator": "#7c70da",
+    "border": "#7c70da",
+    "borderStrong": "#7c70da",
+    "dim": "#c9c5e7",
+    "text": "#b8b0e8",
+    "muted": "#c9c5e7",
+    "positive": "#6ee86e",
+    "warning": "#e8e06e",
+    "attention": "#7c70da",
+    "highlight": "#b8b0e8",
+    "info": "#b2aae5",
+    "danger": "#ffb8b8",
+    "tint": "#2a2070",
+    "tintActive": "#2a2070",
+    "onPositive": "#352879",
+    "onInfo": "#352879",
+    "onHighlight": "#100c25"
+  },
+  "structure": {
+    "border": {
+      "width": "3px",
+      "emphasisWidth": "3px",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "double"
+    },
+    "shadow": {
+      "style": "hard",
+      "value": "4px 4px 0 rgba(0,0,0,.35)"
+    },
+    "overlay": {
+      "kind": "frame",
+      "intensity": 1
+    },
+    "typography": {
+      "headingCase": "uppercase",
+      "headingLetterSpacing": ".06em",
+      "buttonCase": "uppercase",
+      "buttonLetterSpacing": ".04em",
+      "headingShadow": "offset",
+      "lineHeight": 1.45
+    },
+    "markers": {
+      "section": "█ "
+    },
+    "selection": {
+      "background": "highlight",
+      "color": "background"
+    },
+    "density": {
+      "scale": "compact",
+      "rowPaddingY": "10px"
+    },
+    "chrome": {
+      "card": "boxed-sections"
+    },
+    "radius": {
+      "card": "0px",
+      "control": "0px",
+      "sheet": "0px"
+    },
+    "texture": {
+      "kind": "grid",
+      "intensity": 0.16,
+      "scale": "16px"
+    },
+    "motion": {
+      "kind": "none"
+    }
+  },
+  "animation": {
+    "ambient": {
+      "name": "raster-bar",
+      "duration": "9s",
+      "easing": "linear",
+      "intensity": 0.4
+    },
+    "theme-enter": {
+      "name": "load-stripes",
+      "duration": "1000ms",
+      "easing": "steps(10, end)",
+      "intensity": 0.85
+    }
+  },
+  "palettes": []
+}

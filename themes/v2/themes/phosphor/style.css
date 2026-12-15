@@ -1,0 +1,219 @@
+/* phosphor theme — generated from ozmos343/themes
+   (themes/phosphor.json). regenerate, don't hand-edit:
+   python3 generate.py themes/phosphor.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: gohu). */
+
+/* phosphor: CRT glow in green, amber or white. */
+:root[data-theme="phosphor"] {
+  --theme-background: #020a04;
+  --theme-surface: #04150a;
+  --theme-surface-raised: #03130a;
+  --theme-separator: #123d20;
+  --theme-border: #123d20;
+  --theme-border-strong: #1d5c33;
+  --theme-dim: #5da873;
+  --theme-text: #b9ffc9;
+  --theme-muted: #5da873;
+  --theme-positive: #00ff66;
+  --theme-warning: #ffb000;
+  --theme-attention: #2a2103;
+  --theme-highlight: #8a6d1b;
+  --theme-info: #00e5a0;
+  --theme-danger: #ff5d5d;
+  --theme-tint: #062d1a;
+  --theme-tint-active: #062d1a;
+  --theme-on-positive: #020a04;
+  --theme-on-info: #020a04;
+  --theme-on-highlight: #b9ffc9;
+}
+
+/* phosphor / Green */
+:root[data-theme="phosphor"][data-palette="green"] {
+  color-scheme: dark;
+  --theme-background: #020a04;
+  --theme-surface: #04150a;
+  --theme-surface-raised: #03130a;
+  --theme-separator: #123d20;
+  --theme-border: #123d20;
+  --theme-border-strong: #1d5c33;
+  --theme-dim: #5da873;
+  --theme-text: #b9ffc9;
+  --theme-muted: #5da873;
+  --theme-positive: #00ff66;
+  --theme-warning: #ffb000;
+  --theme-attention: #2a2103;
+  --theme-highlight: #8a6d1b;
+  --theme-info: #00e5a0;
+  --theme-danger: #ff5d5d;
+  --theme-tint: #062d1a;
+  --theme-tint-active: #062d1a;
+  --theme-on-positive: #020a04;
+  --theme-on-info: #020a04;
+  --theme-on-highlight: #b9ffc9;
+}
+
+/* phosphor / Amber */
+:root[data-theme="phosphor"][data-palette="amber"] {
+  --theme-background: #0d0700;
+  --theme-surface: #170d02;
+  --theme-surface-raised: #140c02;
+  --theme-separator: #3d2708;
+  --theme-border: #3d2708;
+  --theme-border-strong: #6b4d16;
+  --theme-dim: #b08d57;
+  --theme-text: #ffd9a3;
+  --theme-muted: #b08d57;
+  --theme-positive: #b7ff4d;
+  --theme-warning: #ffb000;
+  --theme-attention: #2e2104;
+  --theme-highlight: #8a6d1b;
+  --theme-info: #ffb000;
+  --theme-danger: #ff6b4a;
+  --theme-tint: #2e1f04;
+  --theme-tint-active: #241a05;
+  --theme-on-positive: #0d0700;
+  --theme-on-info: #0d0700;
+  --theme-on-highlight: #ffd9a3;
+}
+
+/* phosphor / White */
+:root[data-theme="phosphor"][data-palette="white"] {
+  --theme-background: #060606;
+  --theme-surface: #101010;
+  --theme-surface-raised: #0d0d0d;
+  --theme-separator: #2a2a28;
+  --theme-border: #2a2a28;
+  --theme-border-strong: #3d3d38;
+  --theme-dim: #9a9a92;
+  --theme-text: #f0f0ea;
+  --theme-muted: #9a9a92;
+  --theme-positive: #7dff9a;
+  --theme-warning: #ffd97d;
+  --theme-attention: #26261c;
+  --theme-highlight: #6b6b52;
+  --theme-info: #ffffff;
+  --theme-danger: #ff8f8f;
+  --theme-tint: #1e1e1e;
+  --theme-tint-active: #1c1e1a;
+  --theme-on-positive: #060606;
+  --theme-on-info: #060606;
+  --theme-on-highlight: #f0f0ea;
+}
+
+/* phosphor structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="phosphor"] {
+  color-scheme: dark;
+  --theme-radius-card: 8px;
+  --theme-radius-control: 5px;
+  --theme-radius-sheet: 8px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 1px;
+  --theme-border-panel-style: solid;
+  --theme-border-control-style: solid;
+  --theme-border-separator-style: solid;
+  --theme-shadow-style: glow;
+  --theme-shadow-value: 0 0 18px rgba(0,255,102,.13);
+  --theme-overlay-kind: scanlines;
+  --theme-overlay-intensity: 0.5;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .06em;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .04em;
+  --theme-typography-heading-shadow: glow;
+  --theme-typography-line-height: 1.55;
+  --theme-markers-section: "> ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: positive;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: scanlines;
+  --theme-texture-intensity: 0.3;
+  --theme-texture-scale: 3px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: repeating-linear-gradient(0deg, color-mix(in srgb, #b9ffc9 65%, transparent) 0 1px, transparent 1px 3px);
+  --theme-texture-size: auto;
+  --theme-texture-opacity: 0.3;
+  --theme-motion-animation: theme-flicker 4s steps(1, end) infinite;
+  --theme-heading-text-shadow: 0 0 12px color-mix(in srgb, #00e5a0 65%, transparent), 0 0 3px color-mix(in srgb, #00e5a0 65%, transparent);
+  --theme-card-shadow: 0 0 18px rgba(0,255,102,.13);
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #04150a;
+  --theme-card-border-width: 1px;
+  --theme-card-border-color: #123d20;
+  --theme-control-border-color: #1d5c33;
+  --theme-separator-color: #123d20;
+  --theme-selection-bg: #00ff66;
+  --theme-selection-fg: #020a04;
+  --theme-focus-color: #00e5a0;
+  --theme-living-density: 0;
+  --theme-living-glyph: #b9ffc9;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: theme-anim-flicker 4s steps(1, end) 0ms infinite normal none;
+  --theme-anim-ambient-name: flicker;
+  --theme-anim-ambient-duration: 4s;
+  --theme-anim-ambient-easing: steps(1, end);
+  --theme-anim-ambient-intensity: 0.4;
+  --theme-anim-theme-enter: theme-anim-crt-warmup 1100ms ease-out 0ms 1 normal backwards;
+  --theme-anim-theme-enter-name: crt-warmup;
+  --theme-anim-theme-enter-duration: 1100ms;
+  --theme-anim-theme-enter-easing: ease-out;
+  --theme-anim-theme-enter-intensity: 0.85;
+  --theme-anim-hover: none;
+  --theme-anim-hover-name: none;
+  --theme-anim-hover-duration: 0ms;
+  --theme-anim-hover-easing: ease;
+  --theme-anim-hover-intensity: 0;
+  --theme-anim-press: none;
+  --theme-anim-press-name: none;
+  --theme-anim-press-duration: 0ms;
+  --theme-anim-press-easing: ease;
+  --theme-anim-press-intensity: 0;
+  --theme-anim-focus: theme-anim-scan-crawl 600ms linear 0ms infinite normal none;
+  --theme-anim-focus-name: scan-crawl;
+  --theme-anim-focus-duration: 600ms;
+  --theme-anim-focus-easing: linear;
+  --theme-anim-focus-intensity: 0.35;
+  --theme-anim-open: none;
+  --theme-anim-open-name: none;
+  --theme-anim-open-duration: 0ms;
+  --theme-anim-open-easing: ease;
+  --theme-anim-open-intensity: 0;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: none;
+  --theme-anim-select-name: none;
+  --theme-anim-select-duration: 0ms;
+  --theme-anim-select-easing: ease;
+  --theme-anim-select-intensity: 0;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="phosphor"] ::selection{background: var(--theme-positive);color: var(--theme-background)}
+:root[data-theme="phosphor"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="phosphor"] h1,:root[data-theme="phosphor"] h2{text-transform:uppercase;letter-spacing:.06em}
+:root[data-theme="phosphor"] button{text-transform:uppercase;letter-spacing:.04em}

@@ -1,0 +1,95 @@
+{
+  "id": "renoise",
+  "name": "Renoise",
+  "description": "modern daw: glossy rounded panels, amber transport, led readout. extracted from trackist (default palette renoise).",
+  "origin": "trackist",
+  "scheme": "dark",
+  "font": {
+    "preferred": "gohu"
+  },
+  "colors": {
+    "background": "#121214",
+    "surface": "#1f1f22",
+    "surfaceRaised": "#252528",
+    "separator": "#303033",
+    "border": "#3c3c3f",
+    "borderStrong": "#e5a00d",
+    "dim": "#626267",
+    "text": "#d0d0d8",
+    "muted": "#8d8d94",
+    "positive": "#44bb44",
+    "warning": "#e5a00d",
+    "attention": "#4d3a12",
+    "highlight": "#ff5e8a",
+    "info": "#33aacc",
+    "danger": "#dd4444",
+    "tint": "#252528",
+    "tintActive": "#343437",
+    "onPositive": "#000000",
+    "onInfo": "#000000",
+    "onHighlight": "#000000"
+  },
+  "structure": {
+    "border": {
+      "width": "1px",
+      "emphasisWidth": "1px",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "solid"
+    },
+    "shadow": {
+      "style": "soft",
+      "value": "0 2px 8px rgba(0,0,0,.4)"
+    },
+    "typography": {
+      "headingCase": "uppercase",
+      "headingLetterSpacing": ".06em",
+      "buttonCase": "none",
+      "buttonLetterSpacing": "0",
+      "headingShadow": "none",
+      "lineHeight": 1.5
+    },
+    "markers": {
+      "section": "▶ "
+    },
+    "selection": {
+      "background": "warning",
+      "color": "background"
+    },
+    "density": {
+      "scale": "normal",
+      "rowPaddingY": "11px"
+    },
+    "chrome": {
+      "card": "plain"
+    },
+    "radius": {
+      "card": "6px",
+      "control": "5px",
+      "sheet": "9px"
+    },
+    "texture": {
+      "kind": "none",
+      "intensity": 0,
+      "scale": "6px"
+    },
+    "motion": {
+      "kind": "none"
+    }
+  },
+  "animation": {
+    "theme-enter": {
+      "name": "pattern-settle",
+      "duration": "800ms",
+      "easing": "steps(8, end)",
+      "intensity": 0.6
+    },
+    "hover": {
+      "name": "accent-slide",
+      "duration": "220ms",
+      "easing": "ease-out",
+      "intensity": 0.5
+    }
+  },
+  "palettes": []
+}

@@ -1,0 +1,103 @@
+{
+  "id": "lsdj",
+  "name": "LSDJ",
+  "description": "little sound dj: dmg greens, heavydata, chunky square panels.",
+  "origin": "trackist",
+  "scheme": "light",
+  "font": {
+    "preferred": "heavydata"
+  },
+  "colors": {
+    "background": "#9bbc0f",
+    "surface": "#91b30f",
+    "surfaceRaised": "#95b70f",
+    "separator": "#7c9f0f",
+    "border": "#7c9f0f",
+    "borderStrong": "#306230",
+    "dim": "#3e640f",
+    "text": "#0f380f",
+    "muted": "#1a421a",
+    "positive": "#306230",
+    "warning": "#7a5c00",
+    "attention": "#306230",
+    "highlight": "#7a3a5a",
+    "info": "#1f5a4a",
+    "danger": "#8a2a2a",
+    "tint": "#95b70f",
+    "tintActive": "#82a40f",
+    "onPositive": "#ffffff",
+    "onInfo": "#ffffff",
+    "onHighlight": "#ffffff"
+  },
+  "structure": {
+    "border": {
+      "width": "3px",
+      "emphasisWidth": "3px",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "solid"
+    },
+    "shadow": {
+      "style": "hard",
+      "value": "4px 4px 0 #0f380f"
+    },
+    "texture": {
+      "kind": "grid",
+      "intensity": 0.18,
+      "scale": "8px"
+    },
+    "motion": {
+      "kind": "none"
+    },
+    "typography": {
+      "headingCase": "uppercase",
+      "headingLetterSpacing": ".08em",
+      "buttonCase": "uppercase",
+      "buttonLetterSpacing": ".04em",
+      "headingShadow": "offset",
+      "lineHeight": 1.45
+    },
+    "markers": {
+      "section": "▸ "
+    },
+    "selection": {
+      "background": "text",
+      "color": "background"
+    },
+    "density": {
+      "scale": "compact",
+      "rowPaddingY": "8px"
+    },
+    "chrome": {
+      "card": "boxed"
+    },
+    "radius": {
+      "card": "0px",
+      "control": "0px",
+      "sheet": "0px"
+    }
+  },
+  "animation": {
+    "theme-enter": {
+      "name": "grid-pop",
+      "duration": "420ms",
+      "easing": "steps(4, end)",
+      "intensity": 0.85
+    },
+    "hover": {
+      "name": "blink",
+      "duration": "360ms",
+      "easing": "steps(1, end)",
+      "intensity": 0.6,
+      "iteration": 2
+    },
+    "select": {
+      "name": "blink",
+      "duration": "480ms",
+      "easing": "steps(1, end)",
+      "intensity": 0.8,
+      "iteration": 2
+    }
+  },
+  "palettes": []
+}

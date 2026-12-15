@@ -1,0 +1,145 @@
+/* paper theme — generated from ozmos343/themes
+   (themes/paper.json). regenerate, don't hand-edit:
+   python3 generate.py themes/paper.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: daddytimemono). */
+
+/* paper: Typewriter ink on a ruled sheet. */
+:root[data-theme="paper"] {
+  --theme-background: #f7f2e7;
+  --theme-surface: #fffdf4;
+  --theme-surface-raised: #f1ead8;
+  --theme-separator: #ddd3bd;
+  --theme-border: #ddd3bd;
+  --theme-border-strong: #cfc4a6;
+  --theme-dim: #625e4e;
+  --theme-text: #26221a;
+  --theme-muted: #625e4e;
+  --theme-positive: #366c2d;
+  --theme-warning: #705916;
+  --theme-attention: #f3e5bb;
+  --theme-highlight: #d9c586;
+  --theme-info: #2f4d8a;
+  --theme-danger: #b03a2e;
+  --theme-tint: #ece5d3;
+  --theme-tint-active: #e9ecd9;
+  --theme-on-positive: #f7f2e7;
+  --theme-on-info: #f7f2e7;
+  --theme-on-highlight: #26221a;
+}
+
+/* paper structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="paper"] {
+  color-scheme: light;
+  --theme-radius-card: 2px;
+  --theme-radius-control: 1px;
+  --theme-radius-sheet: 2px;
+  --theme-border-width: 1px;
+  --theme-border-style: dashed;
+  --theme-border-emphasis-width: 1px;
+  --theme-border-panel-style: solid;
+  --theme-border-control-style: solid;
+  --theme-border-separator-style: dotted;
+  --theme-shadow-style: hard;
+  --theme-shadow-value: 0 2px 0 rgba(38,34,26,.1);
+  --theme-overlay-kind: none;
+  --theme-overlay-intensity: 0.2;
+  --theme-background-kind: flat;
+  --theme-typography-heading-case: none;
+  --theme-typography-heading-letter-spacing: .01em;
+  --theme-typography-button-case: none;
+  --theme-typography-button-letter-spacing: 0;
+  --theme-typography-heading-shadow: none;
+  --theme-typography-line-height: 1.65;
+  --theme-markers-section: "§ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: warning;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: roomy;
+  --theme-density-row-padding-y: 14px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: ruled;
+  --theme-texture-intensity: 0.32;
+  --theme-texture-scale: 28px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: linear-gradient(90deg, transparent 0 3.5rem, color-mix(in srgb, #b03a2e 55%, transparent) 3.5rem calc(3.5rem + 1px), transparent calc(3.5rem + 1px)), repeating-linear-gradient(0deg, transparent 0 calc(28px - 1px), color-mix(in srgb, #2f4d8a 55%, transparent) calc(28px - 1px) 28px);
+  --theme-texture-size: auto;
+  --theme-texture-opacity: 0.32;
+  --theme-motion-animation: none;
+  --theme-heading-text-shadow: none;
+  --theme-card-shadow: 0 2px 0 rgba(38,34,26,.1);
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #fffdf4;
+  --theme-card-border-width: 1px;
+  --theme-card-border-color: #ddd3bd;
+  --theme-control-border-color: #cfc4a6;
+  --theme-separator-color: #ddd3bd;
+  --theme-selection-bg: #705916;
+  --theme-selection-fg: #f7f2e7;
+  --theme-focus-color: #2f4d8a;
+  --theme-living-density: 0;
+  --theme-living-glyph: #26221a;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: none;
+  --theme-anim-ambient-name: none;
+  --theme-anim-ambient-duration: 0ms;
+  --theme-anim-ambient-easing: ease;
+  --theme-anim-ambient-intensity: 0;
+  --theme-anim-theme-enter: theme-anim-ink-bleed 900ms ease-out 0ms 1 normal backwards;
+  --theme-anim-theme-enter-name: ink-bleed;
+  --theme-anim-theme-enter-duration: 900ms;
+  --theme-anim-theme-enter-easing: ease-out;
+  --theme-anim-theme-enter-intensity: 0.6;
+  --theme-anim-hover: none;
+  --theme-anim-hover-name: none;
+  --theme-anim-hover-duration: 0ms;
+  --theme-anim-hover-easing: ease;
+  --theme-anim-hover-intensity: 0;
+  --theme-anim-press: none;
+  --theme-anim-press-name: none;
+  --theme-anim-press-duration: 0ms;
+  --theme-anim-press-easing: ease;
+  --theme-anim-press-intensity: 0;
+  --theme-anim-focus: none;
+  --theme-anim-focus-name: none;
+  --theme-anim-focus-duration: 0ms;
+  --theme-anim-focus-easing: ease;
+  --theme-anim-focus-intensity: 0;
+  --theme-anim-open: theme-anim-page-unfold 520ms ease-out 0ms 1 normal backwards;
+  --theme-anim-open-name: page-unfold;
+  --theme-anim-open-duration: 520ms;
+  --theme-anim-open-easing: ease-out;
+  --theme-anim-open-intensity: 0.7;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: none;
+  --theme-anim-select-name: none;
+  --theme-anim-select-duration: 0ms;
+  --theme-anim-select-easing: ease;
+  --theme-anim-select-intensity: 0;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="paper"] ::selection{background: var(--theme-warning);color: var(--theme-background)}
+:root[data-theme="paper"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="paper"] h1,:root[data-theme="paper"] h2{letter-spacing:.01em}

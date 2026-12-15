@@ -1,0 +1,146 @@
+/* synthwave theme — generated from ozmos343/themes
+   (themes/synthwave.json). regenerate, don't hand-edit:
+   python3 generate.py themes/synthwave.json --out <this file>
+   model: theme = reskin, palette = color scheme inside a
+   theme, font follows theme (preferred: fantasquesansm). */
+
+/* synthwave: Pink and cyan over a grid sunset. */
+:root[data-theme="synthwave"] {
+  --theme-background: #160a2e;
+  --theme-surface: #1f1140;
+  --theme-surface-raised: #1a0d33;
+  --theme-separator: #3a2166;
+  --theme-border: #3a2166;
+  --theme-border-strong: #4a2a7a;
+  --theme-dim: #a58fd0;
+  --theme-text: #f5e9ff;
+  --theme-muted: #a58fd0;
+  --theme-positive: #00ffa3;
+  --theme-warning: #ffd319;
+  --theme-attention: #33103d;
+  --theme-highlight: #ff2fb3;
+  --theme-info: #00e5ff;
+  --theme-danger: #ff5c96;
+  --theme-tint: #122a4a;
+  --theme-tint-active: #0f2b3a;
+  --theme-on-positive: #160a2e;
+  --theme-on-info: #160a2e;
+  --theme-on-highlight: #f5e9ff;
+}
+
+/* synthwave structure tokens (the reskin layer; projects map these onto their components) */
+:root[data-theme="synthwave"] {
+  color-scheme: dark;
+  --theme-radius-card: 10px;
+  --theme-radius-control: 6px;
+  --theme-radius-sheet: 10px;
+  --theme-border-width: 1px;
+  --theme-border-style: solid;
+  --theme-border-emphasis-width: 2px;
+  --theme-border-panel-style: solid;
+  --theme-border-control-style: solid;
+  --theme-border-separator-style: dashed;
+  --theme-shadow-style: glow;
+  --theme-shadow-value: 0 0 18px rgba(0,229,255,.13);
+  --theme-overlay-kind: grid-floor;
+  --theme-overlay-intensity: 0.5;
+  --theme-background-kind: gradient;
+  --theme-typography-heading-case: uppercase;
+  --theme-typography-heading-letter-spacing: .08em;
+  --theme-typography-button-case: uppercase;
+  --theme-typography-button-letter-spacing: .06em;
+  --theme-typography-heading-shadow: glow;
+  --theme-typography-line-height: 1.5;
+  --theme-markers-section: "◆ ";
+  --theme-markers-group-closed: "";
+  --theme-markers-group-open: "";
+  --theme-markers-cursor: none;
+  --theme-selection-background: highlight;
+  --theme-selection-color: background;
+  --theme-focus-outline-width: 2px;
+  --theme-focus-outline-color: info;
+  --theme-focus-outline-offset: 2px;
+  --theme-density-scale: normal;
+  --theme-density-row-padding-y: 12px;
+  --theme-chrome-topbar: plain;
+  --theme-chrome-card: plain;
+  --theme-chrome-card-blur: 0;
+  --theme-texture-kind: grid;
+  --theme-texture-intensity: 0.26;
+  --theme-texture-scale: 24px;
+  --theme-texture-density: 0.16;
+  --theme-texture-glyph: text;
+  --theme-texture-effects: pockets ripples matrix scan vhs;
+  --theme-texture-resting: halftone;
+  --theme-motion-kind: none;
+  --theme-motion-duration: 8s;
+  --theme-texture-image: linear-gradient(color-mix(in srgb, #f5e9ff 45%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, #f5e9ff 45%, transparent) 1px, transparent 1px);
+  --theme-texture-size: 24px 24px;
+  --theme-texture-opacity: 0.26;
+  --theme-motion-animation: theme-tracking-drift 12s linear infinite;
+  --theme-heading-text-shadow: 0 0 12px color-mix(in srgb, #00e5ff 65%, transparent), 0 0 3px color-mix(in srgb, #00e5ff 65%, transparent);
+  --theme-card-shadow: 0 0 18px rgba(0,229,255,.13);
+  --theme-card-backdrop-filter: none;
+  --theme-card-background: #1f1140;
+  --theme-card-border-width: 1px;
+  --theme-card-border-color: #3a2166;
+  --theme-control-border-color: #4a2a7a;
+  --theme-separator-color: #3a2166;
+  --theme-selection-bg: #ff2fb3;
+  --theme-selection-fg: #160a2e;
+  --theme-focus-color: #00e5ff;
+  --theme-living-density: 0;
+  --theme-living-glyph: #f5e9ff;
+  --theme-living-effects: none;
+  --theme-living-resting: none;
+  --theme-anim-ambient: theme-anim-grid-scroll 12s linear 0ms infinite normal none;
+  --theme-anim-ambient-name: grid-scroll;
+  --theme-anim-ambient-duration: 12s;
+  --theme-anim-ambient-easing: linear;
+  --theme-anim-ambient-intensity: 0.35;
+  --theme-anim-theme-enter: theme-anim-grid-rush 900ms ease-out 0ms 1 normal backwards;
+  --theme-anim-theme-enter-name: grid-rush;
+  --theme-anim-theme-enter-duration: 900ms;
+  --theme-anim-theme-enter-easing: ease-out;
+  --theme-anim-theme-enter-intensity: 0.8;
+  --theme-anim-hover: theme-anim-glow-bloom 320ms ease-out 0ms 1 normal both;
+  --theme-anim-hover-name: glow-bloom;
+  --theme-anim-hover-duration: 320ms;
+  --theme-anim-hover-easing: ease-out;
+  --theme-anim-hover-intensity: 0.7;
+  --theme-anim-press: none;
+  --theme-anim-press-name: none;
+  --theme-anim-press-duration: 0ms;
+  --theme-anim-press-easing: ease;
+  --theme-anim-press-intensity: 0;
+  --theme-anim-focus: none;
+  --theme-anim-focus-name: none;
+  --theme-anim-focus-duration: 0ms;
+  --theme-anim-focus-easing: ease;
+  --theme-anim-focus-intensity: 0;
+  --theme-anim-open: none;
+  --theme-anim-open-name: none;
+  --theme-anim-open-duration: 0ms;
+  --theme-anim-open-easing: ease;
+  --theme-anim-open-intensity: 0;
+  --theme-anim-close: none;
+  --theme-anim-close-name: none;
+  --theme-anim-close-duration: 0ms;
+  --theme-anim-close-easing: ease;
+  --theme-anim-close-intensity: 0;
+  --theme-anim-select: none;
+  --theme-anim-select-name: none;
+  --theme-anim-select-duration: 0ms;
+  --theme-anim-select-easing: ease;
+  --theme-anim-select-intensity: 0;
+  --theme-anim-toggle: none;
+  --theme-anim-toggle-name: none;
+  --theme-anim-toggle-duration: 0ms;
+  --theme-anim-toggle-easing: ease;
+  --theme-anim-toggle-intensity: 0;
+}
+
+:root[data-theme="synthwave"] ::selection{background: var(--theme-highlight);color: var(--theme-background)}
+:root[data-theme="synthwave"] :focus-visible{outline:2px solid var(--theme-info);outline-offset:2px}
+:root[data-theme="synthwave"] h1,:root[data-theme="synthwave"] h2{text-transform:uppercase;letter-spacing:.08em}
+:root[data-theme="synthwave"] button{text-transform:uppercase;letter-spacing:.06em}

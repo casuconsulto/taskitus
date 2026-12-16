@@ -465,3 +465,21 @@ inward). Stats/aria label: "since nov 23" until full, then
 half a day each side. Same in hub cad-pems SSR renderer.
 Pinned: jsdom timeseries 16/16 (incl. growing case: first point
 x=44, latest x=860), hub chart 27/27, cadpems-live markers.
+
+## the battery (Dec 16, 2026)
+
+Oz: "dashboard needs to integrate the new cads-pems thing." CADS
+became the battery Dec 14 (spec `~/workspace/cads-api/SPEC.md`):
+eight dimensions, inverse pairs 💉 craving ↔ 😌 satisfaction,
+😬 anxiety ↔ 🫠 comfort, 😔 depression ↔ ✨ inspiration,
+⏭️ discontent (renamed from skip) ↔ ▶️ contentment. Canonical
+api live v2.0.0 Dec 15 emitting `scores` (all eight) + legacy
+`CADS`. Dashboard: `_cadpems-live.js` shapes all eight (scores
+canonical, CADS/CAD legacy derived, per-dimension latest over
+eight, historical positives null = gaps); space renderer (source
+of truth) shows 8-up emoji+legend readout, two split panels
+(negative/positive, shared growing-then-rolling window), stats
+window-scoped. /view exposure unchanged in category: cadpems
+entries were already public there; positive scores are the same
+public numbers the cads api serves. Code names stay cadpems;
+user-facing section is "the battery".

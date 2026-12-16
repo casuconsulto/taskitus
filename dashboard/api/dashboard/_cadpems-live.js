@@ -20,15 +20,23 @@
 // The cads api reads are public (oz's numbers are public by his own
 // call; writes are bearer-gated upstream), so no token is needed or
 // carried here. _view-data.js still runs its allowlist scrub over
-// the merged payload. Entries are normalized to the snapshot shape
-// the shell renderer already speaks: CADS (with Skip, null before
-// Dec 11, 2026) plus legacy CAD {Cravings, Anxiety, Depression},
-// PEMS always an object, everything else (process, note, problems,
-// *_context keys) passed through verbatim.
+// the merged payload — cadpems was already public there (entries,
+// notes, problems), and the battery's positive scores are the same
+// category of public number, so exposure does not widen.
+//
+// Dec 16, 2026: the battery (cads-api SPEC.md) — eight dimensions,
+// four negative + four positive inverses. Entries normalized to:
+// scores {all eight, canonical; Discontent, legacy Skip accepted},
+// CADS legacy four + Discontent (Skip kept for old consumers),
+// CAD legacy three, PEMS always an object, everything else
+// (process, note, problems, *_context keys) passed through verbatim.
+// Null = unmeasured (historical positives, pre-Dec-11 discontent):
+// a gap, never a zero.
 
 const CADS_API_URL = 'https://api.casuconsulto.click/cads/entries.json';
 const FETCH_TIMEOUT_MS = 4000;
-const DIMENSIONS = ['Cravings', 'Anxiety', 'Depression', 'Skip'];
+const DIMENSIONS = ['Cravings', 'Anxiety', 'Depression', 'Discontent',
+  'Satisfaction', 'Comfort', 'Inspiration', 'Contentment'];
 
 function isScore(v) {
   return typeof v === 'number' && Number.isFinite(v);
@@ -36,19 +44,36 @@ function isScore(v) {
 
 // one api entry -> snapshot-shaped entry (renderer contract).
 function shapeEntry(e) {
+  const scores = (e && e.scores) || {};
   const cads = (e && e.CADS) || {};
+  const pick = (...vals) => {
+    for (const v of vals) if (isScore(v)) return v;
+    return null;
+  };
   const out = { ...e };
+  out.scores = {
+    Cravings: pick(scores.Cravings, cads.Cravings),
+    Anxiety: pick(scores.Anxiety, cads.Anxiety),
+    Depression: pick(scores.Depression, cads.Depression),
+    // discontent was "skip" Dec 11-14, 2026; null before it existed.
+    Discontent: pick(scores.Discontent, cads.Discontent, cads.Skip),
+    // positives null for all pre-battery history — gaps, not zeros.
+    Satisfaction: pick(scores.Satisfaction, cads.Satisfaction),
+    Comfort: pick(scores.Comfort, cads.Comfort),
+    Inspiration: pick(scores.Inspiration, cads.Inspiration),
+    Contentment: pick(scores.Contentment, cads.Contentment),
+  };
   out.CADS = {
-    Cravings: isScore(cads.Cravings) ? cads.Cravings : null,
-    Anxiety: isScore(cads.Anxiety) ? cads.Anxiety : null,
-    Depression: isScore(cads.Depression) ? cads.Depression : null,
-    // null before skip existed (Dec 11, 2026) — a gap, never a zero.
-    Skip: isScore(cads.Skip) ? cads.Skip : null,
+    Cravings: out.scores.Cravings,
+    Anxiety: out.scores.Anxiety,
+    Depression: out.scores.Depression,
+    Skip: out.scores.Discontent,
+    Discontent: out.scores.Discontent,
   };
   out.CAD = {
-    Cravings: out.CADS.Cravings,
-    Anxiety: out.CADS.Anxiety,
-    Depression: out.CADS.Depression,
+    Cravings: out.scores.Cravings,
+    Anxiety: out.scores.Anxiety,
+    Depression: out.scores.Depression,
   };
   if (!out.PEMS || typeof out.PEMS !== 'object') out.PEMS = {};
   return out;
@@ -80,16 +105,16 @@ function shapeCadpems(payload) {
   for (let d = start; d <= end; d = nextDay(d)) {
     if (!have.has(d)) missed.push(d);
   }
-  // per-dimension latest: a partial entry (e.g. ⏭️-only) updates
+  // per-dimension latest: a partial entry (e.g. ✨-only) updates
   // only its own dimension, same as the api's /latest.json.
   const latest = {};
   for (const dim of DIMENSIONS) {
     let found = null;
     for (let i = entries.length - 1; i >= 0; i--) {
-      if (isScore(entries[i].CADS[dim])) { found = entries[i]; break; }
+      if (isScore(entries[i].scores[dim])) { found = entries[i]; break; }
     }
     latest[dim] = found
-      ? { value: found.CADS[dim],
+      ? { value: found.scores[dim],
           timestamp: found.timestamp || null, date: found.date }
       : { value: null, timestamp: null, date: null };
   }

@@ -416,7 +416,10 @@ a.dg-title:hover{color:var(--blue);text-decoration:underline}
 @media (prefers-color-scheme: dark){}
 
 .readout{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
-.readout .cell{border:var(--border);background:var(--card);padding:14px;box-shadow:var(--shadow)}
+.readout .cell{border:var(--border);background:var(--card);padding:14px;box-shadow:var(--shadow);text-align:left;font:inherit;color:var(--ink);cursor:pointer;width:100%}
+.readout .cell .sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.readout .cell[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:-2px}
+.readout .cell.dimmed{opacity:.4}
 .readout .cell b{display:block;font-size:2.4rem;line-height:1;font-family:var(--font-display)}
 .readout .cell span{font-size:.82rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 .readout .c b{color:#2e9e4f} .readout .a b{color:#b97f0e} .readout .d b{color:#d61f69} .readout .s b{color:#0e7c9c}
@@ -446,6 +449,15 @@ a.dg-title:hover{color:var(--blue);text-decoration:underline}
 .chart-svg .axis{fill:var(--muted);font-size:11px;font-family:var(--font-mono)}
 .chart-svg .missed-label{fill:var(--muted);font-size:10px}
 .chart-svg .pt-label{font-size:11px;font-weight:700;font-family:var(--font-mono)}
+.chart-svg .pt-emoji{dominant-baseline:central}
+.chart-svg .chart-half-title{fill:var(--muted);font-size:12px;font-weight:700;letter-spacing:.08em;font-family:var(--font-mono)}
+.chart-svg .chart-divider{stroke:var(--muted);stroke-width:2}
+.chart-wrap[data-marker-mode="emoji"] .pt-dot{display:none}
+.chart-wrap[data-marker-mode="dots"] .pt-emoji{display:none}
+.marker-row{display:flex;justify-content:flex-end;margin:0 0 4px}
+.marker-row button{font-size:.85rem;background:var(--card);color:var(--ink);border:var(--border);padding:6px 10px}
+.chart-legend-row{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:8px 0 0}
+.chart-legend-row .chart-half-name{font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.88rem;margin:10px 0 0}
 .legend .sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
 .series-toggles{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
@@ -5482,6 +5494,9 @@ var BATTERY = [
 ];
 var NEG_DIMS = BATTERY.filter(function (d) { return d.pol === "neg"; });
 var POS_DIMS = BATTERY.filter(function (d) { return d.pol === "pos"; });
+/* pair order: each negative beside its positive inverse */
+var PAIR_DIMS = [];
+NEG_DIMS.forEach(function (d, i) { PAIR_DIMS.push(d); PAIR_DIMS.push(POS_DIMS[i]); });
 function numOrNull(v) { return (typeof v === "number" && isFinite(v)) ? v : null; }
 function scoreOf(e, dim) {
   if (!e || !dim) return null;
@@ -5508,7 +5523,7 @@ function dimLabel(dim) { return dim.emoji + " " + dim.name; }
    (negative four in pair order, then positive four in pair order) */
 function scoredStr(e) {
   var parts = [];
-  BATTERY.forEach(function (d) {
+  PAIR_DIMS.forEach(function (d) {
     var v = scoreOf(e, d);
     if (v !== null) parts.push(d.emoji + v);
   });
@@ -5524,15 +5539,12 @@ function ctxOf(e, dim, suf) {
   return "";
 }
 
-/* ---------- the battery chart: two stacked panels, one window ----------
-   plain svg per panel, fixed viewbox 880 wide. top panel is the
-   negative four, bottom the positive four; both share the window
-   and the 0..10 scale, x ticks on the bottom panel only. x is
-   linear in actual check-in time across a rolling 30-day window
-   (plot 44..860); lines break on unscored dimensions and on gaps
-   over 36 hours instead of pretending the check-ins connect.
-   points are dots; the emoji live in the legends, the readout
-   and the entry log, where they stay legible at phone width. */
+/* ---------- the battery chart: one graph split in half ----------
+   one svg, positive half on top, negative half on bottom (oz
+   dec 16 2026, superseding dec 14 order), shared window and
+   0..10 scale, x ticks under the bottom half. x is linear in
+   actual check-in time; lines break on unscored dimensions and
+   on gaps over 36 hours. emoji glyph markers by default. */
 var DAY_MS = 86400000;
 function entryMs(e) {
   var t = (e && e.timestamp) ? Date.parse(e.timestamp) : NaN;
@@ -5578,69 +5590,77 @@ function windowLabel(entries, win) {
   var oldestMs = Math.min.apply(null, times);
   return "since " + fmtMonthDayMs(oldestMs).toLowerCase();
 }
-function buildPanel(entries, win, dimsList, opts) {
+function buildBatteryChart(entries, win) {
   if (!entries.length) return '<p class="note" style="margin:8px 4px">no check-ins in this window</p>';
-  var showTicks = !!(opts && opts.showTicks);
-  var H = showTicks ? 204 : 184;
-  var plotT = 18, plotB = 168;
+  /* one large graph split in half (oz, dec 16 2026): positive four
+     on top, negative four on bottom, one shared time axis, same
+     0..10 scale both halves. emoji glyph markers by default; dots
+     only via the marker toggle. */
+  var halves = [
+    { title: "positive", dims: POS_DIMS, plotT: 30, plotB: 170 },
+    { title: "negative", dims: NEG_DIMS, plotT: 216, plotB: 356 }
+  ];
+  var H = 392, dividerY = 193;
   var x = function (ms) { return 44 + (ms - win.start) / (win.end - win.start) * (860 - 44); };
-  var y = function (v) { return plotB - v * ((plotB - plotT) / 10); };
-  var s = '<svg viewBox="0 0 880 ' + H + '" role="img" aria-label="' + esc(opts.aria) + ", 0 to 10, at actual check-in times, " +
-    esc(windowLabel(entries, win)) + ", " +
-    esc(fmtDateMs(win.start)) + " to " + esc(fmtDateMs(win.end)) + '" class="chart-svg" preserveAspectRatio="xMidYMid meet">';
-  [0, 2, 4, 6, 8, 10].forEach(function (v) {
-    s += '<line x1="44" y1="' + y(v).toFixed(1) + '" x2="860" y2="' + y(v).toFixed(1) + '" class="grid" />';
-    s += '<text x="36" y="' + (y(v) + 4).toFixed(1) + '" class="axis" text-anchor="end">' + v + "</text>";
-  });
+  var aria = "Line chart of the battery, one graph split in half: positive dimensions " +
+    POS_DIMS.map(dimLabel).join(", ") + " on top, negative dimensions " +
+    NEG_DIMS.map(dimLabel).join(", ") + " on bottom, 0 to 10 both halves, at actual check-in times, " +
+    windowLabel(entries, win) + ", " + fmtDateMs(win.start) + " to " + fmtDateMs(win.end);
+  var s = '<svg viewBox="0 0 880 ' + H + '" role="img" aria-label="' + esc(aria) +
+    '" class="chart-svg battery-chart-svg" preserveAspectRatio="xMidYMid meet">';
   var spanMs = win.end - win.start;
   var stepDays = spanMs <= 6 * DAY_MS ? 1 : (spanMs <= 12 * DAY_MS ? 2 : 5);
   var stepMs = stepDays * DAY_MS;
   var ticks = [];
-  for (var tickMs = win.start; tickMs < win.end - stepMs / 2; tickMs += stepMs) {
-    ticks.push(tickMs);
-  }
+  for (var tickMs = win.start; tickMs < win.end - stepMs / 2; tickMs += stepMs) ticks.push(tickMs);
   ticks.push(win.end);
   ticks.forEach(function (tickMs, idx) {
-    s += '<line x1="' + x(tickMs).toFixed(1) + '" y1="' + plotT + '" x2="' + x(tickMs).toFixed(1) + '" y2="' + plotB + '" class="grid" />';
-    if (showTicks) {
-      var anchor = idx === 0 ? "start" : (idx === ticks.length - 1 ? "end" : "middle");
-      s += '<text x="' + x(tickMs).toFixed(1) + '" y="' + (plotB + 24) + '" class="axis" text-anchor="' + anchor + '">' + esc(fmtMonthDayMs(tickMs)) + "</text>";
-    }
+    s += '<line x1="' + x(tickMs).toFixed(1) + '" y1="' + halves[0].plotT + '" x2="' + x(tickMs).toFixed(1) + '" y2="' + halves[1].plotB + '" class="grid" />';
+    var anchor = idx === 0 ? "start" : (idx === ticks.length - 1 ? "end" : "middle");
+    s += '<text x="' + x(tickMs).toFixed(1) + '" y="' + (halves[1].plotB + 24) + '" class="axis" text-anchor="' + anchor + '">' + esc(fmtMonthDayMs(tickMs)) + "</text>";
   });
-  dimsList.forEach(function (ser) {
-    var run = [];
-    var prevMs = null;
-    var flush = function () {
-      if (run.length > 1) {
-        s += '<polyline points="' + run.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ") +
-          '" fill="none" stroke="' + ser.color + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" class="series series-' + ser.slug + '" />';
-      }
-      run = [];
-    };
-    entries.forEach(function (e) {
-      var ms = entryMs(e);
-      var v = scoreOf(e, ser);
-      /* null (a dimension not scored in this entry) is a gap, never a zero */
-      if (!isFinite(ms) || v === null) { flush(); prevMs = null; return; }
-      /* a missed day shouldn't pretend to connect */
-      if (prevMs !== null && ms - prevMs > 36 * 3600000) flush();
-      run.push([x(ms), y(v)]);
-      prevMs = ms;
+  s += '<line x1="44" y1="' + dividerY + '" x2="860" y2="' + dividerY + '" class="chart-divider" />';
+  var totalPts = 0;
+  BATTERY.forEach(function (d) { entries.forEach(function (e) { if (scoreOf(e, d) !== null) totalPts++; }); });
+  var glyph = totalPts <= 80 ? 16 : (totalPts <= 180 ? 13 : 11);
+  halves.forEach(function (half) {
+    var y = function (v) { return half.plotB - v * ((half.plotB - half.plotT) / 10); };
+    s += '<text x="44" y="' + (half.plotT - 10) + '" class="chart-half-title">' + half.title + "</text>";
+    [0, 2, 4, 6, 8, 10].forEach(function (v) {
+      s += '<line x1="44" y1="' + y(v).toFixed(1) + '" x2="860" y2="' + y(v).toFixed(1) + '" class="grid" />';
+      s += '<text x="36" y="' + (y(v) + 4).toFixed(1) + '" class="axis" text-anchor="end">' + v + "</text>";
     });
-    flush();
-    entries.forEach(function (e) {
-      var ms = entryMs(e);
-      var v = scoreOf(e, ser);
-      if (!isFinite(ms) || v === null) return;
-      var tip = dimLabel(ser) + " " + v + " \u00B7 " + (e.date || fmtDateMs(ms)) + (e.time ? " " + e.time : "");
-      s += '<circle cx="' + x(ms).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="4.5" fill="' + ser.color + '" stroke="var(--card)" stroke-width="1.5" class="series series-' + ser.slug + '"><title>' + esc(tip) + "</title></circle>";
-      s += '<text x="' + x(ms).toFixed(1) + '" y="' + (y(v) - 10).toFixed(1) + '" class="pt-label series series-' + ser.slug + '" text-anchor="middle" fill="' + ser.color + '">' + v + "</text>";
+    half.dims.forEach(function (ser) {
+      var run = [], prevMs = null;
+      var flush = function () {
+        if (run.length > 1) {
+          s += '<polyline points="' + run.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ") +
+            '" fill="none" stroke="' + ser.color + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" class="series series-' + ser.slug + '" />';
+        }
+        run = [];
+      };
+      entries.forEach(function (e) {
+        var ms = entryMs(e), v = scoreOf(e, ser);
+        /* null (a dimension not scored in this entry) is a gap, never a zero */
+        if (!isFinite(ms) || v === null) { flush(); prevMs = null; return; }
+        /* a missed day shouldn't pretend to connect */
+        if (prevMs !== null && ms - prevMs > 36 * 3600000) flush();
+        run.push([x(ms), y(v)]);
+        prevMs = ms;
+      });
+      flush();
+      entries.forEach(function (e) {
+        var ms = entryMs(e), v = scoreOf(e, ser);
+        if (!isFinite(ms) || v === null) return;
+        var tip = dimLabel(ser) + " " + v + " \u00B7 " + (e.date || fmtDateMs(ms)) + (e.time ? " " + e.time : "");
+        s += '<circle cx="' + x(ms).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="4.5" fill="' + ser.color + '" stroke="var(--card)" stroke-width="1.5" class="pt-dot series series-' + ser.slug + '"><title>' + esc(tip) + "</title></circle>";
+        s += '<text x="' + x(ms).toFixed(1) + '" y="' + y(v).toFixed(1) + '" font-size="' + glyph + '" class="pt-emoji series series-' + ser.slug + '" text-anchor="middle">' + ser.emoji + "<title>" + esc(tip) + "</title></text>";
+      });
     });
   });
   s += "</svg>";
   return s;
 }
-
 function renderCadpems(c) {
   var host = document.getElementById("cadpemsBody");
   var secEl = document.getElementById("cadpemsSec");
@@ -5685,24 +5705,28 @@ function renderCadpems(c) {
     if (entries[pi].PEMS) { pemsNow = entries[pi].PEMS; break; }
   }
 
-  /* window stats: averages + highest for every dim with data */
-  var avgParts = [], highParts = [];
-  BATTERY.forEach(function (d) {
-    var vals = [];
-    winEntries.forEach(function (e) {
-      var v = scoreOf(e, d);
-      if (v !== null) vals.push(v);
-    });
-    if (!vals.length) return;
-    avgParts.push(d.emoji + " " + avg(vals).toFixed(1));
-    highParts.push("<span>highest " + esc(dimLabel(d)) + ": <b>" + Math.max.apply(null, vals) + "</b></span>");
-  });
+  /* window stats: names only, compact (oz, dec 16 2026 — emoji
+     belong to the graph/brief readouts, text descriptions get
+     names, never both): "averages — craving 0.0 · ... / satisfaction
+     4.0 · ..." and "highest — ..." same shape. */
+  var statLine = function (label, fmt) {
+    var groups = [NEG_DIMS, POS_DIMS].map(function (dims) {
+      return dims.map(function (d) {
+        var vals = [];
+        winEntries.forEach(function (e) { var v = scoreOf(e, d); if (v !== null) vals.push(v); });
+        return vals.length ? d.name + " " + fmt(vals) : null;
+      }).filter(Boolean).join(" \u00B7 ");
+    }).filter(Boolean);
+    return groups.length ? label + " \u2014 " + groups.join(" / ") : "";
+  };
+  var avgLine = statLine("averages", function (vals) { return avg(vals).toFixed(1); });
+  var highLine = statLine("highest", function (vals) { return Math.max.apply(null, vals); });
 
-  var readoutCells = BATTERY.map(function (d) {
+  var readoutCells = PAIR_DIMS.map(function (d) {
     var L = latestByDim[d.key];
     var stale = L && L.date && latest.date && L.date !== latest.date;
-    return '<div class="cell ' + d.cls + '"><b>' + (L ? L.v : "\u2014") + "</b><span>" + esc(dimLabel(d)) + " / 10" +
-      (stale ? " \u00B7 " + esc(fmtMonthDay(L.date).toLowerCase()) : "") + "</span></div>";
+    return '<button type="button" class="cell ' + d.cls + '" data-isolate="' + d.slug + '" aria-pressed="false" title="isolate ' + esc(dimLabel(d)) + ' in the graph"><b>' + (L ? L.v : "\u2014") + '</b><span><span class="sw" style="background:' + d.color + '"></span>' + esc(dimLabel(d)) + " / 10" +
+      (stale ? " \u00B7 " + esc(fmtMonthDay(L.date).toLowerCase()) : "") + "</span></button>";
   }).join("");
 
   body.appendChild(el(
@@ -5713,8 +5737,8 @@ function renderCadpems(c) {
       return "<div><dt>" + k.toLowerCase() + "</dt><dd>" + esc(pemsNow[k] || "") + "</dd></div>";
     }).join("") +
     "</dl></div>" +
-    (winEntries.length && avgParts.length
-      ? '<p class="stats-line"><span>' + esc(wLabel) + " averages: <b>" + avgParts.join(" &middot; ") + "</b></span>" + highParts.join("") + "</p>"
+    (winEntries.length && avgLine
+      ? '<p class="stats-line"><span>' + esc(wLabel) + " " + esc(avgLine) + "</span><span>" + esc(highLine) + "</span></p>"
       : '<p class="stats-line"><span>' + esc(wLabel) + ": no check-ins</span></p>") +
     '<p class="note">' + esc(start) + " to " + esc(end) + " &middot; " + entries.length + " check-ins over " + days.length + " days (" + missedSet.size + " day" + (missedSet.size === 1 ? "" : "s") + " missed)</p></div>"));
 
@@ -5734,34 +5758,53 @@ function renderCadpems(c) {
   });
   body.appendChild(strip);
 
-  /* two stacked panels sharing the window: negative four on top,
-     positive four below, x ticks on the bottom panel only */
-  var chartWrap = el('<div class="chart-wrap"></div>');
-  [["negative", NEG_DIMS, false], ["positive", POS_DIMS, true]].forEach(function (cfg) {
-    var title = cfg[0], dimsList = cfg[1], showTicks = cfg[2];
-    var panel = el('<div class="chart-panel"><p class="chart-panel-title">' + esc(title) + "</p>" +
-      buildPanel(winEntries, win, dimsList, { showTicks: showTicks, aria: "Line chart of the battery " + title + " dimensions: " + dimsList.map(dimLabel).join(", ") }) +
-      "</div>");
-    panel.appendChild(el('<p class="legend">' + dimsList.map(function (ser) {
-      return '<span><span class="sw" style="background:' + ser.color + '"></span>' + esc(dimLabel(ser)) + "</span>";
-    }).join("") + "</p>"));
-    var toggles = el('<div class="series-toggles"></div>');
-    dimsList.forEach(function (ser) {
-      var b = el('<button type="button" aria-pressed="true">' + esc(dimLabel(ser)) + "</button>");
-      b.addEventListener("click", function () {
-        var on = b.getAttribute("aria-pressed") !== "true";
-        b.setAttribute("aria-pressed", String(on));
-        panel.querySelectorAll(".series-" + ser.slug).forEach(function (n) {
-          n.style.display = on ? "" : "none";
-        });
-      });
-      toggles.appendChild(b);
-    });
-    panel.appendChild(toggles);
-    chartWrap.appendChild(panel);
+  /* one large graph split in half: positive on top, negative on
+     bottom, emoji markers by default (oz, dec 16 2026) */
+  var chartWrap = el('<div class="chart-wrap" data-marker-mode="emoji"></div>');
+  var markerRow = el('<div class="marker-row"></div>');
+  var markerBtn = el('<button type="button" aria-pressed="true">points: emoji</button>');
+  markerBtn.addEventListener("click", function () {
+    var emojiMode = chartWrap.getAttribute("data-marker-mode") !== "emoji";
+    chartWrap.setAttribute("data-marker-mode", emojiMode ? "emoji" : "dots");
+    markerBtn.setAttribute("aria-pressed", String(emojiMode));
+    markerBtn.textContent = emojiMode ? "points: emoji" : "points: dots";
   });
-  body.appendChild(chartWrap);
-  body.appendChild(el('<p class="note">points sit at the actual time each check-in happened, in a rolling 30-day window — the negative four on top, the positive four below, same 0–10 scale, so a pair reads down the split at the same moment. the line breaks where check-ins are more than 36 hours apart or a dimension wasn\'t scored, instead of pretending it connects or was zero. the chart is plain svg; points are dots, the emoji are in the legends.</p>'));
+  markerRow.appendChild(markerBtn);
+  chartWrap.appendChild(markerRow);
+  chartWrap.appendChild(el(buildBatteryChart(winEntries, win)));
+  /* merged legend+readout (oz, dec 16 2026): the readout chips
+     carry swatch+emoji+name+value and ARE the legend; clicking one
+     isolates that series in the graph (solo across both halves —
+     every other series hidden, other chips dimmed), clicking it
+     again or "all" restores. no separate legend/toggle rows. */
+  var isolated = null;
+  var applyIsolate = function () {
+    chartWrap.querySelectorAll(".series").forEach(function (n) {
+      var slug = (n.getAttribute("class") || "").split(" ").filter(function (c) { return c.indexOf("series-") === 0; })[0];
+      n.style.display = (!isolated || slug === "series-" + isolated) ? "" : "none";
+    });
+    body.querySelectorAll("[data-isolate]").forEach(function (b) {
+      var slug = b.getAttribute("data-isolate");
+      b.setAttribute("aria-pressed", String(isolated === slug));
+      b.classList.toggle("dimmed", !!isolated && isolated !== slug);
+    });
+    allBtn.style.display = isolated ? "" : "none";
+  };
+  var allBtn = el('<button type="button">all</button>');
+  allBtn.style.display = "none";
+  allBtn.addEventListener("click", function () { isolated = null; applyIsolate(); });
+  markerRow.appendChild(allBtn);
+  body.querySelectorAll("[data-isolate]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var slug = b.getAttribute("data-isolate");
+      isolated = (isolated === slug) ? null : slug;
+      applyIsolate();
+    });
+  });
+  /* graph first in the section (oz, dec 16 2026): before readout,
+     stats and week strip */
+  body.insertBefore(chartWrap, body.firstChild);
+  chartWrap.after(el('<p class="note">one graph split in half — the positive four on top, the negative four on bottom, same 0–10 scale and shared time axis, so a pair reads down the split at the same moment. points sit at the actual time each check-in happened and are marked with each dimension\'s emoji. the line breaks where check-ins are more than 36 hours apart or a dimension wasn\'t scored, instead of pretending it connects or was zero.</p>'));
 
 
   /* still-open problems */
@@ -5784,7 +5827,9 @@ function renderCadpems(c) {
     var card = document.createElement("div");
     card.className = "day collapsed";
     card.id = "day-" + e.date;
-    var headBtn = el('<button class="day-head" type="button" aria-expanded="false"><span class="day-date">' + esc(fmtLong(e.date)) + "</span>" +
+    var ms = entryMs(e);
+    var hhmm = isFinite(ms) ? String(new Date(ms).getHours()).padStart(2, "0") + ":" + String(new Date(ms).getMinutes()).padStart(2, "0") : "";
+    var headBtn = el('<button class="day-head" type="button" aria-expanded="false"><span class="day-date">' + esc(fmtLong(e.date) + (hhmm ? " " + hhmm : "")) + "</span>" +
       '<span class="day-cad">' + esc(scoredStr(e) || "no scores") + "</span>" + CHEV + "</button>");
     headBtn.addEventListener("click", function () {
       var isCollapsed = card.classList.toggle("collapsed");
@@ -5792,12 +5837,11 @@ function renderCadpems(c) {
     });
     card.appendChild(headBtn);
     var h = '<div class="day-body">';
-    if (e.time) h += '<p class="note">' + esc(e.time) + "</p>";
     if (e.note) h += '<p class="ctx"><strong>note:</strong> ' + esc(e.note) + "</p>";
     BATTERY.forEach(function (d) {
       ["_context", "_note", "_addendum"].forEach(function (suf) {
         var v = ctxOf(e, d, suf);
-        if (v) h += '<p class="ctx"><strong>' + esc(dimLabel(d)) + ":</strong> " + esc(v) + "</p>";
+        if (v) h += '<p class="ctx"><strong>' + esc(d.name) + ":</strong> " + esc(v) + "</p>";
       });
     });
     var pems = e.PEMS || {};
@@ -5826,7 +5870,7 @@ function renderCadpems(c) {
   });
 
   document.getElementById("cadpemsCount").textContent = entries.length + " check-ins";
-  document.getElementById("cadpemsSub").textContent = "daily check-in around noon — the battery: \uD83D\uDC89 craving \u00B7 \uD83D\uDE2C anxiety \u00B7 \uD83D\uDE14 depression \u00B7 \u23ED\uFE0F discontent (desire to change the way i'm feeling), and their inverses \uD83D\uDE0C satisfaction \u00B7 \uD83E\uDEE0 comfort \u00B7 \u2728 inspiration \u00B7 \u25B6\uFE0F contentment, each 0\u201310, plus pems — physical, emotional, mental, spiritual \u00B7 " + start + " to " + end + " \u00B7 full history mirrors the tracker.";
+  document.getElementById("cadpemsSub").textContent = "daily check-in around noon \u2014 eight gauges, each 0\u201310, plus pems (physical, emotional, mental, spiritual) \u00B7 " + start + " to " + end + " \u00B7 full history mirrors the tracker.";
   host.appendChild(body);
   host.querySelectorAll('a[href^="#day-"]').forEach(function (a) {
     a.addEventListener("click", function () {

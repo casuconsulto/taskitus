@@ -5639,7 +5639,13 @@ dslTextEl.addEventListener("keydown", (e) => {
     return;
   }
   if ((e.key === "+" || e.key === "-") && !e.ctrlKey && !e.metaKey) {
-    if (nudgeAtCaret(e.key === "+" ? 1 : -1, e.shiftKey)) e.preventDefault();
+    /* shift is how "+" is typed on the main row, so it cannot
+       also mean x10 there — that made every main-row "+" step
+       x10 (35% -> 45%). x10 via +/- survives on the numpad,
+       where shift is a real modifier; arrows/spinner keep it. */
+    const times10 = e.shiftKey &&
+      (e.code === "NumpadAdd" || e.code === "NumpadSubtract");
+    if (nudgeAtCaret(e.key === "+" ? 1 : -1, times10)) e.preventDefault();
     return;
   }
 });

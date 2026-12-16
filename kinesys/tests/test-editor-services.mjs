@@ -71,6 +71,32 @@ check("completion: easing values still offered by the machine",
   !!complete && complete.kind === "complete" &&
   complete.items.some((i) => i.label.startsWith("ease-")),
   JSON.stringify(complete && complete.items.map((i) => i.label)));
+check("completion: exactly seven easings incl. ease-in-cubic + snap",
+  !!complete && complete.kind === "complete" &&
+  JSON.stringify(complete.items.map((i) => i.label)) === JSON.stringify([
+    "linear", "ease-out-quad", "ease-out-cubic", "ease-in-out-cubic",
+    "ease-out-back", "ease-in-cubic", "snap",
+  ]),
+  JSON.stringify(complete && complete.items.map((i) => i.label)));
+
+// stepping through the same policy the ui passes (App.tsx stepNumber):
+// 0.35s decimal, 50% percent points, 1/8 fraction with the unit
+// remembered across a display reduction (1/8 -> 1/4 -> 3/8, not 1/2)
+check("step: 0.35s moves by written precision",
+  dsl.stepNumberText("0.35s", 1, { mult: 1 }) === "0.36s" &&
+  dsl.stepNumberText("0.35s", -1, { mult: 1 }) === "0.34s", "");
+check("step: 50% moves in percent points",
+  dsl.stepNumberText("50%", 1, { step: 1 }) === "51%" &&
+  dsl.stepNumberText("50%", 1, { step: 5 }) === "55%", "");
+{
+  const unit = [1, 8]; // remembered from the written 1/8
+  const first = dsl.stepNumberText("1/8", 1,
+    { mult: 1, fractionUnit: unit, reduceFraction: true, fractionInteger: true });
+  const second = dsl.stepNumberText(first, 1,
+    { mult: 1, fractionUnit: unit, reduceFraction: true, fractionInteger: true });
+  check("step: 1/8 remembered unit survives reduction to 1/4",
+    first === "1/4" && second === "3/8", `${first} -> ${second}`);
+}
 
 // pinning: swapped paths call the driver; old machinery deleted
 const dslSrc = readFileSync(join(root, "src/dsl.ts"), "utf8");
@@ -87,6 +113,15 @@ check("pinning: old ts machinery deleted",
 check("pinning: preview badge hostname-gated",
   readFileSync(join(root, "src/main.tsx"), "utf8")
     .includes("preview — under development"), "");
+// wired in the ui, not just probe-proven: App.tsx drives the popup
+// (correction + completion), the number span, and stepping with the
+// remembered fraction unit through these exports
+check("pinning: App.tsx wires popup/span/stepping into the editor",
+  appSrc.includes("dslPopupAt(source, caret, env)") &&
+  appSrc.includes('popup?.kind === "correction"') &&
+  appSrc.includes("numberSpanAt(source, caretRef.current)") &&
+  appSrc.includes("stepNumberText(spanText, dir") &&
+  appSrc.includes("stepMemRef"), "");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

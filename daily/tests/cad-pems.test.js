@@ -113,24 +113,23 @@ test('partial entry renders; latest readout is last-known per dimension', () => 
   assert.match(html, /⏭️ <b style="color:#00e5ff">5<\/b>/);
 });
 
-test('chart: two panels, 8 series, contract colors, nulls break lines, lone points dot', () => {
+test('chart: one split graph positive top, 8 series, emoji default, nulls break lines', () => {
   const svg = chartSvg(ENTRIES);
-  assert.equal((svg.match(/data-panel=/g) || []).length, 2);
+  assert.equal((svg.match(/<svg/g) || []).length, 1);
+  assert.deepEqual([...svg.matchAll(/data-half="(\w+)"/g)].map((m) => m[1]), ['positive', 'negative']);
   ['Cravings', 'Anxiety', 'Depression', 'Discontent',
    'Satisfaction', 'Comfort', 'Inspiration', 'Contentment'].forEach((k) => {
     assert.match(svg, new RegExp(`data-series="${k}"`));
   });
   ['#41ff70', '#ffb000', '#ff2e88', '#00e5ff'].forEach((c) => assert.ok(svg.includes(c), c));
-  // positives unmeasured in fixtures: bottom panel axes + legend, no points
-  const pos = svg.split('data-panel="positive"')[1];
-  assert.match(pos, /positive legend/);
-  assert.match(pos, /▶️ contentment/);
+  // positives unmeasured in fixtures: top half axes, no points
+  const pos = svg.split('data-half="positive"')[1].split('data-half="negative"')[0];
   assert.doesNotMatch(pos, /pt-emoji/);
-  // emoji points default + dots toggle, legend per panel
+  // emoji points default + dots toggle; no legend row (readout chips are the legend)
+  assert.doesNotMatch(svg, /class="legend"/);
   assert.match(svg, /data-marker-mode="emoji"/);
   assert.match(svg, /data-marker-toggle/);
   assert.match(svg, /class="pt-dot"/);
-  assert.match(svg, /negative legend/);
   assert.match(svg, /💉 craving/);
   // cravings: 1, null, 0 -> two lone dots, no polyline in that group
   const cravings = svg.split('data-series="Cravings"')[1].split('</g>')[0];
@@ -236,7 +235,7 @@ test('daily router dispatches /, /cad-pems, and ?route=cad-pems', async () => {
   assert.equal(res.statusCode, 404);
 });
 
-test('the battery: scores shape plots positives bottom only, nulls gap', () => {
+test('the battery: scores shape plots positives top half only, nulls gap', () => {
   const entries = [
     { id: 11, timestamp: '2026-01-05T12:00:00-06:00', date: '2026-01-05', time: '12:00 CST',
       scores: { Cravings: 2, Anxiety: null, Depression: null, Discontent: 4,
@@ -248,8 +247,8 @@ test('the battery: scores shape plots positives bottom only, nulls gap', () => {
       CADS: { Cravings: 1, Anxiety: null, Depression: null, Discontent: null } },
   ];
   const svg = chartSvg(entries);
-  const neg = svg.split('data-panel="negative"')[1].split('data-panel="positive"')[0];
-  const pos = svg.split('data-panel="positive"')[1];
+  const pos = svg.split('data-half="positive"')[1].split('data-half="negative"')[0];
+  const neg = svg.split('data-half="negative"')[1];
   assert.match(pos, /😌 satisfaction 7/);
   assert.match(pos, /▶️ contentment 9/);
   assert.doesNotMatch(neg, /Satisfaction/);
@@ -257,13 +256,18 @@ test('the battery: scores shape plots positives bottom only, nulls gap', () => {
   // comfort never measured: gap, not zeros
   const comfort = pos.split('data-series="Comfort"')[1].split('</g>')[0];
   assert.doesNotMatch(comfort, /pt-emoji|polyline/);
-  // x tick labels bottom panel only
-  assert.doesNotMatch(neg, /y="236" class="axis"/);
-  assert.match(pos, /y="236" class="axis"/);
+  // x tick labels under the bottom half only
+  assert.doesNotMatch(pos, /y="380" class="axis"/);
+  assert.match(svg, /y="380" class="axis"/);
   const html = render({ entries, lifelog: [] });
   assert.equal((html.match(/class="pair"/g) || []).length, 4);
   assert.equal((html.match(/class="cell"/g) || []).length, 8);
-  assert.match(html, /😌 satisfaction avg 6\.5/);
+  assert.match(html, /averages — craving 1\.5 · discontent 4\.0 \/ satisfaction 6\.5 · inspiration 8\.0 · contentment 9\.0/);
+  assert.match(html, /highest — craving 2 · discontent 4 \/ satisfaction 7 · inspiration 8 · contentment 9/);
   assert.match(html, />✨ <b style=/); // entry chips emoji-labeled
   assert.equal(latestReadout(entries).Contentment.value, 9);
+  // graph first, readout chips merged legend + isolate (oz dec 16)
+  assert.ok(html.indexOf('battery-chart-svg') < html.indexOf('latest known'));
+  assert.equal((html.match(/data-isolate=/g) || []).length, 8);
+  assert.doesNotMatch(html, /class="legend"/);
 });

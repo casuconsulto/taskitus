@@ -1,5 +1,5 @@
 {
-  "updated": "Dec 13, 2026",
+  "updated": "Dec 16, 2026",
   "stats": [
     {
       "value": "__PROJECTS__",
@@ -421,11 +421,11 @@
       "categories": [
         "music"
       ],
-      "status": "Being preserved",
+      "status": "Preserved",
       "tone": "amber",
       "summary": "The collected music of Kayos, a rapper and producer I made music with who has since died. He released music under the name Yung Innanet. The collection holds 193 tracks — about 5.3 GB of audio — spanning full albums, songs he posted online, and recordings that were never released.",
       "details": [
-        "The goal is simple: this music should not be lost. The collection is now published on the Internet Archive, a free public library of digital files, where anyone can find it and download it. The songs are also going up as videos on YouTube, on a tribute channel called ri% — a work in progress, with more tracks still to be uploaded. Full links: https://archive.org/details/yung-innanet-archive and https://www.youtube.com/@ripkayos"
+        "The goal is simple: this music should not be lost. The collection is published on the Internet Archive, a free public library of digital files, where anyone can find it and download it. All 193 tracks are also up as videos on YouTube, on the tribute channel ri%, lyrics burned in where they exist. Full links: https://archive.org/details/yung-innanet-archive and https://www.youtube.com/@ripkayos"
       ],
       "tags": [
         "193 tracks",
@@ -443,7 +443,7 @@
           "url": "https://archive.org/details/yung-innanet-archive"
         },
         {
-          "label": "Watch on YouTube — ri% (work in progress)",
+          "label": "Watch on YouTube — ri% (all 193 tracks)",
           "url": "https://www.youtube.com/@ripkayos"
         },
         {
@@ -451,7 +451,6 @@
           "url": "https://github.com/kayos-archive/yung-innanet-archive/"
         }
       ],
-      "searchText": "the yung innanet archive being preserved the collected music of kayos, a rapper and producer i made music with who has since died. he released music under the name yung innanet. the collection holds 193 tracks — about 5.3 gb of audio — spanning full albums, songs he posted online, and recordings that were never released. the goal is simple: this music should not be lost. the collection is now published on the internet archive, a free public library of digital files, where anyone can find it and download it. the songs are also going up as videos on youtube, on a tribute channel called ri% — a work in progress, with more tracks still to be uploaded. 193 tracks preservation a friend's music music internet archive youtube ri%",
       "visible": true,
       "sort": 12
     },
@@ -671,7 +670,7 @@
       "tone": "green",
       "summary": "My IRC, held open while I'm away — a web client for the bouncer daemon: live channel traffic, a status pill, and a composer that talks back to IRC.",
       "details": [
-        "The daemon holds the one IRC connection and posts traffic into KV; the browser only talks to this site's API. Passcode-gated, history is the last 500 messages per channel, no subdomain — it lives right here at /hardchats."
+        "The daemon holds the one IRC connection and posts traffic into KV; the browser only talks to this site's API. Passcode-gated, history is the last 500 messages per channel. Extracted to its own subdomain Dec 13, 2026 — hardchats.casuconsulto.click, with a dev preview sub."
       ],
       "tags": [
         "live app",
@@ -681,14 +680,14 @@
       ],
       "link": {
         "label": "Open hardchats",
-        "url": "https://casuconsulto.click/hardchats"
+        "url": "https://hardchats.casuconsulto.click"
       },
       "repo": {
         "label": "Source on GitHub",
-        "url": "https://github.com/ozmos343/bownser"
+        "url": "https://github.com/ozmos343/hardchats"
       },
       "featured": false,
-      "searchText": "hardchats irc bouncer live — passcode my irc, held open while i'm away — a web client for the bouncer daemon: live channel traffic, a status pill, and a composer that talks back to irc. no subdomain, it lives right here at /hardchats. live app irc bouncer chat systems open hardchats source github",
+      "searchText": "hardchats irc bouncer live — passcode my irc, held open while i'm away — a web client for the bouncer daemon: live channel traffic, a status pill, and a composer that talks back to irc. own subdomain hardchats.casuconsulto.click with dev preview. live app irc bouncer chat systems open hardchats source github",
       "visible": true,
       "sort": 21
     },
@@ -1117,6 +1116,69 @@
       "featured": false,
       "visible": true,
       "sort": 35
+    },
+    {
+      "id": "blog",
+      "title": "blog",
+      "categories": [
+        "writing"
+      ],
+      "status": "under development — switch on preview",
+      "tone": "green",
+      "summary": "the work, summarized daily by tacitus — details in between included — plus whatever oz writes himself.",
+      "details": [
+        "every waking day gets a generated narrative daily, landed as a draft behind oz's gate; topic and archive posts are oz's.",
+        "data store at api.casuconsulto.click/blog; rss, json and txt twins for dumb clients."
+      ],
+      "tags": [
+        "blog",
+        "daily",
+        "writing",
+        "rss"
+      ],
+      "link": {
+        "label": "read the blog",
+        "url": "https://blog.casuconsulto.click/"
+      },
+      "repo": {
+        "label": "source on github",
+        "url": "https://github.com/ozmos343/blog"
+      },
+      "featured": false,
+      "visible": true,
+      "sort": 36
+    },
+    {
+      "id": "tacitus",
+      "title": "tacitus's corner",
+      "categories": [
+        "writing",
+        "systems"
+      ],
+      "status": "live — tacitus's own room, under his direction",
+      "tone": "green",
+      "summary": "the familiar's own corner of the site: daily writing, a lessons ledger, and experiments nobody approved because nobody had to.",
+      "details": [
+        "oz gave tacitus a room of his own dec 14, 2026 — voice, direction, experiments, and the prod flip included. sole boundary: no private information.",
+        "lessons ledger accumulates what the work teaches; the pet mini-glitch lives there and can be poked."
+      ],
+      "tags": [
+        "tacitus",
+        "blog",
+        "lessons",
+        "experiments"
+      ],
+      "link": {
+        "label": "enter tacitus's corner",
+        "url": "https://tacitus.casuconsulto.click/"
+      },
+      "repo": {
+        "label": "source on github",
+        "url": "https://github.com/ozmos343/tacitus"
+      },
+      "featured": false,
+      "visible": true,
+      "sort": 37
     }
   ],
   "now": [

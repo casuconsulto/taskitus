@@ -402,11 +402,11 @@
       "categories": [
         "music"
       ],
-      "status": "Being preserved",
+      "status": "Preserved",
       "tone": "amber",
       "summary": "The collected music of Kayos, a rapper and producer I made music with who has since died. He released music under the name Yung Innanet. The collection holds 193 tracks — about 5.3 GB of audio — spanning full albums, songs he posted online, and recordings that were never released.",
       "details": [
-        "The goal is simple: this music should not be lost. The collection is now published on the Internet Archive, a free public library of digital files, where anyone can find it and download it. The songs are also going up as videos on YouTube, on a tribute channel called ri% — a work in progress, with more tracks still to be uploaded. Full links: https://archive.org/details/yung-innanet-archive and https://www.youtube.com/@ripkayos"
+        "The goal is simple: this music should not be lost. The collection is published on the Internet Archive, a free public library of digital files, where anyone can find it and download it. All 193 tracks are also up as videos on YouTube, on the tribute channel ri%, lyrics burned in where they exist. Full links: https://archive.org/details/yung-innanet-archive and https://www.youtube.com/@ripkayos"
       ],
       "tags": [
         "193 tracks",
@@ -424,15 +424,14 @@
           "url": "https://archive.org/details/yung-innanet-archive"
         },
         {
-          "label": "Watch on YouTube — ri% (work in progress)",
+          "label": "Watch on YouTube — ri% (all 193 tracks)",
           "url": "https://www.youtube.com/@ripkayos"
         },
         {
           "label": "View the collection on GitHub",
           "url": "https://github.com/kayos-archive/yung-innanet-archive/"
         }
-      ],
-      "searchText": "the yung innanet archive being preserved the collected music of kayos, a rapper and producer i made music with who has since died. he released music under the name yung innanet. the collection holds 193 tracks — about 5.3 gb of audio — spanning full albums, songs he posted online, and recordings that were never released. the goal is simple: this music should not be lost. the collection is now published on the internet archive, a free public library of digital files, where anyone can find it and download it. the songs are also going up as videos on youtube, on a tribute channel called ri% — a work in progress, with more tracks still to be uploaded. 193 tracks preservation a friend's music music internet archive youtube ri%"
+      ]
     },
     {
       "id": "half-duplex",

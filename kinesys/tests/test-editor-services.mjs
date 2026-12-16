@@ -123,5 +123,87 @@ check("pinning: App.tsx wires popup/span/stepping into the editor",
   appSrc.includes("stepNumberText(spanText, dir") &&
   appSrc.includes("stepMemRef"), "");
 
+// clauses (bacchus-nauer slice 2, spec §16): the declaration now
+// carries the trailing clause list + prefix clauses, fake ease slots
+// and valueGrammar hooks are gone (kinesys 0/10). completion state
+// machines stay ts machinery (§14.3 deviation) over the new tables;
+// the driver clause services are exercised directly on the vendored
+// tables/driver the bundle ships.
+{
+  const tables = await import("../src/bacchus-tables.mjs");
+  const driver = await import("../src/bacchus-driver.mjs");
+  check("clauses: declaration hash + hook count",
+    tables.DECLARATION_HASH === "04694042ec8d7ce0" &&
+    tables.HOOK_COUNT === 0 &&
+    tables.CLAUSES.length === 9,
+    `${tables.DECLARATION_HASH} hooks=${tables.HOOK_COUNT} ` +
+    `clauses=${tables.CLAUSES.map((c) => c.id).join(",")}`);
+  check("clauses: fake ease slots deleted (34 slots, none named ease)",
+    tables.TABLES.prims.every((p) =>
+      (p.slots || []).every((s) => s.name !== "ease")) &&
+    tables.TABLES.prims.reduce(
+      (n, p) => n + (p.slots || []).length, 0) === 34, "");
+  // ui popup: clause completion after a comma, bare easings included
+  const afterComma = dsl.dslPopupAt("opacity: 0 -> 1, s", 18, env);
+  check("clauses: popup after comma offers bare snap + stagger/stretch",
+    !!afterComma && afterComma.kind === "complete" &&
+    ["snap", "stagger", "stretch"].every((label) =>
+      afterComma.items.some((i) => i.label === label)),
+    JSON.stringify(afterComma && afterComma.items.map((i) => i.label)));
+  const easePrefix = dsl.dslPopupAt("opacity: 0 -> 1, ease-", 22, env);
+  check("clauses: popup offers bare ease-in-cubic",
+    !!easePrefix && easePrefix.kind === "complete" &&
+    easePrefix.items.some((i) => i.label === "ease-in-cubic"),
+    JSON.stringify(easePrefix && easePrefix.items.map((i) => i.label)));
+  const bak = dsl.dslPopupAt("opacity: 0 -> 1, ease-out-bak", 29, env);
+  check("clauses: bare near-miss easing corrects to ease-out-back",
+    !!bak && bak.kind === "correction" &&
+    bak.suggestion === "ease-out-back", JSON.stringify(bak));
+  const pivot = dsl.dslPopupAt("rotation: piv", 13, env);
+  check("clauses: pivot prefix completion before the value",
+    !!pivot && pivot.kind === "complete" &&
+    pivot.items.some((i) => i.label === "pivot"),
+    JSON.stringify(pivot && pivot.items.map((i) => i.label)));
+  // driver clause services on the vendored tables
+  const cont = driver.continuations(
+    tables.TABLES, "opacity: 0 -> 1, ", 17);
+  check("clauses: driver continuations after comma carry clause vocab",
+    ["duration", "ease", "snap", "ease-in-cubic", "hold", "stagger",
+     "on", "offset", "pair"].every((name) =>
+      cont.some((c) => c.name === name)),
+    cont.map((c) => c.name).join(","));
+  const pivotCont = driver.continuations(tables.TABLES, "rotation: ", 10);
+  check("clauses: driver offers pivot prefix with example insert",
+    pivotCont.some((c) => c.name === "pivot" &&
+      c.insertText.startsWith("pivot (")), JSON.stringify(pivotCont));
+  const pivotDocs = driver.docsAtCaret(
+    tables.TABLES, "rotation: pivot (50%, -120%), -38deg -> 0deg", 12);
+  check("clauses: docs-at-caret names the pivot clause",
+    !!pivotDocs && pivotDocs.found && pivotDocs.kind === "clause" &&
+    pivotDocs.name === "pivot", JSON.stringify(pivotDocs));
+  const dup = driver.diagnostics(
+    tables.TABLES, "opacity: 0 -> 1, hold 0.2s, hold 0.3s");
+  check("clauses: duplicate optional clause is a diagnostic",
+    dup.some((d) => d.code === "duplicate-clause"),
+    JSON.stringify(dup));
+  // stepping clause numbers: hold duration, stagger ratio, offset px
+  const holdSpan = dsl.numberSpanAt("opacity: 0 -> 1, hold 0.2s", 24);
+  check("clauses: hold number span + step",
+    !!holdSpan && holdSpan.unit === "s" &&
+    dsl.stepNumberText("0.2s", 1, { mult: 1 }) === "0.3s",
+    JSON.stringify(holdSpan));
+  const staggerSpan = dsl.numberSpanAt("opacity: 0 -> 1, stagger 0.5", 28);
+  check("clauses: stagger number span + step",
+    !!staggerSpan && staggerSpan.value === 0.5 &&
+    dsl.stepNumberText("0.5", 1, { mult: 1 }) === "0.6",
+    JSON.stringify(staggerSpan));
+  const offsetSpan = dsl.numberSpanAt(
+    "position: x 0px -> 10px, offset (4px, -2px)", 38);
+  check("clauses: offset coord number span + step",
+    !!offsetSpan && offsetSpan.value === -2 && offsetSpan.unit === "px" &&
+    dsl.stepNumberText("-2px", 1, { mult: 1 }) === "-1px",
+    JSON.stringify(offsetSpan));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

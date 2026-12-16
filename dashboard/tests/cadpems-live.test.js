@@ -1,9 +1,11 @@
 // live cadpems checks (dec 11, 2026): oz — "cadpems should be live
 // and computed rather than pretendered yes", plus the ⏭️ skip series
-// wired into the tracker. pins: shaping (skip nulls stay null,
-// legacy CAD derived, range/missed/latest computed, still-open
-// problems ride through), stale-marked fallback, route wiring, and
-// skip markers in both generated shells.
+// wired into the tracker. dec 16, 2026: the battery — eight
+// dimensions (four negative + four positive inverses, discontent
+// renamed from skip). pins: shaping (nulls stay null, legacy
+// CADS/CAD derived, scores canonical, range/missed/latest computed,
+// still-open problems ride through), stale-marked fallback, route
+// wiring, and battery markers in both generated shells.
 // run: node --test tests/cadpems-live.test.js
 'use strict';
 const test = require('node:test');
@@ -27,13 +29,29 @@ const PAYLOAD = {
     { id: 3, date: '2026-12-11', timestamp: '2026-12-11T12:45:00-06:00',
       CADS: { Cravings: 0, Anxiety: 0, Depression: 0, Skip: 5 },
       PEMS: { Physical: 'ok' } },
+    { id: 4, date: '2026-12-15', timestamp: '2026-12-15T12:50:00-06:00',
+      scores: { Cravings: 0, Anxiety: 1, Depression: 0, Discontent: 0,
+        Satisfaction: 4, Comfort: 7, Inspiration: 9, Contentment: 7 },
+      CADS: { Cravings: 0, Anxiety: 1, Depression: 0, Skip: 0, Discontent: 0 },
+      PEMS: { Physical: 'ok' } },
+    { id: 5, date: '2026-12-15', timestamp: '2026-12-15T20:00:00-06:00',
+      scores: { Inspiration: 5 } },
   ],
 };
 
-test('shapeCadpems: skip nulls stay null, legacy CAD derived', () => {
+test('shapeCadpems: battery scores canonical, nulls stay null', () => {
   const c = live.shapeCadpems(PAYLOAD);
   assert.strictEqual(c.entries[0].CADS.Skip, null);
+  assert.strictEqual(c.entries[0].scores.Discontent, null);
+  // historical positives are gaps, never zeros
+  assert.strictEqual(c.entries[0].scores.Satisfaction, null);
+  assert.strictEqual(c.entries[2].scores.Discontent, 5);
   assert.strictEqual(c.entries[2].CADS.Skip, 5);
+  assert.deepStrictEqual(c.entries[3].scores,
+    { Cravings: 0, Anxiety: 1, Depression: 0, Discontent: 0,
+      Satisfaction: 4, Comfort: 7, Inspiration: 9, Contentment: 7 });
+  assert.strictEqual(c.entries[4].scores.Inspiration, 5);
+  assert.strictEqual(c.entries[4].scores.Comfort, null);
   assert.deepStrictEqual(c.entries[0].CAD,
     { Cravings: 0, Anxiety: 1, Depression: 2 });
   assert.deepStrictEqual(c.entries[1].PEMS, {});
@@ -42,12 +60,17 @@ test('shapeCadpems: skip nulls stay null, legacy CAD derived', () => {
 
 test('shapeCadpems: range, missed, per-dimension latest computed', () => {
   const c = live.shapeCadpems(PAYLOAD);
-  assert.deepStrictEqual(c.range, { start: '2026-12-02', end: '2026-12-11' });
+  assert.deepStrictEqual(c.range, { start: '2026-12-02', end: '2026-12-15' });
   assert.ok(c.missed.includes('2026-12-04'));
   assert.ok(!c.missed.includes('2026-12-11'));
-  assert.strictEqual(c.latest.Skip.value, 5);
-  assert.strictEqual(c.latest.Skip.date, '2026-12-11');
-  assert.strictEqual(c.latest.Anxiety.value, 0);
+  assert.strictEqual(c.latest.Discontent.value, 0);
+  assert.strictEqual(c.latest.Discontent.date, '2026-12-15');
+  assert.strictEqual(c.latest.Anxiety.value, 1);
+  // partial ✨-only entry updates inspiration, nothing else
+  assert.strictEqual(c.latest.Inspiration.value, 5);
+  assert.strictEqual(c.latest.Comfort.value, 7);
+  assert.strictEqual(c.latest.Satisfaction.value, 4);
+  assert.strictEqual(c.latest.Contentment.value, 7);
 });
 
 test('shapeCadpems: still-open problems ride through, closed stay closed', () => {
@@ -63,7 +86,7 @@ test('withLiveCadpems: live merge marks live, snapshot replaced', async () => {
     { cadpems: { entries: [] } }, { fetchImpl });
   assert.strictEqual(r.live, true);
   assert.strictEqual(r.data.cadpemsLive.live, true);
-  assert.strictEqual(r.data.cadpems.entries.length, 3);
+  assert.strictEqual(r.data.cadpems.entries.length, 5);
 });
 
 test('withLiveCadpems: upstream failure -> snapshot, marked stale', async () => {
@@ -86,13 +109,17 @@ test('routes wire live cadpems + header; view subset carries marker', () => {
   assert.ok(view.includes('cadpemsLive'), 'view liveness marker');
 });
 
-test('generated shells carry the skip series', () => {
+test('generated shells carry the battery', () => {
   for (const f of ['index.html', 'view.html']) {
     const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    assert.ok(html.includes('"Skip"'), f + ' skip series key');
-    assert.ok(html.includes('#00e5ff'), f + ' skip cyan');
-    assert.ok(html.includes('CADS / PEMS'), f + ' renamed section');
-    assert.ok(html.includes('repeat(4,1fr)'), f + ' 4-up readout');
+    assert.ok(html.includes('the battery'), f + ' battery section name');
+    for (const dim of ['Discontent', 'Satisfaction', 'Comfort',
+      'Inspiration', 'Contentment']) {
+      assert.ok(html.includes(dim), f + ' ' + dim);
+    }
+    assert.ok(html.includes('#00e5ff'), f + ' discontent cyan');
+    assert.ok(html.includes('#a4e8b0'), f + ' satisfaction pair color');
+    assert.ok(!html.includes('CADS / PEMS'), f + ' old section name gone');
   }
 });
 
@@ -108,7 +135,7 @@ test('generated shells carry the growing/rolling time series', () => {
     const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
     assert.ok(html.includes('windowLabel'), f + ' window label');
     assert.ok(html.includes('last 30 days'), f + ' full-window label');
-    assert.ok(html.includes('no check-ins yet'),
+    assert.ok(html.includes('no check-ins in this window'),
       f + ' empty note');
     assert.ok(!html.includes('no check-in</text>'),
       f + ' missed-day labels gone');

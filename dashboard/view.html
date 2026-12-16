@@ -420,22 +420,26 @@ a.dg-title:hover{color:var(--blue);text-decoration:underline}
 .readout .cell b{display:block;font-size:2.4rem;line-height:1;font-family:var(--font-display)}
 .readout .cell span{font-size:.82rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 .readout .c b{color:#2e9e4f} .readout .a b{color:#b97f0e} .readout .d b{color:#d61f69} .readout .s b{color:#0e7c9c}
-@media (prefers-color-scheme: dark){:root[data-theme="classic"] .readout .c b{color:#41ff70}:root[data-theme="classic"] .readout .a b{color:#ffb000}:root[data-theme="classic"] .readout .d b{color:#ff2e88}:root[data-theme="classic"] .readout .s b{color:#00e5ff}}
+.readout .sat b{color:#3e8e52} .readout .com b{color:#a86f14} .readout .ins b{color:#b83a6e} .readout .con b{color:#2b7f96}
+@media (prefers-color-scheme: dark){:root[data-theme="classic"] .readout .c b{color:#41ff70}:root[data-theme="classic"] .readout .a b{color:#ffb000}:root[data-theme="classic"] .readout .d b{color:#ff2e88}:root[data-theme="classic"] .readout .s b{color:#00e5ff}:root[data-theme="classic"] .readout .sat b{color:#a4e8b0}:root[data-theme="classic"] .readout .com b{color:#ffd08a}:root[data-theme="classic"] .readout .ins b{color:#ffa4c8}:root[data-theme="classic"] .readout .con b{color:#93e2f0}}
 .pems-now{border:var(--border);background:var(--card);padding:14px 16px;box-shadow:var(--shadow);margin:0 0 8px}
 .pems-now dl,.pems dl{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 20px;margin:0}
 .pems-now dt,.pems dt{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .pems-now dd,.pems dd{margin:2px 0 0}
-@media (max-width:640px){.pems-now dl,.pems dl{grid-template-columns:1fr}.readout{grid-template-columns:repeat(2,1fr)}.readout .cell b{font-size:1.8rem}}
+@media (max-width:640px){.pems-now dl,.pems dl{grid-template-columns:1fr}.readout{grid-template-columns:repeat(2,1fr)}.readout .cell b{font-size:1.8rem}.week-strip{flex-wrap:wrap;overflow-x:visible}.week-day{flex:1 1 29%}}
 .stats-line{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:.9rem;color:var(--ink-dim);margin:14px 0 0}
 .stats-line b{color:var(--ink)}
 .week-strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin:14px 0 8px}
 .week-day{flex:1 0 108px;border:var(--border);background:var(--card);padding:10px 12px;color:var(--ink);box-shadow:var(--shadow)}
 .week-date{display:block;font-size:.85rem;font-weight:700}
-.week-cad{display:block;font-size:.82rem;color:var(--ink-dim);margin-top:4px}
+.week-cad{display:block;font-size:.82rem;color:var(--ink-dim);margin-top:4px;line-height:1.55;overflow-wrap:break-word}
 .dbar{display:block;height:6px;background:var(--paper);border:1px solid var(--line);margin:8px 0 6px}
 .dbar span{display:block;height:100%;background:var(--bad)}
 .week-log{display:block;font-size:.78rem;color:var(--muted)}
 .chart-wrap{border:var(--border);background:var(--card);padding:16px 12px 8px;box-shadow:var(--shadow);margin:18px 0 8px}
+.chart-panel{margin:0 0 16px;min-width:0}
+.chart-panel:last-child{margin-bottom:2px}
+.chart-panel-title{font-size:.85rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 2px}
 .chart-svg{width:100%;height:auto;display:block}
 .chart-svg .grid{stroke:var(--line);stroke-width:1}
 .chart-svg .missed{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4}
@@ -455,7 +459,7 @@ td.num{font-family:var(--font-mono);text-align:center;font-weight:700}
 .day{border:var(--border);background:var(--card);padding:16px;box-shadow:var(--shadow);margin:0 0 16px}
 .day-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .day-head h3{margin:0;font-size:1.05rem}
-.day-cad{font-weight:700;color:var(--ink-dim)}
+.day-cad{font-weight:700;color:var(--ink-dim);min-width:0;overflow-wrap:break-word;text-align:right}
 button.day-head{width:100%;background:none;border:none;padding:0;font-family:inherit;color:inherit;cursor:pointer;text-align:left}
 .day-date{margin:0;font-size:1.05rem;font-weight:700}
 .day.collapsed .day-body{display:none}
@@ -4643,7 +4647,7 @@ body:not(.compact) .row{padding-top:var(--theme-density-row-padding-y);padding-b
                 <span class="isq tone-green">
                   <svg class="ic" viewBox="0 0 24 24"><path d="M12 20.5S3.5 15.5 3.5 9.3C3.5 6.4 5.7 4.5 8.2 4.5c1.6 0 3 .8 3.8 2 .8-1.2 2.2-2 3.8-2 2.5 0 4.7 1.9 4.7 4.8 0 6.2-8.5 11.2-8.5 11.2Z"/></svg>
                 </span>
-                <span class="wtitle">CADS / PEMS</span>
+                <span class="wtitle">the battery</span>
                 <span class="wcount" id="cadpemsCount"></span>
                 <svg class="ic sm chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
               </button>
@@ -5185,7 +5189,7 @@ function openCrossword(){
    readonly — zero buttons, inputs or selects rendered. Symbols
    Nerd Font is fallback-only, never a selectable font. */
 var PREF_KEY='muse-dash-prefs';
-var SECTIONS=[{key:'cadpems',label:'CADS / PEMS',id:'cadpemsSec'},{key:'foryou',label:'For you',id:'foryouSec'},{key:'coming',label:'Coming up',id:'comingSec'},{key:'glance',label:'Today at a glance',id:'glanceSec'},{key:'travel',label:"today's travel",id:'travelSec'},{key:'projects',label:'Projects in motion',id:'projectsSec'},{key:'github',label:'GitHub repos',id:'githubSec'},{key:'digest',label:'Daily tech digest',id:'digestSec'},{key:'shared',label:'Shared with you',id:'sharedSec'},{key:'pause',label:'A small pause',id:'pauseSec'}];
+var SECTIONS=[{key:'cadpems',label:'the battery',id:'cadpemsSec'},{key:'foryou',label:'For you',id:'foryouSec'},{key:'coming',label:'Coming up',id:'comingSec'},{key:'glance',label:'Today at a glance',id:'glanceSec'},{key:'travel',label:"today's travel",id:'travelSec'},{key:'projects',label:'Projects in motion',id:'projectsSec'},{key:'github',label:'GitHub repos',id:'githubSec'},{key:'digest',label:'Daily tech digest',id:'digestSec'},{key:'shared',label:'Shared with you',id:'sharedSec'},{key:'pause',label:'A small pause',id:'pauseSec'}];
 var CASU_FONTS=['gohu','mononoki','bigblueterm','3270','hack','departuremono','daddytimemono','lekton','profont','proggyclean','fantasquesansm','shuretechmono','hurmit','monofur','monoid','mplus','iosevkatermslab','opendyslexic','terminess','heavydata','system'];
 function loadPrefs(){ try{ return JSON.parse(localStorage.getItem(PREF_KEY)||'{}'); }catch(e){ return {}; } }
 function savePrefs(p){
@@ -5461,22 +5465,74 @@ function dayRange(start, end) {
   return out;
 }
 function avg(nums) { var vals = nums.filter(function (n) { return typeof n === "number" && isFinite(n); }); return vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : 0; }
-/* CADS carries Skip (null before it was scored); CAD is the legacy shape without it. */
-function dims(e) { return (e && (e.CADS || e.CAD)) || {}; }
-function skipOf(e) { var v = dims(e).Skip; return (typeof v === "number" && isFinite(v)) ? v : null; }
-
-/* ---------- cad/pems chart: true time series ----------
-   plain svg, fixed viewbox 880x340. x is linear in actual check-in
-   time across a rolling 30-day window (plot 44..860);
-   y = 302 - value * 27.8 (0..10). lines break on unscored
-   dimensions and on gaps over 36 hours instead of pretending
-   the check-ins connect. */
-var SERIES = [
-  { key: "Cravings", color: "#41ff70", label: "cravings", slug: "cravings" },
-  { key: "Anxiety", color: "#ffb000", label: "anxiety", slug: "anxiety" },
-  { key: "Depression", color: "#ff2e88", label: "depression", slug: "depression" },
-  { key: "Skip", color: "#00e5ff", label: "\u23ED\uFE0F skip", slug: "skip" }
+/* the battery: eight dimensions in inverse pairs. scores may ride in
+   scores{all eight}, CADS{Cravings,Anxiety,Depression,Skip|Discontent}
+   or the CAD legacy shape; null/missing is a gap, never a zero.
+   "Skip" is the legacy key for discontent (renamed dec 14 2026) —
+   accepted on read, never rendered. */
+var BATTERY = [
+  { key: "Cravings", name: "craving", emoji: "\uD83D\uDC89", color: "#41ff70", slug: "cravings", pol: "neg", cls: "c" },
+  { key: "Anxiety", name: "anxiety", emoji: "\uD83D\uDE2C", color: "#ffb000", slug: "anxiety", pol: "neg", cls: "a" },
+  { key: "Depression", name: "depression", emoji: "\uD83D\uDE14", color: "#ff2e88", slug: "depression", pol: "neg", cls: "d" },
+  { key: "Discontent", name: "discontent", emoji: "\u23ED\uFE0F", color: "#00e5ff", slug: "discontent", pol: "neg", cls: "s", legacy: ["Skip"] },
+  { key: "Satisfaction", name: "satisfaction", emoji: "\uD83D\uDE0C", color: "#a4e8b0", slug: "satisfaction", pol: "pos", cls: "sat" },
+  { key: "Comfort", name: "comfort", emoji: "\uD83E\uDEE0", color: "#ffd08a", slug: "comfort", pol: "pos", cls: "com" },
+  { key: "Inspiration", name: "inspiration", emoji: "\u2728", color: "#ffa4c8", slug: "inspiration", pol: "pos", cls: "ins" },
+  { key: "Contentment", name: "contentment", emoji: "\u25B6\uFE0F", color: "#93e2f0", slug: "contentment", pol: "pos", cls: "con" }
 ];
+var NEG_DIMS = BATTERY.filter(function (d) { return d.pol === "neg"; });
+var POS_DIMS = BATTERY.filter(function (d) { return d.pol === "pos"; });
+function numOrNull(v) { return (typeof v === "number" && isFinite(v)) ? v : null; }
+function scoreOf(e, dim) {
+  if (!e || !dim) return null;
+  var keys = [dim.key].concat(dim.legacy || []);
+  var srcs = [e.scores, e.CADS, e.CAD];
+  for (var i = 0; i < srcs.length; i++) {
+    var s = srcs[i];
+    if (!s) continue;
+    for (var j = 0; j < keys.length; j++) {
+      var v = numOrNull(s[keys[j]]);
+      if (v !== null) return v;
+    }
+  }
+  for (var k = 0; k < keys.length; k++) {
+    var a = numOrNull(e[keys[k]]);
+    if (a !== null) return a;
+    var b = numOrNull(e[keys[k].toLowerCase()]);
+    if (b !== null) return b;
+  }
+  return null;
+}
+function dimLabel(dim) { return dim.emoji + " " + dim.name; }
+/* emoji-labeled scores for one entry: measured dims only, pair order
+   (negative four in pair order, then positive four in pair order) */
+function scoredStr(e) {
+  var parts = [];
+  BATTERY.forEach(function (d) {
+    var v = scoreOf(e, d);
+    if (v !== null) parts.push(d.emoji + v);
+  });
+  return parts.join(" ");
+}
+function ctxOf(e, dim, suf) {
+  var keys = [dim.key].concat(dim.legacy || []);
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i] + suf;
+    var v = (e.CADS && e.CADS[k]) || (e.CAD && e.CAD[k]) || (e.scores && e.scores[k]) || e[k];
+    if (v) return v;
+  }
+  return "";
+}
+
+/* ---------- the battery chart: two stacked panels, one window ----------
+   plain svg per panel, fixed viewbox 880 wide. top panel is the
+   negative four, bottom the positive four; both share the window
+   and the 0..10 scale, x ticks on the bottom panel only. x is
+   linear in actual check-in time across a rolling 30-day window
+   (plot 44..860); lines break on unscored dimensions and on gaps
+   over 36 hours instead of pretending the check-ins connect.
+   points are dots; the emoji live in the legends, the readout
+   and the entry log, where they stay legible at phone width. */
 var DAY_MS = 86400000;
 function entryMs(e) {
   var t = (e && e.timestamp) ? Date.parse(e.timestamp) : NaN;
@@ -5522,11 +5578,14 @@ function windowLabel(entries, win) {
   var oldestMs = Math.min.apply(null, times);
   return "since " + fmtMonthDayMs(oldestMs).toLowerCase();
 }
-function buildChart(entries, win) {
-  if (!entries.length) return '<p class="note" style="margin:8px 4px">no check-ins yet</p>';
+function buildPanel(entries, win, dimsList, opts) {
+  if (!entries.length) return '<p class="note" style="margin:8px 4px">no check-ins in this window</p>';
+  var showTicks = !!(opts && opts.showTicks);
+  var H = showTicks ? 204 : 184;
+  var plotT = 18, plotB = 168;
   var x = function (ms) { return 44 + (ms - win.start) / (win.end - win.start) * (860 - 44); };
-  var y = function (v) { return 302 - v * 27.8; };
-  var s = '<svg viewBox="0 0 880 340" role="img" aria-label="Line chart of cravings, anxiety, depression and \u23ED\uFE0F skip, 0 to 10, at actual check-in times, ' +
+  var y = function (v) { return plotB - v * ((plotB - plotT) / 10); };
+  var s = '<svg viewBox="0 0 880 ' + H + '" role="img" aria-label="' + esc(opts.aria) + ", 0 to 10, at actual check-in times, " +
     esc(windowLabel(entries, win)) + ", " +
     esc(fmtDateMs(win.start)) + " to " + esc(fmtDateMs(win.end)) + '" class="chart-svg" preserveAspectRatio="xMidYMid meet">';
   [0, 2, 4, 6, 8, 10].forEach(function (v) {
@@ -5542,11 +5601,13 @@ function buildChart(entries, win) {
   }
   ticks.push(win.end);
   ticks.forEach(function (tickMs, idx) {
-    var anchor = idx === 0 ? "start" : (idx === ticks.length - 1 ? "end" : "middle");
-    s += '<line x1="' + x(tickMs).toFixed(1) + '" y1="24" x2="' + x(tickMs).toFixed(1) + '" y2="302" class="grid" />';
-    s += '<text x="' + x(tickMs).toFixed(1) + '" y="334" class="axis" text-anchor="' + anchor + '">' + esc(fmtMonthDayMs(tickMs)) + "</text>";
+    s += '<line x1="' + x(tickMs).toFixed(1) + '" y1="' + plotT + '" x2="' + x(tickMs).toFixed(1) + '" y2="' + plotB + '" class="grid" />';
+    if (showTicks) {
+      var anchor = idx === 0 ? "start" : (idx === ticks.length - 1 ? "end" : "middle");
+      s += '<text x="' + x(tickMs).toFixed(1) + '" y="' + (plotB + 24) + '" class="axis" text-anchor="' + anchor + '">' + esc(fmtMonthDayMs(tickMs)) + "</text>";
+    }
   });
-  SERIES.forEach(function (ser) {
+  dimsList.forEach(function (ser) {
     var run = [];
     var prevMs = null;
     var flush = function () {
@@ -5558,9 +5619,9 @@ function buildChart(entries, win) {
     };
     entries.forEach(function (e) {
       var ms = entryMs(e);
-      var v = dims(e)[ser.key];
-      /* null (Skip before it was scored) is a gap, never a zero */
-      if (!isFinite(ms) || typeof v !== "number" || !isFinite(v)) { flush(); prevMs = null; return; }
+      var v = scoreOf(e, ser);
+      /* null (a dimension not scored in this entry) is a gap, never a zero */
+      if (!isFinite(ms) || v === null) { flush(); prevMs = null; return; }
       /* a missed day shouldn't pretend to connect */
       if (prevMs !== null && ms - prevMs > 36 * 3600000) flush();
       run.push([x(ms), y(v)]);
@@ -5569,9 +5630,9 @@ function buildChart(entries, win) {
     flush();
     entries.forEach(function (e) {
       var ms = entryMs(e);
-      var v = dims(e)[ser.key];
-      if (!isFinite(ms) || typeof v !== "number" || !isFinite(v)) return;
-      var tip = ser.label + " " + v + " \u00B7 " + (e.date || fmtDateMs(ms)) + (e.time ? " " + e.time : "");
+      var v = scoreOf(e, ser);
+      if (!isFinite(ms) || v === null) return;
+      var tip = dimLabel(ser) + " " + v + " \u00B7 " + (e.date || fmtDateMs(ms)) + (e.time ? " " + e.time : "");
       s += '<circle cx="' + x(ms).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="4.5" fill="' + ser.color + '" stroke="var(--card)" stroke-width="1.5" class="series series-' + ser.slug + '"><title>' + esc(tip) + "</title></circle>";
       s += '<text x="' + x(ms).toFixed(1) + '" y="' + (y(v) - 10).toFixed(1) + '" class="pt-label series series-' + ser.slug + '" text-anchor="middle" fill="' + ser.color + '">' + v + "</text>";
     });
@@ -5607,79 +5668,100 @@ function renderCadpems(c) {
     return isFinite(ms) && ms >= win.start && ms <= win.end;
   });
 
-  /* latest readout + stats (averages/highest over the window) */
-  var avgC = avg(winEntries.map(function (e) { return dims(e).Cravings; }));
-  var avgA = avg(winEntries.map(function (e) { return dims(e).Anxiety; }));
-  var avgD = avg(winEntries.map(function (e) { return dims(e).Depression; }));
-  var skipVals = winEntries.map(skipOf).filter(function (v) { return v !== null; });
-  var avgS = avg(skipVals);
-  var maxOf = function (vals) {
-    var nums = vals.filter(function (v) { return typeof v === "number" && isFinite(v); });
-    return nums.length ? Math.max.apply(null, nums) : null;
-  };
-  var maxD = maxOf(winEntries.map(function (e) { return dims(e).Depression; }));
-  var maxA = maxOf(winEntries.map(function (e) { return dims(e).Anxiety; }));
-  var maxS = maxOf(skipVals);
-  var latestDims = dims(latest);
-  var latestSkip = skipOf(latest);
+  /* per-dimension latest: a partial entry updates only the dims it
+     measured; a dim never measured reads —, not zero */
+  var latestByDim = {};
+  BATTERY.forEach(function (d) { latestByDim[d.key] = null; });
+  entries.forEach(function (e) {
+    BATTERY.forEach(function (d) {
+      var v = scoreOf(e, d);
+      if (v !== null) latestByDim[d.key] = { v: v, date: e.date };
+    });
+  });
+  /* pems from the most recent entry that recorded any (partial
+     entries often carry scores only) */
+  var pemsNow = {};
+  for (var pi = entries.length - 1; pi >= 0; pi--) {
+    if (entries[pi].PEMS) { pemsNow = entries[pi].PEMS; break; }
+  }
+
+  /* window stats: averages + highest for every dim with data */
+  var avgParts = [], highParts = [];
+  BATTERY.forEach(function (d) {
+    var vals = [];
+    winEntries.forEach(function (e) {
+      var v = scoreOf(e, d);
+      if (v !== null) vals.push(v);
+    });
+    if (!vals.length) return;
+    avgParts.push(d.emoji + " " + avg(vals).toFixed(1));
+    highParts.push("<span>highest " + esc(dimLabel(d)) + ": <b>" + Math.max.apply(null, vals) + "</b></span>");
+  });
+
+  var readoutCells = BATTERY.map(function (d) {
+    var L = latestByDim[d.key];
+    var stale = L && L.date && latest.date && L.date !== latest.date;
+    return '<div class="cell ' + d.cls + '"><b>' + (L ? L.v : "\u2014") + "</b><span>" + esc(dimLabel(d)) + " / 10" +
+      (stale ? " \u00B7 " + esc(fmtMonthDay(L.date).toLowerCase()) : "") + "</span></div>";
+  }).join("");
+
   body.appendChild(el(
     "<div><h3 style=\"margin:14px 0 0\">latest &mdash; " + esc(latest.date) + "</h3>" +
-    '<div class="readout">' +
-    '<div class="cell c"><b>' + latestDims.Cravings + "</b><span>cravings / 10</span></div>" +
-    '<div class="cell a"><b>' + latestDims.Anxiety + "</b><span>anxiety / 10</span></div>" +
-    '<div class="cell d"><b>' + latestDims.Depression + "</b><span>depression / 10</span></div>" +
-    '<div class="cell s"><b>' + (latestSkip === null ? "\u2014" : latestSkip) + "</b><span>\u23ED\uFE0F skip / 10</span></div>" +
-    "</div>" +
+    '<div class="readout">' + readoutCells + "</div>" +
     '<div class="pems-now"><dl>' +
     ["Physical", "Emotional", "Mental", "Spiritual"].map(function (k) {
-      return "<div><dt>" + k.toLowerCase() + "</dt><dd>" + esc(latest.PEMS[k] || "") + "</dd></div>";
+      return "<div><dt>" + k.toLowerCase() + "</dt><dd>" + esc(pemsNow[k] || "") + "</dd></div>";
     }).join("") +
     "</dl></div>" +
-    (winEntries.length
-      ? '<p class="stats-line"><span>' + esc(wLabel) + ' averages: <b>c ' + avgC.toFixed(1) + " &middot; a " + avgA.toFixed(1) + " &middot; d " + avgD.toFixed(1) +
-        (skipVals.length ? " &middot; \u23ED\uFE0F s " + avgS.toFixed(1) : "") + "</b></span>" +
-        (maxD === null ? "" : "<span>highest depression: <b>" + maxD + "</b></span>") +
-        (maxA === null ? "" : "<span>highest anxiety: <b>" + maxA + "</b></span>") +
-        (maxS === null ? "" : "<span>highest \u23ED\uFE0F skip: <b>" + maxS + "</b></span>") + "</p>"
-      : '<p class="stats-line"><span>' + esc(wLabel) + ': no check-ins</span></p>') +
+    (winEntries.length && avgParts.length
+      ? '<p class="stats-line"><span>' + esc(wLabel) + " averages: <b>" + avgParts.join(" &middot; ") + "</b></span>" + highParts.join("") + "</p>"
+      : '<p class="stats-line"><span>' + esc(wLabel) + ": no check-ins</span></p>") +
     '<p class="note">' + esc(start) + " to " + esc(end) + " &middot; " + entries.length + " check-ins over " + days.length + " days (" + missedSet.size + " day" + (missedSet.size === 1 ? "" : "s") + " missed)</p></div>"));
 
   /* week strip: last 7 calendar days */
   var strip = el('<div class="week-strip" role="navigation" aria-label="jump to a day"></div>');
   days.slice(-7).forEach(function (d) {
     var e = byDate[d];
+    var dep = e ? scoreOf(e, BATTERY[2]) : null;
     var tile = el('<a class="week-day" href="#day-' + esc(d) + '">' +
       '<span class="week-date">' + esc(fmtShort(d)) + "</span>" +
       (e
-        ? '<span class="week-cad">c ' + dims(e).Cravings + " &middot; a " + dims(e).Anxiety + " &middot; d " + dims(e).Depression +
-          (skipOf(e) === null ? "" : " &middot; \u23ED\uFE0F s " + skipOf(e)) + "</span>" +
-          '<span class="dbar" aria-hidden="true"><span style="width:' + (dims(e).Depression * 10) + '%"></span></span>'
+        ? '<span class="week-cad">' + esc(scoredStr(e) || "no scores") + "</span>" +
+          '<span class="dbar" aria-hidden="true"><span style="width:' + (dep === null ? 0 : dep * 10) + '%"></span></span>'
         : '<span class="week-cad">no check-in</span><span class="dbar" aria-hidden="true"><span style="width:0%"></span></span>') +
       "</a>");
     strip.appendChild(tile);
   });
   body.appendChild(strip);
 
-  /* time-series chart, rolling 30-day window */
-  var chartWrap = el('<div class="chart-wrap">' + buildChart(winEntries, win) + "</div>");
-  body.appendChild(chartWrap);
-  body.appendChild(el('<p class="legend">' + SERIES.map(function (ser) {
-    return '<span><span class="sw" style="background:' + ser.color + '"></span>' + esc(ser.label) + "</span>";
-  }).join("") + "</p>"));
-  var toggles = el('<div class="series-toggles"></div>');
-  SERIES.forEach(function (ser) {
-    var b = el('<button type="button" aria-pressed="true">' + esc(ser.label) + "</button>");
-    b.addEventListener("click", function () {
-      var on = b.getAttribute("aria-pressed") !== "true";
-      b.setAttribute("aria-pressed", String(on));
-      chartWrap.querySelectorAll(".series-" + ser.slug).forEach(function (n) {
-        n.style.display = on ? "" : "none";
+  /* two stacked panels sharing the window: negative four on top,
+     positive four below, x ticks on the bottom panel only */
+  var chartWrap = el('<div class="chart-wrap"></div>');
+  [["negative", NEG_DIMS, false], ["positive", POS_DIMS, true]].forEach(function (cfg) {
+    var title = cfg[0], dimsList = cfg[1], showTicks = cfg[2];
+    var panel = el('<div class="chart-panel"><p class="chart-panel-title">' + esc(title) + "</p>" +
+      buildPanel(winEntries, win, dimsList, { showTicks: showTicks, aria: "Line chart of the battery " + title + " dimensions: " + dimsList.map(dimLabel).join(", ") }) +
+      "</div>");
+    panel.appendChild(el('<p class="legend">' + dimsList.map(function (ser) {
+      return '<span><span class="sw" style="background:' + ser.color + '"></span>' + esc(dimLabel(ser)) + "</span>";
+    }).join("") + "</p>"));
+    var toggles = el('<div class="series-toggles"></div>');
+    dimsList.forEach(function (ser) {
+      var b = el('<button type="button" aria-pressed="true">' + esc(dimLabel(ser)) + "</button>");
+      b.addEventListener("click", function () {
+        var on = b.getAttribute("aria-pressed") !== "true";
+        b.setAttribute("aria-pressed", String(on));
+        panel.querySelectorAll(".series-" + ser.slug).forEach(function (n) {
+          n.style.display = on ? "" : "none";
+        });
       });
+      toggles.appendChild(b);
     });
-    toggles.appendChild(b);
+    panel.appendChild(toggles);
+    chartWrap.appendChild(panel);
   });
-  body.appendChild(toggles);
-  body.appendChild(el('<p class="note">points sit at the actual time each check-in happened, in a rolling 30-day window. the line breaks where check-ins are more than 36 hours apart or a dimension wasn\'t scored yet, instead of pretending it connects or was zero. the chart is plain svg.</p>'));
+  body.appendChild(chartWrap);
+  body.appendChild(el('<p class="note">points sit at the actual time each check-in happened, in a rolling 30-day window — the negative four on top, the positive four below, same 0–10 scale, so a pair reads down the split at the same moment. the line breaks where check-ins are more than 36 hours apart or a dimension wasn\'t scored, instead of pretending it connects or was zero. the chart is plain svg; points are dots, the emoji are in the legends.</p>'));
 
 
   /* still-open problems */
@@ -5703,8 +5785,7 @@ function renderCadpems(c) {
     card.className = "day collapsed";
     card.id = "day-" + e.date;
     var headBtn = el('<button class="day-head" type="button" aria-expanded="false"><span class="day-date">' + esc(fmtLong(e.date)) + "</span>" +
-      '<span class="day-cad">c ' + dims(e).Cravings + " &middot; a " + dims(e).Anxiety + " &middot; d " + dims(e).Depression +
-      (skipOf(e) === null ? "" : " &middot; \u23ED\uFE0F s " + skipOf(e)) + "</span>" + CHEV + "</button>");
+      '<span class="day-cad">' + esc(scoredStr(e) || "no scores") + "</span>" + CHEV + "</button>");
     headBtn.addEventListener("click", function () {
       var isCollapsed = card.classList.toggle("collapsed");
       headBtn.setAttribute("aria-expanded", String(!isCollapsed));
@@ -5713,14 +5794,15 @@ function renderCadpems(c) {
     var h = '<div class="day-body">';
     if (e.time) h += '<p class="note">' + esc(e.time) + "</p>";
     if (e.note) h += '<p class="ctx"><strong>note:</strong> ' + esc(e.note) + "</p>";
-    ["Cravings", "Anxiety", "Depression", "Skip"].forEach(function (k) {
+    BATTERY.forEach(function (d) {
       ["_context", "_note", "_addendum"].forEach(function (suf) {
-        var v = (e.CADS && e.CADS[k + suf]) || (e.CAD && e.CAD[k + suf]);
-        if (v) h += '<p class="ctx"><strong>' + (k === "Skip" ? "\u23ED\uFE0F skip" : k.toLowerCase()) + ":</strong> " + esc(v) + "</p>";
+        var v = ctxOf(e, d, suf);
+        if (v) h += '<p class="ctx"><strong>' + esc(dimLabel(d)) + ":</strong> " + esc(v) + "</p>";
       });
     });
+    var pems = e.PEMS || {};
     h += '<dl class="pems">' + ["Physical", "Emotional", "Mental", "Spiritual"].map(function (k) {
-      return "<div><dt>" + k.toLowerCase() + "</dt><dd>" + esc(e.PEMS[k] || "") + "</dd></div>";
+      return "<div><dt>" + k.toLowerCase() + "</dt><dd>" + esc(pems[k] || "") + "</dd></div>";
     }).join("") + "</dl>";
     if (e.process) h += '<div class="process"><p class="process-kicker">process</p><p>' + esc(e.process) + "</p></div>";
     if ((e.problems || []).length) {
@@ -5744,7 +5826,7 @@ function renderCadpems(c) {
   });
 
   document.getElementById("cadpemsCount").textContent = entries.length + " check-ins";
-  document.getElementById("cadpemsSub").textContent = "daily check-in around noon \u2014 cravings, anxiety, depression and \u23ED\uFE0F skip (desire to change the way i'm feeling), each 0\u201310, plus physical, emotional, mental, spiritual \u00B7 " + start + " to " + end + " \u00B7 full history mirrors the tracker.";
+  document.getElementById("cadpemsSub").textContent = "daily check-in around noon — the battery: \uD83D\uDC89 craving \u00B7 \uD83D\uDE2C anxiety \u00B7 \uD83D\uDE14 depression \u00B7 \u23ED\uFE0F discontent (desire to change the way i'm feeling), and their inverses \uD83D\uDE0C satisfaction \u00B7 \uD83E\uDEE0 comfort \u00B7 \u2728 inspiration \u00B7 \u25B6\uFE0F contentment, each 0\u201310, plus pems — physical, emotional, mental, spiritual \u00B7 " + start + " to " + end + " \u00B7 full history mirrors the tracker.";
   host.appendChild(body);
   host.querySelectorAll('a[href^="#day-"]').forEach(function (a) {
     a.addEventListener("click", function () {

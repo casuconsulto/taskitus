@@ -5596,6 +5596,13 @@ function onDslInput() {
   scheduleIdeSave();
 }
 dslTextEl.addEventListener("input", onDslInput);
+/* the bacchus module lands after this script (deferred module,
+   fetched assets): until it does, the swapped services answer
+   empty. when it arrives, re-run the input refresh once so the
+   docs strip, spinner and a half-typed completion reflect the
+   driver without waiting for the next keystroke. */
+if (typeof window !== "undefined" && window.addEventListener)
+  window.addEventListener("bacchus-ready", () => onDslInput());
 dslTextEl.addEventListener("scroll", () => {
   dslHighlightEl.scrollTop = dslTextEl.scrollTop;
   dslHighlightEl.scrollLeft = dslTextEl.scrollLeft;
@@ -5981,7 +5988,7 @@ function renameName(oldName, newName) {
   if (!trimmed || trimmed === oldName) return null;
   if (!/^[a-z0-9_-]+$/.test(trimmed)) { const m = "a name is lowercase letters, digits, _ and -."; dslErrorEl.textContent = m; return m; }
   const b = bacchus();
-  if (!b) return null;
+  if (!b) { const m = "editor services still loading — rename again in a moment."; dslErrorEl.textContent = m; return m; }
   const taken = new Set((state.definitions || []).map((d) => d.name));
   for (const d of b.definitions(b.TABLES, dslTextEl.value)) taken.add(d.name);
   if (taken.has(trimmed)) { const m = "name '" + trimmed + "' is already defined."; dslErrorEl.textContent = m; return m; }
@@ -7579,6 +7586,7 @@ window.BACCHUS = { TABLES, DECLARATION_HASH, continuations, docsAtCaret,
                    diagnostics, nudge, definitions, nameUses, rename,
                    stepNumberText, numberSpanAt, exampleValue, primArgs,
                    enumList, slotDocs };
+window.dispatchEvent(new Event("bacchus-ready"));
 </script>
 <script>
 /* preview badge: visible only on vercel preview deployments,

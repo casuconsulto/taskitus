@@ -3,18 +3,20 @@
 
 wordspace adopted the global theme set in the dec 13, 2026
 rollout (batch c1: bespoke variable language, one adapter).
-wordspace is a standalone single file: its preview_set has no
-assets/ dir, so the vendored theme css cannot ship as
-assets/themes-wordspace.css without a registry change (a
-coordinator call). instead this script runs ozmos343/themes'
+wordspace is mostly a standalone single file: the vendored
+theme css still splices inline (fonts moved to assets/ dec 16
+2026, registry preview_set carries it; theme css stayed inline
+so first paint never waits). this script runs ozmos343/themes'
 generate.py with the wordspace adapter over the whole catalogue
 and splices the output into index.html between the
 casu-themes-css markers, inside its own <style> block. vendored
 at build time: first paint never waits on the network. the
 selector component is the opposite — hosted, always fresh — see
-CONTRACT.md in the themes repo. fonts: gohu is embedded as a
-base64 woff2 @font-face in index.html (no assets to ship font
-files in); the only other offered slug is system.
+CONTRACT.md in the themes repo. fonts: assets/fonts.css +
+assets/fonts/ vendored from ozmos343/themes fonts/ (14
+catalogue fonts, subset-first, dec 16 2026); regenerate with
+themes tools/subset-fonts.py --print-css --url-prefix fonts/
+--stack-var=--casu-font.
 
 usage: python3 build-themes.py [--themes-repo PATH]
 """
@@ -42,8 +44,9 @@ HEADER = """/* wordspace themes — vendored from ozmos343/themes (central
    catalogue themes, generated with the wordspace adapter.
    regenerate, don't hand-edit:
    python3 build-themes.py   (in wordspace/)
-   inline because wordspace ships as one file with no assets/
-   in its preview_set. model: theme = reskin, palette = color
+   inline so first paint never waits on the network (fonts
+   ship from assets/, dec 16 2026). model: theme = reskin,
+   palette = color
    scheme inside a theme, font follows theme. contract:
    CONTRACT.md in the themes repo. */
 

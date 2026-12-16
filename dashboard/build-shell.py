@@ -38,6 +38,82 @@ m = re.search(r'<style>(.*?)</style>', export, re.S)
 assert m, 'no <style> in export'
 export_css = m.group(1)
 
+# Dec 16, 2026 (fonts everywhere, batch 3): subset-first font
+# stacks. the export still carries full-face-only @font-face +
+# stacks; the shell rewrites them subset-first (canonical
+# subsets vendored in assets/fonts/, from ozmos343/themes
+# fonts/ faces + extraFaces) with metric-matched local
+# fallbacks, same transform already applied to the shipped
+# index/view shells. sync guard: a rebuild must never shrink
+# the theme catalogue — 24 themes in, 24 themes out, or fail.
+_FONT_UR = 'U+0000-036F,U+1E00-1EFF,U+2000-20BF,U+2100-214F,U+2190-23FF,U+2460-27BF,U+2B00-2BFF,U+3000-303F,U+FE00-FE0F,U+FE20-FE2F,U+FF00-FFEF'
+_FONT_LOCALS = ('local("SF Mono"),local("Menlo"),local("Consolas"),'
+                'local("Liberation Mono"),local("DejaVu Sans Mono")')
+_FONT_TABLE = {'gohu': {'family': 'GohuFont', 'fallback': {'family': 'GohuFont Fallback', 'sizeAdjust': 95.2, 'ascentOverride': 82.6, 'descentOverride': 22.5}, 'subsets': {}, 'weights': {'gohufont-uni-14.woff2': 400}}, 'bigblueterm': {'family': 'BigBlueTerm437 Nerd Font Mono', 'fallback': {'family': 'BigBlueTerm437 Nerd Font Mono Fallback', 'sizeAdjust': 111.1, 'ascentOverride': 75.0, 'descentOverride': 15.0}, 'subsets': {'bigblueterm-regular.woff2': 'bigblueterm-regular-subset.woff2'}, 'weights': {'bigblueterm-regular.woff2': 400}}, 'shuretechmono': {'family': 'ShureTechMono Nerd Font Mono', 'fallback': {'family': 'ShureTechMono Nerd Font Mono Fallback', 'sizeAdjust': 90.0, 'ascentOverride': 98.3, 'descentOverride': 26.9}, 'subsets': {'shuretechmono-regular.woff2': 'shuretechmono-regular-subset.woff2'}, 'weights': {'shuretechmono-regular.woff2': 400}}, 'proggyclean': {'family': 'ProggyClean Nerd Font Mono', 'fallback': {'family': 'ProggyClean Nerd Font Mono Fallback', 'sizeAdjust': 72.9, 'ascentOverride': 85.7, 'descentOverride': 25.7}, 'subsets': {'proggyclean-regular.woff2': 'proggyclean-regular-subset.woff2'}, 'weights': {'proggyclean-regular.woff2': 400}}, '3270': {'family': '3270 Nerd Font Mono', 'fallback': {'family': '3270 Nerd Font Mono Fallback', 'sizeAdjust': 90.0, 'ascentOverride': 94.6, 'descentOverride': 26.5}, 'subsets': {'3270-regular.woff2': '3270-regular-subset.woff2'}, 'weights': {'3270-regular.woff2': 400}}, 'lekton': {'family': 'Lekton Nerd Font Mono', 'fallback': {'family': 'Lekton Nerd Font Mono Fallback', 'sizeAdjust': 83.3, 'ascentOverride': 90.0, 'descentOverride': 30.0}, 'subsets': {'lekton-regular.woff2': 'lekton-regular-subset.woff2', 'lekton-bold.woff2': 'lekton-bold-subset.woff2'}, 'weights': {'lekton-regular.woff2': 400, 'lekton-bold.woff2': 700}}, 'daddytimemono': {'family': 'DaddyTimeMono Nerd Font Mono', 'fallback': {'family': 'DaddyTimeMono Nerd Font Mono Fallback', 'sizeAdjust': 98.0, 'ascentOverride': 102.4, 'descentOverride': 28.3}, 'subsets': {'daddytimemono-regular.woff2': 'daddytimemono-regular-subset.woff2'}, 'weights': {'daddytimemono-regular.woff2': 400}}, 'hack': {'family': 'Hack Nerd Font Mono', 'fallback': {'family': 'Hack Nerd Font Mono Fallback', 'sizeAdjust': 100.3, 'ascentOverride': 92.5, 'descentOverride': 23.5}, 'subsets': {'hack-regular.woff2': 'hack-regular-subset.woff2', 'hack-bold.woff2': 'hack-bold-subset.woff2'}, 'weights': {'hack-regular.woff2': 400, 'hack-bold.woff2': 700}}, 'fantasquesansm': {'family': 'FantasqueSansM Nerd Font Mono', 'fallback': {'family': 'FantasqueSansM Nerd Font Mono Fallback', 'sizeAdjust': 86.3, 'ascentOverride': 96.2, 'descentOverride': 25.4}, 'subsets': {'fantasquesansm-regular.woff2': 'fantasquesansm-regular-subset.woff2', 'fantasquesansm-bold.woff2': 'fantasquesansm-bold-subset.woff2'}, 'weights': {'fantasquesansm-regular.woff2': 400, 'fantasquesansm-bold.woff2': 700}}, 'mononoki': {'family': 'Mononoki Nerd Font Mono', 'fallback': {'family': 'Mononoki Nerd Font Mono Fallback', 'sizeAdjust': 93.6, 'ascentOverride': 93.9, 'descentOverride': 26.1}, 'subsets': {'mononoki-regular.woff2': 'mononoki-regular-subset.woff2', 'mononoki-bold.woff2': 'mononoki-bold-subset.woff2'}, 'weights': {'mononoki-regular.woff2': 400, 'mononoki-bold.woff2': 700}}, 'heavydata': {'family': 'HeavyData Nerd Font', 'fallback': {'family': 'HeavyData Nerd Font Fallback', 'sizeAdjust': 89.6, 'ascentOverride': 102.8, 'descentOverride': 25.5}, 'subsets': {'heavydata-regular.woff2': 'heavydata-regular-subset.woff2'}, 'weights': {'heavydata-regular.woff2': 400}}, 'departuremono': {'family': 'DepartureMono Nerd Font Mono', 'fallback': {'family': 'DepartureMono Nerd Font Mono Fallback', 'sizeAdjust': 106.1, 'ascentOverride': 94.3, 'descentOverride': 25.7}, 'subsets': {'departuremono-regular.woff2': 'departuremono-regular-subset.woff2'}, 'weights': {'departuremono-regular.woff2': 400}}, 'monoid': {'family': 'Monoid Nerd Font Mono', 'fallback': {'family': 'Monoid Nerd Font Mono Fallback', 'sizeAdjust': 111.1, 'ascentOverride': 97.5, 'descentOverride': 22.5}, 'subsets': {'monoid-regular.woff2': 'monoid-regular-subset.woff2', 'monoid-bold.woff2': 'monoid-bold-subset.woff2'}, 'weights': {'monoid-regular.woff2': 400, 'monoid-bold.woff2': 700}}, 'profont': {'family': 'ProFontWindows Nerd Font Mono', 'fallback': {'family': 'ProFontWindows Nerd Font Mono Fallback', 'sizeAdjust': 83.3, 'ascentOverride': 90.0, 'descentOverride': 30.0}, 'subsets': {'profont-regular.woff2': 'profont-regular-subset.woff2'}, 'weights': {'profont-regular.woff2': 400}}, 'hurmit': {'family': 'Hurmit Nerd Font Mono', 'fallback': {'family': 'Hurmit Nerd Font Mono Fallback', 'sizeAdjust': 103.0, 'ascentOverride': 97.1, 'descentOverride': 40.2}, 'subsets': {'hurmit-regular.woff2': 'hurmit-regular-subset.woff2', 'hurmit-bold.woff2': 'hurmit-bold-subset.woff2'}, 'weights': {'hurmit-regular.woff2': 400, 'hurmit-bold.woff2': 700}}, 'monofur': {'family': 'Monofur Nerd Font Mono', 'fallback': {'family': 'Monofur Nerd Font Mono Fallback', 'sizeAdjust': 83.3, 'ascentOverride': 97.6, 'descentOverride': 22.6}, 'subsets': {'monofur-regular.woff2': 'monofur-regular-subset.woff2', 'monofur-bold.woff2': 'monofur-bold-subset.woff2'}, 'weights': {'monofur-regular.woff2': 400, 'monofur-bold.woff2': 700}}, 'mplus': {'family': 'M+CodeLat60 Nerd Font Mono', 'fallback': {'family': 'M+CodeLat60 Nerd Font Mono Fallback', 'sizeAdjust': 100.0, 'ascentOverride': 100.0, 'descentOverride': 23.5}, 'subsets': {'mplus-regular.woff2': 'mplus-regular-subset.woff2', 'mplus-bold.woff2': 'mplus-bold-subset.woff2'}, 'weights': {'mplus-regular.woff2': 400, 'mplus-bold.woff2': 700}}, 'iosevkatermslab': {'family': 'IosevkaTermSlab Nerd Font Mono', 'fallback': {'family': 'IosevkaTermSlab Nerd Font Mono Fallback', 'sizeAdjust': 83.3, 'ascentOverride': 115.8, 'descentOverride': 34.2}, 'subsets': {'iosevkatermslab-regular.woff2': 'iosevkatermslab-regular-subset.woff2', 'iosevkatermslab-bold.woff2': 'iosevkatermslab-bold-subset.woff2'}, 'weights': {'iosevkatermslab-regular.woff2': 400, 'iosevkatermslab-bold.woff2': 700}}, 'opendyslexic': {'family': 'OpenDyslexicM Nerd Font Mono', 'fallback': {'family': 'OpenDyslexicM Nerd Font Mono Fallback', 'sizeAdjust': 122.0, 'ascentOverride': 102.5, 'descentOverride': 41.0}, 'subsets': {'opendyslexic-regular.woff2': 'opendyslexic-regular-subset.woff2', 'opendyslexic-bold.woff2': 'opendyslexic-bold-subset.woff2'}, 'weights': {'opendyslexic-regular.woff2': 400, 'opendyslexic-bold.woff2': 700}}, 'terminess': {'family': 'Terminess Nerd Font Mono', 'fallback': {'family': 'Terminess Nerd Font Mono Fallback', 'sizeAdjust': 83.3, 'ascentOverride': 105.4, 'descentOverride': 25.4}, 'subsets': {'terminess-regular.woff2': 'terminess-regular-subset.woff2', 'terminess-bold.woff2': 'terminess-bold-subset.woff2'}, 'weights': {'terminess-regular.woff2': 400, 'terminess-bold.woff2': 700}}}
+_THEMES_24 = ['hub','phosphor','terminal','bbs','classic','gameboy',
+              'c64','vhs','paper','midnight','synthwave','studio',
+              'helm','playa','lsdj','nanoloop','renoise',
+              'fasttracker2','impulse','protracker','milky',
+              'famitracker','deflemask','sunvox']
+def _subset_first(css):
+    byfile = {}
+    for _slug, _f in _FONT_TABLE.items():
+        for _full, _sub in _f['subsets'].items():
+            byfile[_full] = (_f, _sub)
+    def _repl(m):
+        block = m.group(0)
+        url = re.search(r'url\(([^)]+)\)', block)
+        if not url:
+            return block
+        raw = url.group(1).strip('\'"')
+        base = raw.rsplit('/', 1)[-1]
+        if base not in byfile or 'Subset' in block:
+            return block
+        face, sub = byfile[base]
+        if sub in css:
+            return block
+        prefix = raw[:len(raw) - len(base)]
+        return ('@font-face{font-family:"%s Subset";font-style:normal;'
+                'font-weight:%d;font-display:swap;src:url("%s%s") '
+                'format("woff2");unicode-range:%s}\n'
+                % (face['family'], face['weights'][base],
+                   prefix, sub, _FONT_UR)) + block
+    css = re.sub(r'@font-face\s*\{[^}]*\}', _repl, css)
+    if 'Fallback";src:local' not in css:
+        fb = []
+        for _f in _FONT_TABLE.values():
+            x = _f['fallback']
+            fb.append('@font-face{font-family:"%s";src:%s;'
+                      'size-adjust:%s%%;ascent-override:%s%%;'
+                      'descent-override:%s%%;line-gap-override:0%%}'
+                      % (x['family'], _FONT_LOCALS, x['sizeAdjust'],
+                         x['ascentOverride'], x['descentOverride']))
+        i = css.find(':root[data-font=')
+        if i >= 0:
+            css = css[:i] + "\n".join(fb) + "\n\n" + css[i:]
+    for _f in _FONT_TABLE.values():
+        fam = _f['family']
+        for q in ('"', "'"):
+            if _f['subsets']:
+                css = css.replace(
+                    '%s%s%s,%sSymbols Nerd Font Mono%s' % (q, fam, q, q, q),
+                    '%s%s Subset%s,%s%s%s,%sSymbols Nerd Font Mono%s,%s%s Fallback%s'
+                    % (q, fam, q, q, fam, q, q, q, q, fam, q))
+            else:
+                css = css.replace(
+                    '%s%s%s,%sSymbols Nerd Font Mono%s' % (q, fam, q, q, q),
+                    '%s%s%s,%sSymbols Nerd Font Mono%s,%s%s Fallback%s'
+                    % (q, fam, q, q, q, q, fam, q))
+    return css
+for _tid in _THEMES_24:
+    assert 'data-theme="%s"' % _tid in export_css, \
+        'sync guard: theme %s missing from export — rebuild would shrink the catalogue' % _tid
+export_css = _subset_first(export_css)
+assert export_css.count(' Subset"') >= 30, 'subset-first transform lost faces'
+for _tid in _THEMES_24:
+    assert 'data-theme="%s"' % _tid in export_css, \
+        'sync guard: theme %s lost in transform' % _tid
+
 # Dec 11, 2026: theme legibility fixes (vhs/phosphor scanlines as body
 # background, studio strip removed, paper cream page + no ruled gradient,
 # vhs page-level text) live in the artifact source; the shell transform

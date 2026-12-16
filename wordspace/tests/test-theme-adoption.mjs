@@ -76,11 +76,17 @@ for (const a of ["background","surface","surface-raised","separator",
 
 // fonts: slugs offered in boot + data-font stacks
 const bootFonts = html.match(/data-fonts="([^"]+)"/)[1].split(",");
-check("font slug count", bootFonts.length === 2);
+check("font slug count", bootFonts.length === 14);
+const fontsCss = readFileSync(join(root, "assets", "fonts.css"), "utf8");
 for (const f of bootFonts)
-  check(`data-font stack ${f}`, html.includes(`data-font="${f}"`));
-check("gohu embedded base64 woff2",
-  html.includes("data:font/woff2;base64,"));
+  check(`data-font stack ${f}`, fontsCss.includes(`data-font="${f}"`));
+check("fonts vendored subset-first",
+  html.includes("/assets/fonts.css") &&
+  fontsCss.includes("Subset") &&
+  existsSync(join(root, "assets", "fonts",
+    "hack-regular-subset.woff2")));
+check("no embedded base64 font",
+  !html.includes("data:font/woff2;base64,"));
 check("inline vendored css markers",
   html.includes("casu-themes-css:start") &&
   html.includes("casu-themes-css:end"));

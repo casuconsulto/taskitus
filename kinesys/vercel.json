@@ -19,6 +19,15 @@
     }
    ],
    "source": "/playground/assets/(.*)"
+  },
+  {
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "public, max-age=31536000, immutable"
+    }
+   ],
+   "source": "/src/fonts/(.*)"
   }
  ],
  "installCommand": "npm install --omit=dev --no-audit --no-fund",

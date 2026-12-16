@@ -14,7 +14,8 @@
   'use strict';
   var FONTS = ['gohu', 'bigblueterm', 'shuretechmono', 'system',
     'proggyclean', '3270', 'lekton', 'daddytimemono', 'hack',
-    'fantasquesansm', 'mononoki'];
+    'fantasquesansm', 'mononoki', 'heavydata',
+    'departuremono', 'monoid'];
   var HOST = 'kinesys';
   var CREATE_FLOATING = true;
 

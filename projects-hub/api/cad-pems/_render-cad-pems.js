@@ -9,8 +9,8 @@
  * face, same copy where it still makes sense — a faithful recreation,
  * not a redesign. dec 14 2026 it became the battery (spec:
  * cads-api/SPEC.md): four negative dimensions and their four
- * positive inverses, paired, two stacked panels sharing one x
- * axis and a 0-10 y scale, emoji as the primary indicator with a
+ * positive inverses, paired, one graph split in half, positive top /
+ * negative bottom, shared x axis and 0-10 y scale, emoji as the primary indicator with a
  * legend on every surface, emoji glyphs as the plotted points
  * (dots one toggle away). ⏭️ skip was renamed discontent — same
  * dimension, same readings, historical Skip keys still plot.
@@ -49,9 +49,11 @@ const NEGATIVE = DIMENSIONS.filter((d) => d.polarity === 'negative');
 const POSITIVE = DIMENSIONS.filter((d) => d.polarity === 'positive');
 /** [negative, positive] pairs, for pair-grouped readout/stats. */
 const PAIRS = NEGATIVE.map((n) => [n, DIMENSIONS.find((d) => d.key === n.pair)]);
+/* halves of the one split graph (oz, dec 16 2026): positive on
+   top, negative on bottom. */
 const PANELS = [
-  { id: 'negative', title: 'negative', dims: NEGATIVE },
   { id: 'positive', title: 'positive', dims: POSITIVE },
+  { id: 'negative', title: 'negative', dims: NEGATIVE },
 ];
 
 const PEMS_KEYS = ['Physical', 'Emotional', 'Mental', 'Spiritual'];
@@ -229,36 +231,21 @@ function glyphSize(points) {
   return 8.5;
 }
 
-/** legend (emoji + name, a requirement not decoration) + toggles. */
-function panelLegendHtml(panel) {
-  const legend = panel.dims.map((dim) =>
-    `<span><span class="sw" style="background:${dim.color}"></span>${esc(dim.label)}</span>`).join('');
-  const toggles = panel.dims.map((dim) =>
-    `<button type="button" data-toggle-series="${esc(dim.key)}" aria-pressed="true">toggle ${esc(dim.label)}</button>`).join('');
-  return `<div class="legend" aria-label="${panel.id} legend">${legend}</div>`
-    + `<div class="series-toggles">${toggles}</div>`;
-}
-
 /**
- * wrap the two panel svgs: marker-mode toggle on top (emoji
- * points by default, dots for precision — both marker types are
- * in the svg, css shows one), then each panel with its own
- * legend and series toggles.
- * @param {Array<string>} panelSvgs - [negative, positive].
+ * wrap the one split-graph svg: marker-mode toggle (emoji points
+ * by default, dots for precision — both marker types are in the
+ * svg, css shows one) + "all" reset for isolate. no legend row:
+ * the readout chips below carry swatch+emoji+name+value and are
+ * the legend; clicking one isolates that series (oz, dec 16 2026).
+ * @param {string} svg
  * @returns {string}
  */
-function chartBlockHtml(panelSvgs) {
-  const parts = ['<div class="battery-chart" data-marker-mode="emoji">'];
-  parts.push('<div class="marker-row"><button type="button" data-marker-toggle aria-pressed="true">points: emoji</button>'
-    + '<span class="note">flip to dots for precision</span></div>');
-  PANELS.forEach((panel, i) => {
-    parts.push(`<section class="panel" data-panel="${panel.id}" aria-label="${panel.id} dimensions">`);
-    parts.push(panelSvgs[i]);
-    parts.push(panelLegendHtml(panel));
-    parts.push('</section>');
-  });
-  parts.push('</div>');
-  return parts.join('\n');
+function chartBlockHtml(svg) {
+  return '<div class="battery-chart" data-marker-mode="emoji">'
+    + '<div class="marker-row"><button type="button" data-marker-toggle aria-pressed="true">points: emoji</button>'
+    + '<button type="button" data-isolate-all hidden>all</button>'
+    + '<span class="note">click a readout chip below to isolate a series</span></div>'
+    + svg + '</div>';
 }
 
 /**
@@ -273,18 +260,15 @@ function pointHtml(dim, cx, cy, glyph, when, value) {
 }
 
 /**
- * the battery chart: two stacked panels sharing one x axis, one
- * window, and the same 0-10 y scale (oz, dec 14 2026: split, not
- * superimposed — the pairing is read vertically across the split
- * at the same x). top panel negative, bottom positive, x ticks
- * on the bottom panel only. x is the entry's actual timestamp
- * inside the growing/rolling window; nulls break the line into
- * segments, a scored gap over 36h breaks it too, and a lone
- * point between nulls still draws — a single ⏭️ at 1am is data,
- * not a gap. positives are mostly gap at first: the bottom panel
- * renders axes + legend empty rather than hiding or zero-filling.
- * no js needed to read it; toggles only hide series / flip the
- * marker form.
+ * the battery chart: ONE large graph split in half (oz, dec 16
+ * 2026, superseding dec 14 two-panel negative-on-top): positive
+ * four on top, negative four on bottom, one shared time axis,
+ * same 0-10 y both halves, divider between halves, x ticks under
+ * the bottom half. x is the entry's actual timestamp inside the
+ * growing/rolling 30-day window; nulls are gaps never zero, a
+ * scored gap over 36h breaks the segment, a lone point still
+ * draws. emoji glyph markers by default, dots one toggle away.
+ * no js needed to read it.
  *
  * @param {Array} entries - any order; sorted inside.
  * @param {number} [nowMs] - injectable clock for tests.
@@ -294,37 +278,38 @@ function chartSvg(entries, nowMs) {
   const w = chartWindow(entries, nowMs);
   const asc = windowEntries(entries, nowMs);
   if (!asc.length) return '';
-  const W = 880; const H = 252;
-  const L = 44; const R = 860; const T = 30; const B = 212;
+  const W = 880; const H = 392;
+  const L = 44; const R = 860;
+  const halves = [
+    { id: 'positive', title: 'positive', dims: POSITIVE, T: 30, B: 170 },
+    { id: 'negative', title: 'negative', dims: NEGATIVE, T: 216, B: 356 },
+  ];
   const x = (t) => L + ((t - w.start) / (w.end - w.start)) * (R - L);
-  const y = (v) => B - (v / 10) * (B - T);
-  // date ticks adapt to the actual span (~5-day ticks at full
-  // window, denser while growing), never outside the data range;
-  // first/last anchor inward so labels stay on the plot.
   const spanDays = (w.end - w.start) / DAY_MS;
   const stepDays = spanDays <= 6 ? 1 : spanDays <= 12 ? 2 : 5;
   const tickTimes = [];
   for (let t = w.start; t < w.end - stepDays * DAY_MS / 2; t += stepDays * DAY_MS) tickTimes.push(t);
   tickTimes.push(w.end);
-  const panelSvg = (panel, showTicks) => {
-    const points = panel.dims.reduce((n, dim) =>
-      n + asc.filter((e) => isScore(scoreOf(e, dim))).length, 0);
-    const glyph = glyphSize(points);
-    const names = panel.dims.map((d) => d.label).join(', ');
-    const parts = [`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${panel.id} panel: time series of ${esc(names)}, 0 to 10, ${esc(windowLabel(entries, nowMs))}, ${esc(fmtTick(w.start))} to ${esc(fmtTick(w.end))}, points at actual check-in times" class="chart-svg" preserveAspectRatio="xMidYMid meet">`];
-    parts.push(`<text x="${L}" y="18" class="panel-title">${panel.title}</text>`);
+  const names = (dims) => dims.map((d) => d.label).join(', ');
+  const parts = [`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="the battery, one graph split in half: positive dimensions ${esc(names(POSITIVE))} on top, negative dimensions ${esc(names(NEGATIVE))} on bottom, 0 to 10 both halves, ${esc(windowLabel(entries, nowMs))}, ${esc(fmtTick(w.start))} to ${esc(fmtTick(w.end))}, points at actual check-in times" class="chart-svg battery-chart-svg" preserveAspectRatio="xMidYMid meet">`];
+  tickTimes.forEach((t, i) => {
+    parts.push(`<line x1="${x(t).toFixed(1)}" y1="${halves[0].T}" x2="${x(t).toFixed(1)}" y2="${halves[1].B}" class="grid" />`);
+    const anchor = i === 0 ? 'start' : i === tickTimes.length - 1 ? 'end' : 'middle';
+    parts.push(`<text x="${x(t).toFixed(1)}" y="${halves[1].B + 24}" class="axis" text-anchor="${anchor}">${esc(fmtTick(t))}</text>`);
+  });
+  parts.push(`<line x1="${L}" y1="193" x2="${R}" y2="193" class="chart-divider" />`);
+  halves.forEach((half) => {
+    const y = (v) => half.B - (v / 10) * (half.B - half.T);
+    parts.push(`<g data-half="${half.id}" aria-label="${half.id} dimensions">`);
+    parts.push(`<text x="${L}" y="${half.T - 10}" class="panel-title">${half.title}</text>`);
     for (let g = 0; g <= 10; g += 2) {
       parts.push(`<line x1="${L}" y1="${y(g).toFixed(1)}" x2="${R}" y2="${y(g).toFixed(1)}" class="grid" />`);
       parts.push(`<text x="${L - 8}" y="${(y(g) + 4).toFixed(1)}" class="axis" text-anchor="end">${g}</text>`);
     }
-    tickTimes.forEach((t, i) => {
-      parts.push(`<line x1="${x(t).toFixed(1)}" y1="${T}" x2="${x(t).toFixed(1)}" y2="${B}" class="grid" />`);
-      if (showTicks) {
-        const anchor = i === 0 ? 'start' : i === tickTimes.length - 1 ? 'end' : 'middle';
-        parts.push(`<text x="${x(t).toFixed(1)}" y="236" class="axis" text-anchor="${anchor}">${esc(fmtTick(t))}</text>`);
-      }
-    });
-    panel.dims.forEach((dim) => {
+    const points = half.dims.reduce((n, dim) =>
+      n + asc.filter((e) => isScore(scoreOf(e, dim))).length, 0);
+    const glyph = glyphSize(points);
+    half.dims.forEach((dim) => {
       parts.push(`<g class="series" data-series="${esc(dim.key)}">`);
       let segment = [];
       let lastT = null;
@@ -349,10 +334,10 @@ function chartSvg(entries, nowMs) {
       flush();
       parts.push('</g>');
     });
-    parts.push('</svg>');
-    return parts.join('\n');
-  };
-  return chartBlockHtml([panelSvg(PANELS[0], false), panelSvg(PANELS[1], true)]);
+    parts.push('</g>');
+  });
+  parts.push('</svg>');
+  return chartBlockHtml(parts.join('\n'));
 }
 
 /**
@@ -395,6 +380,17 @@ function problemHtml(p) {
  *
  * @param {object} e @returns {string}
  */
+/** date + HH:MM 24h in oz's timezone (america/chicago), from the
+ * real timestamp; falls back to date + recorded time string. */
+function fmtEntryStamp(e) {
+  const t = e && e.timestamp ? Date.parse(e.timestamp) : NaN;
+  if (Number.isFinite(t)) {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t));
+    const p = {}; parts.forEach((x) => { p[x.type] = x.value; });
+    return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+  }
+  return [e && e.date, e && e.time].filter(Boolean).join(' ');
+}
 function entryHtml(e) {
   // chips: eight emoji-labeled values, partials show only what
   // was measured, negatives then positives (reads like the graph).
@@ -403,12 +399,12 @@ function entryHtml(e) {
     .map((dim) => `<span class="chip" style="border-color:${dim.color}">${esc(dim.emoji)} <b style="color:${dim.color}">${scoreOf(e, dim)}</b></span>`)
     .join(' ');
   const bits = ['<div class="entry">'];
-  bits.push(`<p class="entry-head"><span class="entry-time">${esc(e.time || '')}</span> ${chips || '<span class="chip">no scores</span>'}</p>`);
+  bits.push(`<p class="entry-head"><span class="entry-time">${esc(fmtEntryStamp(e))}</span> ${chips || '<span class="chip">no scores</span>'}</p>`);
   DIMENSIONS.forEach((dim) => {
     ['_context', '_note'].forEach((suffix) => {
       const v = contextOf(e, dim, suffix);
       if (typeof v === 'string' && v) {
-        bits.push(`<p class="ctx"><strong>${esc(dim.label)}:</strong> ${esc(v)}</p>`);
+        bits.push(`<p class="ctx"><strong>${esc(dim.name)}:</strong> ${esc(v)}</p>`);
       }
     });
   });
@@ -480,7 +476,11 @@ const PAGE_STYLE = `<style>
   .lede{font-size:1rem;color:var(--ink-dim,var(--dim));margin:0 0 8px;max-width:44rem;line-height:1.6}
   .dateline,.how-runs{font-size:.88rem;color:var(--muted,var(--dim));margin:0 0 8px;line-height:1.6}
   .readout{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}
-  .readout .cell{border:var(--border,1px solid var(--line));background:var(--surface);padding:14px}
+  .readout .cell{border:var(--border,1px solid var(--line));background:var(--surface);padding:14px;text-align:left;font:inherit;color:var(--ink);cursor:pointer;width:100%}
+  .readout .cell .sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+  .readout .cell[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:-2px}
+  .readout .cell.dimmed{opacity:.4}
+  .chart-svg .chart-divider{stroke:var(--muted,var(--dim));stroke-width:2}
   .readout .cell b{display:block;font-size:2.4rem;line-height:1}
   .readout .cell span{font-size:.82rem;color:var(--muted,var(--dim));text-transform:uppercase;letter-spacing:.08em}
   .readout .cell small{display:block;font-size:.75rem;color:var(--muted,var(--dim));margin-top:4px}
@@ -551,14 +551,22 @@ const PAGE_SCRIPT = `<script>
     try{window.localStorage.setItem('casuconsulto-theme',t);}catch(e){}
     sync();});}
   sync();
-  document.querySelectorAll('[data-toggle-series]').forEach(function(b){
+  var isolated=null;
+  function applyIsolate(){
+    document.querySelectorAll('[data-series]').forEach(function(g){
+      g.style.display=(!isolated||g.getAttribute('data-series')===isolated)?'':'none';});
+    document.querySelectorAll('[data-isolate]').forEach(function(b){
+      var k=b.getAttribute('data-isolate');
+      b.setAttribute('aria-pressed',isolated===k?'true':'false');
+      b.classList.toggle('dimmed',!!isolated&&isolated!==k);});
+    document.querySelectorAll('[data-isolate-all]').forEach(function(b){b.hidden=!isolated;});
+  }
+  document.querySelectorAll('[data-isolate]').forEach(function(b){
     b.addEventListener('click',function(){
-      var name=b.getAttribute('data-toggle-series');
-      var on=b.getAttribute('aria-pressed')!=='false';
-      b.setAttribute('aria-pressed',on?'false':'true');
-      document.querySelectorAll('[data-series="'+name+'"]').forEach(function(g){
-        g.style.display=on?'none':'';});
-    });});
+      var k=b.getAttribute('data-isolate');
+      isolated=(isolated===k)?null:k;applyIsolate();});});
+  document.querySelectorAll('[data-isolate-all]').forEach(function(b){
+    b.addEventListener('click',function(){isolated=null;applyIsolate();});});
   document.querySelectorAll('[data-marker-toggle]').forEach(function(b){
     b.addEventListener('click',function(){
       var wrap=b.closest('.battery-chart');
@@ -626,8 +634,8 @@ function renderCadPemsPage(opts) {
   body.push('<div class="toggle-row"><button class="chip-btn theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="theme: dark is the default; switch to the light paper variant">◐ paper</button></div>');
   body.push(`<p class="kicker">${esc(site.kicker || 'daily · 01 — the battery + lifelog')}</p>`);
   body.push(`<h1>${esc(site.heading || 'daily')}</h1>`);
-  body.push('<p class="lede">daily is the home for the things i do every day — the battery and the lifelog, merged by day. the battery is eight gauges, each 0–10: four negative — 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent (desire to change the way i\'m feeling) — and their positive inverses — 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment. (⏭️ was called skip dec 11–14; same dimension, renamed.) plus physical, emotional, mental, spiritual, a line or two each. the lifelog is freeform: text, sound, images, a small idea — anything worth keeping from the day. the numbers and the log are public by my own call; other people\'s names and business stay out of it.</p>');
-  body.push('<p class="how-runs">how it runs: battery/pems check-in around noon — the negative four first, the positive four after, if i feel like it — lifelog prompt around 3pm, each in its own chat, and scores dropped in chat anytime — an entry can be a single ⏭️ at 1am. toys built from lifelog ideas live at <a href="https://daily.casuconsulto.click/toys/">/toys/</a>. this page is server-rendered from the api on every request; no javascript needed to read it. raw data: '
+  body.push('<p class="lede">daily is the home for the things i do every day — the battery and the lifelog, merged by day. the battery is eight gauges, each 0–10: four negative — craving, anxiety, depression, discontent (desire to change the way i\'m feeling) — and their positive inverses — satisfaction, comfort, inspiration, contentment. (discontent was called skip dec 11–14; same dimension, renamed.) plus physical, emotional, mental, spiritual, a line or two each. the lifelog is freeform: text, sound, images, a small idea — anything worth keeping from the day. the numbers and the log are public by my own call; other people\'s names and business stay out of it.</p>');
+  body.push('<p class="how-runs">how it runs: battery/pems check-in around noon — the negative four first, the positive four after, if i feel like it — lifelog prompt around 3pm, each in its own chat, and scores dropped in chat anytime — an entry can be a single discontent score at 1am. toys built from lifelog ideas live at <a href="https://daily.casuconsulto.click/toys/">/toys/</a>. this page is server-rendered from the api on every request; no javascript needed to read it. raw data: '
     + endpointLinks(endpoints) + '.</p>');
 
   if (o.error) {
@@ -649,22 +657,37 @@ function renderCadPemsPage(opts) {
     // chart plots, and say so — all-time numbers next to a 30-day
     // graph would quietly disagree with it.
     const stats = dimensionStats(windowEntries(entries));
+    if (entries.length) {
+      body.push('<section aria-label="chart"><h2>the trend</h2>');
+      body.push(`<p class="note">${esc(windowLabel(entries))} — one graph split in half, positive four on top, negative four on bottom, same window and 0–10 scale: read each pair vertically across the split. points are emoji at the time each check-in actually happened; the line breaks on unscored dimensions and gaps over 36 hours instead of pretending they connect or were zero. click a readout chip to isolate a series.</p>`);
+      body.push('<div class="chart-wrap">');
+      body.push(chartSvg(entries) || '<p class="note">no check-ins yet.</p>');
+      body.push('</div></section>');
+    }
+
+
     body.push('<section aria-label="latest values"><h2>latest known</h2><div class="readout">');
     // eight cells grouped by pair: negative over its inverse.
     PAIRS.forEach((pair) => {
       body.push('<div class="pair">');
       pair.forEach((dim) => {
         const cell = latest[dim.key];
-        body.push(`<div class="cell"><b style="color:${dim.color}">${cell ? cell.value : '—'}</b><span>${esc(dim.label)} / 10</span>${cell && cell.date ? `<small>${esc(cell.date)}</small>` : ''}</div>`);
+        body.push(`<button type="button" class="cell" data-isolate="${esc(dim.key)}" aria-pressed="false" title="isolate ${esc(dim.label)} in the graph"><b style="color:${dim.color}">${cell ? cell.value : '—'}</b><span><span class="sw" style="background:${dim.color}"></span>${esc(dim.label)} / 10</span>${cell && cell.date ? `<small>${esc(cell.date)}</small>` : ''}</button>`);
       });
       body.push('</div>');
     });
     body.push('</div>');
-    const statBits = PAIRS.flat().map((dim) => {
-      const s = stats[dim.key];
-      return s.count ? `${esc(dim.label)} avg ${s.avg.toFixed(1)} · high ${s.high}` : `${esc(dim.label)} no scores yet`;
-    });
-    body.push(`<p class="stats-line"><span>${esc(windowLabel(entries))}:</span><span>${statBits.join('</span><span>')}</span></p></section>`);
+    // stats: names only, compact (oz, dec 16 2026 — emoji belong
+    // to the graph/brief readouts, text gets names, never both).
+    const statLine = (label, fmt) => `${label} — ` + [NEGATIVE, POSITIVE].map((dims) =>
+      dims.map((dim) => {
+        const st = stats[dim.key];
+        return st.count ? `${dim.name} ${fmt(st)}` : null;
+      }).filter(Boolean).join(' · ')).filter(Boolean).join(' / ');
+    // (label prepended by caller shape below)
+    const avgLine = statLine('averages', (st) => st.avg.toFixed(1));
+    const highLine = statLine('highest', (st) => st.high);
+    body.push(`<p class="stats-line"><span>${esc(windowLabel(entries))} ${esc(avgLine)}</span><span>${esc(highLine)}</span></p></section>`);
 
     const open = [];
     entries.forEach((e) => (e.problems || []).forEach((p) => {
@@ -675,14 +698,6 @@ function renderCadPemsPage(opts) {
       body.push('<p class="note">things flagged that haven\'t been followed up on yet — the evening check-in asks whether they\'re still there, what was tried, and whether it worked.</p><ul class="open-list">');
       open.forEach((p) => body.push(`<li><a href="#day-${esc(p.date)}">${esc(p.date)}</a> — ${esc(p.text)}</li>`));
       body.push('</ul></section>');
-    }
-
-    if (entries.length) {
-      body.push('<section aria-label="chart"><h2>the trend</h2>');
-      body.push(`<p class="note">${esc(windowLabel(entries))} — window grows from the first check-in until it spans a rolling 30 days, points at the time each check-in actually happened — two in a day plot at their real times. two stacked panels, negative on top, positive below, same window and 0–10 scale: read each pair vertically across the split. the line breaks on unscored dimensions and gaps over 36 hours instead of pretending they connect. the positive panel starts sparse — before dec 14 the instrument didn't ask — and fills in honestly, no zero-fill.</p>`);
-      body.push('<div class="chart-wrap">');
-      body.push(chartSvg(entries) || '<p class="note">no check-ins yet.</p>');
-      body.push('</div></section>');
     }
 
     body.push('<section aria-label="days">');

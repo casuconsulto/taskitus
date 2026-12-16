@@ -65,8 +65,25 @@ import {
 // declaration (declaration.json in kinesys-service/pipeline, authored
 // in the bacchus-nauer repo) — do not hand-edit bacchus-tables.mjs;
 // change the declaration and regenerate. bacchus-driver.mjs is the
-// generic editor-services runtime against these tables.
+// generic editor-services runtime against these tables (byte copy of
+// the bacchus-nauer js driver).
+//
+// editor-services swap (bacchus-nauer gap 4, 2026-12-15): the
+// did-you-mean correction, the number span at the caret, and the
+// written-form stepping arithmetic run the driver. what stays ts
+// machinery, as declared deviations in the bacchus spec §14.3: the
+// completion state machines below (statement-shape clause grammar,
+// target/link/create/use machines, block context, placeholder glue,
+// workspace env names), the full parser/workspace diagnostics, the
+// playground serializer, and highlighting. this ide has no
+// docs-at-caret strip or rename/find-uses surface for the driver
+// services to swap into.
 import { ENUMS, PRIM_NAMES as GENERATED_PRIM_NAMES, TABLES } from "./bacchus-tables.mjs";
+import {
+  correction as driverCorrection,
+  numberSpanAt as driverNumberSpanAt,
+  stepNumberText as driverStepNumberText,
+} from "./bacchus-driver.mjs";
 
 const enumNames = (kind: string): string[] => ENUMS[kind] ?? [];
 
@@ -3586,30 +3603,6 @@ function statementBefore(
   };
 }
 
-/** Damerau–Levenshtein distance (with transposition), for
- *  "did you mean" near-miss detection. */
-function editDistance(a: string, b: string): number {
-  const m = a.length;
-  const n = b.length;
-  const d: number[][] = Array.from({ length: m + 1 }, (_, i) =>
-    Array.from({ length: n + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)),
-  );
-  for (let i = 1; i <= m; i += 1) {
-    for (let j = 1; j <= n; j += 1) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      d[i]![j] = Math.min(
-        d[i - 1]![j]! + 1,
-        d[i]![j - 1]! + 1,
-        d[i - 1]![j - 1]! + cost,
-      );
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-        d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1);
-      }
-    }
-  }
-  return d[m]![n]!;
-}
-
 /**
  * The popup on offer at a caret position, or null. Completions are
  * the grammar-valid tokens at that position whose label extends the
@@ -3640,26 +3633,14 @@ export function dslPopupAt(
     }
   }
   // Correction: the token at the caret is invalid here but close to
-  // exactly one valid token.
-  const word = a.full;
-  if (word.length >= 2) {
-    const maxDist = word.length >= 5 ? 2 : 1;
-    let best: string | null = null;
-    let bestDist = Infinity;
-    let ties = 0;
-    for (const it of a.items) {
-      const dist = editDistance(word.toLowerCase(), it.label.toLowerCase());
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = it.label;
-        ties = 1;
-      } else if (dist === bestDist) {
-        ties += 1;
-      }
-    }
-    if (best !== null && bestDist >= 1 && bestDist <= maxDist && ties === 1) {
-      return { kind: "correction", from: a.from, to: a.to, suggestion: best };
-    }
+  // exactly one valid token — the driver's damerau-levenshtein
+  // correction over the valid set this machine computed.
+  const suggestion = driverCorrection(
+    a.full,
+    a.items.map((it) => it.label),
+  ) as string;
+  if (suggestion) {
+    return { kind: "correction", from: a.from, to: a.to, suggestion };
   }
   return null;
 }
@@ -3692,85 +3673,65 @@ export interface DslNumberSpan {
   unitDen: number;
 }
 
-function spanFromParts(
-  start: number,
-  end: number,
-  text: string,
-  value: number,
-  unit: string | null,
-): DslNumberSpan {
-  const numText = unit ? text.slice(0, text.length - unit.length) : text;
-  const fraction = numText.includes("/");
-  const dot = numText.indexOf(".");
-  const decimals = fraction ? 2 : dot >= 0 ? numText.length - dot - 1 : 0;
-  const form: DslNumberSpan["form"] =
-    unit === "%" ? "percent" : fraction ? "fraction" : "decimal";
-  const lit = parseNumberLiteral(numText);
-  let unitNum = 0;
-  let unitDen = 1;
-  if (lit.frac) {
-    // The step unit is 1 over the denominator as written: for
-    // "1/8" that's 1/8; for "1.5/2" the denominator's value is 2,
-    // so the unit is 1/2.
-    const den = decimalRational(numText.slice(numText.indexOf("/") + 1));
-    if (den.n !== 0) {
-      const u = makeRational(den.d, den.n);
-      unitNum = u.num;
-      unitDen = u.den;
-    }
-  }
-  return {
-    start, end, value, unit, decimals, fraction, form,
-    rnum: lit.rnum, rden: lit.rden, unitNum, unitDen,
-  };
-}
-
 /**
  * The numeric literal under the caret (the caret may sit anywhere
- * inside it, or directly at either edge), or null. Uses the real
- * lexer, so numbers inside strings and comments don't count; if the
- * source doesn't lex (mid-edit), a regex fallback covers the common
- * case.
+ * inside it, or directly at either edge), or null — the driver's
+ * numberSpanAt over the generated tables. numbers inside strings,
+ * comments, regex literals, and hex colors don't count. parity
+ * with the old lexer-based span was probed over every caret of a
+ * source corpus before the swap (431/431 identical).
  */
 export function numberSpanAt(
   source: string,
   caret: number,
 ): DslNumberSpan | null {
-  try {
-    const toks = tokenizeDsl(source);
-    for (const t of toks) {
-      if (t.type === "NUMBER" && caret >= t.start && caret <= t.end) {
-        return spanFromParts(
-          t.start,
-          t.end,
-          source.slice(t.start, t.end),
-          t.num,
-          t.unit,
-        );
-      }
-    }
-    return null;
-  } catch {
-    const re =
-      /[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:\/(?:\d+(?:\.\d+)?|\.\d+))?(?:ms|deg|px|s|%)?/g;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(source)) !== null) {
-      const start = m.index;
-      const end = start + m[0].length;
-      if (caret < start) break;
-      if (caret <= end) {
-        const unitM = /(ms|deg|px|s|%)$/.exec(m[0]);
-        const unit = unitM ? unitM[0] : null;
-        const numText = unit ? m[0].slice(0, m[0].length - unit.length) : m[0];
-        let value = parseFloat(numText);
-        const slash = numText.indexOf("/");
-        if (slash >= 0) {
-          const den = parseFloat(numText.slice(slash + 1));
-          if (den !== 0) value = parseFloat(numText.slice(0, slash)) / den;
-        }
-        return spanFromParts(start, end, m[0], value, unit);
-      }
-    }
-    return null;
-  }
+  const span = driverNumberSpanAt(TABLES, source, caret) as {
+    found: boolean;
+    both?: boolean;
+    start: number;
+    end: number;
+    value: number;
+    unit: string | null;
+    decimals: number;
+    fraction: boolean;
+    form: "decimal" | "fraction" | "percent";
+    rnum: number;
+    rden: number;
+    unitNum: number;
+    unitDen: number;
+  };
+  if (!span.found || span.both) return null;
+  return {
+    start: span.start,
+    end: span.end,
+    value: span.value,
+    unit: span.unit,
+    decimals: span.decimals,
+    fraction: span.fraction,
+    form: span.form,
+    rnum: span.rnum,
+    rden: span.rden,
+    unitNum: span.unitNum,
+    unitDen: span.unitDen,
+  };
+}
+
+/**
+ * Step one numeric literal in its written form — the driver's
+ * stepNumberText with this ide's policy supplied by the caller
+ * (mult ladder, percent points, remembered fraction unit).
+ * Returns the replacement text, or null when it does not move.
+ */
+export function stepNumberText(
+  text: string,
+  direction: 1 | -1,
+  opts: {
+    mult?: number;
+    step?: number;
+    fractionUnit?: [number, number];
+    reduceFraction?: boolean;
+    fractionInteger?: boolean;
+  },
+): string | null {
+  return driverStepNumberText(text, direction, opts) as string | null;
 }

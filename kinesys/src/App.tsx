@@ -34,7 +34,6 @@ import {
   fmtNumValue,
   lerp,
   lerpColor,
-  makeRational,
   newDirective,
   newGroup,
   newLink,
@@ -66,6 +65,7 @@ import {
   highlightDsl,
   numberSpanAt,
   parseDslWorkspace,
+  stepNumberText,
   playbookToDsl,
   strategyToDsl,
   type DslCompletionItem,
@@ -599,18 +599,6 @@ function freshAcc(): Acc {
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-
-// A stepped decimal keeps the written precision and style: 0.35
-// steps to 0.36 at the same two places, and .5 steps to .6 — no
-// leading zero appears that wasn't written.
-function decimalText(next: number, decimals: number, written: string): string {
-  let t = decimals > 0 ? next.toFixed(decimals) : String(next);
-  if (/^-?\./.test(written)) {
-    if (t.startsWith("0.")) t = t.slice(1);
-    else if (t.startsWith("-0.")) t = `-${t.slice(2)}`;
-  }
-  return t;
-}
 
 // Stagger is a fraction of the move's window: element i of n starts at
 // effStart + stagger × duration × i/(n−1) and animates to the window's
@@ -7997,13 +7985,14 @@ function DslStudioPanel({
     unitDen: number;
   } | null>(null);
 
+  // The stepping arithmetic is the bacchus driver's stepNumberText
+  // (gap 4); this ide keeps the ladder, the debounce, and the
+  // remembered fraction unit, and passes them in as policy.
   const stepNumber = (dir: 1 | -1, mult: number) => {
     const span = numberSpanAt(source, caretRef.current);
     if (!span) return;
     const spanText = source.slice(span.start, span.end);
-    const numText = span.unit
-      ? spanText.slice(0, spanText.length - span.unit.length)
-      : spanText;
+    let text: string | null;
     if (span.form === "fraction") {
       const mem = stepMemRef.current;
       const remembered =
@@ -8011,34 +8000,22 @@ function DslStudioPanel({
       const unitNum = remembered ? mem.unitNum : span.unitNum;
       const unitDen = remembered ? mem.unitDen : span.unitDen;
       if (unitDen === 0) return;
-      // value ± dir × mult × unit, in exact rational arithmetic;
-      // the display reduces, the unit doesn't.
-      const r = makeRational(
-        span.rnum * unitDen + dir * mult * unitNum * span.rden,
-        span.rden * unitDen,
-      );
-      const body = r.den === 1 ? String(r.num) : `${r.num}/${r.den}`;
-      const text = body + (span.unit ?? "");
+      text = stepNumberText(spanText, dir, {
+        mult,
+        fractionUnit: [unitNum, unitDen],
+        reduceFraction: true,
+        fractionInteger: true,
+      });
+      if (text === null) return;
       stepMemRef.current = { start: span.start, text, unitNum, unitDen };
-      applyEdit(
-        source.slice(0, span.start) + text + source.slice(span.end),
-        span.start + text.length,
-      );
-      return;
-    }
-    if (span.form === "percent") {
+    } else if (span.form === "percent") {
       const points = mult === 1 ? 1 : mult === 10 ? 5 : 25;
-      const next = Math.round((span.value + dir * points) * 1e10) / 1e10;
-      const text = `${decimalText(next, span.decimals, numText)}%`;
-      applyEdit(
-        source.slice(0, span.start) + text + source.slice(span.end),
-        span.start + text.length,
-      );
-      return;
+      text = stepNumberText(spanText, dir, { step: points });
+      if (text === null) return;
+    } else {
+      text = stepNumberText(spanText, dir, { mult });
+      if (text === null) return;
     }
-    const unit = span.decimals > 0 ? Math.pow(10, -span.decimals) : 1;
-    const next = Math.round((span.value + dir * unit * mult) * 1e10) / 1e10;
-    const text = decimalText(next, span.decimals, numText) + (span.unit ?? "");
     applyEdit(
       source.slice(0, span.start) + text + source.slice(span.end),
       span.start + text.length,

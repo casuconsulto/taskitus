@@ -37,3 +37,16 @@ createRoot(rootEl).render(
     </QueryClientProvider>
   </StrictMode>,
 );
+
+// preview badge: visible only on vercel preview deployments,
+// never on the canonical domain.
+if (/\.vercel\.app$/.test(location.hostname)) {
+  const pill = document.createElement("div");
+  pill.textContent = "preview — under development";
+  pill.style.cssText =
+    "position:fixed;right:.6rem;bottom:.6rem;z-index:9999;" +
+    "background:#111;color:#7CFC00;border:1px dashed #7CFC00;" +
+    "border-radius:999px;font-family:ui-monospace,monospace;" +
+    "font-size:.72rem;padding:.25rem .6rem;pointer-events:none";
+  document.body.appendChild(pill);
+}

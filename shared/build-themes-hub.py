@@ -60,7 +60,9 @@ HEADER = """/* themes-hub.css — vendored from ozmos343/themes (central repo
    win. model: theme = reskin, palette = color scheme inside a
    theme, font follows theme. contract: CONTRACT.md (themes repo).
    fonts are self-hosted woff2 in ../../fonts/ relative to this
-   file's synced home (assets/shared/css/); no external font loads. */
+   file's synced home (assets/shared/css/); no external font loads.
+   font faces/stacks are fonts.css from ozmos343/themes fonts/,
+   appended verbatim below (subset-first, unicode-range). */
 
 """
 
@@ -84,45 +86,6 @@ TAIL = """
   --theme-on-positive:var(--accent-ink); --theme-on-info:var(--on-cyan);
   --theme-on-highlight:var(--on-pink);
 }
-/* vendored font faces (each theme's preferred slug). */
-@font-face{font-family:"GohuFont";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/gohufont-uni-14.woff2") format("woff2");}
-@font-face{font-family:"BigBlueTerm437 Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/bigblueterm-regular.woff2") format("woff2");}
-@font-face{font-family:"ShureTechMono Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/shuretechmono-regular.woff2") format("woff2");}
-@font-face{font-family:"ProggyClean Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/proggyclean-regular.woff2") format("woff2");}
-@font-face{font-family:"3270 Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/3270-regular.woff2") format("woff2");}
-@font-face{font-family:"Lekton Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/lekton-regular.woff2") format("woff2");}
-@font-face{font-family:"Lekton Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/lekton-bold.woff2") format("woff2");}
-@font-face{font-family:"DaddyTimeMono Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/daddytimemono-regular.woff2") format("woff2");}
-@font-face{font-family:"Hack Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/hack-regular.woff2") format("woff2");}
-@font-face{font-family:"Hack Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/hack-bold.woff2") format("woff2");}
-@font-face{font-family:"FantasqueSansM Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/fantasquesansm-regular.woff2") format("woff2");}
-@font-face{font-family:"FantasqueSansM Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/fantasquesansm-bold.woff2") format("woff2");}
-@font-face{font-family:"Mononoki Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/mononoki-regular.woff2") format("woff2");}
-@font-face{font-family:"Mononoki Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/mononoki-bold.woff2") format("woff2");}
-@font-face{font-family:"HeavyData Nerd Font";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/heavydata-regular.woff2") format("woff2");}
-@font-face{font-family:"DepartureMono Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/departuremono-regular.woff2") format("woff2");}
-@font-face{font-family:"Monoid Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/monoid-regular.woff2") format("woff2");}
-@font-face{font-family:"Monoid Nerd Font Mono";font-style:normal;font-weight:700;font-display:swap;src:url("../../fonts/monoid-bold.woff2") format("woff2");}
-@font-face{font-family:"Symbols Nerd Font Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../fonts/symbols-regular.woff2") format("woff2");}
-/* font follows theme: data-font is the resolved slug (locked
-   cookie font, else theme-preferred). symbols fallback-only.
-   only --font-mono remaps: --font-display is project-authored
-   (hub headings are bigblueterm by design) and a theme pick
-   must not silently reface every heading on the site. */
-:root[data-font="gohu"]{--font-mono:"GohuFont","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="bigblueterm"]{--font-mono:"BigBlueTerm437 Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="shuretechmono"]{--font-mono:"ShureTechMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="proggyclean"]{--font-mono:"ProggyClean Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="3270"]{--font-mono:"3270 Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="lekton"]{--font-mono:"Lekton Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="daddytimemono"]{--font-mono:"DaddyTimeMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="hack"]{--font-mono:"Hack Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="fantasquesansm"]{--font-mono:"FantasqueSansM Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="mononoki"]{--font-mono:"Mononoki Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="heavydata"]{--font-mono:"HeavyData Nerd Font","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="departuremono"]{--font-mono:"DepartureMono Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="monoid"]{--font-mono:"Monoid Nerd Font Mono","Symbols Nerd Font Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-font="system"]{--font-mono:Arial,Helvetica,sans-serif;}
 /* structure layer: a theme is a reskin, so structure tokens land
    on the shared chrome, not just colors. --border is the legacy
    shorthand properties consume (border:var(--border)); it speaks
@@ -173,6 +136,19 @@ def main():
             return 1
         chunks.append(result.stdout)
     chunks.append(TAIL)
+    # font layer: canonical subset-first fonts.css from the
+    # themes repo (fonts/), appended verbatim like material.css.
+    # subset faces (5-42kb) lead every stack; full vendored faces
+    # stay in each adopter's assets/fonts/ for out-of-range glyphs.
+    fonts_css = os.path.join(args.themes_repo, "fonts", "fonts.css")
+    try:
+        with open(fonts_css) as f:
+            chunks.append(
+                "\n/* ==== font layer: fonts/fonts.css from "
+                "ozmos343/themes, verbatim ==== */\n" + f.read())
+    except OSError as e:
+        print(f"error: fonts/fonts.css: {e}", file=sys.stderr)
+        return 1
     # material layer: one source, in the themes repo. appended
     # last so its role bindings win over the tail above at equal
     # specificity; a property's own css (linked before this file)

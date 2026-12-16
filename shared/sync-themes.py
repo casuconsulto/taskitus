@@ -4,9 +4,11 @@
 shared/css/themes-hub.css + shared/js/theme-selector.js are the
 single source; each adopter gets copies under assets/shared/
 (the path its index.html links) plus the vendored font set under
-assets/fonts/ (copied from gigglebitch/assets/fonts, the set
-themes-hub.css @font-face rules reference; provenance in that
-dir's FONTS.md). only properties listed in ADOPTERS are touched —
+assets/fonts/: full faces from gigglebitch/assets/fonts
+(provenance in that dir's FONTS.md) and the 17 subset faces from
+the themes repo fonts/ (~/workspace/themes/fonts, canonical
+there; dec 16 2026 fonts everywhere — themes-hub.css references
+subsets first, full faces for out-of-range glyphs). only properties listed in ADOPTERS are touched —
 unlike sync-shared.py this never rewrites living-background or
 theme-toggle copies, so it is safe around other chats' dirty work.
 
@@ -17,6 +19,7 @@ import hashlib, os, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARED = os.path.join(ROOT, "shared")
 FONT_SRC = os.path.join(ROOT, "gigglebitch", "assets", "fonts")
+SUBSET_SRC = os.path.expanduser("~/workspace/themes/fonts")
 ADOPTERS = [
     "projects-hub", "art-plates", "essays-reader", "journal-reader",
     "living-wiki-explorer", "lyrics-database", "markus-mirror",
@@ -34,6 +37,22 @@ FONTS = [
     "heavydata-regular.woff2",  # lsdj preferred (dec 13 2026)
     "departuremono-regular.woff2", "monoid-regular.woff2",
     "monoid-bold.woff2",  # famitracker/sunvox preferred (batch)
+]
+# subset faces, canonical in ~/workspace/themes/fonts (generated
+# by tools/subset-fonts.py there); gohu/system/symbols have none.
+SUBSETS = [
+    "3270-regular-subset.woff2", "bigblueterm-regular-subset.woff2",
+    "daddytimemono-regular-subset.woff2",
+    "departuremono-regular-subset.woff2",
+    "fantasquesansm-bold-subset.woff2",
+    "fantasquesansm-regular-subset.woff2",
+    "hack-bold-subset.woff2", "hack-regular-subset.woff2",
+    "heavydata-regular-subset.woff2", "lekton-bold-subset.woff2",
+    "lekton-regular-subset.woff2", "monoid-bold-subset.woff2",
+    "monoid-regular-subset.woff2", "mononoki-bold-subset.woff2",
+    "mononoki-regular-subset.woff2",
+    "proggyclean-regular-subset.woff2",
+    "shuretechmono-regular-subset.woff2",
 ]
 
 def md5(path):
@@ -53,6 +72,9 @@ def main():
         pairs += [(os.path.join(FONT_SRC, fn),
                    os.path.join(ROOT, prop, "assets", "fonts", fn))
                   for fn in FONTS]
+        pairs += [(os.path.join(SUBSET_SRC, fn),
+                   os.path.join(ROOT, prop, "assets", "fonts", fn))
+                  for fn in SUBSETS]
         for src, dst in pairs:
             rel = os.path.relpath(dst, os.path.join(ROOT, prop))
             if check:

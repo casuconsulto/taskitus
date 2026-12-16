@@ -115,6 +115,58 @@ old_data = "var DATA = JSON.parse(document.getElementById('dash-data').textConte
 assert old_data in js
 js = js.replace(old_data, "var DATA = null; /* set by loadData() from GET /api/dashboard/data after auth */")
 
+# Dec 16, 2026: dispatch auth seam. the artifact calls the tasks api
+# directly (its own tasks/bidipoqo passcode sign-in + localStorage
+# token); the shell must not — oz already signed in with the dashboard
+# passcode, and /api/dashboard/dispatch + dispatch-status check that
+# session cookie and bridge server-side (built Dec 10, shell never
+# migrated, so oz got a second passcode prompt). rewrite the export's
+# dispatch flow onto the proxy; fail loud if the export shape moves.
+if 'DISPATCH_API' in js:
+    js = js.replace("""var DISPATCH_API = 'https://api.casuconsulto.click/tasks';
+var DISPATCH_TOKEN_KEY = 'muse-dash-dispatch-token';
+var dispatchOpenId = null;
+var dispatchTimer = null;
+function dispatchToken(){ try{ return localStorage.getItem(DISPATCH_TOKEN_KEY) || ''; }catch(e){ return ''; } }
+function dispatchSetToken(t){ try{ if(t) localStorage.setItem(DISPATCH_TOKEN_KEY, t); else localStorage.removeItem(DISPATCH_TOKEN_KEY); }catch(e){} }""",
+"""/* dispatch goes through the same-origin proxy, which checks the
+   dashboard session cookie and bridges to the tasks api server-side
+   (dec 16, 2026: shell previously called tasks auth directly, so oz
+   got a second, tasks/bidipoqo passcode prompt after signing in). */
+var dispatchOpenId = null;
+var dispatchTimer = null;""")
+    js = re.sub(r"  if\(!dispatchToken\(\)\)\{\n    h\+='<div class=\"disp-box\".*?\n    return h;\n  \}\n", "", js, flags=re.S)
+    js = re.sub(r"  var signIn=document\.getElementById\('dispSignIn'\);\n  if\(signIn\)\{.*?\n    return;\n  \}\n", "", js, flags=re.S)
+    js = js.replace("""fetch(DISPATCH_API+'/'+encodeURIComponent(it.id)+'/dispatch',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+dispatchToken()},body:JSON.stringify({instruction:text})})""",
+"""fetch('/api/dashboard/dispatch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({task_id:it.id,instruction:text})})""")
+    js = js.replace("""      if(r.status===401){ dispatchSetToken(''); openItem(it.id); throw new Error('unauthorized'); }""",
+"""      if(r.status===401){ dispatchStatus('session expired \\u2014 reload and sign in again.', true); btn.disabled=false; throw new Error('unauthorized'); }""")
+    js = js.replace("""  var tok=dispatchToken();
+  if(!tok){ dispatchStopPolling(); return; }
+""", "")
+    js = js.replace("""fetch(DISPATCH_API+'/'+encodeURIComponent(x.it.id),{headers:{'Authorization':'Bearer '+tok}})""",
+"""fetch('/api/dashboard/dispatch-status?task_id='+encodeURIComponent(x.it.id),{credentials:'same-origin'})""")
+    js = js.replace("""      if(r.status===401){ dispatchSetToken(''); dispatchStopPolling(); if(dispatchOpenId) openItem(dispatchOpenId); return null; }""",
+"""      if(r.status===401){ dispatchStopPolling(); return null; }""")
+    js = js.replace("""      var t=d.task || d; if(!t || !t.id) return;
+      var cur=findItem(t.id); if(!cur) return;
+      cur.it.dispatch_state=t.dispatch_state || null;
+      cur.it.dispatch_job_id=t.dispatch_job_id || null;
+      cur.it.dispatch_report=t.dispatch_report || '';
+      cur.it.dispatch_updated_at=t.dispatch_updated_at || null;""",
+"""      var t=d.dispatch; if(!t) return;
+      var cur=findItem(x.it.id); if(!cur) return;
+      cur.it.dispatch_state=t.state || null;
+      cur.it.dispatch_job_id=t.job_id || null;
+      cur.it.dispatch_report=t.report || '';
+      cur.it.dispatch_updated_at=t.updated_at || null;""")
+    js = js.replace("""  if(READONLY || dispatchTimer) return;
+  if(!dispatchToken()) return;
+""", """  if(READONLY || dispatchTimer) return;
+""")
+    assert 'DISPATCH_API' not in js and 'dispatchToken' not in js and 'dispPass' not in js, 'dispatch proxy rewrite incomplete'
+    assert "/api/dashboard/dispatch'" in js and 'dispatch-status?task_id=' in js
+
 old_index = """var allItems=[]; DATA.groups.forEach(function(g){g.items.forEach(function(it){allItems.push({g:g,it:it});});});
 var counts={all:allItems.length}; allItems.forEach(function(x){counts[x.it.status]=(counts[x.it.status]||0)+1;});"""
 assert old_index in js

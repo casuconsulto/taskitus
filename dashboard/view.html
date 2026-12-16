@@ -4798,12 +4798,12 @@ var collapsedSecs={};
 var CHEV='<svg class="ic sm chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 /* ---- dispatch + read-only (Dec 10 2026) ---- */
 var READONLY = (window.DASH_READONLY === true);
-var DISPATCH_API = 'https://api.casuconsulto.click/tasks';
-var DISPATCH_TOKEN_KEY = 'muse-dash-dispatch-token';
+/* dispatch goes through the same-origin proxy, which checks the
+   dashboard session cookie and bridges to the tasks api server-side
+   (dec 16, 2026: shell previously called tasks auth directly, so oz
+   got a second, tasks/bidipoqo passcode prompt after signing in). */
 var dispatchOpenId = null;
 var dispatchTimer = null;
-function dispatchToken(){ try{ return localStorage.getItem(DISPATCH_TOKEN_KEY) || ''; }catch(e){ return ''; } }
-function dispatchSetToken(t){ try{ if(t) localStorage.setItem(DISPATCH_TOKEN_KEY, t); else localStorage.removeItem(DISPATCH_TOKEN_KEY); }catch(e){} }
 function dispatchSuggestion(it){
   var r = it.request;
   if(r && String(r).trim() && String(r).trim().indexOf('None') !== 0) return String(r).trim();
@@ -4835,10 +4835,6 @@ function dispatchBoxHTML(it){
   var sug = dispatchSuggestion(it);
   var h='<div class="dsec">Dispatch to Muse</div>';
   h+=dispatchReportHTML(it);
-  if(!dispatchToken()){
-    h+='<div class="disp-box" id="dispBox"><p class="disp-sugg">Sign in to dispatch a worker on this item.</p><div class="disp-auth"><input type="password" id="dispPass" placeholder="Passcode" autocomplete="current-password" aria-label="Passcode" /><button class="btn primary" id="dispSignIn" type="button">Sign in</button></div><p class="disp-status" id="dispStatus" role="status"></p></div>';
-    return h;
-  }
   h+='<div class="disp-box" id="dispBox"><p class="disp-sugg"><b>Suggestion:</b> '+esc(sug)+'</p><textarea id="dispText" aria-label="Dispatch instruction">'+esc(sug)+'</textarea><div class="btnrow" style="margin-top:10px"><button class="btn primary" id="dispBtn" type="button">Dispatch</button></div><div class="disp-confirm" id="dispConfirm" hidden><p style="margin:0 0 10px">This wakes a worker \u2014 send?</p><div class="btnrow" style="margin-top:0"><button class="btn primary" id="dispSend" type="button">Send</button><button class="btn" id="dispCancel" type="button">Cancel</button></div></div><p class="disp-status" id="dispStatus" role="status"></p></div>';
   return h;
 }
@@ -4848,24 +4844,6 @@ function dispatchStatus(msg, isErr){
 }
 function wireDispatchBox(it){
   if(READONLY) return;
-  var signIn=document.getElementById('dispSignIn');
-  if(signIn){
-    signIn.addEventListener('click',function(){
-      var pwEl=document.getElementById('dispPass');
-      var pw=pwEl ? pwEl.value : '';
-      if(!pw){ dispatchStatus('Type the passcode first.', true); return; }
-      dispatchStatus('Signing in\u2026');
-      fetch(DISPATCH_API+'/auth?format=json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({passcode:pw})})
-      .then(function(r){ if(!r.ok) throw new Error('auth '+r.status); return r.json(); })
-      .then(function(d){
-        if(d && d.token){ dispatchSetToken(d.token); openItem(it.id); }
-        else dispatchStatus('Sign-in failed \u2014 try again.', true);
-      })
-      .catch(function(){ dispatchStatus('Sign-in failed \u2014 check the passcode and try again.', true); });
-      if(pwEl) pwEl.value='';
-    });
-    return;
-  }
   var btn=document.getElementById('dispBtn'); if(!btn) return;
   var confirmEl=document.getElementById('dispConfirm');
   btn.addEventListener('click',function(){ if(confirmEl) confirmEl.hidden=false; var s=document.getElementById('dispSend'); if(s) s.focus(); });
@@ -4878,9 +4856,9 @@ function wireDispatchBox(it){
     if(!text){ dispatchStatus('Write an instruction first.', true); return; }
     if(confirmEl) confirmEl.hidden=true;
     btn.disabled=true; dispatchStatus('Dispatching\u2026');
-    fetch(DISPATCH_API+'/'+encodeURIComponent(it.id)+'/dispatch',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+dispatchToken()},body:JSON.stringify({instruction:text})})
+    fetch('/api/dashboard/dispatch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({task_id:it.id,instruction:text})})
     .then(function(r){
-      if(r.status===401){ dispatchSetToken(''); openItem(it.id); throw new Error('unauthorized'); }
+      if(r.status===401){ dispatchStatus('session expired \u2014 reload and sign in again.', true); btn.disabled=false; throw new Error('unauthorized'); }
       if(r.status===409){ dispatchStatus('a dispatch is already active for this item', true); btn.disabled=false; throw new Error('conflict'); }
       if(!r.ok) throw new Error('dispatch '+r.status);
       return r.json();
@@ -4903,23 +4881,21 @@ function dispatchActiveItems(){ return allItems.filter(function(x){ return x.it.
 function dispatchPollOnce(){
   var act=dispatchActiveItems();
   if(!act.length){ dispatchStopPolling(); return; }
-  var tok=dispatchToken();
-  if(!tok){ dispatchStopPolling(); return; }
   act.forEach(function(x){
-    fetch(DISPATCH_API+'/'+encodeURIComponent(x.it.id),{headers:{'Authorization':'Bearer '+tok}})
+    fetch('/api/dashboard/dispatch-status?task_id='+encodeURIComponent(x.it.id),{credentials:'same-origin'})
     .then(function(r){
-      if(r.status===401){ dispatchSetToken(''); dispatchStopPolling(); if(dispatchOpenId) openItem(dispatchOpenId); return null; }
+      if(r.status===401){ dispatchStopPolling(); return null; }
       if(!r.ok) return null;
       return r.json();
     })
     .then(function(d){
       if(!d) return;
-      var t=d.task || d; if(!t || !t.id) return;
-      var cur=findItem(t.id); if(!cur) return;
-      cur.it.dispatch_state=t.dispatch_state || null;
-      cur.it.dispatch_job_id=t.dispatch_job_id || null;
-      cur.it.dispatch_report=t.dispatch_report || '';
-      cur.it.dispatch_updated_at=t.dispatch_updated_at || null;
+      var t=d.dispatch; if(!t) return;
+      var cur=findItem(x.it.id); if(!cur) return;
+      cur.it.dispatch_state=t.state || null;
+      cur.it.dispatch_job_id=t.job_id || null;
+      cur.it.dispatch_report=t.report || '';
+      cur.it.dispatch_updated_at=t.updated_at || null;
       renderGroups(); renderProjects();
       if(dispatchOpenId===t.id) refreshDispatchBlock(cur.it);
       if(!dispatchActiveItems().length) dispatchStopPolling();
@@ -4938,7 +4914,6 @@ function refreshDispatchBlock(it){
 }
 function dispatchStartPolling(){
   if(READONLY || dispatchTimer) return;
-  if(!dispatchToken()) return;
   if(!dispatchActiveItems().length) return;
   dispatchTimer=setInterval(dispatchPollOnce, 15000);
 }

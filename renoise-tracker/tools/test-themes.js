@@ -60,10 +60,10 @@ check('themes.css: hub has no palette rule', !/data-theme="hub"\]\[data-palette/
 check('themes.css: every palette in palettes.json has a rule',
   palettes.palettes.every((p) => themesCss.includes(`:root[data-palette="${p.slug}"]`)));
 check('palettes.json: 34 palettes', palettes.palettes.length === 34);
-check('fonts.css: 20 data-font rules, no symbols rule',
-  (fontsCss.match(/:root\[data-font="/g) || []).length === 20 && !/data-font="symbols"/.test(fontsCss));
-check('fonts.css: 34 @font-face (incl. Symbols fallback)',
-  (fontsCss.match(/@font-face/g) || []).length === 34);
+check('fonts.css: 21 data-font rules (20 + system), no symbols rule',
+  (fontsCss.match(/:root\[data-font="/g) || []).length === 21 && !/data-font="symbols"/.test(fontsCss));
+check('fonts.css: 82 @font-face (subset+full+fallback, incl. Symbols)',
+  (fontsCss.match(/@font-face/g) || []).length === 82);
 check('fonts: all 20 woff2 + symbols present on disk',
   ['3270', 'bigblueterm', 'daddytimemono', 'departuremono', 'fantasquesansm', 'gohufont',
    'hack', 'heavydata', 'hurmit', 'iosevkatermslab', 'lekton', 'monofur', 'monoid',
@@ -422,8 +422,8 @@ check('themes.js: palette select offers 34 palettes',
   window.document.getElementById('paletteSelect').options.length === 34);
 check('themes.js: theme select offers 11 themes',
   window.document.getElementById('themeSelect').options.length === 11);
-check('themes.js: font select offers 20 fonts, no symbols',
-  window.document.getElementById('fontSelect').options.length === 20 &&
+check('themes.js: font select offers 21 fonts (20 + system), no symbols',
+  window.document.getElementById('fontSelect').options.length === 21 &&
   ![...window.document.getElementById('fontSelect').options].some((o) => o.value === 'symbols'));
 
 T.applyTheme('lsdj');
@@ -641,17 +641,17 @@ const ds = (w) => w.document.documentElement.dataset;
     readCookie().theme === 'renoise' && readCookie().random === false);
 }
 {
-  // locked font trackist doesn't vendor (system): preferred font
-  // renders, cookie font preserved; theme pick keeps it preserved.
+  // locked system font (vendored dec 16 2026): applies as-is,
+  // cookie preserved; theme pick keeps the lock.
   const state = { v: 1, theme: 'renoise', random: false, palettes: {},
     font: 'system', fontLock: true };
   const { window: w, T, readCookie } = makeThemesDom({ cookie: state });
-  check('cookie: unvendored locked system falls back to gohu',
-    ds(w).font === 'gohu' &&
+  check('cookie: locked system applies',
+    ds(w).font === 'system' &&
     JSON.stringify(readCookie()) === JSON.stringify(state));
   T.applyTheme('lsdj');
-  check('cookie: theme pick preserves unvendored locked font',
-    ds(w).font === 'heavydata' && readCookie().font === 'system' &&
+  check('cookie: theme pick preserves locked system font',
+    ds(w).font === 'system' && readCookie().font === 'system' &&
     readCookie().fontLock === true, JSON.stringify(readCookie()));
 }
 

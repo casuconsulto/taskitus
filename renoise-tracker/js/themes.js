@@ -13,8 +13,9 @@
 // PER THEME (trackistPalettes is a {theme: palette} map), so switching
 // themes and back restores the palette you had on each.
 //
-// fonts: the 20 named nerd fonts (the brief says 21 but lists 20
-// names — these are the 20). Symbols Nerd Font is fallback-only in
+// fonts: the 20 named nerd fonts + system (added dec 16 2026
+// fonts-everywhere for uniformity with the other flagships).
+// Symbols Nerd Font is fallback-only in
 // fonts.css: it is @font-face'd and sits behind every font in the
 // stacks, but there is deliberately no way to select it here.
 //
@@ -93,6 +94,7 @@ export const FONTS = [
   { slug: 'proggyclean', label: 'ProggyClean' },
   { slug: 'shuretechmono', label: 'ShureTechMono' },
   { slug: 'terminess', label: 'Terminess' },
+  { slug: 'system', label: 'System' },
 ];
 
 // shared palette library — same slugs/labels/groups as

@@ -293,12 +293,19 @@ function stubElement(tag) {
       add(c) { this._set.add(c); }, remove(c) { this._set.delete(c); },
       toggle(c, f) { if (f === undefined) { if (this._set.has(c)) this._set.delete(c); else this._set.add(c); } else if (f) this._set.add(c); else this._set.delete(c); },
       contains(c) { return this._set.has(c); } },
-    focus() {}, setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; },
+    focus() { this._focused = true; }, select() { this._selected = true; },
+    setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; },
     setAttribute(k, v) { this["attr:" + k] = v; },
     getAttribute(k) { return this["attr:" + k]; },
     addEventListener(t, fn) { (this._handlers[t] = this._handlers[t] || []).push(fn); },
     removeEventListener() {},
     appendChild(c) { this.children.push(c); return c; },
+    replaceChild(n, o) { const i = this.children.indexOf(o); if (i >= 0) this.children[i] = n; else this.children.push(n); return o; },
+    remove() {}, closest() { return null; }, contains() { return false; },
+    getBoundingClientRect() { return { top: 0, left: 0, width: 600, height: 300 }; },
+    offsetTop: 0, offsetLeft: 0, offsetHeight: 20, offsetWidth: 120,
+    clientWidth: 600, clientHeight: 300, scrollTop: 0, scrollLeft: 0,
+    hidden: false, disabled: false, dataset: {}, selectionStart: 0, selectionEnd: 0,
     append(...cs) { for (const c of cs) this.children.push(c); return this; },
     fire(t, ev) { for (const fn of (this._handlers[t] || [])) fn(ev || {}); },
   };
@@ -2715,6 +2722,236 @@ state.layers = []; state.definitions = [];
   check("gap4: preview badge is hostname-gated to vercel.app",
     html.includes("preview — under development") &&
     html.includes("\\.vercel\\.app$"), "");
+}
+
+// dom/event seam (2026-12-15 preview smoke): the four editor
+// services all died in a real browser while every function-level
+// test stayed green — the vendored driver threw at module
+// evaluation (`process` does not exist in a browser), so
+// window.BACCHUS never landed and each swapped service silently
+// answered empty. these checks run the real extracted wiring
+// (input/keydown/keyup/click/spinner/rename handlers, real
+// showCompletion/renderCompletion/refreshSpinner/refreshDslDoc)
+// against a stub dom, and load the driver+tables with no
+// `process` global, the way a browser evaluates them.
+{
+  // the module-load seam itself: fresh evaluation, no process.
+  const savedProcess = globalThis.process;
+  let browserDriver = null, browserTables = null, loadError = null;
+  try {
+    delete globalThis.process;
+    browserDriver = await import("./assets/bacchus-driver.mjs?browser-sim=1");
+    browserTables = await import("./assets/bacchus-tables.mjs?browser-sim=1");
+  } catch (e) { loadError = e; }
+  finally { globalThis.process = savedProcess; }
+  check("browser-sim: driver+tables evaluate with no process global",
+    !loadError && typeof browserDriver.continuations === "function" &&
+    browserTables.DECLARATION_HASH === tablesHash,
+    loadError ? String(loadError) : "");
+  check("browser-sim: module script announces bacchus-ready after landing BACCHUS",
+    html.includes('window.dispatchEvent(new Event("bacchus-ready"))') &&
+    html.includes('window.addEventListener("bacchus-ready"'), "");
+
+  const editor2 = stubElement("textarea");
+  const complete2 = stubElement("div");
+  const doc2 = stubElement("div");
+  const spinner2 = stubElement("div"); spinner2.hidden = true;
+  const spinUp2 = stubElement("button"), spinDown2 = stubElement("button");
+  const wrap2 = stubElement("div");
+  const byId2 = { defList: stubElement("ol"), defSection: stubElement("details"),
+                  dslError: stubElement("div") };
+  const document2 = { _handlers: {}, body: stubElement("body"),
+    createElement(tag) { return stubElement(tag); },
+    getElementById(id) { if (!byId2[id]) byId2[id] = stubElement("div"); return byId2[id]; },
+    addEventListener(t, fn) { (this._handlers[t] = this._handlers[t] || []).push(fn); },
+    execCommand(cmd, ui, text) {
+      if (cmd !== "insertText") return false;
+      const el = editor2;
+      el.value = el.value.slice(0, el.selectionStart) + text + el.value.slice(el.selectionEnd);
+      const pos = el.selectionStart + text.length;
+      el.setSelectionRange(pos, pos);
+      el.fire("input", {}); // the editing engine fires input, like the browser
+      return true;
+    } };
+  const window2 = { _handlers: {},
+    addEventListener(t, fn) { (this._handlers[t] = this._handlers[t] || []).push(fn); },
+    dispatchEvent(ev) { for (const fn of (this._handlers[ev.type] || [])) fn(ev); return true; } };
+  const state2 = { seed: 343, layers: [], definitions: [] };
+  const wiringLine = (re) => {
+    const m = mainJs.match(re);
+    if (!m) throw new Error("wiring not found: " + re);
+    return m[0];
+  };
+  const domPieces = [
+    extractLine(mainJs, /let docBlendsOpen = /),
+    extractLine(mainJs, /let docArgsOpen = /),
+    extractFn(mainJs, "refreshDslDoc"),
+    extractFn(mainJs, "caretCoords"),
+    extractFn(mainJs, "renderCompletion"),
+    extractFn(mainJs, "showCompletion"),
+    extractFn(mainJs, "refreshSpinner"),
+    extractFn(mainJs, "onDslInput"),
+    extractFn(mainJs, "renderDefinitions"),
+    extractFn(mainJs, "startRename"),
+    wiringLine(/dslTextEl\.addEventListener\("input", onDslInput\);/),
+    wiringLine(/if \(typeof window !== "undefined" && window\.addEventListener\)\n\s+window\.addEventListener\("bacchus-ready", \(\) => onDslInput\(\)\);/),
+    wiringLine(/dslTextEl\.addEventListener\("scroll", \(\) => \{[^}]*\}\);/),
+    wiringLine(/dslTextEl\.addEventListener\("keyup",[^\n]*\n/),
+    wiringLine(/dslTextEl\.addEventListener\("click",[^\n]*\n/),
+    wiringLine(/dslTextEl\.addEventListener\("focus", refreshSpinner\);/),
+    wiringLine(/dslTextEl\.addEventListener\("blur",[^\n]*\n/),
+    wiringLine(/dslSpinUpEl\.addEventListener\("mousedown",[^\n]*\n/),
+    wiringLine(/dslSpinDownEl\.addEventListener\("mousedown",[^\n]*\n/),
+    extract(mainJs, /dslTextEl\.addEventListener\("keydown", \(e\) => /) + ");",
+    wiringLine(/document\.addEventListener\("click",[^\n]*\n/),
+  ].join("\n");
+  const domFactory = new Function("PRESETS", "REGISTRY", "state", "dslTextEl",
+    "document", "fetch", "window", "getComputedStyle", "dslCompleteEl",
+    "dslDocEl", "dslSpinnerEl", "dslSpinUpEl", "dslSpinDownEl", "dslEditorWrap",
+    "const API_BASE = \"https://api.casuconsulto.click\";\n" +
+    "function scheduleRender(){}\nfunction scheduleValidate(){}\n" +
+    "function scheduleIdeSave(){}\nfunction highlightDSL(){}\n" +
+    "function renderLayers(){}\nfunction toast(){}\nfunction scheduleDocs(){}\n" +
+    "function $(id) { return document.getElementById(id); }\n" +
+    "const dslErrorEl = document.getElementById('dslError');\n" +
+    "const dslStatusEl = { textContent: '' };\n" +
+    "const dslHighlightEl = { innerHTML: '', scrollTop: 0, scrollLeft: 0 };\n" +
+    "const dslGutterEl = { textContent: '', scrollTop: 0 };\n" +
+    "let layerSeq = 0;\nlet validateTimer = null;\nlet dslErrorLines = new Set();\n" +
+    pieces + "\n" + domPieces +
+    "\nreturn { compStateValue: () => compState, renderDefinitions, parseDSL };");
+  const dom = domFactory(PRESETS, REGISTRY, state2, editor2, document2,
+    fetchStub, window2,
+    () => ({ fontFamily: "monospace", fontSize: "14px", lineHeight: "22px", padding: "8px" }),
+    complete2, doc2, spinner2, spinUp2, spinDown2, wrap2);
+  const key = (k, extra) => {
+    const ev = { key: k, code: k === " " ? "Space" : k, prevented: false,
+                 preventDefault() { this.prevented = true; }, ...(extra || {}) };
+    editor2.fire("keydown", ev);
+    return ev;
+  };
+  const type = (text) => {
+    for (const ch of text) {
+      const ev = key(ch);
+      if (!ev.prevented) {
+        const el = editor2;
+        el.value = el.value.slice(0, el.selectionStart) + ch + el.value.slice(el.selectionEnd);
+        el.setSelectionRange(el.selectionStart + 1, el.selectionStart + 1);
+        el.fire("input", {});
+      }
+      editor2.fire("keyup", {});
+    }
+  };
+  const setEditor = (text, caret) => {
+    editor2.value = text;
+    editor2.setSelectionRange(caret, caret);
+    editor2._focused = true;
+  };
+  const compLabels = () => complete2.children.map((b) => b.children[0] && b.children[0].textContent);
+
+  // 1. completion appears while typing, tab accepts, focus stays.
+  window2.BACCHUS = BACCHUS;
+  setEditor("", 0);
+  type("layer ch");
+  check("dom: completion list appears typing 'layer ch'",
+    complete2.classList.contains("on") && compLabels().includes("channel_shift"),
+    JSON.stringify(compLabels()));
+  const tabEv = key("Tab");
+  check("dom: tab accepts completion instead of moving focus",
+    tabEv.prevented && editor2.value.startsWith("layer channel_shift") &&
+    editor2._focused === true, JSON.stringify(editor2.value));
+  setEditor("layer scanli", "layer scanli".length);
+  editor2.fire("input", {});
+  check("dom: completion offers scanline for 'layer scanli'",
+    complete2.classList.contains("on") && compLabels().includes("scanline"),
+    JSON.stringify(compLabels()));
+  setEditor("layer scanline ba", "layer scanline ba".length);
+  editor2.fire("input", {});
+  check("dom: completion offers bands for 'layer scanline ba'",
+    complete2.classList.contains("on") && compLabels().includes("bands"),
+    JSON.stringify(compLabels()));
+  setEditor("layer ", 6);
+  const csEv = key(" ", { ctrlKey: true });
+  check("dom: ctrl+space opens completion explicitly",
+    csEv.prevented && complete2.classList.contains("on") && complete2.children.length > 0,
+    JSON.stringify(compLabels().slice(0, 4)));
+
+  // late module arrival: typed before BACCHUS landed, ready event
+  // refreshes without another keystroke.
+  delete window2.BACCHUS;
+  setEditor("layer ch", 8);
+  editor2.fire("input", {});
+  const deadBefore = !complete2.classList.contains("on");
+  window2.BACCHUS = BACCHUS;
+  window2.dispatchEvent({ type: "bacchus-ready" });
+  check("dom: bacchus-ready refresh revives completion for half-typed text",
+    deadBefore && complete2.classList.contains("on") &&
+    compLabels().includes("channel_shift"), JSON.stringify(compLabels()));
+
+  // 2. docs strip for prim and param names at the caret.
+  const docLine = "layer channel_shift amount 0.35 fade screen 35%";
+  setEditor(docLine, docLine.indexOf("channel_shift") + 3);
+  editor2.fire("click", {});
+  check("dom: docs strip shows prim docs with caret in channel_shift",
+    doc2.innerHTML.includes("<b>channel_shift</b>") && doc2.innerHTML.length > 60,
+    doc2.innerHTML.slice(0, 120));
+  setEditor(docLine, docLine.indexOf("amount") + 2);
+  editor2.fire("keyup", {});
+  check("dom: docs strip shows param docs with caret in amount",
+    doc2.innerHTML.includes("channel_shift amount") && doc2.innerHTML.length > 60,
+    doc2.innerHTML.slice(0, 120));
+
+  // 3. nudge keys + spinner, through the real keydown handler.
+  setEditor(docLine, docLine.indexOf("0.35") + 2);
+  editor2.fire("keyup", {});
+  check("dom: spinner appears with caret in a number", spinner2.hidden === false, "");
+  const upEv = key("ArrowUp");
+  check("dom: arrowup nudges 0.35 to 0.36 and is prevented",
+    upEv.prevented && editor2.value.includes("amount 0.36"), editor2.value);
+  setEditor(docLine, docLine.indexOf("35%") + 1);
+  const plusEv = key("+", { shiftKey: true });
+  check("dom: + nudges 35% to 36% without inserting a plus (shift types +, not x10)",
+    plusEv.prevented && editor2.value.includes("screen 36%") &&
+    !editor2.value.includes("+"), editor2.value);
+  setEditor(docLine, docLine.indexOf("35%") + 1);
+  key("+", { shiftKey: true, code: "NumpadAdd" });
+  check("dom: numpad shift-+ still steps x10 to 45%",
+    editor2.value.includes("screen 45%"), editor2.value);
+  const fracLine = "layer channel_shift amount 1/4 fade screen 1/8";
+  setEditor(fracLine, fracLine.indexOf("1/8") + 1);
+  key("ArrowUp");
+  check("dom: arrowup nudges 1/8 an eighth to 1/4",
+    editor2.value.includes("screen 1/4"), editor2.value);
+  setEditor(fracLine, fracLine.indexOf("1/4") + 1);
+  key("ArrowUp");
+  check("dom: arrowup nudges 1/4 by its written denominator to 1/2 (pre-swap parity)",
+    editor2.value.includes("amount 1/2"), editor2.value);
+
+  // 4. panel rename: button opens the inline field, enter commits
+  // definition + every use.
+  const renText = "alias soft blur radius 8\nlayer soft fade normal\n" +
+                  "layer soft fade screen 50%\nlayer soft fade difference\n";
+  setEditor(renText, 0);
+  state2.definitions = dom.parseDSL(renText, 343).definitions;
+  dom.renderDefinitions();
+  const renBtn = descendants(byId2.defList)
+    .find((el) => el.tagName === "BUTTON" && el.textContent === "rename");
+  check("dom: definitions panel renders a rename button", !!renBtn, "");
+  if (renBtn) {
+    renBtn.fire("click", {});
+    const input = descendants(byId2.defList)
+      .find((el) => el.className === "rename-input");
+    check("dom: rename button opens inline field with current name",
+      !!input && input.value === "soft" && input._focused === true,
+      input ? JSON.stringify(input.value) : "no input");
+    if (input) {
+      input.value = "mist";
+      input.fire("keydown", { key: "Enter", preventDefault() {} });
+      check("dom: panel rename rewrites definition + all three uses",
+        editor2.value === renText.replaceAll("soft", "mist"),
+        JSON.stringify(editor2.value));
+    }
+  }
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

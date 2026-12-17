@@ -145,18 +145,26 @@ test('generated shells carry the growing/rolling time series', () => {
 // oz, dec 16 2026: one large graph split in half, positive four on
 // top, negative four on bottom, emoji glyph markers by default
 // (supersedes the dec 14 two-panel negative-on-top dot layout).
+// pins follow the space-export implementation (buildSplitChart,
+// rebuilt dec 16 07:08 cst, live on preview since): graph first,
+// merged chip legend/readout with solo isolate, emoji markers
+// default with dots toggle, compact names-only stats.
 test('generated shells carry the split-half emoji battery graph', () => {
   for (const f of ['index.html', 'view.html']) {
     const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    assert.ok(html.includes('buildBatteryChart'), f + ' one split graph');
+    assert.ok(html.includes('buildSplitChart'), f + ' one split graph');
     assert.ok(!html.includes('buildPanel'), f + ' two-panel builder gone');
-    assert.ok(html.includes('data-marker-mode="emoji"'),
+    assert.ok(html.includes('markers: emoji'),
       f + ' emoji markers default');
-    assert.ok(html.includes('pt-emoji'), f + ' emoji glyph points');
+    assert.ok(html.includes('mk-emoji'), f + ' emoji glyph points');
+    assert.ok(html.includes('markers-dots'), f + ' dots toggle');
     assert.ok(!html.includes('points are dots'), f + ' dot-default gone');
-    const halves = html.slice(html.indexOf('var halves = ['));
-    assert.ok(halves.indexOf('"positive"') < halves.indexOf('"negative"'),
+    const pos = html.indexOf('chart-panel-title" style="margin-top:12px">positive');
+    const neg = html.indexOf('chart-panel-title">negative');
+    assert.ok(pos !== -1 && neg !== -1 && pos < neg,
       f + ' positive half on top');
-    assert.ok(html.includes('PAIR_DIMS'), f + ' pair-grouped readout');
+    assert.ok(html.includes('readout chip-legend'),
+      f + ' merged chip legend/readout');
+    assert.ok(html.includes('data-chip='), f + ' isolate chips');
   }
 });

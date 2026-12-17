@@ -143,26 +143,42 @@ tacitus's corner — live — tacitus's own room, under his direction
 
 github — everything else public
 
-local-agent (GO) — 
-  https://github.com/ozmos343/local-agent
-bownser (GO) — Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI
-  https://github.com/ozmos343/bownser
 taskitus (JAVASCRIPT) — The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.
   https://github.com/ozmos343/taskitus
-deploy-budget (PYTHON) — a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers
-  https://github.com/ozmos343/deploy-budget
-themes (PYTHON) — The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.
-  https://github.com/ozmos343/themes
+casu-discord-admin (GO) — discord admin bot service for oz's servers — rest-only go service behind casu-mcp, hmac-signed loopback api, hash-chained audit log
+  https://github.com/ozmos343/casu-discord-admin
+bacalima (PYTHON) — gibberish dictation: phoneme recognizer + nearest-word lexicon decoder, no language model forcing sense
+  https://github.com/ozmos343/bacalima
 laplaya-remote (C#) — global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required
   https://github.com/ozmos343/laplaya-remote
 specs () — every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public
   https://github.com/ozmos343/specs
-docs-site (HTML) — docs + wiki, two sites one system — the operators manual and the living wiki for casuconsulto.click
-  https://github.com/ozmos343/docs-site
+casu-gitlog (GO) — github push receiver feeding #gitlog in the casuconsulto.click discord; semantic summaries land in #devlog
+  https://github.com/ozmos343/casu-gitlog
+bownser (GO) — Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI
+  https://github.com/ozmos343/bownser
 approve (JAVASCRIPT) — passkey approval page for oz's local-agent — approve.casuconsulto.click
   https://github.com/ozmos343/approve
 casu-mcp (PYTHON) — one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl
   https://github.com/ozmos343/casu-mcp
+343-harness (RUST) — A Rust service that routes all cloud AI inference through one OpenAI-compatible endpoint — providers, failover, and a usage ledger in one place.
+  https://github.com/ozmos343/343-harness
+deploy-budget (PYTHON) — a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers
+  https://github.com/ozmos343/deploy-budget
+agent-onboarding (PYTHON) — 
+  https://github.com/ozmos343/agent-onboarding
+toys (JAVASCRIPT) — rapid-prototype tier: *.toys.casuconsulto.click
+  https://github.com/ozmos343/toys
+tcpbot (RUBY) — Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.
+  https://github.com/ozmos343/tcpbot
+wake-trigger (PYTHON) — Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.
+  https://github.com/ozmos343/wake-trigger
+local-agent (GO) — 
+  https://github.com/ozmos343/local-agent
+themes (PYTHON) — The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.
+  https://github.com/ozmos343/themes
+docs-site (HTML) — docs + wiki, two sites one system — the operators manual and the living wiki for casuconsulto.click
+  https://github.com/ozmos343/docs-site
 preview-host (PYTHON) — the generic preview vhost server — every project gets its staging door built before the fire, not during it
   https://github.com/ozmos343/preview-host
 euthymia (JAVASCRIPT) — a mobile-first, touch-first, multimodal daw in a box of peculiar gadgets; euthymia is curiosity and intrigue
@@ -175,22 +191,12 @@ gigglebitch-core (PYTHON) — The gigglebitch engine — the effect stack and th
   https://github.com/ozmos343/gigglebitch-core
 kinesys-service (PYTHON) — The Kinesys service — transcription, alignment and rendering behind the kinetic typography videos.
   https://github.com/ozmos343/kinesys-service
-casu-gitlog (GO) — github push receiver feeding #gitlog in the casuconsulto.click discord; semantic summaries land in #devlog
-  https://github.com/ozmos343/casu-gitlog
 gigglebitch-bot (PYTHON) — The gigglebitch Discord bot — run the glitch engine from chat.
   https://github.com/ozmos343/gigglebitch-bot
 gigglebitch-vscode (JAVASCRIPT) — VS Code extension for the gigglebitch DSL — syntax highlighting, snippets, and live validation for .glitch files.
   https://github.com/ozmos343/gigglebitch-vscode
-agent-onboarding (PYTHON) — 
-  https://github.com/ozmos343/agent-onboarding
-toys (PYTHON) — rapid-prototype tier: *.toys.casuconsulto.click
-  https://github.com/ozmos343/toys
 ai-or-nah (JAVASCRIPT) — ai music or nah?... but wait, what about... a quiz that is a trap with one exit
   https://github.com/ozmos343/ai-or-nah
-wake-trigger (PYTHON) — Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.
-  https://github.com/ozmos343/wake-trigger
-casu-discord-admin (GO) — discord admin bot service for oz's servers — rest-only go service behind casu-mcp, hmac-signed loopback api, hash-chained audit log
-  https://github.com/ozmos343/casu-discord-admin
 noctis-remix () — a remix of noctis with more features: shared procedural galaxy, sub-etha graph, shrines for dead pilots. design capture, spec v0.
   https://github.com/ozmos343/noctis-remix
 code-primer (JAVASCRIPT) — code primer: mechanism-level chapters for every casuconsulto.click project
@@ -199,8 +205,6 @@ roland-in-the-deep (JAVASCRIPT) — private nightmare fuel remix engine — song
   https://github.com/ozmos343/roland-in-the-deep
 metapoiesis () — audio equivalent of HUD sunglasses: dumb puck, open ear, cloud agent, system that grows by conversation
   https://github.com/ozmos343/metapoiesis
-tcpbot (RUBY) — Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.
-  https://github.com/ozmos343/tcpbot
 agenda-api (PYTHON) — calendar extras (birthdays + one-offs) api for the dashboard — dedicated google oauth refresh token, title/time only
   https://github.com/ozmos343/agenda-api
 ssr-kit (JAVASCRIPT) — the shared server-rendering kit — no prebaked assets, entries plus manifest rendered on demand, prebaking is the cdn's job
@@ -229,8 +233,6 @@ markus-web (PYTHON) — markus, a mirror of oz — the gradio original, for when
   https://github.com/ozmos343/markus-web
 ipa-repo (PYTHON) — the multilingual phonological repository — english and german walk in as words and walk out as exact ipa, round-trip or it didn't happen
   https://github.com/ozmos343/ipa-repo
-343-harness (RUST) — A Rust service that routes all cloud AI inference through one OpenAI-compatible endpoint — providers, failover, and a usage ledger in one place.
-  https://github.com/ozmos343/343-harness
 digest-api (PYTHON) — daily tech digest editions api — public reads, bearer-token ingest, dashboard live section
   https://github.com/ozmos343/digest-api
 toilet () — 🚽 The Other Implementation of figLET

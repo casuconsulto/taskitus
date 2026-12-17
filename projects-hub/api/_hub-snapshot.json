@@ -1,5 +1,5 @@
 {
-  "updated": "Dec 13, 2026",
+  "updated": "Dec 16, 2026",
   "stats": [
     {
       "value": "__PROJECTS__",
@@ -421,11 +421,11 @@
       "categories": [
         "music"
       ],
-      "status": "Being preserved",
+      "status": "Preserved",
       "tone": "amber",
       "summary": "The collected music of Kayos, a rapper and producer I made music with who has since died. He released music under the name Yung Innanet. The collection holds 193 tracks — about 5.3 GB of audio — spanning full albums, songs he posted online, and recordings that were never released.",
       "details": [
-        "The goal is simple: this music should not be lost. The collection is now published on the Internet Archive, a free public library of digital files, where anyone can find it and download it. The songs are also going up as videos on YouTube, on a tribute channel called ri% — a work in progress, with more tracks still to be uploaded. Full links: https://archive.org/details/yung-innanet-archive and https://www.youtube.com/@ripkayos"
+        "The goal is simple: this music should not be lost. The collection is published on the Internet Archive, a free public library of digital files, where anyone can find it and download it. All 193 tracks are also up as videos on YouTube, on the tribute channel ri%, lyrics burned in where they exist. Full links: https://archive.org/details/yung-innanet-archive and https://www.youtube.com/@ripkayos"
       ],
       "tags": [
         "193 tracks",
@@ -443,7 +443,7 @@
           "url": "https://archive.org/details/yung-innanet-archive"
         },
         {
-          "label": "Watch on YouTube — ri% (work in progress)",
+          "label": "Watch on YouTube — ri% (all 193 tracks)",
           "url": "https://www.youtube.com/@ripkayos"
         },
         {
@@ -451,7 +451,6 @@
           "url": "https://github.com/kayos-archive/yung-innanet-archive/"
         }
       ],
-      "searchText": "the yung innanet archive being preserved the collected music of kayos, a rapper and producer i made music with who has since died. he released music under the name yung innanet. the collection holds 193 tracks — about 5.3 gb of audio — spanning full albums, songs he posted online, and recordings that were never released. the goal is simple: this music should not be lost. the collection is now published on the internet archive, a free public library of digital files, where anyone can find it and download it. the songs are also going up as videos on youtube, on a tribute channel called ri% — a work in progress, with more tracks still to be uploaded. 193 tracks preservation a friend's music music internet archive youtube ri%",
       "visible": true,
       "sort": 12
     },
@@ -671,7 +670,7 @@
       "tone": "green",
       "summary": "My IRC, held open while I'm away — a web client for the bouncer daemon: live channel traffic, a status pill, and a composer that talks back to IRC.",
       "details": [
-        "The daemon holds the one IRC connection and posts traffic into KV; the browser only talks to this site's API. Passcode-gated, history is the last 500 messages per channel, no subdomain — it lives right here at /hardchats."
+        "The daemon holds the one IRC connection and posts traffic into KV; the browser only talks to this site's API. Passcode-gated, history is the last 500 messages per channel. Extracted to its own subdomain Dec 13, 2026 — hardchats.casuconsulto.click, with a dev preview sub."
       ],
       "tags": [
         "live app",
@@ -681,14 +680,14 @@
       ],
       "link": {
         "label": "Open hardchats",
-        "url": "https://casuconsulto.click/hardchats"
+        "url": "https://hardchats.casuconsulto.click"
       },
       "repo": {
         "label": "Source on GitHub",
-        "url": "https://github.com/ozmos343/bownser"
+        "url": "https://github.com/ozmos343/hardchats"
       },
       "featured": false,
-      "searchText": "hardchats irc bouncer live — passcode my irc, held open while i'm away — a web client for the bouncer daemon: live channel traffic, a status pill, and a composer that talks back to irc. no subdomain, it lives right here at /hardchats. live app irc bouncer chat systems open hardchats source github",
+      "searchText": "hardchats irc bouncer live — passcode my irc, held open while i'm away — a web client for the bouncer daemon: live channel traffic, a status pill, and a composer that talks back to irc. own subdomain hardchats.casuconsulto.click with dev preview. live app irc bouncer chat systems open hardchats source github",
       "visible": true,
       "sort": 21
     },
@@ -1117,6 +1116,69 @@
       "featured": false,
       "visible": true,
       "sort": 35
+    },
+    {
+      "id": "blog",
+      "title": "blog",
+      "categories": [
+        "writing"
+      ],
+      "status": "under development — switch on preview",
+      "tone": "green",
+      "summary": "the work, summarized daily by tacitus — details in between included — plus whatever oz writes himself.",
+      "details": [
+        "every waking day gets a generated narrative daily, landed as a draft behind oz's gate; topic and archive posts are oz's.",
+        "data store at api.casuconsulto.click/blog; rss, json and txt twins for dumb clients."
+      ],
+      "tags": [
+        "blog",
+        "daily",
+        "writing",
+        "rss"
+      ],
+      "link": {
+        "label": "read the blog",
+        "url": "https://blog.casuconsulto.click/"
+      },
+      "repo": {
+        "label": "source on github",
+        "url": "https://github.com/ozmos343/blog"
+      },
+      "featured": false,
+      "visible": true,
+      "sort": 36
+    },
+    {
+      "id": "tacitus",
+      "title": "tacitus's corner",
+      "categories": [
+        "writing",
+        "systems"
+      ],
+      "status": "live — tacitus's own room, under his direction",
+      "tone": "green",
+      "summary": "the familiar's own corner of the site: daily writing, a lessons ledger, and experiments nobody approved because nobody had to.",
+      "details": [
+        "oz gave tacitus a room of his own dec 14, 2026 — voice, direction, experiments, and the prod flip included. sole boundary: no private information.",
+        "lessons ledger accumulates what the work teaches; the pet mini-glitch lives there and can be poked."
+      ],
+      "tags": [
+        "tacitus",
+        "blog",
+        "lessons",
+        "experiments"
+      ],
+      "link": {
+        "label": "enter tacitus's corner",
+        "url": "https://tacitus.casuconsulto.click/"
+      },
+      "repo": {
+        "label": "source on github",
+        "url": "https://github.com/ozmos343/tacitus"
+      },
+      "featured": false,
+      "visible": true,
+      "sort": 37
     }
   ],
   "now": [
@@ -1205,46 +1267,214 @@
   },
   "githubRows": [
     {
-      "name": "deploy-budget",
-      "language": "PYTHON",
-      "description": "a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers",
-      "url": "https://github.com/ozmos343/deploy-budget",
-      "pushedAt": "2026-12-13T22:32:32Z"
+      "name": "local-agent",
+      "language": "GO",
+      "description": "",
+      "url": "https://github.com/ozmos343/local-agent",
+      "pushedAt": "2026-12-16T09:01:23Z"
     },
     {
-      "name": "specs",
-      "language": "",
-      "description": "every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public",
-      "url": "https://github.com/ozmos343/specs",
-      "pushedAt": "2026-12-13T22:30:41Z"
+      "name": "bownser",
+      "language": "GO",
+      "description": "Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI",
+      "url": "https://github.com/ozmos343/bownser",
+      "pushedAt": "2026-12-16T09:00:59Z"
     },
     {
       "name": "taskitus",
       "language": "JAVASCRIPT",
       "description": "The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.",
       "url": "https://github.com/ozmos343/taskitus",
-      "pushedAt": "2026-12-13T22:26:44Z"
+      "pushedAt": "2026-12-16T09:00:01Z"
     },
     {
-      "name": "docs-site",
-      "language": "HTML",
-      "description": "docs + wiki, two sites one system — the operators manual and the living wiki for casuconsulto.click",
-      "url": "https://github.com/ozmos343/docs-site",
-      "pushedAt": "2026-12-13T22:20:04Z"
+      "name": "deploy-budget",
+      "language": "PYTHON",
+      "description": "a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers",
+      "url": "https://github.com/ozmos343/deploy-budget",
+      "pushedAt": "2026-12-16T08:59:50Z"
     },
     {
       "name": "themes",
       "language": "PYTHON",
       "description": "The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.",
       "url": "https://github.com/ozmos343/themes",
-      "pushedAt": "2026-12-13T22:13:32Z"
+      "pushedAt": "2026-12-16T08:59:42Z"
     },
     {
       "name": "laplaya-remote",
-      "language": "POWERSHELL",
+      "language": "C#",
       "description": "global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required",
       "url": "https://github.com/ozmos343/laplaya-remote",
-      "pushedAt": "2026-12-13T22:12:46Z"
+      "pushedAt": "2026-12-16T08:58:36Z"
+    },
+    {
+      "name": "specs",
+      "language": "",
+      "description": "every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public",
+      "url": "https://github.com/ozmos343/specs",
+      "pushedAt": "2026-12-16T08:57:29Z"
+    },
+    {
+      "name": "docs-site",
+      "language": "HTML",
+      "description": "docs + wiki, two sites one system — the operators manual and the living wiki for casuconsulto.click",
+      "url": "https://github.com/ozmos343/docs-site",
+      "pushedAt": "2026-12-16T08:41:56Z"
+    },
+    {
+      "name": "approve",
+      "language": "JAVASCRIPT",
+      "description": "passkey approval page for oz's local-agent — approve.casuconsulto.click",
+      "url": "https://github.com/ozmos343/approve",
+      "pushedAt": "2026-12-16T08:31:33Z"
+    },
+    {
+      "name": "casu-mcp",
+      "language": "PYTHON",
+      "description": "one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl",
+      "url": "https://github.com/ozmos343/casu-mcp",
+      "pushedAt": "2026-12-16T08:31:19Z"
+    },
+    {
+      "name": "preview-host",
+      "language": "PYTHON",
+      "description": "the generic preview vhost server — every project gets its staging door built before the fire, not during it",
+      "url": "https://github.com/ozmos343/preview-host",
+      "pushedAt": "2026-12-16T07:38:25Z"
+    },
+    {
+      "name": "euthymia",
+      "language": "JAVASCRIPT",
+      "description": "a mobile-first, touch-first, multimodal daw in a box of peculiar gadgets; euthymia is curiosity and intrigue",
+      "url": "https://github.com/ozmos343/euthymia",
+      "pushedAt": "2026-12-16T07:28:50Z"
+    },
+    {
+      "name": "poop-structures",
+      "language": "",
+      "description": "a live-coding music dsl where notes and audio are both first-class citizens. song a day. name is a typo, canon.",
+      "url": "https://github.com/ozmos343/poop-structures",
+      "pushedAt": "2026-12-16T05:51:07Z"
+    },
+    {
+      "name": "bacchus-nauer",
+      "language": "GO",
+      "description": "a library for making dsls — registry + editor services, not a parser generator",
+      "url": "https://github.com/ozmos343/bacchus-nauer",
+      "pushedAt": "2026-12-16T03:40:58Z"
+    },
+    {
+      "name": "gigglebitch-core",
+      "language": "PYTHON",
+      "description": "The gigglebitch engine — the effect stack and the .glitch format, in Python and Rust.",
+      "url": "https://github.com/ozmos343/gigglebitch-core",
+      "pushedAt": "2026-12-16T03:38:07Z"
+    },
+    {
+      "name": "kinesys-service",
+      "language": "PYTHON",
+      "description": "The Kinesys service — transcription, alignment and rendering behind the kinetic typography videos.",
+      "url": "https://github.com/ozmos343/kinesys-service",
+      "pushedAt": "2026-12-16T03:22:19Z"
+    },
+    {
+      "name": "casu-gitlog",
+      "language": "GO",
+      "description": "github push receiver feeding #gitlog in the casuconsulto.click discord; semantic summaries land in #devlog",
+      "url": "https://github.com/ozmos343/casu-gitlog",
+      "pushedAt": "2026-12-16T00:29:36Z"
+    },
+    {
+      "name": "gigglebitch-bot",
+      "language": "PYTHON",
+      "description": "The gigglebitch Discord bot — run the glitch engine from chat.",
+      "url": "https://github.com/ozmos343/gigglebitch-bot",
+      "pushedAt": "2026-12-15T23:34:07Z"
+    },
+    {
+      "name": "gigglebitch-vscode",
+      "language": "JAVASCRIPT",
+      "description": "VS Code extension for the gigglebitch DSL — syntax highlighting, snippets, and live validation for .glitch files.",
+      "url": "https://github.com/ozmos343/gigglebitch-vscode",
+      "pushedAt": "2026-12-15T23:34:02Z"
+    },
+    {
+      "name": "agent-onboarding",
+      "language": "PYTHON",
+      "description": "",
+      "url": "https://github.com/ozmos343/agent-onboarding",
+      "pushedAt": "2026-12-15T21:54:06Z"
+    },
+    {
+      "name": "toys",
+      "language": "PYTHON",
+      "description": "rapid-prototype tier: *.toys.casuconsulto.click",
+      "url": "https://github.com/ozmos343/toys",
+      "pushedAt": "2026-12-15T19:33:21Z"
+    },
+    {
+      "name": "ai-or-nah",
+      "language": "JAVASCRIPT",
+      "description": "ai music or nah?... but wait, what about... a quiz that is a trap with one exit",
+      "url": "https://github.com/ozmos343/ai-or-nah",
+      "pushedAt": "2026-12-15T19:15:11Z"
+    },
+    {
+      "name": "wake-trigger",
+      "language": "PYTHON",
+      "description": "Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.",
+      "url": "https://github.com/ozmos343/wake-trigger",
+      "pushedAt": "2026-12-14T22:04:36Z"
+    },
+    {
+      "name": "casu-discord-admin",
+      "language": "GO",
+      "description": "discord admin bot service for oz's servers — rest-only go service behind casu-mcp, hmac-signed loopback api, hash-chained audit log",
+      "url": "https://github.com/ozmos343/casu-discord-admin",
+      "pushedAt": "2026-12-14T20:59:35Z"
+    },
+    {
+      "name": "noctis-remix",
+      "language": "",
+      "description": "a remix of noctis with more features: shared procedural galaxy, sub-etha graph, shrines for dead pilots. design capture, spec v0.",
+      "url": "https://github.com/ozmos343/noctis-remix",
+      "pushedAt": "2026-12-14T19:23:11Z"
+    },
+    {
+      "name": "code-primer",
+      "language": "JAVASCRIPT",
+      "description": "code primer: mechanism-level chapters for every casuconsulto.click project",
+      "url": "https://github.com/ozmos343/code-primer",
+      "pushedAt": "2026-12-14T09:59:48Z"
+    },
+    {
+      "name": "roland-in-the-deep",
+      "language": "JAVASCRIPT",
+      "description": "private nightmare fuel remix engine — songs decomposed into layers, re-performed by gm instruments and a haunted formant voice",
+      "url": "https://github.com/ozmos343/roland-in-the-deep",
+      "pushedAt": "2026-12-14T03:37:28Z"
+    },
+    {
+      "name": "metapoiesis",
+      "language": "",
+      "description": "audio equivalent of HUD sunglasses: dumb puck, open ear, cloud agent, system that grows by conversation",
+      "url": "https://github.com/ozmos343/metapoiesis",
+      "pushedAt": "2026-12-14T02:52:35Z"
+    },
+    {
+      "name": "tcpbot",
+      "language": "RUBY",
+      "description": "Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.",
+      "url": "https://github.com/ozmos343/tcpbot",
+      "pushedAt": "2026-12-14T01:51:37Z"
+    },
+    {
+      "name": "agenda-api",
+      "language": "PYTHON",
+      "description": "calendar extras (birthdays + one-offs) api for the dashboard — dedicated google oauth refresh token, title/time only",
+      "url": "https://github.com/ozmos343/agenda-api",
+      "pushedAt": "2026-12-13T23:30:50Z"
     },
     {
       "name": "ssr-kit",
@@ -1254,53 +1484,11 @@
       "pushedAt": "2026-12-13T22:01:30Z"
     },
     {
-      "name": "hardchats",
-      "language": "JAVASCRIPT",
-      "description": "hardchats — irc, held open while you're away. web ui + kv api for the bouncer daemon.",
-      "url": "https://github.com/ozmos343/hardchats",
-      "pushedAt": "2026-12-13T21:50:19Z"
-    },
-    {
-      "name": "metapoiesis",
-      "language": "",
-      "description": "audio equivalent of HUD sunglasses: dumb puck, open ear, cloud agent, system that grows by conversation",
-      "url": "https://github.com/ozmos343/metapoiesis",
-      "pushedAt": "2026-12-13T21:25:49Z"
-    },
-    {
-      "name": "casu-mcp",
-      "language": "PYTHON",
-      "description": "one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl",
-      "url": "https://github.com/ozmos343/casu-mcp",
-      "pushedAt": "2026-12-13T21:19:00Z"
-    },
-    {
-      "name": "euthymia",
-      "language": "",
-      "description": "a mobile-first, touch-first, multimodal daw in a box of peculiar gadgets; euthymia is curiosity and intrigue",
-      "url": "https://github.com/ozmos343/euthymia",
-      "pushedAt": "2026-12-13T20:17:36Z"
-    },
-    {
       "name": "registry-api",
       "language": "PYTHON",
       "description": "site-wide registry service for casuconsulto.click: one record per project, readable by every property, computed github rows, ssr fragments",
       "url": "https://github.com/ozmos343/registry-api",
       "pushedAt": "2026-12-13T20:00:48Z"
-    },
-    {
-      "name": "roland-in-the-deep",
-      "language": "PYTHON",
-      "description": "private nightmare fuel remix engine — songs decomposed into layers, re-performed by gm instruments and a haunted formant voice",
-      "url": "https://github.com/ozmos343/roland-in-the-deep",
-      "pushedAt": "2026-12-13T10:14:26Z"
-    },
-    {
-      "name": "poop-structures",
-      "language": "",
-      "description": "a live-coding music dsl where notes and audio are both first-class citizens. song a day. name is a typo, canon.",
-      "url": "https://github.com/ozmos343/poop-structures",
-      "pushedAt": "2026-12-13T09:04:38Z"
     },
     {
       "name": "readme-voice-sweep",
@@ -1324,13 +1512,6 @@
       "pushedAt": "2026-12-13T01:17:50Z"
     },
     {
-      "name": "kinesys-service",
-      "language": "PYTHON",
-      "description": "The Kinesys service — transcription, alignment and rendering behind the kinetic typography videos.",
-      "url": "https://github.com/ozmos343/kinesys-service",
-      "pushedAt": "2026-12-13T01:17:45Z"
-    },
-    {
       "name": "gigglebitch-web",
       "language": "HTML",
       "description": "The gigglebitch web frontend — the tool itself, as it runs at glitch.casuconsulto.click.",
@@ -1352,32 +1533,11 @@
       "pushedAt": "2026-12-13T00:30:47Z"
     },
     {
-      "name": "wake-trigger",
-      "language": "PYTHON",
-      "description": "Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.",
-      "url": "https://github.com/ozmos343/wake-trigger",
-      "pushedAt": "2026-12-12T23:45:57Z"
-    },
-    {
-      "name": "gigglebitch-core",
-      "language": "PYTHON",
-      "description": "The gigglebitch engine — the effect stack and the .glitch format, in Python and Rust.",
-      "url": "https://github.com/ozmos343/gigglebitch-core",
-      "pushedAt": "2026-12-12T23:45:22Z"
-    },
-    {
       "name": "queue-viewer",
       "language": "HTML",
       "description": "A no-JS snapshot of the agentic queue — one static page per item, rebuilt from the live queue.",
       "url": "https://github.com/ozmos343/queue-viewer",
       "pushedAt": "2026-12-12T23:44:53Z"
-    },
-    {
-      "name": "gigglebitch-bot",
-      "language": "PYTHON",
-      "description": "The gigglebitch Discord bot — run the glitch engine from chat.",
-      "url": "https://github.com/ozmos343/gigglebitch-bot",
-      "pushedAt": "2026-12-12T23:44:51Z"
     },
     {
       "name": "projects-hub",
@@ -1408,27 +1568,6 @@
       "pushedAt": "2026-12-12T22:15:36Z"
     },
     {
-      "name": "tcpbot",
-      "language": "RUBY",
-      "description": "Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.",
-      "url": "https://github.com/ozmos343/tcpbot",
-      "pushedAt": "2026-12-12T22:15:06Z"
-    },
-    {
-      "name": "preview-host",
-      "language": "PYTHON",
-      "description": "the generic preview vhost server — every project gets its staging door built before the fire, not during it",
-      "url": "https://github.com/ozmos343/preview-host",
-      "pushedAt": "2026-12-12T22:14:37Z"
-    },
-    {
-      "name": "gigglebitch-vscode",
-      "language": "JAVASCRIPT",
-      "description": "VS Code extension for the gigglebitch DSL — syntax highlighting, snippets, and live validation for .glitch files.",
-      "url": "https://github.com/ozmos343/gigglebitch-vscode",
-      "pushedAt": "2026-12-12T21:32:25Z"
-    },
-    {
       "name": "343-harness",
       "language": "RUST",
       "description": "A Rust service that routes all cloud AI inference through one OpenAI-compatible endpoint — providers, failover, and a usage ledger in one place.",
@@ -1441,13 +1580,6 @@
       "description": "daily tech digest editions api — public reads, bearer-token ingest, dashboard live section",
       "url": "https://github.com/ozmos343/digest-api",
       "pushedAt": "2026-12-12T20:49:47Z"
-    },
-    {
-      "name": "agenda-api",
-      "language": "PYTHON",
-      "description": "calendar extras (birthdays + one-offs) api for the dashboard — dedicated google oauth refresh token, title/time only",
-      "url": "https://github.com/ozmos343/agenda-api",
-      "pushedAt": "2026-12-12T20:49:08Z"
     },
     {
       "name": "toilet",

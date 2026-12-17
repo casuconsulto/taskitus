@@ -1202,7 +1202,21 @@
       "language": "JAVASCRIPT",
       "description": "The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.",
       "url": "https://github.com/ozmos343/taskitus",
-      "pushedAt": "2026-12-17T01:23:18Z"
+      "pushedAt": "2026-12-17T02:12:47Z"
+    },
+    {
+      "name": "casu-mcp",
+      "language": "PYTHON",
+      "description": "one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl",
+      "url": "https://github.com/ozmos343/casu-mcp",
+      "pushedAt": "2026-12-17T02:01:49Z"
+    },
+    {
+      "name": "deploy-budget",
+      "language": "PYTHON",
+      "description": "a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers",
+      "url": "https://github.com/ozmos343/deploy-budget",
+      "pushedAt": "2026-12-17T02:01:40Z"
     },
     {
       "name": "gigglebitch-bot",
@@ -1240,13 +1254,6 @@
       "pushedAt": "2026-12-17T00:38:33Z"
     },
     {
-      "name": "casu-mcp",
-      "language": "PYTHON",
-      "description": "one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl",
-      "url": "https://github.com/ozmos343/casu-mcp",
-      "pushedAt": "2026-12-17T00:38:18Z"
-    },
-    {
       "name": "casu-discord-admin",
       "language": "GO",
       "description": "discord admin bot service for oz's servers — rest-only go service behind casu-mcp, hmac-signed loopback api, hash-chained audit log",
@@ -1273,13 +1280,6 @@
       "description": "A Rust service that routes all cloud AI inference through one OpenAI-compatible endpoint — providers, failover, and a usage ledger in one place.",
       "url": "https://github.com/ozmos343/343-harness",
       "pushedAt": "2026-12-16T23:23:05Z"
-    },
-    {
-      "name": "deploy-budget",
-      "language": "PYTHON",
-      "description": "a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers",
-      "url": "https://github.com/ozmos343/deploy-budget",
-      "pushedAt": "2026-12-16T22:35:26Z"
     },
     {
       "name": "agent-onboarding",

@@ -1202,14 +1202,42 @@
       "language": "JAVASCRIPT",
       "description": "The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.",
       "url": "https://github.com/ozmos343/taskitus",
-      "pushedAt": "2026-12-17T02:12:47Z"
+      "pushedAt": "2026-12-17T02:29:05Z"
+    },
+    {
+      "name": "themes",
+      "language": "PYTHON",
+      "description": "The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.",
+      "url": "https://github.com/ozmos343/themes",
+      "pushedAt": "2026-12-17T02:29:00Z"
+    },
+    {
+      "name": "specs",
+      "language": "",
+      "description": "every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public",
+      "url": "https://github.com/ozmos343/specs",
+      "pushedAt": "2026-12-17T02:15:45Z"
+    },
+    {
+      "name": "bownser",
+      "language": "GO",
+      "description": "Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI",
+      "url": "https://github.com/ozmos343/bownser",
+      "pushedAt": "2026-12-17T02:15:32Z"
     },
     {
       "name": "casu-mcp",
       "language": "PYTHON",
       "description": "one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl",
       "url": "https://github.com/ozmos343/casu-mcp",
-      "pushedAt": "2026-12-17T02:01:49Z"
+      "pushedAt": "2026-12-17T02:15:21Z"
+    },
+    {
+      "name": "gigglebitch-bot",
+      "language": "PYTHON",
+      "description": "The gigglebitch Discord bot — run the glitch engine from chat.",
+      "url": "https://github.com/ozmos343/gigglebitch-bot",
+      "pushedAt": "2026-12-17T02:13:43Z"
     },
     {
       "name": "deploy-budget",
@@ -1217,13 +1245,6 @@
       "description": "a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers",
       "url": "https://github.com/ozmos343/deploy-budget",
       "pushedAt": "2026-12-17T02:01:40Z"
-    },
-    {
-      "name": "gigglebitch-bot",
-      "language": "PYTHON",
-      "description": "The gigglebitch Discord bot — run the glitch engine from chat.",
-      "url": "https://github.com/ozmos343/gigglebitch-bot",
-      "pushedAt": "2026-12-17T00:41:05Z"
     },
     {
       "name": "approve",
@@ -1247,13 +1268,6 @@
       "pushedAt": "2026-12-17T00:40:22Z"
     },
     {
-      "name": "specs",
-      "language": "",
-      "description": "every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public",
-      "url": "https://github.com/ozmos343/specs",
-      "pushedAt": "2026-12-17T00:38:33Z"
-    },
-    {
       "name": "casu-discord-admin",
       "language": "GO",
       "description": "discord admin bot service for oz's servers — rest-only go service behind casu-mcp, hmac-signed loopback api, hash-chained audit log",
@@ -1266,13 +1280,6 @@
       "description": "github push receiver feeding #gitlog in the casuconsulto.click discord; semantic summaries land in #devlog",
       "url": "https://github.com/ozmos343/casu-gitlog",
       "pushedAt": "2026-12-16T23:56:22Z"
-    },
-    {
-      "name": "bownser",
-      "language": "GO",
-      "description": "Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI",
-      "url": "https://github.com/ozmos343/bownser",
-      "pushedAt": "2026-12-16T23:51:51Z"
     },
     {
       "name": "343-harness",
@@ -1315,13 +1322,6 @@
       "description": "",
       "url": "https://github.com/ozmos343/local-agent",
       "pushedAt": "2026-12-16T09:01:33Z"
-    },
-    {
-      "name": "themes",
-      "language": "PYTHON",
-      "description": "The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.",
-      "url": "https://github.com/ozmos343/themes",
-      "pushedAt": "2026-12-16T08:59:42Z"
     },
     {
       "name": "docs-site",

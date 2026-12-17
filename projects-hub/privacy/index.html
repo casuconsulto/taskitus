@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>privacy — casuconsulto.click</title>
+<meta name="description" content="privacy policy for casuconsulto.click and the ozmos youtube upload tool: what data is accessed, how it is used, and where it lives.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://casuconsulto.click/privacy/">
+<meta property="og:site_name" content="casuconsulto.click">
+<meta property="og:title" content="privacy — casuconsulto.click">
+<meta property="og:description" content="privacy policy for casuconsulto.click and the ozmos youtube upload tool.">
+<meta property="og:image" content="https://casuconsulto.click/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="casuconsulto.click">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="privacy — casuconsulto.click">
+<meta name="twitter:description" content="privacy policy for casuconsulto.click and the ozmos youtube upload tool.">
+<meta name="twitter:image" content="https://casuconsulto.click/assets/og-image.png">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 2rem 1.25rem 4rem;
+    background: #000; color: #e8e8e8;
+    font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+    line-height: 1.65; font-size: 16px;
+  }
+  main { max-width: 44rem; margin: 0 auto; }
+  h1 { color: #00ff66; font-size: 1.6rem; margin: 0 0 .25rem; }
+  h2 { color: #00e5d0; font-size: 1.1rem; margin: 2rem 0 .5rem; }
+  a { color: #ff00c8; }
+  .dim { color: #9a9a9a; }
+  code { color: #00ff66; }
+</style>
+</head>
+<body>
+<main>
+<h1>privacy</h1>
+<p class="dim">casuconsulto.click — last updated 2026-12-11</p>
+
+<p>this is a personal site and a pile of personal tools. there is no company
+behind it, no ads, no analytics empire, and nothing here is trying to sell
+you anything. this page exists mainly so the tools that talk to other
+services can point at an honest description of what they do.</p>
+
+<h2>ozmos youtube upload</h2>
+<p><strong>ozmos youtube upload</strong> is a personal command-line tool that
+uploads videos to the owner's own YouTube channel (ozmos) using the
+YouTube Data API v3. it requests two OAuth scopes:
+<code>youtube.upload</code> and <code>youtube</code>.</p>
+<ul>
+  <li><strong>what it accesses:</strong> the authorized Google account's
+  YouTube channel, solely to upload videos the owner made, set their title,
+  description, and visibility, and add them to the owner's playlists.</li>
+  <li><strong>what it does not do:</strong> it does not read, collect, or
+  store anyone else's data. it does not access email, drive files, contacts,
+  or anything outside the YouTube scopes above.</li>
+  <li><strong>where credentials live:</strong> the OAuth client credentials
+  and refresh token are stored in a private file on the owner's own machine.
+  they are never shared, sold, or transmitted anywhere except to Google's
+  OAuth and YouTube API endpoints, as the API requires.</li>
+  <li><strong>data retention:</strong> the tool keeps no database of user
+  data. uploaded videos live on YouTube under the owner's account, governed
+  by YouTube's own policies.</li>
+  <li><strong>revoking access:</strong> access can be revoked at any time
+  from the Google account's
+  <a href="https://myaccount.google.com/permissions">third-party access</a>
+  page, which immediately invalidates the stored token.</li>
+</ul>
+
+<h2>this website</h2>
+<p>casuconsulto.click is a static personal site. it does not run advertising
+or third-party trackers. some pages store preferences (theme, palette, font)
+in your browser's local storage; that data never leaves your device. server
+logs are whatever the hosting provider keeps by default.</p>
+
+<h2>contact</h2>
+<p>questions about any of this: <a href="mailto:oz@fbi.systems">oz@fbi.systems</a></p>
+
+<p class="dim"><a href="/">← casuconsulto.click</a></p>
+</main>
+</body>
+</html>

@@ -11,8 +11,14 @@
    draft previews morph him before apply. gaze follows cursor/
    touch, poke flinches, five quick pokes scatter + stray glyph
    remembered per browser. reduced-motion: one still frame per
-   theme/poke, texture + accessory kept, motion killed. ~30fps
-   cap, hidden-tab pause. no dependencies, system mono stack. */
+   theme/poke, texture + accessory kept, motion killed. rAF
+   uncapped, dt-scaled time (dec 17 2026: the old 30fps cap made
+   him move at half the mini pet's smoothness — oz called it);
+   cells precomputed, integer hash, quantized cached colours,
+   space glyphs skipped (a sprite cache was tried dec 17 and
+   thrashed: hue rotation makes glyph x colour combos
+   unbounded — measured 139ms/frame vs ~35 fillText).
+   hidden-tab pause. no dependencies, system mono stack. */
 (function (global) {
   'use strict';
   /* full printable ascii (0x20-0x7e) ordered by measured ink
@@ -49,8 +55,21 @@
   };
   function featureFor(theme) { return FEATURES[theme] || FEATURES.hub; }
   function hash(x, y, s) {
-    var n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
-    return n - Math.floor(n);
+    var n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) +
+      Math.imul(s | 0, 974634211);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  }
+  /* quantized colour strings, cached: hue/lightness step so the
+     glyph sprite cache below actually hits. steps are below
+     what the eye catches in a moving glyph field. */
+  var colorCache = {};
+  function hsl(h, sat, light) {
+    h = ((Math.round(h / 6) * 6) % 360 + 360) % 360;
+    light = Math.round(light / 4) * 4;
+    var k = h + ',' + sat + ',' + light;
+    return colorCache[k] || (colorCache[k] =
+      'hsl(' + h + ',' + sat + '%,' + light + '%)');
   }
   function mount(pet, opts) {
     opts = opts || {};
@@ -135,13 +154,17 @@
       var dy = cy - (r.top + r.height / 2);
       var d = Math.sqrt(dx * dx + dy * dy) || 1;
       var cell = W / baseCols;
-      var lean = Math.min(1, d / 240) * cell * 1.1;
+      var lean = Math.min(1, d / 240) * cell * 2.2;
       gazeX = dx / d * lean; gazeY = dy / d * lean * 0.7;
       gazeAt = Date.now();
     }
     document.addEventListener('mousemove', function (ev) {
       gazeToward(ev.clientX, ev.clientY);
     });
+    document.addEventListener('touchstart', function (ev) {
+      var t0 = ev.touches && ev.touches[0];
+      if (t0) gazeToward(t0.clientX, t0.clientY);
+    }, { passive: true });
     document.addEventListener('touchmove', function (ev) {
       var t0 = ev.touches && ev.touches[0];
       if (t0) gazeToward(t0.clientX, t0.clientY);
@@ -214,12 +237,12 @@
       var dim = feat.dim || 1;
       if (feat.color === 'rainbow' || feat.color === 'pastel') {
         var hue = (gx / cols * 300 + gy / cols * 140 + t * 0.7) % 360;
-        return 'hsl(' + hue + ',' + (feat.color === 'pastel' ? 70 : 100) +
-          '%,' + ((feat.color === 'pastel' ? 72 : 52 + density * 22) * dim) + '%)';
+        return hsl(hue, feat.color === 'pastel' ? 70 : 100,
+          (feat.color === 'pastel' ? 72 : 52 + density * 22) * dim);
       }
       if (feat.color === 'bands') {
         var bh = (Math.floor(gy / 6) * 47 + t * 0.4) % 360;
-        return 'hsl(' + bh + ',90%,' + (55 + density * 20) + '%)';
+        return hsl(bh, 90, 55 + density * 20);
       }
       if (feat.color === 'shades') {
         var idx = Math.min(feat.shades.length - 1,
@@ -227,14 +250,14 @@
             (feat.shades.length - 1))));
         return feat.shades[idx];
       }
-      if (feat.color === 'ink') return 'rgba(43,36,28,' + (0.55 + density * 0.45) + ')';
+      if (feat.color === 'ink') return 'rgba(43,36,28,' + (Math.round((0.55 + density * 0.45) * 10) / 10) + ')';
       if (feat.color === 'duo') {
         var h = density > 0.62 ? feat.hue : feat.hue2;
         var l = feat.bg === '#f2f2ee' || feat.bg === '#fdf3d8' || feat.bg === '#c0c0c0'
           ? 32 + density * 18 : 52 + density * 22;
-        return 'hsl(' + h + ',85%,' + (l * dim) + '%)';
+        return hsl(h, 85, l * dim);
       }
-      return 'hsl(' + feat.hue + ',95%,' + ((48 + density * 30) * dim) + '%)';
+      return hsl(feat.hue, 95, (48 + density * 30) * dim);
     }
     function accessory(cell) {
       var a = feat.accessory, u = W / 528;
@@ -442,8 +465,32 @@
       ctx.restore();
     }
 
-    function draw() {
-      t++; if (poke > 0) poke--; if (scatter > 0) scatter--;
+    /* static cell geometry per grid size: position, offset from
+       centre, distance, density, hue base — computed once, not
+       per frame (was sqrt + trig per cell per frame). */
+    var cellCache = {};
+    function cellsFor(cols, cell) {
+      var c = cellCache[cols];
+      if (c) return c;
+      var n = cols * cols;
+      c = { x: new Float32Array(n), y: new Float32Array(n),
+        dx: new Float32Array(n), dy: new Float32Array(n),
+        d: new Float32Array(n), density: new Float32Array(n) };
+      for (var gy = 0; gy < cols; gy++) for (var gx = 0; gx < cols; gx++) {
+        var i = gy * cols + gx;
+        c.x[i] = (gx + 0.5) * cell; c.y[i] = (gy + 0.5) * cell;
+        c.dx[i] = c.x[i] - W / 2; c.dy[i] = c.y[i] - H / 2;
+        c.d[i] = Math.sqrt(c.dx[i] * c.dx[i] + c.dy[i] * c.dy[i]);
+        c.density[i] = 1 - c.d[i] / (W * 0.55);
+      }
+      cellCache = {}; cellCache[cols] = c;
+      return c;
+    }
+    function draw(units) {
+      units = units == null ? 1 : units;
+      t += units;
+      if (poke > 0) poke = Math.max(0, poke - units);
+      if (scatter > 0) scatter = Math.max(0, scatter - units);
       var cols = Math.max(16, Math.round(baseCols * (feat.colsFactor || 1)));
       var cell = W / cols;
       var ramp = feat.glyphs;
@@ -463,20 +510,34 @@
       if (feat.motion === 'still' || feat.motion === 'pulse-slow') amp *= 0.35;
       var flung = scatter > 0 ? scatter / 90 : 0;
       var blink = scatter > 0 || guideState === 'error' || (t % 240) > 232;
-      var watching = Date.now() - gazeAt < 4000;
-      eyeX += ((watching ? gazeX : 0) - eyeX) * 0.06;
-      eyeY += ((watching ? gazeY : 0) - eyeY) * 0.06;
-      if (!still && !toy.drag) {
-        toy.vy += 0.00045;
-        toy.x += toy.vx; toy.y += toy.vy;
-        if (toy.x < 0.07 || toy.x > 0.93) { toy.vx *= -0.72; toy.x = Math.min(0.93, Math.max(0.07, toy.x)); }
-        if (toy.y > 0.9) { toy.y = 0.9; toy.vy *= -0.62; toy.vx *= 0.92; if (Math.abs(toy.vy) < 0.0012) toy.vy = 0; }
-        if (toy.y < 0.07) { toy.y = 0.07; toy.vy *= -0.6; }
+      /* gaze priority (oz dec 17 01:22): cursor by default, toy
+         only while it is actually moving; toy settles -> back
+         to last cursor. no cursor yet / long idle -> slow drift. */
+      var toySpeed0 = Math.hypot(toy.vx, toy.vy);
+      var gazeTarget;
+      if (toy.drag || toySpeed0 > 0.0035) {
+        gazeTarget = 'toy';
+      } else if (gazeAt && Date.now() - gazeAt < 12000) {
+        gazeTarget = 'cursor';
+      } else gazeTarget = 'drift';
+      var tx, ty;
+      if (gazeTarget === 'toy') {
+        tx = (toy.x - 0.5) * W * 0.09; ty = (toy.y - 0.5) * H * 0.07;
+      } else if (gazeTarget === 'cursor') { tx = gazeX; ty = gazeY; }
+      else {
+        tx = Math.sin(t / 140) * cell * 0.8;
+        ty = Math.cos(t / 190) * cell * 0.5;
       }
-      var toySpeed = Math.hypot(toy.vx, toy.vy);
-      if (toy.drag || toySpeed > 0.002) {
-        eyeX += ((toy.x - 0.5) * W * 0.09 - eyeX) * 0.12;
-        eyeY += ((toy.y - 0.5) * H * 0.07 - eyeY) * 0.12;
+      var eyeK = 1 - Math.pow(0.94, units);
+      eyeX += (tx - eyeX) * eyeK;
+      eyeY += (ty - eyeY) * eyeK;
+      if (pet.dataset.petGaze !== gazeTarget) pet.dataset.petGaze = gazeTarget;
+      if (!still && !toy.drag) {
+        toy.vy += 0.00045 * units;
+        toy.x += toy.vx * units; toy.y += toy.vy * units;
+        if (toy.x < 0.07 || toy.x > 0.93) { toy.vx *= -0.72; toy.x = Math.min(0.93, Math.max(0.07, toy.x)); }
+        if (toy.y > 0.9) { toy.y = 0.9; toy.vy *= -0.45; toy.vx *= 0.92; if (Math.abs(toy.vy) < 0.0025) toy.vy = 0; if (Math.abs(toy.vx) < 0.0008) toy.vx = 0; }
+        if (toy.y < 0.07) { toy.y = 0.07; toy.vy *= -0.6; }
       }
       var stepT = feat.motion === 'step16' || feat.motion === 'gridstep' ||
         feat.motion === 'pixelstep' ? Math.floor(t / 8) :
@@ -488,17 +549,20 @@
       var tearY = feat.motion === 'tear' ? (t * 3) % H : -999;
       var reveal = feat.motion === 'typein' ? (t % 160) / 160 :
         feat.motion === 'typein-slow' ? (t % 320) / 320 : 1;
+      var cells = cellsFor(cols, cell);
+      var fontPx = Math.round(cell * 1.25);
       for (var gy = 0; gy < cols; gy++) {
         for (var gx = 0; gx < cols; gx++) {
-          var x = (gx + 0.5) * cell, y = (gy + 0.5) * cell - bounce;
-          var dx = x - W / 2, dy = y - H / 2;
-          var d = Math.sqrt(dx * dx + dy * dy);
+          var ci = gy * cols + gx;
+          var x = cells.x[ci], y = cells.y[ci] - bounce;
+          var dx = cells.dx[ci], dy = cells.dy[ci] - bounce;
+          var d = cells.d[ci];
           var wob = Math.sin(stepT / 14 + d / (cell * 2)) * amp;
           var edge = W * (0.36 + 0.22 * flung + pulse);
           if (d + wob >= edge) continue;
           if (gx / cols > reveal && hash(gx, gy, 3) > 0.15) continue;
           if (feat.motion === 'dither' && (gx + gy) % 2 === 0 && d > W * 0.22) continue;
-          var density = 1 - d / (W * 0.55);
+          var density = cells.density[ci];
           if (hash(gx, gy, flick) > density + 0.25 - 0.3 * flung - (feat.sparse || 0)) continue;
           if (!blink) {
             var ex1 = W * 0.415 + eyeX, ex2 = W * 0.575 + eyeX;
@@ -509,6 +573,7 @@
           var level = Math.max(0, Math.min(ramp.length - 1,
             Math.floor(((density - 0.34) / 0.66) * (ramp.length - 1) +
               (hash(gy, gx, flick) - 0.5) * Math.max(2, ramp.length / 10))));
+          if (ramp[level] === ' ') continue;
           var out = d > 0 ? flung * cell * 1.5 / d : 0;
           var px = x + dx * out + (hash(gx, gy, stepT) - 0.5) * amp;
           var py = y + dy * out + (hash(gy, gx, stepT) - 0.5) * amp * 0.6;
@@ -523,14 +588,13 @@
             var diff = Math.abs(((ang - sweep) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
             if (diff > 2.4 && hash(gx, gy, flick) > 0.35) continue;
           }
-          ctx.fillStyle = colorFor(gx, gy, density, cols);
           if (feat.chroma) {
             ctx.globalAlpha = 0.45;
             ctx.fillStyle = '#ff00c8'; ctx.fillText(ramp[level], px - cell * 0.35, py);
             ctx.fillStyle = '#00e5d0'; ctx.fillText(ramp[level], px + cell * 0.35, py);
             ctx.globalAlpha = 1;
-            ctx.fillStyle = colorFor(gx, gy, density, cols);
           }
+          ctx.fillStyle = colorFor(gx, gy, density, cols);
           ctx.fillText(ramp[level], px, py);
         }
       }
@@ -545,15 +609,18 @@
           W / 2 + Math.cos(ang3) * rad, H / 2 + Math.sin(ang3) * rad);
       }
     }
-    if (still) { draw(); return { setTheme: setTheme, poke: pokePet, setState: setState, toy: toy }; }
+    if (still) { draw(); return { setTheme: setTheme, poke: pokePet, setState: setState, toy: toy,
+      gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; } }; }
     var last = 0;
     (function loop(now) {
-      if (!document.hidden && (!now || now - last >= 33)) {
-        last = now || 0; draw();
-      }
       requestAnimationFrame(loop);
+      if (document.hidden || !now) { last = now || 0; return; }
+      var units = last ? Math.min(3, (now - last) / 16.667) : 1;
+      last = now;
+      draw(units);
     })(0);
-    return { setTheme: setTheme, poke: pokePet, setState: setState, toy: toy };
+    return { setTheme: setTheme, poke: pokePet, setState: setState, toy: toy,
+      gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; } };
   }
   global.CasuPet = { mount: mount, FEATURES: FEATURES, FULL: FULL, featureFor: featureFor };
   if (typeof module !== 'undefined' && module.exports) {

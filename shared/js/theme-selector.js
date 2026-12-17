@@ -24,7 +24,14 @@
      the mini-glitch (button.casu-pet, upper left) or the hero
      pet (#hero-pet) where a property has one; both are the pet,
      pokes pool (oz tapped the big one 7 times dec 16 2026 and
-     nothing opened). hub default face is otherwise unchanged.
+     nothing opened); the recursion-window mini pet (#rec-pet)
+     pools too — every tacitus on the page is the pet. once
+     unlocked it stays unlocked (oz dec 17 2026): localStorage
+     'casu-theme-unlocked' on this origin, button visible at
+     the top on later loads like other surfaces; panel carries
+     a re-lock button to undo. hub-scoped on purpose: selector
+     is already visible everywhere else. hub default face is
+     otherwise unchanged.
 
    configure on the script tag:
      <script src="/assets/shared/js/theme-selector.js"
@@ -76,6 +83,19 @@
     close.textContent = '× close';
     close.addEventListener('click', closePanel);
     head.appendChild(h);
+    if (cfg.gate === 'pet') {
+      var relock = document.createElement('button');
+      relock.type = 'button';
+      relock.textContent = 're-lock';
+      relock.title = 'hide the theme button again (pet pokes re-unlock)';
+      relock.addEventListener('click', function () {
+        try { localStorage.removeItem('casu-theme-unlocked'); } catch (e) {}
+        var b = document.getElementById('themeToggle');
+        if (b) b.hidden = true;
+        closePanel();
+      });
+      head.appendChild(relock);
+    }
     head.appendChild(close);
     mountEl = document.createElement('div');
     panel.appendChild(head);
@@ -205,7 +225,9 @@
     if (cfg.gate === 'pet') {
       /* hub easter egg: selector only behind poking the pet
          mini-glitch in the upper left (oz, dec 11 2026). */
-      if (btn) btn.hidden = true;
+      var unlocked = false;
+      try { unlocked = localStorage.getItem('casu-theme-unlocked') === '1'; } catch (e) {}
+      if (btn) btn.hidden = !unlocked;
       var pet = document.querySelector('.casu-pet');
       if (!pet) {
         pet = document.createElement('button');
@@ -234,6 +256,7 @@
           ',100%,65%)';
         if (pokes >= need) {
           pokes = 0;
+          try { localStorage.setItem('casu-theme-unlocked', '1'); } catch (e) {}
           if (btn) btn.hidden = false;
           openPanel();
           if (btn) btn.focus();
@@ -247,6 +270,8 @@
           if (e.key === 'Enter' || e.key === ' ') countPoke();
         });
       }
+      var rec = document.getElementById('rec-pet');
+      if (rec) rec.addEventListener('click', countPoke);
     }
     /* selector.js is deferred like us; if it beat us here adopt
        now, else wait for load. */

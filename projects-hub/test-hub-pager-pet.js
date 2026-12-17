@@ -104,5 +104,17 @@ check('revealed at 7 pooled pokes', btn.hidden === false);
 const panel = document.querySelector('.casu-theme-panel');
 check('panel opened at 7 pokes', !!panel && panel.hidden === false);
 
+check('recursion window mini tacitus is the mini pet (oz dec 17)',
+  shell.includes('id="rec-pet"') && shell.includes('data-casu-pet'));
+check('rec-pet pokes pool into unlock', selectorJs.includes("getElementById('rec-pet')"));
+check('unlock persists localStorage (oz dec 17)',
+  selectorJs.includes("localStorage.setItem('casu-theme-unlocked', '1')") &&
+  selectorJs.includes("localStorage.getItem('casu-theme-unlocked')") &&
+  selectorJs.includes('re-lock'));
+check('hero pet uncapped dt-scaled (oz dec 17)',
+  !petJs.includes('now - last >= 33') && petJs.includes('draw(units)'));
+check('gaze cursor-default toy-while-moving (oz dec 17)',
+  petJs.includes("gazeTarget = 'cursor'") && petJs.includes("gazeTarget = 'toy'"));
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -78,6 +78,22 @@ for (let i = 0; i < 3; i++) pet.click();
 const heroPet = document.getElementById('hero-pet');
 check('hero pet exists', !!heroPet);
 check('hero pet ascii-rainbow texture', heroPet.dataset.texture === 'ascii-rainbow');
+// oz dec 16 20:07: full printable ascii set in the texture.
+// ramp/glyph constants must be exactly 0x20..0x7e, no dupes,
+// density-ordered (space = void first, densest last).
+const printable = Array.from({ length: 95 }, (_, i) => String.fromCharCode(0x20 + i)).sort().join('');
+function glyphSet(name, src, re) {
+  const m = src.match(re);
+  check(name + ' constant present', !!m);
+  if (!m) return;
+  const set = JSON.parse('"' + m[1] + '"');
+  check(name + ' is exactly 95 printable ascii, no dupes',
+    set.length === 95 && [...set].sort().join('') === printable,
+    'len=' + set.length);
+  check(name + ' density-ordered: space first', set[0] === ' ');
+}
+glyphSet('hero RAMP', shell, /var RAMP = "((?:[^"\\]|\\.)*)";/);
+glyphSet('mini glyphs', selectorJs, /var glyphs = "((?:[^"\\]|\\.)*)";/);
 for (let i = 0; i < 3; i++) heroPet.click();
 check('still hidden at 6 pooled pokes (3 mini + 3 hero)', btn.hidden === true);
 heroPet.click();

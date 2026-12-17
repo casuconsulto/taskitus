@@ -235,7 +235,11 @@
   var still = window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var COLS = 44, CELL = W / COLS;
-  var RAMP = ".:-=+*#%@";
+  /* full printable ascii (0x20-0x7e), ordered by measured
+     ink coverage in bold mono: space = void, B = core.
+     oz dec 16 2026 20:07: "use the full printable ascii
+     character set lol" */
+  var RAMP = " `.'_-,~:^\";!/\\*|><r+)(?=c[]lvL7%zx}{Ttfis1JYjCuno2IywF4a53eVkXhS$PZAmG#9E6UpqbdK80OH&DNRWgQ@MB";
   function hash(x, y, s) {
     var n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
     return n - Math.floor(n);
@@ -309,9 +313,13 @@
           if ((Math.abs(x - ex1) < CELL * 0.85 || Math.abs(x - ex2) < CELL * 0.85) &&
               Math.abs(y - ey) < CELL * 1.15) continue;
         }
+        /* density normalized across the visible disc so the
+           whole 95-char ramp is in play: rim picks space/light
+           glyphs, core picks the densest. jitter spans a few
+           levels for texture without losing the form. */
         var level = Math.max(0, Math.min(RAMP.length - 1,
-          Math.floor(density * RAMP.length +
-            (hash(gy, gx, flick) - 0.5) * 2.4)));
+          Math.floor(((density - 0.34) / 0.66) * (RAMP.length - 1) +
+            (hash(gy, gx, flick) - 0.5) * 9)));
         var hue = (gx / COLS * 300 + gy / COLS * 140 + t * 0.7) % 360;
         ctx.fillStyle = "hsl(" + hue + ",100%," +
           (52 + density * 22) + "%)";
@@ -325,7 +333,7 @@
       var ang = t / 160 + s * 2.399963;
       var rad = W * 0.44 + Math.sin(t / 50 + s) * CELL * 0.4;
       ctx.fillStyle = "hsl(" + ((s * 51 + t * 0.7) % 360) + ",100%,65%)";
-      ctx.fillText(RAMP[3 + (s % 5)],
+      ctx.fillText(RAMP[20 + ((s * 37) % 70)],
         W / 2 + Math.cos(ang) * rad, H / 2 + Math.sin(ang) * rad);
     }
   }

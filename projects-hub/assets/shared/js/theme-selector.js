@@ -220,11 +220,16 @@
       var pokes = 0;
       var need = parseInt(cfg.pokes || '7', 10);
       /* ascii texture, rainbow: the mini cycles glyph + hue per
-         poke, same identity as the hero pet's glyph field. */
-      var glyphs = ['◐', '@', '#', '%', '*', '+', '=', '◑'];
+         poke, same identity as the hero pet's glyph field. full
+         printable ascii set (oz dec 16 2026 20:07), density-
+         ordered like the hero ramp; step 37 is coprime with 95,
+         so pokes traverse every character before repeating. */
+      var glyphs = " `.'_-,~:^\";!/\\*|><r+)(?=c[]lvL7%zx}{Ttfis1JYjCuno2IywF4a53eVkXhS$PZAmG#9E6UpqbdK80OH&DNRWgQ@MB";
+      var glyphAt = 0;
       function countPoke() {
         pokes += 1;
-        pet.textContent = glyphs[pokes % glyphs.length];
+        glyphAt = (glyphAt + 37) % glyphs.length;
+        pet.textContent = glyphs[glyphAt];
         pet.style.color = 'hsl(' + ((pokes * 51) % 360) +
           ',100%,65%)';
         if (pokes >= need) {

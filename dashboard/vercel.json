@@ -5,6 +5,10 @@
       "destination": "/api/dashboard/router?route=auth"
     },
     {
+      "source": "/api/dashboard/passkey",
+      "destination": "/api/dashboard/router?route=passkey"
+    },
+    {
       "source": "/api/dashboard/data",
       "destination": "/api/dashboard/router?route=data"
     },

@@ -408,6 +408,7 @@ gate_html = """
       <input id="passcode" name="passcode" type="password" autocomplete="current-password" required />
       <button type="submit" id="gateBtn">unlock</button>
     </form>
+    <button type="button" id="passkeyBtn" class="hidden">unlock with passkey</button>
   </div>
 </div>
 
@@ -422,6 +423,12 @@ body = body.replace('<button class="btn" id="themeBtn"',
   '<svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>refresh</button>\n    '
   '<button class="btn" id="themeBtn"', 1)
 assert 'id="refreshBtn"' in body, 'refresh button injection failed'
+# passkey enrollment (dec 17, 2026): topbar button, shown by auth_js
+# only when webauthn exists; enrollment requires a live session.
+body = body.replace('<button class="btn" id="themeBtn"',
+  '<button class="btn hidden" id="passkeyEnrollBtn" type="button">enroll passkey</button>\n    '
+  '<button class="btn" id="themeBtn"', 1)
+assert 'id="passkeyEnrollBtn"' in body, 'passkey enroll injection failed'
 
 refresh_css = """
 /* ---- refresh button (dec 13, 2026): 44px touch target in web-app mode ---- */
@@ -615,6 +622,48 @@ document.getElementById('gateForm').addEventListener('submit', async function (e
     else f.dispatchEvent(new Event('submit', { cancelable: true }));
   });
 })();
+
+/* passkey (dec 17, 2026): webauthn alongside the passcode gate;
+   passcode stays as fallback. rp casuconsulto.click. enrollment only
+   from a signed-in dash (topbar button); sign-in from the gate. */
+function b64uToBuf(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var bin=atob(s),b=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return b.buffer;}
+function bufToB64u(buf){var b=new Uint8Array(buf),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s).replace(/\\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+async function passkeyCall(payload){
+  var res=await fetch('/api/dashboard/passkey',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  var j={};try{j=await res.json();}catch(e){}
+  if(!res.ok)throw new Error(j.error||('server said '+res.status));
+  return j;
+}
+(function(){
+  if(!window.PublicKeyCredential||!navigator.credentials)return;
+  var btn=document.getElementById('passkeyBtn');
+  if(btn){btn.classList.remove('hidden');btn.addEventListener('click',async function(){
+    gateError('');btn.disabled=true;
+    try{
+      var o=await passkeyCall({action:'login-options'});
+      var opts=o.options;opts.challenge=b64uToBuf(opts.challenge);
+      (opts.allowCredentials||[]).forEach(function(c){c.id=b64uToBuf(c.id);});
+      var cred=await navigator.credentials.get({publicKey:opts});
+      await passkeyCall({action:'login',token:o.token,credential:{id:cred.id,response:{clientDataJSON:bufToB64u(cred.response.clientDataJSON),authenticatorData:bufToB64u(cred.response.authenticatorData),signature:bufToB64u(cred.response.signature)}}});
+      await loadData(true);
+    }catch(e){gateError('passkey sign-in failed — '+errText(e)+'. passcode still works.');}
+    finally{btn.disabled=false;}
+  });}
+  var enroll=document.getElementById('passkeyEnrollBtn');
+  if(enroll){enroll.classList.remove('hidden');enroll.addEventListener('click',async function(){
+    enroll.disabled=true;
+    try{
+      var o=await passkeyCall({action:'register-options'});
+      var opts=o.options;opts.challenge=b64uToBuf(opts.challenge);opts.user.id=b64uToBuf(opts.user.id);
+      (opts.excludeCredentials||[]).forEach(function(c){c.id=b64uToBuf(c.id);});
+      var cred=await navigator.credentials.create({publicKey:opts});
+      var r=await passkeyCall({action:'register',token:o.token,label:navigator.platform||'',credential:{id:cred.id,response:{clientDataJSON:bufToB64u(cred.response.clientDataJSON),attestationObject:bufToB64u(cred.response.attestationObject)}}});
+      enroll.textContent=r.already?'passkey already enrolled':'passkey enrolled ✓';
+    }catch(e){enroll.textContent='passkey enroll failed: '+errText(e);}
+    finally{enroll.disabled=false;}
+  });}
+})();
+
 """
 
 # head_theme_script (boot snippet + selector assets, verbatim from the

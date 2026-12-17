@@ -209,4 +209,5 @@ module.exports = {
   timingSafeEqual, parseCookies, signSession, verifySession,
   sessionCookie, clearSessionCookie, isHttps,
   authedUi, requireUi, authedRefresh, requireRefresh, passcodeMatches,
+  sessionSecret,
 };

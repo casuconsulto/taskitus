@@ -92,7 +92,10 @@ function glyphSet(name, src, re) {
     'len=' + set.length);
   check(name + ' density-ordered: space first', set[0] === ' ');
 }
-glyphSet('hero RAMP', shell, /var RAMP = "((?:[^"\\]|\\.)*)";/);
+const petJs = fs.readFileSync(path.join(here, 'assets', 'shared', 'js', 'pet.js'), 'utf8');
+glyphSet('hero FULL', petJs, /var FULL = "((?:[^"\\]|\\.)*)";/);
+check('hero pet mounts shared module', shell.includes('data-casu-pet') && shell.includes('/assets/shared/js/pet.js'));
+check('pet toy + guide hooks in module', petJs.includes("toy: 'tape-reel'") && petJs.includes('setState'));
 glyphSet('mini glyphs', selectorJs, /var glyphs = "((?:[^"\\]|\\.)*)";/);
 for (let i = 0; i < 3; i++) heroPet.click();
 check('still hidden at 6 pooled pokes (3 mini + 3 hero)', btn.hidden === true);

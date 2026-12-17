@@ -15,6 +15,7 @@
 
 const HANDLERS = {
   'auth': require('./_auth'),
+  'passkey': require('./_passkey'),
   'counts': require('./_counts'),
   'notes': require('./_notes'),
 };
@@ -29,8 +30,20 @@ module.exports = async (req, res) => {
     ? req.query.route : '';
   if (!route) {
     try {
-      route = new URL(req.url || '/', 'http://localhost')
-        .searchParams.get('route') || '';
+      const url = new URL(req.url || '/', 'http://localhost');
+      route = url.searchParams.get('route') || '';
+      if (!route) {
+        // pathname fallback (dec 17, 2026): the api-box/caddy
+        // serving path invokes this router with the original public
+        // path and no ?route= rewrite, so every /api/music/<route>
+        // 404'd as "unknown music route" live. derive the route
+        // from the path; passkey lives under auth/.
+        const parts = url.pathname.split('/').filter(Boolean);
+        const i = parts.lastIndexOf('music');
+        const rest = i >= 0 ? parts.slice(i + 1) : parts;
+        if (rest[0] === 'auth' && rest[1] === 'passkey') route = 'passkey';
+        else if (rest.length === 1) route = rest[0];
+      }
     } catch (e) { route = ''; }
   }
   const handler = HANDLERS[route];

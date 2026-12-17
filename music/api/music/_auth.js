@@ -33,8 +33,6 @@ module.exports = async (req, res) => {
   if (!lib.passcodeMatches(body.passcode)) {
     return lib.sendError(res, 401, 'unauthorized');
   }
-  const exp = Date.now() + lib.SESSION_TTL_MS;
-  const token = lib.signSession(exp);
-  res.setHeader('Set-Cookie', lib.sessionCookie(token, req));
+  const { exp } = await lib.mintSession(req, res);
   return lib.sendJson(res, 200, { ok: true, exp });
 };

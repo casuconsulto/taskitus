@@ -235,6 +235,17 @@ l.href="/assets/fonts/"+f;document.head.appendChild(l);});})();
 <p class="meta">account <b>legion-pb</b> &middot; duration <b>0:28</b> &middot; <a href="https://soundcloud.com/legion-pb/throw-you-to-hell">soundcloud permalink</a></p>
 <audio controls preload="none" src="https://audio.casuconsulto.click/legion-pb/Throw%20You%20%28To%20Hell%29_45743949.mp3"></audio>
 <p class="meta"><a href="https://audio.casuconsulto.click/legion-pb/Throw%20You%20%28To%20Hell%29_45743949.mp3">download / open the mp3 directly</a></p>
+<style>.authbox{margin:16px 0;max-width:640px;border:1px dashed var(--line-strong,#333);padding:12px}.authbox form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.authbox input{background:var(--surface,#0a0a0a);color:var(--ink,#d8ffe9);border:1px solid var(--line-strong,#333);padding:10px 12px;font:inherit}.authbox .auth-status{color:var(--muted,#9aa79f);margin:8px 0 0;min-height:1.2em}</style>
+<div class="authbox" id="authbox">
+<form id="auth-form" autocomplete="on">
+<input id="auth-passcode" name="passcode" type="password" autocomplete="current-password" placeholder="passcode" aria-label="passcode" />
+<button type="submit">log in</button>
+<button type="button" id="auth-passkey" class="ghost">log in with passkey</button>
+<button type="button" id="auth-enroll" class="ghost">enroll passkey</button>
+<button type="button" id="auth-logout" class="ghost" style="display:none">log out</button>
+</form>
+<p class="auth-status" id="auth-status" aria-live="polite"></p>
+</div>
 <h2>description</h2>
 <div id="saved-desc" style="display:none"></div>
 <h2>working notes</h2>
@@ -281,5 +292,53 @@ l.href="/assets/fonts/"+f;document.head.appendChild(l);});})();
 </script>
 
 <script src="/assets/casu-theme.js" defer></script>
+
+<script src="/assets/passkey.js"></script>
+<script>
+(function(){
+  var statusEl=document.getElementById('auth-status');
+  var logoutBtn=document.getElementById('auth-logout');
+  function say(m){ if(statusEl) statusEl.textContent=m; }
+  function refresh(){
+    fetch('/api/music/auth').then(function(r){return r.json();}).then(function(d){
+      if(d && d.authed){ say('logged in as oz.'); if(logoutBtn) logoutBtn.style.display=''; }
+    }).catch(function(){});
+  }
+  refresh();
+  var form=document.getElementById('auth-form');
+  if(form) form.addEventListener('submit',function(ev){
+    ev.preventDefault();
+    var pc=document.getElementById('auth-passcode').value;
+    say('logging in…');
+    fetch('/api/music/auth',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({passcode:pc})})
+    .then(function(r){return r.json().then(function(d){return {status:r.status,d:d};});})
+    .then(function(out){
+      if(out.status===200){ say('logged in as oz.'); if(logoutBtn) logoutBtn.style.display=''; }
+      else say('login failed: '+((out.d&&out.d.error)||'unauthorized'));
+    }).catch(function(){ say('login failed (network).'); });
+  });
+  var pk=document.getElementById('auth-passkey');
+  if(pk) pk.addEventListener('click',function(){
+    say('waiting for passkey…');
+    window.__musicPasskey.login().then(function(){
+      say('logged in as oz (passkey).'); if(logoutBtn) logoutBtn.style.display='';
+    }).catch(function(e){ say(e.message||'passkey login failed — the passcode still works.'); });
+  });
+  var en=document.getElementById('auth-enroll');
+  if(en) en.addEventListener('click',function(){
+    var pc=document.getElementById('auth-passcode').value;
+    say('waiting for passkey enrollment…');
+    window.__musicPasskey.enroll(pc?{passcode:pc}:{}).then(function(){
+      say('passkey enrolled — logged in as oz.'); if(logoutBtn) logoutBtn.style.display='';
+    }).catch(function(e){ say(e.message||'passkey enrollment failed.'); });
+  });
+  if(logoutBtn) logoutBtn.addEventListener('click',function(){
+    fetch('/api/music/auth',{method:'DELETE'}).then(function(){
+      say('logged out.'); logoutBtn.style.display='none';
+    }).catch(function(){});
+  });
+})();
+</script>
 </body>
 </html>

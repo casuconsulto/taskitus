@@ -10,14 +10,27 @@
 //   KV_REST_API_TOKEN / UPSTASH_REDIS_REST_TOKEN
 //   MUSIC_UI_PASSCODE_HASH — sha256 hex of the ui passcode
 //   MUSIC_UI_SECRET        — hmac secret for session cookies (falls back
-//                           to the passcode hash)
+//                           to the passcode hash, then to a generated
+//                           secret persisted in the store — see
+//                           ensureSessionSecret)
+//   MUSIC_KV_FILE          — file-store path used when no kv env is set
+//                           (the api-box/caddy serving path has no kv
+//                           env; dec 17, 2026). defaults to
+//                           <tmpdir>/music-explorer-kv.json. when kv
+//                           env IS set, kv wins and the file is unused.
 
 const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 const MAX_BODY_BYTES = 256 * 1024;
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24h
 
 const NOTES_KEY_PREFIX = 'music:notes:';
+const PASSKEY_CREDENTIALS_KEY = 'music:passkey:credentials';
+const PASSKEY_CHALLENGE_PREFIX = 'music:passkey:challenge:';
+const SESSION_SECRET_KEY = 'music:session-secret';
 const SESSION_COOKIE_NAME = 'music_session';
 const SESSION_COOKIE_PATH = '/api/music';
 
@@ -30,8 +43,82 @@ function kvConfig() {
 }
 
 function kvConfigured() {
+  // always true: without kv env the file store below takes over, so
+  // handlers never 503 just because the serving path lacks kv env.
+  return true;
+}
+
+function kvEnvConfigured() {
   const { url, token } = kvConfig();
   return Boolean(url && token);
+}
+
+// ---------------------------------------------------------- file kv ---
+// minimal redis-shaped fallback (GET/SET/GETDEL/SCAN) over one json
+// file, used only when no kv env is configured. values are strings,
+// EX is honoured. the whole file is read+rewritten per command —
+// this store holds notes/passkey registry/challenges, all small.
+
+function kvFilePath() {
+  return process.env.MUSIC_KV_FILE
+    || path.join(os.tmpdir(), 'music-explorer-kv.json');
+}
+
+function kvFileLoad() {
+  try {
+    const data = JSON.parse(fs.readFileSync(kvFilePath(), 'utf8'));
+    return data && typeof data === 'object' ? data : {};
+  } catch { return {}; }
+}
+
+function kvFileSave(data) {
+  const file = kvFilePath();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data));
+  fs.renameSync(tmp, file);
+}
+
+function kvFileCommand(data, command) {
+  const [op, key, value, ...rest] = command.map((c) => String(c));
+  const now = Date.now();
+  const live = (k) => {
+    const entry = data[k];
+    if (!entry) return null;
+    if (entry.exp && entry.exp <= now) { delete data[k]; return null; }
+    return entry;
+  };
+  switch (op.toUpperCase()) {
+    case 'GET': { const e = live(key); return e ? e.v : null; }
+    case 'GETDEL': { const e = live(key); delete data[key]; return e ? e.v : null; }
+    case 'DEL': { const had = live(key) ? 1 : 0; delete data[key]; return had; }
+    case 'SET': {
+      const entry = { v: value };
+      const exAt = rest.findIndex((r) => r.toUpperCase() === 'EX');
+      if (exAt >= 0) entry.exp = now + Number(rest[exAt + 1]) * 1000;
+      data[key] = entry;
+      return 'OK';
+    }
+    default:
+      throw Object.assign(new Error(`file kv: unsupported command ${op}`), { status: 502 });
+  }
+}
+
+function kvFilePipeline(commands) {
+  const data = kvFileLoad();
+  const results = commands.map((c) => kvFileCommand(data, c));
+  kvFileSave(data);
+  return results;
+}
+
+function kvFileScan(matchPrefix) {
+  const data = kvFileLoad();
+  const now = Date.now();
+  const keys = Object.keys(data).filter((k) => {
+    const entry = data[k];
+    return k.startsWith(matchPrefix) && !(entry.exp && entry.exp <= now);
+  });
+  return ['0', keys];
 }
 
 // run one or more redis commands via the rest pipeline endpoint.
@@ -39,7 +126,7 @@ function kvConfigured() {
 // returns the array of `result` values, in order.
 async function kvPipeline(commands) {
   const { url, token } = kvConfig();
-  if (!url || !token) throw Object.assign(new Error('kv not configured'), { status: 503 });
+  if (!url || !token) return kvFilePipeline(commands);
   const res = await fetch(`${url}/pipeline`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -59,7 +146,13 @@ async function kv(...command) {
 // one raw rest call for commands the pipeline shape does not cover (SCAN).
 async function kvRaw(path) {
   const { url, token } = kvConfig();
-  if (!url || !token) throw Object.assign(new Error('kv not configured'), { status: 503 });
+  if (!url || !token) {
+    // only SCAN goes through kvRaw: /scan/<cursor>/match/<enc>/count/<n>
+    const m = /^\/scan\/\d+\/match\/([^/]+)\/count\/\d+$/.exec(path);
+    if (!m) throw Object.assign(new Error('file kv: unsupported raw path'), { status: 502 });
+    const pattern = decodeURIComponent(m[1]);
+    return kvFileScan(pattern.replace(/\*$/, ''));
+  }
   const res = await fetch(`${url}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -189,12 +282,40 @@ function passcodeMatches(passcode) {
   return false;
 }
 
+// when neither MUSIC_UI_SECRET nor the passcode hash is configured
+// (the passcode hash was removed from prod env dec 7, 2026), a
+// passkey-minted cookie would sign with an empty secret and never
+// verify. generate one secret, persist it in the store, and pin it
+// into the process env so sign/verify agree across restarts.
+async function ensureSessionSecret() {
+  if (sessionSecret()) return sessionSecret();
+  let secret = await kv('GET', SESSION_SECRET_KEY);
+  if (!secret) {
+    secret = crypto.randomBytes(32).toString('hex');
+    await kv('SET', SESSION_SECRET_KEY, secret);
+    // a racing instance may have won; prefer the stored value
+    secret = (await kv('GET', SESSION_SECRET_KEY)) || secret;
+  }
+  process.env.MUSIC_UI_SECRET = secret;
+  return secret;
+}
+
+// mint the same session the passcode mints; sets the cookie.
+async function mintSession(req, res) {
+  await ensureSessionSecret();
+  const exp = Date.now() + SESSION_TTL_MS;
+  const token = signSession(exp);
+  res.setHeader('Set-Cookie', sessionCookie(token, req));
+  return { exp };
+}
+
 module.exports = {
   MAX_BODY_BYTES, SESSION_TTL_MS,
-  NOTES_KEY_PREFIX, SESSION_COOKIE_NAME, SESSION_COOKIE_PATH,
-  kv, kvPipeline, kvRaw, kvConfigured,
+  NOTES_KEY_PREFIX, PASSKEY_CREDENTIALS_KEY, PASSKEY_CHALLENGE_PREFIX,
+  SESSION_COOKIE_NAME, SESSION_COOKIE_PATH,
+  kv, kvPipeline, kvRaw, kvConfigured, kvEnvConfigured,
   sendJson, sendError, readJson,
   timingSafeEqual, parseCookies, signSession, verifySession,
   sessionCookie, clearSessionCookie, isHttps,
-  authedUi, requireUi, passcodeMatches,
+  authedUi, requireUi, passcodeMatches, ensureSessionSecret, mintSession,
 };

@@ -1,6 +1,22 @@
 {
  "rewrites": [
   {
+   "source": "/api/music/auth/passkey/options",
+   "destination": "/api/music/router?route=passkey&sub=options"
+  },
+  {
+   "source": "/api/music/auth/passkey/enroll/options",
+   "destination": "/api/music/router?route=passkey&sub=enroll-options"
+  },
+  {
+   "source": "/api/music/auth/passkey/enroll",
+   "destination": "/api/music/router?route=passkey&sub=enroll"
+  },
+  {
+   "source": "/api/music/auth/passkey",
+   "destination": "/api/music/router?route=passkey"
+  },
+  {
    "source": "/api/music/auth",
    "destination": "/api/music/router?route=auth"
   },

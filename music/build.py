@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build the music explorer static site from the SoundCloud downloads manifest.
-626 downloaded tracks, 28 accounts. Description-free by design: only manifest
+the downloaded tracks, by account. Description-free by design: only manifest
 fields are used. Run from anywhere; writes into ~/workspace/vercel-apps/music/.
 """
 import html
@@ -18,9 +18,9 @@ with open(MANIFEST) as f:
     raw = json.load(f)
 
 tracks = [t for t in raw if t.get("status") == "downloaded"]
-assert len(tracks) == 626, len(tracks)
+assert len(tracks) >= 626, len(tracks)  # manifest grows; counts below are computed
 accounts = sorted({t["account"] for t in tracks})
-assert len(accounts) == 28, len(accounts)
+assert len(accounts) >= 28, len(accounts)
 
 def esc(s):
     return html.escape(str(s), quote=True)
@@ -75,6 +75,11 @@ button.ghost{background:transparent;color:var(--pink);border:1px solid var(--pin
 #saved-desc{white-space:pre-wrap;border-left:3px solid var(--green);padding:8px 12px;margin:12px 0;max-width:640px}
 #saved-notes{white-space:pre-wrap;border-left:3px solid var(--cyan);padding:8px 12px;margin:12px 0;max-width:640px}
 #status{color:var(--pink);min-height:1.2em}
+.authbox{margin:16px 0;max-width:640px;border:1px dashed var(--line-strong);padding:12px}
+.authbox form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.authbox input{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:var(--radius-control);padding:10px 12px;font:inherit}
+.authbox input:focus{outline:2px solid var(--green)}
+.authbox .auth-status{color:var(--muted);margin:8px 0 0;min-height:1.2em}
 footer{margin-top:48px;border-top:1px dashed var(--line-strong);padding-top:12px;color:var(--muted)}
 
 /* ---- casu themes adoption (dec 13 2026, rollout batch c2) ----
@@ -387,12 +392,79 @@ with open(os.path.join(SRC, "data.json"), "w") as f:
 # _ids.js for the notes API validation
 ids = sorted(t["sc_id"] for t in tracks)
 with open(os.path.join(SRC, "api/music/_ids.js"), "w") as f:
-    f.write("// known track ids (generated from the downloads manifest, 626).\n")
+    f.write(f"// known track ids (generated from the downloads manifest, {len(ids)}).\n")
     f.write("module.exports = new Set(" + json.dumps(ids) + ");\n")
 
 # ---- css ---------------------------------------------------------------
 with open(os.path.join(SRC, "assets/style.css"), "w") as f:
     f.write(CSS)
+
+
+# ---- auth box (passcode + passkey, dec 17 2026) -------------------------
+# passkey sign-in alongside the passcode, passcode kept as fallback
+# and as the enrollment bootstrap. server: api/music/_passkey.js +
+# _auth.js; client: assets/passkey.js.
+AUTH_HTML = """<style>.authbox{margin:16px 0;max-width:640px;border:1px dashed var(--line-strong,#333);padding:12px}.authbox form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.authbox input{background:var(--surface,#0a0a0a);color:var(--ink,#d8ffe9);border:1px solid var(--line-strong,#333);padding:10px 12px;font:inherit}.authbox .auth-status{color:var(--muted,#9aa79f);margin:8px 0 0;min-height:1.2em}</style>
+<div class="authbox" id="authbox">
+<form id="auth-form" autocomplete="on">
+<input id="auth-passcode" name="passcode" type="password" autocomplete="current-password" placeholder="passcode" aria-label="passcode" />
+<button type="submit">log in</button>
+<button type="button" id="auth-passkey" class="ghost">log in with passkey</button>
+<button type="button" id="auth-enroll" class="ghost">enroll passkey</button>
+<button type="button" id="auth-logout" class="ghost" style="display:none">log out</button>
+</form>
+<p class="auth-status" id="auth-status" aria-live="polite"></p>
+</div>
+"""
+AUTH_JS = """
+<script src="/assets/passkey.js"></script>
+<script>
+(function(){
+  var statusEl=document.getElementById('auth-status');
+  var logoutBtn=document.getElementById('auth-logout');
+  function say(m){ if(statusEl) statusEl.textContent=m; }
+  function refresh(){
+    fetch('/api/music/auth').then(function(r){return r.json();}).then(function(d){
+      if(d && d.authed){ say('logged in as oz.'); if(logoutBtn) logoutBtn.style.display=''; }
+    }).catch(function(){});
+  }
+  refresh();
+  var form=document.getElementById('auth-form');
+  if(form) form.addEventListener('submit',function(ev){
+    ev.preventDefault();
+    var pc=document.getElementById('auth-passcode').value;
+    say('logging in…');
+    fetch('/api/music/auth',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({passcode:pc})})
+    .then(function(r){return r.json().then(function(d){return {status:r.status,d:d};});})
+    .then(function(out){
+      if(out.status===200){ say('logged in as oz.'); if(logoutBtn) logoutBtn.style.display=''; }
+      else say('login failed: '+((out.d&&out.d.error)||'unauthorized'));
+    }).catch(function(){ say('login failed (network).'); });
+  });
+  var pk=document.getElementById('auth-passkey');
+  if(pk) pk.addEventListener('click',function(){
+    say('waiting for passkey…');
+    window.__musicPasskey.login().then(function(){
+      say('logged in as oz (passkey).'); if(logoutBtn) logoutBtn.style.display='';
+    }).catch(function(e){ say(e.message||'passkey login failed — the passcode still works.'); });
+  });
+  var en=document.getElementById('auth-enroll');
+  if(en) en.addEventListener('click',function(){
+    var pc=document.getElementById('auth-passcode').value;
+    say('waiting for passkey enrollment…');
+    window.__musicPasskey.enroll(pc?{passcode:pc}:{}).then(function(){
+      say('passkey enrolled — logged in as oz.'); if(logoutBtn) logoutBtn.style.display='';
+    }).catch(function(e){ say(e.message||'passkey enrollment failed.'); });
+  });
+  if(logoutBtn) logoutBtn.addEventListener('click',function(){
+    fetch('/api/music/auth',{method:'DELETE'}).then(function(){
+      say('logged out.'); logoutBtn.style.display='none';
+    }).catch(function(){});
+  });
+})();
+</script>
+"""
 
 # ---- index -------------------------------------------------------------
 by_acct = OrderedDict()
@@ -411,21 +483,21 @@ for a in accounts:
         f'<ul class="tracks">\n{items}\n</ul>\n</section>'
     )
 
-index_desc = "music — every track oz actually made, one at a time. 626 tracks across 28 SoundCloud accounts, with a player and a place for his own notes."
+index_desc = f"music — every track oz actually made, one at a time. {len(tracks)} tracks across {len(accounts)} SoundCloud accounts, with a player and a place for his own notes."
 index_html = head(
     "music — every track oz actually made",
     index_desc,
     SITE + "/",
-    "music — every track oz actually made, 626 tracks across 28 accounts",
+    f"music — every track oz actually made, {len(tracks)} tracks across {len(accounts)} accounts",
 ) + f"""<body>
 <header>
 <button class="casu-theme-btn" type="button" data-casu-theme-button aria-haspopup="true" aria-expanded="false" title="theme, palette and font — remembered across casuconsulto.click">◐ theme</button>
 <h1>music<span class="accent">_</span></h1>
 <p class="sub">every track oz actually made, one at a time.<br/>
-626 tracks &middot; 28 accounts &middot; <span class="cyan">play it, read the notes, write your own</span></p>
+{len(tracks)} tracks &middot; {len(accounts)} accounts &middot; <span class="cyan">play it, read the notes, write your own</span></p>
 <p class="progress" id="progress">descriptions written so far: &mdash;</p>
 <input id="filter" type="search" placeholder="filter tracks / accounts &hellip;" aria-label="filter tracks" />
-</header>
+{AUTH_HTML}</header>
 <main>
 {''.join(sections)}
 </main>
@@ -453,6 +525,7 @@ index_html = head(
   }});
 }})();
 </script>
+{AUTH_JS}
 <script src="/assets/casu-theme.js" defer></script>
 </body>
 </html>
@@ -512,6 +585,7 @@ for t in tracks:
 <p class="meta">account <b>{esc(t['account'])}</b> &middot; duration <b>{dur(t['duration_ms'])}</b> &middot; <a href="{esc(t['permalink_url'])}">soundcloud permalink</a></p>
 <audio controls preload="none" src="{esc(audio_url(t))}"></audio>
 <p class="meta"><a href="{esc(audio_url(t))}">download / open the mp3 directly</a></p>
+{AUTH_HTML}
 <h2>description</h2>
 <div id="saved-desc" style="display:none"></div>
 <h2>working notes</h2>
@@ -525,6 +599,7 @@ for t in tracks:
 <p><button id="save" type="button">save notes</button></p>
 <p id="status" aria-live="polite"></p>
 {TRACK_JS}
+{AUTH_JS}
 <script src="/assets/casu-theme.js" defer></script>
 </body>
 </html>

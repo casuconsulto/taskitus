@@ -80,7 +80,7 @@
 
   /* ——— pockets: brief pockets of signal in the background field ——— */
   function spawnPocket(x, y){
-    if(!enabled || document.hidden) return;
+    if(!enabled || document.hidden || body.classList.contains("bg-off")) return;
     if(pocketsEl.childElementCount >= 3) return;
     var el = document.createElement("div");
     var col = pick(COLORS);
@@ -188,7 +188,7 @@
     delete pane._lbCtx;
   }
   function ripple(x, y){
-    if(!enabled || document.hidden) return;
+    if(!enabled || document.hidden || body.classList.contains("bg-off")) return;
     var target = paneAt(x, y);
     if(target){
       /* never silently drop a click: if the pane is already busy
@@ -223,7 +223,7 @@
     setTimeout(function(){ r2.remove(); }, 860);
   }
   function tear(x, y){
-    if(!enabled || document.hidden) return;
+    if(!enabled || document.hidden || body.classList.contains("bg-off")) return;
     var target = paneAt(x, y);
     if(target){
       var live = target.pane.querySelectorAll(".fx-in-pane");

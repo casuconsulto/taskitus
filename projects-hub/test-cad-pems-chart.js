@@ -80,8 +80,8 @@ const inWin = R.windowEntries(entries, NOW);
 check('window excludes >30d entry', inWin.length === 3, 'got ' + inWin.length);
 const svg = R.chartSvg(entries, NOW);
 check('chart block renders', svg.startsWith('<div class="battery-chart"'));
-check('two panels', (svg.match(/data-panel=/g) || []).length === 2);
-check('two panel svgs', (svg.match(/<svg /g) || []).length === 2);
+check('one graph split in half (oz dec 16)', (svg.match(/data-half=/g) || []).length === 2 && svg.indexOf('data-half="positive"') < svg.indexOf('data-half="negative"'));
+check('one svg, shared time axis', (svg.match(/<svg /g) || []).length === 1);
 check('old entry not plotted (no depression 9 tooltip)',
   !svg.includes('depression 9'));
 check('aria names window label', svg.includes('last 30 days'));
@@ -104,7 +104,7 @@ check('same-day points separated by real elapsed time',
   'dx=' + (skipPts[1].x - skipPts[0].x) + ' expect ' + expectDx);
 
 // --- ticks: adapt to span, never outside data range ---
-const ticks = [...R.chartSvg(grow, NOW).matchAll(/<text x="[\d.]+" y="236" class="axis" text-anchor="(?:start|middle|end)">([^<]+)<\/text>/g)]
+const ticks = [...R.chartSvg(grow, NOW).matchAll(/<text x="[\d.]+" y="380" class="axis" text-anchor="(?:start|middle|end)">([^<]+)<\/text>/g)]
   .map((m) => m[1]);
 check('short-span ticks are few', ticks.length >= 4 && ticks.length <= 6,
   JSON.stringify(ticks));
@@ -112,7 +112,7 @@ check('tick labels are month-day', ticks.every((t) => /^[A-Z][a-z]{2} \d{1,2}$/.
   JSON.stringify(ticks));
 check('first tick is first data day', ticks[0] === 'Nov 23', JSON.stringify(ticks));
 const fullSvg = R.chartSvg(fullEntries, NOW);
-const fullTicks = [...fullSvg.matchAll(/y="236" class="axis"[^>]*>([^<]+)</g)].map((m) => m[1]);
+const fullTicks = [...fullSvg.matchAll(/y="380" class="axis"[^>]*>([^<]+)</g)].map((m) => m[1]);
 check('full window keeps ~5-day ticks (7)', fullTicks.length === 7,
   JSON.stringify(fullTicks));
 
@@ -161,28 +161,29 @@ const batteryEntries = [
     CADS: { Cravings: 0, Anxiety: 1, Depression: 0, Discontent: 3 }, PEMS: {} },
 ];
 const bsvg = R.chartSvg(batteryEntries, NOW);
-const negPanel = bsvg.split('data-panel="negative"')[1].split('data-panel="positive"')[0];
-const posPanel = bsvg.split('data-panel="positive"')[1];
-check('positives plot in bottom panel only',
+const posPanel = bsvg.split('data-half="positive"')[1].split('data-half="negative"')[0];
+const negPanel = bsvg.split('data-half="negative"')[1];
+check('positives plot in top half only',
   posPanel.includes('data-series="Satisfaction"') &&
   posPanel.includes('😌 satisfaction 8') &&
   !negPanel.includes('Satisfaction') && !negPanel.includes('😌 satisfaction'));
-check('negatives plot in top panel only',
+check('negatives plot in bottom half only',
   negPanel.includes('data-series="Cravings"') && !posPanel.includes('data-series="Cravings"'));
 check('CADS Discontent key plots', negPanel.includes('⏭️ discontent 3'));
 check('discontent label replaces skip', !bsvg.includes('⏭️ skip') &&
   bsvg.includes('⏭️ discontent'));
-check('legend per panel, emoji + name',
-  negPanel.includes('aria-label="negative legend"') && negPanel.includes('💉 craving') &&
-  negPanel.includes('⏭️ discontent') &&
-  posPanel.includes('aria-label="positive legend"') && posPanel.includes('😌 satisfaction') &&
-  posPanel.includes('🫠 comfort') && posPanel.includes('✨ inspiration') &&
-  posPanel.includes('▶️ contentment'));
-check('series toggles per panel',
-  negPanel.includes('data-toggle-series="Discontent"') &&
-  posPanel.includes('data-toggle-series="Contentment"'));
-check('x tick labels on bottom panel only',
-  !/y="236" class="axis"/.test(negPanel) && /y="236" class="axis"/.test(posPanel));
+check('halves labeled, emoji + name in aria (legend merged into readout chips, oz dec 16)',
+  bsvg.includes('aria-label="negative dimensions"') &&
+  bsvg.includes('aria-label="positive dimensions"') &&
+  bsvg.includes('💉 craving') && bsvg.includes('⏭️ discontent') &&
+  bsvg.includes('😌 satisfaction') && bsvg.includes('🫠 comfort') &&
+  bsvg.includes('✨ inspiration') && bsvg.includes('▶️ contentment'));
+check('isolate affordance present (readout chips isolate, oz dec 16)',
+  bsvg.includes('data-isolate-all') &&
+  bsvg.includes('click a readout chip below to isolate a series'));
+check('x tick labels once, under the split graph',
+  (bsvg.match(/y="380" class="axis"/g) || []).length >= 2 &&
+  !posPanel.includes('y="380"'));
 check('emoji points are the default markers',
   bsvg.includes('data-marker-mode="emoji"') &&
   (bsvg.match(/class="pt-emoji"/g) || []).length >= 8 &&
@@ -211,10 +212,10 @@ check('pair points share x across the split',
   cxOf(negPanel, '💉 craving 2') === cxOf(posPanel, '😌 satisfaction 6'));
 // empty bottom panel is honest: axes + legend, no points, no hiding
 const negOnly = R.chartSvg([entry('2026-12-11T12:00:00-06:00', { Skip: 4 })], NOW);
-const emptyPos = negOnly.split('data-panel="positive"')[1];
-check('empty positive panel keeps axes + legend, no fabricated points',
-  emptyPos.includes('<svg') && emptyPos.includes('positive legend') &&
-  emptyPos.includes('▶️ contentment') && !emptyPos.includes('pt-emoji'));
+const emptyPos = negOnly.split('data-half="positive"')[1].split('data-half="negative"')[0];
+check('empty positive half keeps axes, no fabricated points',
+  emptyPos.includes('data-series="Contentment"') &&
+  !emptyPos.includes('pt-emoji'));
 // density: glyph shrinks when a panel fills up
 const dense = Array.from({ length: 60 }, (_, i) =>
   scored(`2026-12-${String(1 + Math.floor(i / 6)).padStart(2, '0')}T${String(8 + (i % 6) * 2).padStart(2, '0')}:00:00-06:00`,
@@ -239,8 +240,9 @@ check('readout has 8 cells in 4 pairs',
   (page.match(/class="pair"/g) || []).length === 4 &&
   (page.match(/class="cell"/g) || []).length === 8 &&
   page.includes('▶️ contentment / 10'));
-check('window stats cover all eight',
-  page.includes('😌 satisfaction avg 5.0') && page.includes('▶️ contentment avg 8.0'));
+check('window stats cover all eight, names only compact (oz dec 16)',
+  page.includes('averages —') && page.includes('satisfaction 5.0') &&
+  page.includes('contentment 8.0') && !page.includes('😌 satisfaction avg'));
 check('entry log chips are 8 emoji-labeled',
   ['💉', '😬', '😔', '⏭️', '😌', '🫠', '✨', '▶️'].every((e) =>
     page.includes(`>${e} <b style=`)));

@@ -67,7 +67,7 @@ const yung = seed.projects.find(p => p.id === 'yung-innanet-archive');
 check('yung innanet links override in seed', Array.isArray(yung.links) && yung.links.length === 3);
 const yungCard = R.renderCard(seed, yung, 13);
 eq('yung innanet renders 3 proj-links', (yungCard.match(/proj-link/g) || []).length, 3);
-check('searchText override honored', !!yung.searchText && R.searchText(seed, yung) === yung.searchText);
+check('searchText override honored', R.searchText(seed, Object.assign({}, yung, { searchText: 'override text' })) === 'override text');
 check('cardLinks falls back to link+repo', R.cardLinks(trackist).length === 2);
 
 // --- stats / chips / count ---

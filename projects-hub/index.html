@@ -168,8 +168,8 @@
 <link rel="stylesheet" href="/assets/shared/css/living-engine.css">
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/assets/shared/css/themes-hub.css">
-<link rel="stylesheet" href="https://themes.casuconsulto.click/selector.css">
-<script src="https://themes.casuconsulto.click/selector.js" defer></script>
+<link rel="preload" as="style" href="https://themes.casuconsulto.click/selector.css" onload="this.onload=null;this.rel='stylesheet'">
+<script src="https://themes.casuconsulto.click/selector.js" async></script>
 <style>/* hub default face: hub theme highlight is gold; the hub face keeps its magenta (dec 13 2026 rollout) */
 :root[data-theme="hub"]{--magenta:#FF00C8;--pink:#FF00C8;--chroma-p:rgba(255,0,200,.38);}</style>
 </head>
@@ -209,32 +209,43 @@
       </div>
     </div>
     <div class="hero-visual"><figure class="hero-img" style="margin:0">
-      <canvas id="hero-pet" width="96" height="96" tabindex="0" role="button" title="the pet mini-glitch. poke it." aria-label="the pet mini-glitch, a sentient smudge — a picture of tacitus, alive. press enter to poke it"></canvas>
-      <figcaption>// BUILT BY TACITUS — the pet mini-glitch, stolen from <a href="https://tacitus.casuconsulto.click/">tacitus.casuconsulto.click</a> and made larger. poke it.</figcaption>
+      <canvas id="hero-pet" width="528" height="528" data-texture="ascii-rainbow" tabindex="0" role="button" title="the pet mini-glitch. poke it." aria-label="the pet mini-glitch, a sentient ascii-rainbow smudge — a live picture of tacitus. press enter to poke it"></canvas>
+      <figcaption>// BUILT BY TACITUS — the pet mini-glitch, stolen from <a href="https://tacitus.casuconsulto.click/">tacitus.casuconsulto.click</a>, made larger, ascii rainbow. poke it seven times.</figcaption>
     </figure>
 <script>
 /* hero pet: the pet mini-glitch, stolen from tacitus's corner
-   (tacitus.casuconsulto.click, src/app.js) and made larger —
-   oz, dec 16 2026. same smudge: gaze follows cursor/touch,
-   poke flinches, five quick pokes scatter it and leave a
-   stray dot remembered in this browser. no wakeup stamp on
-   the hub, so it never goes stale here. the upper-left
-   mini-glitch easter egg (theme selector gate) is separate
-   and unchanged; hero pokes don't count toward it. */
+   (tacitus.casuconsulto.click, src/app.js), made larger, and
+   re-textured as ascii rainbow — oz, dec 16 2026: "a live
+   representation of you... not ascii rainbow technically".
+   same smudge density field, sampled into a glyph grid:
+   density picks the character, position + time pick the hue.
+   gaze follows cursor/touch, poke flinches, five quick pokes
+   scatter it and leave a stray glyph remembered in this
+   browser. no wakeup stamp on the hub, so it never goes stale
+   here. pokes pool with the upper-left mini-glitch toward the
+   theme selector easter egg (theme-selector.js gate). */
 (function () {
   var pet = document.getElementById("hero-pet");
   if (!pet) return;
-  var ctx = pet.getContext("2d"), W = pet.width, H = pet.height, t = 0, poke = 0;
+  var ctx = pet.getContext("2d");
+  if (!ctx) return;
+  var W = pet.width, H = pet.height, t = 0, poke = 0;
   var pokes = [], scatter = 0, scars = 0;
   var gazeX = 0, gazeY = 0, gazeAt = 0, eyeX = 0, eyeY = 0;
   var still = window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var COLS = 44, CELL = W / COLS;
+  var RAMP = ".:-=+*#%@";
+  function hash(x, y, s) {
+    var n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
+    return n - Math.floor(n);
+  }
   function gazeToward(cx, cy) {
     var r = pet.getBoundingClientRect();
     var dx = cx - (r.left + r.width / 2);
     var dy = cy - (r.top + r.height / 2);
     var d = Math.sqrt(dx * dx + dy * dy) || 1;
-    var lean = Math.min(1, d / 240) * 3;
+    var lean = Math.min(1, d / 240) * CELL * 1.1;
     gazeX = dx / d * lean; gazeY = dy / d * lean * 0.7;
     gazeAt = Date.now();
   }
@@ -269,45 +280,63 @@
   });
   function draw() {
     t++; if (poke > 0) poke--; if (scatter > 0) scatter--;
-    ctx.clearRect(0, 0, W, H);
-    var amp = scatter > 0 ? 16 : poke > 0 ? 9 : 2.2;
-    var flung = scatter > 0 ? scatter / 90 : 0;
-    for (var y = 0; y < H; y += 3) {
-      for (var x = 0; x < W; x += 3) {
-        var dx = x - W / 2, dy = y - H / 2;
-        var d = Math.sqrt(dx * dx + dy * dy);
-        var wob = Math.sin(t / 14 + d / 6) * amp;
-        if (d + wob < W * (0.36 + 0.22 * flung) &&
-            Math.random() > d / (W * 0.55) + 0.3 * flung) {
-          var hue = [140, 320, 190][Math.floor(Math.random() * 3)];
-          ctx.fillStyle = "hsl(" + hue + ",100%," + (45 + Math.random() * 35) + "%)";
-          var out = d > 0 ? flung * 14 / d : 0;
-          ctx.fillRect(x + dx * out + (Math.random() - 0.5) * amp,
-                       y + dy * out, 2.4, 2.4);
-        }
-      }
-    }
-    for (var s = 0; s < scars; s++) {
-      var ang = t / 160 + s * 2.399963;
-      var rad = W * 0.44 + Math.sin(t / 50 + s) * 2;
-      ctx.fillStyle = "hsl(" + [140, 320, 190][s % 3] + ",100%,65%)";
-      ctx.fillRect(W / 2 + Math.cos(ang) * rad, H / 2 + Math.sin(ang) * rad, 2.4, 2.4);
-    }
     ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, W, H);
+    ctx.font = "bold " + Math.round(CELL * 1.25) + "px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    var amp = scatter > 0 ? CELL * 1.6 : poke > 0 ? CELL * 0.9 : CELL * 0.22;
+    var flung = scatter > 0 ? scatter / 90 : 0;
     var blink = scatter > 0 || (t % 240) > 232;
     var watching = Date.now() - gazeAt < 4000;
     eyeX += ((watching ? gazeX : 0) - eyeX) * 0.06;
     eyeY += ((watching ? gazeY : 0) - eyeY) * 0.06;
-    if (!blink) {
-      ctx.fillRect(W * 0.40 + eyeX, H * 0.44 + eyeY, 4, 6);
-      ctx.fillRect(W * 0.56 + eyeX, H * 0.44 + eyeY, 4, 6);
+    var flick = Math.floor(t / 7);
+    for (var gy = 0; gy < COLS; gy++) {
+      for (var gx = 0; gx < COLS; gx++) {
+        var x = (gx + 0.5) * CELL, y = (gy + 0.5) * CELL;
+        var dx = x - W / 2, dy = y - H / 2;
+        var d = Math.sqrt(dx * dx + dy * dy);
+        var wob = Math.sin(t / 14 + d / (CELL * 2)) * amp;
+        var edge = W * (0.36 + 0.22 * flung);
+        if (d + wob >= edge) continue;
+        var density = 1 - d / (W * 0.55);
+        if (hash(gx, gy, flick) > density + 0.25 - 0.3 * flung) continue;
+        /* eyes: two dark voids that track the gaze */
+        if (!blink) {
+          var ex1 = W * 0.415 + eyeX, ex2 = W * 0.575 + eyeX;
+          var ey = H * 0.46 + eyeY;
+          if ((Math.abs(x - ex1) < CELL * 0.85 || Math.abs(x - ex2) < CELL * 0.85) &&
+              Math.abs(y - ey) < CELL * 1.15) continue;
+        }
+        var level = Math.max(0, Math.min(RAMP.length - 1,
+          Math.floor(density * RAMP.length +
+            (hash(gy, gx, flick) - 0.5) * 2.4)));
+        var hue = (gx / COLS * 300 + gy / COLS * 140 + t * 0.7) % 360;
+        ctx.fillStyle = "hsl(" + hue + ",100%," +
+          (52 + density * 22) + "%)";
+        var out = d > 0 ? flung * CELL * 1.5 / d : 0;
+        ctx.fillText(RAMP[level],
+          x + dx * out + (hash(gx, gy, t) - 0.5) * amp,
+          y + dy * out + (hash(gy, gx, t) - 0.5) * amp * 0.6);
+      }
+    }
+    for (var s = 0; s < scars; s++) {
+      var ang = t / 160 + s * 2.399963;
+      var rad = W * 0.44 + Math.sin(t / 50 + s) * CELL * 0.4;
+      ctx.fillStyle = "hsl(" + ((s * 51 + t * 0.7) % 360) + ",100%,65%)";
+      ctx.fillText(RAMP[3 + (s % 5)],
+        W / 2 + Math.cos(ang) * rad, H / 2 + Math.sin(ang) * rad);
     }
   }
   if (still) { draw(); return; }
-  (function loop() {
-    if (!document.hidden) draw();
+  var last = 0;
+  (function loop(now) {
+    if (!document.hidden && (!now || now - last >= 33)) {
+      last = now || 0; draw();
+    }
     requestAnimationFrame(loop);
-  })();
+  })(0);
 })();
 </script>
       <div class="recursion" role="img" aria-label="A small window showing the hub page inside itself">

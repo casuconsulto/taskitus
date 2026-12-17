@@ -76,6 +76,7 @@
       <input type="password" id="passcode" name="passcode" autocomplete="current-password" required />
       <div class="row">
         <button class="btn primary" type="submit">unlock</button>
+        <button class="btn" type="button" id="passkeyLoginBtn">sign in with passkey</button>
         <button class="btn" type="button" id="logoutBtn" hidden>log out</button>
       </div>
       <p class="status" id="gateStatus" role="status"></p>
@@ -92,6 +93,11 @@
       </div>
       <p class="status" id="jobStatus" role="status"></p>
     </form>
+    <div class="row">
+      <button class="btn" type="button" id="passkeyEnrollBtn">enroll a passkey</button>
+    </div>
+    <p class="hint">enrolling needs this live session; after that, the passkey signs in here and on bidipoqo.casuconsulto.click. the passcode keeps working either way.</p>
+    <p class="status" id="enrollStatus" role="status"></p>
   </section>
 
   <section class="result" id="resultPanel">
@@ -132,6 +138,48 @@
   // cross origin, so every call below carries credentials: "include"
   // for the session cookie.
   var API = "https://api.casuconsulto.click/bidipoqo/api/bidipoqo";
+  var passkeyLoginBtn = document.getElementById("passkeyLoginBtn");
+  var passkeyEnrollBtn = document.getElementById("passkeyEnrollBtn");
+  var enrollStatus = document.getElementById("enrollStatus");
+
+  // passkey ceremony helpers: options json with base64url fields in,
+  // serialized credential json out. same wire shape as the other
+  // casuconsulto passkey surfaces; inline here because this page is
+  // copied to the subdomain with a fixed asset list (no new files).
+  function pkB64ToBuf(s){
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    var b = atob(s), u = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    return u.buffer;
+  }
+  function pkBufToB64(buf){
+    var u = new Uint8Array(buf), s = "";
+    for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function pkSerialize(cred){
+    var r = cred.response;
+    var out = { id: cred.id, rawId: pkBufToB64(cred.rawId), type: cred.type,
+                response: { clientDataJSON: pkBufToB64(r.clientDataJSON) } };
+    if (r.attestationObject) out.response.attestationObject = pkBufToB64(r.attestationObject);
+    if (r.getTransports) { try { out.response.transports = r.getTransports(); } catch (e) {} }
+    if (r.authenticatorData) out.response.authenticatorData = pkBufToB64(r.authenticatorData);
+    if (r.signature) out.response.signature = pkBufToB64(r.signature);
+    if (r.userHandle) out.response.userHandle = pkBufToB64(r.userHandle);
+    return out;
+  }
+  async function pkPost(path, body){
+    var res = await fetch(API + "/auth/passkey" + path, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {})
+    });
+    var data = null;
+    try { data = await res.json(); } catch (e) {}
+    return { status: res.status, data: data };
+  }
 
   function unlock(){
     gatePanel.hidden = true;
@@ -164,6 +212,84 @@
       unlock();
     } catch (err) {
       lock("could not reach the server. try again.");
+    }
+  });
+
+  // passkey sign-in: an alternative to the passcode, minting the
+  // same session cookie server-side. rp is casuconsulto.click, so a
+  // passkey enrolled on either page works on both.
+  passkeyLoginBtn.addEventListener("click", async function(){
+    gateStatus.classList.remove("error");
+    if (!window.PublicKeyCredential) {
+      lock("this browser does not support passkeys — use the passcode.");
+      return;
+    }
+    gateStatus.textContent = "waiting for your passkey…";
+    try {
+      var opts = await pkPost("/login/options", {});
+      if (opts.status !== 200 || !opts.data || !opts.data.publicKey) {
+        lock("passkey sign-in is unavailable right now — use the passcode.");
+        return;
+      }
+      if (!opts.data.enrolled) {
+        lock("no passkey enrolled yet — unlock with the passcode, then enroll one.");
+        return;
+      }
+      var publicKey = opts.data.publicKey;
+      publicKey.challenge = pkB64ToBuf(publicKey.challenge);
+      (publicKey.allowCredentials || []).forEach(function(c){ c.id = pkB64ToBuf(c.id); });
+      var cred = await navigator.credentials.get({ publicKey: publicKey });
+      var fin = await pkPost("/login/finish", { credential: pkSerialize(cred) });
+      if (fin.status !== 200) {
+        lock("passkey sign-in failed — try again, or use the passcode.");
+        return;
+      }
+      gateStatus.textContent = "";
+      unlock();
+    } catch (err) {
+      lock("passkey sign-in was cancelled or failed — use the passcode if it keeps happening.");
+    }
+  });
+
+  // enrollment: only reachable while a session is live (the button
+  // lives in the job panel), and the server gates both steps on
+  // that session regardless of what this page shows.
+  passkeyEnrollBtn.addEventListener("click", async function(){
+    enrollStatus.classList.remove("error");
+    if (!window.PublicKeyCredential) {
+      enrollStatus.textContent = "this browser does not support passkeys.";
+      enrollStatus.classList.add("error");
+      return;
+    }
+    enrollStatus.textContent = "waiting for your passkey…";
+    try {
+      var opts = await pkPost("/register/options", {});
+      if (opts.status === 401) {
+        enrollStatus.textContent = "session expired — log in again, then enroll.";
+        enrollStatus.classList.add("error");
+        lock("session expired — log in again.");
+        return;
+      }
+      if (opts.status !== 200 || !opts.data || !opts.data.publicKey) {
+        enrollStatus.textContent = "enrollment is unavailable right now.";
+        enrollStatus.classList.add("error");
+        return;
+      }
+      var publicKey = opts.data.publicKey;
+      publicKey.challenge = pkB64ToBuf(publicKey.challenge);
+      publicKey.user.id = pkB64ToBuf(publicKey.user.id);
+      (publicKey.excludeCredentials || []).forEach(function(c){ c.id = pkB64ToBuf(c.id); });
+      var cred = await navigator.credentials.create({ publicKey: publicKey });
+      var fin = await pkPost("/register/finish", { credential: pkSerialize(cred) });
+      if (fin.status !== 200) {
+        enrollStatus.textContent = "enrollment failed — it may already be enrolled. try signing in with it.";
+        enrollStatus.classList.add("error");
+        return;
+      }
+      enrollStatus.textContent = "passkey enrolled — sign in with it next time.";
+    } catch (err) {
+      enrollStatus.textContent = "enrollment was cancelled or failed.";
+      enrollStatus.classList.add("error");
     }
   });
 

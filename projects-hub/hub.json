@@ -1198,11 +1198,109 @@
   ],
   "githubRows": [
     {
+      "name": "casu-mcp",
+      "language": "PYTHON",
+      "description": "one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl",
+      "url": "https://github.com/ozmos343/casu-mcp",
+      "pushedAt": "2026-12-17T07:20:29Z"
+    },
+    {
+      "name": "local-agent",
+      "language": "GO",
+      "description": "",
+      "url": "https://github.com/ozmos343/local-agent",
+      "pushedAt": "2026-12-17T07:16:07Z"
+    },
+    {
+      "name": "specs",
+      "language": "",
+      "description": "every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public",
+      "url": "https://github.com/ozmos343/specs",
+      "pushedAt": "2026-12-17T07:15:37Z"
+    },
+    {
+      "name": "approve",
+      "language": "JAVASCRIPT",
+      "description": "passkey approval page for oz's local-agent — approve.casuconsulto.click",
+      "url": "https://github.com/ozmos343/approve",
+      "pushedAt": "2026-12-17T07:15:28Z"
+    },
+    {
+      "name": "laplaya-remote",
+      "language": "C#",
+      "description": "global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required",
+      "url": "https://github.com/ozmos343/laplaya-remote",
+      "pushedAt": "2026-12-17T07:12:26Z"
+    },
+    {
+      "name": "poop-structures",
+      "language": "JAVASCRIPT",
+      "description": "a live-coding music dsl where notes and audio are both first-class citizens. song a day. name is a typo, canon.",
+      "url": "https://github.com/ozmos343/poop-structures",
+      "pushedAt": "2026-12-17T07:00:54Z"
+    },
+    {
+      "name": "deploy-budget",
+      "language": "PYTHON",
+      "description": "a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers",
+      "url": "https://github.com/ozmos343/deploy-budget",
+      "pushedAt": "2026-12-17T07:00:08Z"
+    },
+    {
+      "name": "preview-host",
+      "language": "PYTHON",
+      "description": "the generic preview vhost server — every project gets its staging door built before the fire, not during it",
+      "url": "https://github.com/ozmos343/preview-host",
+      "pushedAt": "2026-12-17T06:59:47Z"
+    },
+    {
+      "name": "retention-pond",
+      "language": "PYTHON",
+      "description": "Standalone music download and tagging service — YouTube, SoundCloud and Suno — with its /add interface. Extracted from la.playa.",
+      "url": "https://github.com/ozmos343/retention-pond",
+      "pushedAt": "2026-12-17T06:53:29Z"
+    },
+    {
+      "name": "euthymia",
+      "language": "JAVASCRIPT",
+      "description": "a mobile-first, touch-first, multimodal daw in a box of peculiar gadgets; euthymia is curiosity and intrigue",
+      "url": "https://github.com/ozmos343/euthymia",
+      "pushedAt": "2026-12-17T06:46:06Z"
+    },
+    {
+      "name": "bacalima",
+      "language": "PYTHON",
+      "description": "gibberish dictation: phoneme recognizer + nearest-word lexicon decoder, no language model forcing sense",
+      "url": "https://github.com/ozmos343/bacalima",
+      "pushedAt": "2026-12-17T06:45:11Z"
+    },
+    {
+      "name": "tcpbot",
+      "language": "RUBY",
+      "description": "Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.",
+      "url": "https://github.com/ozmos343/tcpbot",
+      "pushedAt": "2026-12-17T06:21:36Z"
+    },
+    {
+      "name": "bownser",
+      "language": "GO",
+      "description": "Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI",
+      "url": "https://github.com/ozmos343/bownser",
+      "pushedAt": "2026-12-17T04:51:55Z"
+    },
+    {
+      "name": "wake-trigger",
+      "language": "PYTHON",
+      "description": "Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.",
+      "url": "https://github.com/ozmos343/wake-trigger",
+      "pushedAt": "2026-12-17T03:08:32Z"
+    },
+    {
       "name": "taskitus",
       "language": "JAVASCRIPT",
       "description": "The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.",
       "url": "https://github.com/ozmos343/taskitus",
-      "pushedAt": "2026-12-17T02:29:05Z"
+      "pushedAt": "2026-12-17T02:30:37Z"
     },
     {
       "name": "themes",
@@ -1212,60 +1310,11 @@
       "pushedAt": "2026-12-17T02:29:00Z"
     },
     {
-      "name": "specs",
-      "language": "",
-      "description": "every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public",
-      "url": "https://github.com/ozmos343/specs",
-      "pushedAt": "2026-12-17T02:15:45Z"
-    },
-    {
-      "name": "bownser",
-      "language": "GO",
-      "description": "Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI",
-      "url": "https://github.com/ozmos343/bownser",
-      "pushedAt": "2026-12-17T02:15:32Z"
-    },
-    {
-      "name": "casu-mcp",
-      "language": "PYTHON",
-      "description": "one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl",
-      "url": "https://github.com/ozmos343/casu-mcp",
-      "pushedAt": "2026-12-17T02:15:21Z"
-    },
-    {
       "name": "gigglebitch-bot",
       "language": "PYTHON",
       "description": "The gigglebitch Discord bot — run the glitch engine from chat.",
       "url": "https://github.com/ozmos343/gigglebitch-bot",
       "pushedAt": "2026-12-17T02:13:43Z"
-    },
-    {
-      "name": "deploy-budget",
-      "language": "PYTHON",
-      "description": "a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers",
-      "url": "https://github.com/ozmos343/deploy-budget",
-      "pushedAt": "2026-12-17T02:01:40Z"
-    },
-    {
-      "name": "approve",
-      "language": "JAVASCRIPT",
-      "description": "passkey approval page for oz's local-agent — approve.casuconsulto.click",
-      "url": "https://github.com/ozmos343/approve",
-      "pushedAt": "2026-12-17T00:40:41Z"
-    },
-    {
-      "name": "bacalima",
-      "language": "PYTHON",
-      "description": "gibberish dictation: phoneme recognizer + nearest-word lexicon decoder, no language model forcing sense",
-      "url": "https://github.com/ozmos343/bacalima",
-      "pushedAt": "2026-12-17T00:40:27Z"
-    },
-    {
-      "name": "laplaya-remote",
-      "language": "C#",
-      "description": "global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required",
-      "url": "https://github.com/ozmos343/laplaya-remote",
-      "pushedAt": "2026-12-17T00:40:22Z"
     },
     {
       "name": "casu-discord-admin",
@@ -1303,53 +1352,11 @@
       "pushedAt": "2026-12-16T21:22:34Z"
     },
     {
-      "name": "tcpbot",
-      "language": "RUBY",
-      "description": "Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.",
-      "url": "https://github.com/ozmos343/tcpbot",
-      "pushedAt": "2026-12-16T19:48:14Z"
-    },
-    {
-      "name": "wake-trigger",
-      "language": "PYTHON",
-      "description": "Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.",
-      "url": "https://github.com/ozmos343/wake-trigger",
-      "pushedAt": "2026-12-16T09:55:39Z"
-    },
-    {
-      "name": "local-agent",
-      "language": "GO",
-      "description": "",
-      "url": "https://github.com/ozmos343/local-agent",
-      "pushedAt": "2026-12-16T09:01:33Z"
-    },
-    {
       "name": "docs-site",
       "language": "HTML",
       "description": "docs + wiki, two sites one system — the operators manual and the living wiki for casuconsulto.click",
       "url": "https://github.com/ozmos343/docs-site",
       "pushedAt": "2026-12-16T08:41:56Z"
-    },
-    {
-      "name": "preview-host",
-      "language": "PYTHON",
-      "description": "the generic preview vhost server — every project gets its staging door built before the fire, not during it",
-      "url": "https://github.com/ozmos343/preview-host",
-      "pushedAt": "2026-12-16T07:38:25Z"
-    },
-    {
-      "name": "euthymia",
-      "language": "JAVASCRIPT",
-      "description": "a mobile-first, touch-first, multimodal daw in a box of peculiar gadgets; euthymia is curiosity and intrigue",
-      "url": "https://github.com/ozmos343/euthymia",
-      "pushedAt": "2026-12-16T07:28:50Z"
-    },
-    {
-      "name": "poop-structures",
-      "language": "",
-      "description": "a live-coding music dsl where notes and audio are both first-class citizens. song a day. name is a typo, canon.",
-      "url": "https://github.com/ozmos343/poop-structures",
-      "pushedAt": "2026-12-16T05:51:07Z"
     },
     {
       "name": "bacchus-nauer",
@@ -1441,13 +1448,6 @@
       "description": "the queue for rewriting every readme in the seriously silly voice, six repos at a time, so github gets the piano one key at a time",
       "url": "https://github.com/ozmos343/readme-voice-sweep",
       "pushedAt": "2026-12-13T02:43:30Z"
-    },
-    {
-      "name": "retention-pond",
-      "language": "PYTHON",
-      "description": "Standalone music download and tagging service — YouTube, SoundCloud and Suno — with its /add interface. Extracted from la.playa.",
-      "url": "https://github.com/ozmos343/retention-pond",
-      "pushedAt": "2026-12-13T02:43:16Z"
     },
     {
       "name": "streaming-irc",

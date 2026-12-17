@@ -143,26 +143,40 @@ tacitus's corner — live — tacitus's own room, under his direction
 
 github — everything else public
 
+casu-mcp (PYTHON) — one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl
+  https://github.com/ozmos343/casu-mcp
+local-agent (GO) — 
+  https://github.com/ozmos343/local-agent
+specs () — every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public
+  https://github.com/ozmos343/specs
+approve (JAVASCRIPT) — passkey approval page for oz's local-agent — approve.casuconsulto.click
+  https://github.com/ozmos343/approve
+laplaya-remote (C#) — global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required
+  https://github.com/ozmos343/laplaya-remote
+poop-structures (JAVASCRIPT) — a live-coding music dsl where notes and audio are both first-class citizens. song a day. name is a typo, canon.
+  https://github.com/ozmos343/poop-structures
+deploy-budget (PYTHON) — a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers
+  https://github.com/ozmos343/deploy-budget
+preview-host (PYTHON) — the generic preview vhost server — every project gets its staging door built before the fire, not during it
+  https://github.com/ozmos343/preview-host
+retention-pond (PYTHON) — Standalone music download and tagging service — YouTube, SoundCloud and Suno — with its /add interface. Extracted from la.playa.
+  https://github.com/ozmos343/retention-pond
+euthymia (JAVASCRIPT) — a mobile-first, touch-first, multimodal daw in a box of peculiar gadgets; euthymia is curiosity and intrigue
+  https://github.com/ozmos343/euthymia
+bacalima (PYTHON) — gibberish dictation: phoneme recognizer + nearest-word lexicon decoder, no language model forcing sense
+  https://github.com/ozmos343/bacalima
+tcpbot (RUBY) — Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.
+  https://github.com/ozmos343/tcpbot
+bownser (GO) — Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI
+  https://github.com/ozmos343/bownser
+wake-trigger (PYTHON) — Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.
+  https://github.com/ozmos343/wake-trigger
 taskitus (JAVASCRIPT) — The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.
   https://github.com/ozmos343/taskitus
 themes (PYTHON) — The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.
   https://github.com/ozmos343/themes
-specs () — every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public
-  https://github.com/ozmos343/specs
-bownser (GO) — Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI
-  https://github.com/ozmos343/bownser
-casu-mcp (PYTHON) — one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl
-  https://github.com/ozmos343/casu-mcp
 gigglebitch-bot (PYTHON) — The gigglebitch Discord bot — run the glitch engine from chat.
   https://github.com/ozmos343/gigglebitch-bot
-deploy-budget (PYTHON) — a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers
-  https://github.com/ozmos343/deploy-budget
-approve (JAVASCRIPT) — passkey approval page for oz's local-agent — approve.casuconsulto.click
-  https://github.com/ozmos343/approve
-bacalima (PYTHON) — gibberish dictation: phoneme recognizer + nearest-word lexicon decoder, no language model forcing sense
-  https://github.com/ozmos343/bacalima
-laplaya-remote (C#) — global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required
-  https://github.com/ozmos343/laplaya-remote
 casu-discord-admin (GO) — discord admin bot service for oz's servers — rest-only go service behind casu-mcp, hmac-signed loopback api, hash-chained audit log
   https://github.com/ozmos343/casu-discord-admin
 casu-gitlog (GO) — github push receiver feeding #gitlog in the casuconsulto.click discord; semantic summaries land in #devlog
@@ -173,20 +187,8 @@ agent-onboarding (PYTHON) —
   https://github.com/ozmos343/agent-onboarding
 toys (JAVASCRIPT) — rapid-prototype tier: *.toys.casuconsulto.click
   https://github.com/ozmos343/toys
-tcpbot (RUBY) — Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.
-  https://github.com/ozmos343/tcpbot
-wake-trigger (PYTHON) — Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.
-  https://github.com/ozmos343/wake-trigger
-local-agent (GO) — 
-  https://github.com/ozmos343/local-agent
 docs-site (HTML) — docs + wiki, two sites one system — the operators manual and the living wiki for casuconsulto.click
   https://github.com/ozmos343/docs-site
-preview-host (PYTHON) — the generic preview vhost server — every project gets its staging door built before the fire, not during it
-  https://github.com/ozmos343/preview-host
-euthymia (JAVASCRIPT) — a mobile-first, touch-first, multimodal daw in a box of peculiar gadgets; euthymia is curiosity and intrigue
-  https://github.com/ozmos343/euthymia
-poop-structures () — a live-coding music dsl where notes and audio are both first-class citizens. song a day. name is a typo, canon.
-  https://github.com/ozmos343/poop-structures
 bacchus-nauer (GO) — a library for making dsls — registry + editor services, not a parser generator
   https://github.com/ozmos343/bacchus-nauer
 gigglebitch-core (PYTHON) — The gigglebitch engine — the effect stack and the .glitch format, in Python and Rust.
@@ -213,8 +215,6 @@ registry-api (PYTHON) — site-wide registry service for casuconsulto.click: one
   https://github.com/ozmos343/registry-api
 readme-voice-sweep () — the queue for rewriting every readme in the seriously silly voice, six repos at a time, so github gets the piano one key at a time
   https://github.com/ozmos343/readme-voice-sweep
-retention-pond (PYTHON) — Standalone music download and tagging service — YouTube, SoundCloud and Suno — with its /add interface. Extracted from la.playa.
-  https://github.com/ozmos343/retention-pond
 streaming-irc (PYTHON) — IRCv3 reference implementation for real-time progressive token streaming and canvas rendering.
   https://github.com/ozmos343/streaming-irc
 gigglebitch-web (HTML) — The gigglebitch web frontend — the tool itself, as it runs at glitch.casuconsulto.click.

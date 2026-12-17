@@ -145,22 +145,24 @@ github — everything else public
 
 taskitus (JAVASCRIPT) — The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.
   https://github.com/ozmos343/taskitus
-casu-discord-admin (GO) — discord admin bot service for oz's servers — rest-only go service behind casu-mcp, hmac-signed loopback api, hash-chained audit log
-  https://github.com/ozmos343/casu-discord-admin
+gigglebitch-bot (PYTHON) — The gigglebitch Discord bot — run the glitch engine from chat.
+  https://github.com/ozmos343/gigglebitch-bot
+approve (JAVASCRIPT) — passkey approval page for oz's local-agent — approve.casuconsulto.click
+  https://github.com/ozmos343/approve
 bacalima (PYTHON) — gibberish dictation: phoneme recognizer + nearest-word lexicon decoder, no language model forcing sense
   https://github.com/ozmos343/bacalima
 laplaya-remote (C#) — global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required
   https://github.com/ozmos343/laplaya-remote
 specs () — every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public
   https://github.com/ozmos343/specs
+casu-mcp (PYTHON) — one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl
+  https://github.com/ozmos343/casu-mcp
+casu-discord-admin (GO) — discord admin bot service for oz's servers — rest-only go service behind casu-mcp, hmac-signed loopback api, hash-chained audit log
+  https://github.com/ozmos343/casu-discord-admin
 casu-gitlog (GO) — github push receiver feeding #gitlog in the casuconsulto.click discord; semantic summaries land in #devlog
   https://github.com/ozmos343/casu-gitlog
 bownser (GO) — Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI
   https://github.com/ozmos343/bownser
-approve (JAVASCRIPT) — passkey approval page for oz's local-agent — approve.casuconsulto.click
-  https://github.com/ozmos343/approve
-casu-mcp (PYTHON) — one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl
-  https://github.com/ozmos343/casu-mcp
 343-harness (RUST) — A Rust service that routes all cloud AI inference through one OpenAI-compatible endpoint — providers, failover, and a usage ledger in one place.
   https://github.com/ozmos343/343-harness
 deploy-budget (PYTHON) — a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers
@@ -191,8 +193,6 @@ gigglebitch-core (PYTHON) — The gigglebitch engine — the effect stack and th
   https://github.com/ozmos343/gigglebitch-core
 kinesys-service (PYTHON) — The Kinesys service — transcription, alignment and rendering behind the kinetic typography videos.
   https://github.com/ozmos343/kinesys-service
-gigglebitch-bot (PYTHON) — The gigglebitch Discord bot — run the glitch engine from chat.
-  https://github.com/ozmos343/gigglebitch-bot
 gigglebitch-vscode (JAVASCRIPT) — VS Code extension for the gigglebitch DSL — syntax highlighting, snippets, and live validation for .glitch files.
   https://github.com/ozmos343/gigglebitch-vscode
 ai-or-nah (JAVASCRIPT) — ai music or nah?... but wait, what about... a quiz that is a trap with one exit

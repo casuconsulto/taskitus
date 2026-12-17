@@ -1,155 +1,194 @@
 {
-  "entries": [
+ "entries": [
+  {
+   "body": "i want a thing that can turn speech into music. not like a generative model but something that extracts some sort of rhythm/harmony/melodic contour out of speech and renders it as a basic audio thing.",
+   "date": "2026-11-30",
+   "summary": "speech-to-music thing: extract rhythm, harmony, and melodic contour from speech and render it as audio",
+   "time": "15:45 CST",
+   "timestamp": "2026-11-30T15:45:06-06:00",
+   "toy_link": "https://daily.casuconsulto.click/toys/speech-to-music/",
+   "toy_status": "live",
+   "type": "idea"
+  },
+  {
+   "body": "time to go back to iop and also see my counselor today. i talked to my peer support specialist earlier as i had mentioned in the cad/pems thing. it was a good thing, i needed the interaction with another human being. i got a new charger for my phone and my phone is working which is cool. that's all i got right now for the lifelog.",
+   "date": "2026-11-30",
+   "summary": "back to iop and counselor today, good talk earlier, new phone charger and phone working again",
+   "time": "15:45 CST",
+   "timestamp": "2026-11-30T15:45:06-06:00",
+   "type": "text"
+  },
+  {
+   "body": "oh yeah, also im working with the aws thing to get hardchats running permanently so i can always have access to it. i need to brainstorm some more projects i can work on and run now that i have a permanent host somewhere.",
+   "date": "2026-11-30",
+   "summary": "getting hardchats running permanently on aws, want to brainstorm projects for a permanent host",
+   "time": "15:45 CST",
+   "timestamp": "2026-11-30T15:45:06-06:00",
+   "type": "text"
+  },
+  {
+   "body": "i want to capture the fact that the person running this place asked me earlier like yeah they put me in a new room, but they also asked me if i would be interested in going to Esperanza community and having a single occupancy dwelling which is exactly what i was asking my peer support specialist for when i was still in treatment and that's just really amazing i told them yes absolutely i mean i'm happy with this, but i kind of wanted Esperanza community to begin with",
+   "date": "2026-12-01",
+   "summary": "asked about Esperanza community single-occupancy dwelling, said yes — exactly what i asked for in treatment",
+   "time": "15:17 CST",
+   "timestamp": "2026-12-01T15:17:09-06:00",
+   "type": "text"
+  },
+  {
+   "body": "i want you to take these three audio files and then put them in suno together and have it generate something based off of them. i don't want it to invent a whole bunch of things, i basically want it to just make something based off of these three guitar things and be centered around just that. it can be like understated and calm and you know like say neo folky and it's about the guitars. i wanted to have like just some very simple folky vocal patterns but i want it to be neo folk, like i want it to be a little experimental but with folk style energy, bodily percussion and acoustic percussion and acoustic instrumentation, stuff like that. i am trusting you on this one, i don't want to necessarily hear about all the things, i want you to make all the decisions for it and then embed it in the page as my lifelog thing. you can include the lyrics or whatever that i write, you can also like use the lyrics to help you decide how to structure the style prompt and everything else too.\n\nlyrics:\n\noh i remember a lot\nbut i don't remember much\ni know what i thought\nbut i don't know much\nain't bitter bout the lot\nain't bitter about much\nbut i remember what i fought\nfor, i remember the touch\n\noh i can't quite recall\nthat order seems too tall\ni can't always guarantee\nthat i will be faithfully\nreplicating the thing as it happened\nthe actions that amassed then\nbut i can guarantee that my action\nwill always proceed with passion\n\ncan't recall, not sure i should\nwant to even if i could\ncan't waste my time forever\nlooping around another never\n\ncan't recall, not sure i should\nwant to even if i could\ncan't waste my time forever\nlooping around another never",
+   "date": "2026-12-02",
+   "files": [
     {
-      "body": "i want a thing that can turn speech into music. not like a generative model but something that extracts some sort of rhythm/harmony/melodic contour out of speech and renders it as a basic audio thing.",
-      "date": "2026-11-30",
-      "summary": "speech-to-music thing: extract rhythm, harmony, and melodic contour from speech and render it as audio",
-      "time": "15:45 CST",
-      "timestamp": "2026-11-30T15:45:06-06:00",
-      "toy_link": "https://daily.casuconsulto.click/toys/speech-to-music/",
-      "toy_status": "live",
-      "type": "idea"
+     "duration_s": 42.88,
+     "name": "REK.m4a",
+     "path": "workspace/user/files/REK.m4a"
     },
     {
-      "body": "time to go back to iop and also see my counselor today. i talked to my peer support specialist earlier as i had mentioned in the cad/pems thing. it was a good thing, i needed the interaction with another human being. i got a new charger for my phone and my phone is working which is cool. that's all i got right now for the lifelog.",
-      "date": "2026-11-30",
-      "summary": "back to iop and counselor today, good talk earlier, new phone charger and phone working again",
-      "time": "15:45 CST",
-      "timestamp": "2026-11-30T15:45:06-06:00",
-      "type": "text"
+     "duration_s": 32.11,
+     "name": "WEK.m4a",
+     "path": "workspace/user/files/WEK.m4a"
     },
     {
-      "body": "oh yeah, also im working with the aws thing to get hardchats running permanently so i can always have access to it. i need to brainstorm some more projects i can work on and run now that i have a permanent host somewhere.",
-      "date": "2026-11-30",
-      "summary": "getting hardchats running permanently on aws, want to brainstorm projects for a permanent host",
-      "time": "15:45 CST",
-      "timestamp": "2026-11-30T15:45:06-06:00",
-      "type": "text"
-    },
-    {
-      "body": "i want to capture the fact that the person running this place asked me earlier like yeah they put me in a new room, but they also asked me if i would be interested in going to Esperanza community and having a single occupancy dwelling which is exactly what i was asking my peer support specialist for when i was still in treatment and that's just really amazing i told them yes absolutely i mean i'm happy with this, but i kind of wanted Esperanza community to begin with",
-      "date": "2026-12-01",
-      "summary": "asked about Esperanza community single-occupancy dwelling, said yes \u2014 exactly what i asked for in treatment",
-      "time": "15:17 CST",
-      "timestamp": "2026-12-01T15:17:09-06:00",
-      "type": "text"
-    },
-    {
-      "body": "i want you to take these three audio files and then put them in suno together and have it generate something based off of them. i don't want it to invent a whole bunch of things, i basically want it to just make something based off of these three guitar things and be centered around just that. it can be like understated and calm and you know like say neo folky and it's about the guitars. i wanted to have like just some very simple folky vocal patterns but i want it to be neo folk, like i want it to be a little experimental but with folk style energy, bodily percussion and acoustic percussion and acoustic instrumentation, stuff like that. i am trusting you on this one, i don't want to necessarily hear about all the things, i want you to make all the decisions for it and then embed it in the page as my lifelog thing. you can include the lyrics or whatever that i write, you can also like use the lyrics to help you decide how to structure the style prompt and everything else too.\n\nlyrics:\n\noh i remember a lot\nbut i don't remember much\ni know what i thought\nbut i don't know much\nain't bitter bout the lot\nain't bitter about much\nbut i remember what i fought\nfor, i remember the touch\n\noh i can't quite recall\nthat order seems too tall\ni can't always guarantee\nthat i will be faithfully\nreplicating the thing as it happened\nthe actions that amassed then\nbut i can guarantee that my action\nwill always proceed with passion\n\ncan't recall, not sure i should\nwant to even if i could\ncan't waste my time forever\nlooping around another never\n\ncan't recall, not sure i should\nwant to even if i could\ncan't waste my time forever\nlooping around another never",
-      "date": "2026-12-02",
-      "files": [
-        {
-          "duration_s": 42.88,
-          "name": "REK.m4a",
-          "path": "workspace/user/files/REK.m4a"
-        },
-        {
-          "duration_s": 32.11,
-          "name": "WEK.m4a",
-          "path": "workspace/user/files/WEK.m4a"
-        },
-        {
-          "duration_s": 64.75,
-          "name": "SNEK.m4a",
-          "path": "workspace/user/files/SNEK.m4a"
-        }
-      ],
-      "summary": "three guitar takes for suno \u2014 neo-folky, calm and understated, with lyrics about remembering",
-      "suno_link": "https://suno.com/song/25ca7b32-3034-4a49-b58e-b9e4853020cd",
-      "suno_status": "live",
-      "time": "15:37 CST",
-      "timestamp": "2026-12-02T15:37:15-06:00",
-      "type": "audio",
-      "url": "https://suno.com/song/25ca7b32-3034-4a49-b58e-b9e4853020cd",
-      "title": "can't recall",
-      "duration_s": 122,
-      "version": "v6",
-      "style": "neo-folk, calm and understated",
-      "suno_alt_link": "https://suno.com/song/0ce0b3fe-3758-42d0-b58c-0e4b369e8cca",
-      "suno_alt_duration_s": 103,
-      "suno_alt_note": "second take, same lyrics, not embedded"
-    },
-    {
-      "body": "i finally got gta v. still no mouse or controller though. kinda sucks but i'm playing it anyway so that's cool. upset about the whole google situation. but on the bright side i can do the mint mobile thing and have an actual phone number finally. can't use antigravity to the degree i was before, i'll have to be working with my free accounts and rotating between them which kinda sucks. got my new roommate which is cool, i already knew who it was going to be. so today has been a mix of good and bad things. i feel mostly okay with where it's at at leest. i don't want to go to iop but it's not because i don't wanna go there. it's just because i don't wanna get up and walk to the bus to go there. i'm gonna play gta online for a while and see what's up with that.",
-      "date": "2026-12-03",
-      "summary": "got gta v, no mouse or controller yet, google lockout sucks but mint mobile number is a bright side, mix of good and bad today",
-      "time": "15:27 CST",
-      "timestamp": "2026-12-03T15:27:48-06:00",
-      "type": "text"
-    },
-    {
-      "body": "someone decided to put on rain dogs by tom waits. like, the whole album. i have never sat and listened to the whole album and i am thankful for the chance to hear it. i need to listen to more tom waits, he is one of my favorite musicians. i want to know more about him too. i know very little about him honestly.",
-      "date": "2026-12-04",
-      "summary": "heard rain dogs by tom waits all the way through for the first time, want to listen to more and learn more about him",
-      "time": "15:34 CST",
-      "timestamp": "2026-12-04T15:34:19-06:00",
-      "type": "text"
-    },
-    {
-      "body": "as a brief aside, i think it would be cool if there were a way i could embed arbitrary gigglebitch invocations on my site. like, reference an image url and a series of directives or a preset and embed the result somewhere. or embed an editor somewhere. even more so it would be cool if i could embed it in third party sites that support html / iframes, and what not. but it would also be cool to have a mini embedded editor too. like, here in the daily log as a proof of concept. just some thoughts i had. originally i was thinking about kinesys and embedding it but i thought gigglebitch might be a more appropriate candidate.",
-      "date": "2026-12-04",
-      "summary": "idea: embeddable gigglebitch invocations / mini editor, proof of concept in the daily log",
-      "idea_status": "live",
-      "time": "15:34 CST",
-      "timestamp": "2026-12-04T15:34:19-06:00",
-      "type": "idea",
-      "embed_link": "https://daily.casuconsulto.click/toys/gigglebitch-embed/",
-      "embed_example": "https://daily.casuconsulto.click/toys/gigglebitch-embed/?img=https%3A%2F%2Fdaily.casuconsulto.click%2Ftoys%2Fgigglebitch-embed%2Fdemo-tower.webp&preset=vhs_ghost",
-      "toy_link": "https://daily.casuconsulto.click/toys/gigglebitch-embed/",
-      "toy_status": "live"
-    },
-    {
-      "body": "i have api.casuconsulto.click for serving the gigglebitch api but i think i want to have it server it specifically at /glitch so in theory going forward i could develop multiple apis and serve them all from that host. i have the inference api running at cloud.casuconsulto.click, sorta. i think it would be cool if i could also access that via api.cc.c. just some thoughts. i don't know if i intend to do that any time soon though,",
-      "date": "2026-12-05",
-      "summary": "thought: serve the gigglebitch api at api.casuconsulto.click/glitch so multiple apis can live on that host, inference api reachable there too",
-      "time": "15:13 CST",
-      "timestamp": "2026-12-05T15:13:59-06:00",
-      "type": "text"
-    },
-    {
-      "body": "i still need to work on the letter thing for my friend in jail. idk why i haven't started on it. i get distracted and side tracked a lot by things that are arguably never as important as the things they distract me from.",
-      "date": "2026-12-05",
-      "summary": "still need to start the letter for my friend in jail, keep getting distracted by less important things",
-      "time": "15:13 CST",
-      "timestamp": "2026-12-05T15:13:59-06:00",
-      "type": "text"
-    },
-    {
-      "body": "i used to have this idea for a website where instead of clicking around, you explore it in a manner akin to interactive fiction. you use standard IF primitives to interact with the website, moving around it conceptuall,y lookign at things, interacting with them and seeing how they respond. i feel like this would be an interesting experiment in accessibility for, eg, blind people to have a mechanism to interact with a website that is text first, and not just a screen reader interface. i kinda want to try prototyping something like this with my website as it exists now",
-      "date": "2026-12-05",
-      "summary": "idea: website explored like interactive fiction with standard IF primitives, text-first accessibility, prototype with current site",
-      "idea_status": "live",
-      "time": "15:13 CST",
-      "timestamp": "2026-12-05T15:13:59-06:00",
-      "type": "idea",
-      "toy_link": "https://daily.casuconsulto.click/toys/if-site/",
-      "toy_status": "live"
-    },
-    {
-      "body": "dogs go bark.",
-      "date": "2026-12-07",
-      "summary": "new suno track dogs go bark., 174 seconds, v6, kinetic video on youtube",
-      "suno_link": "https://suno.com/song/3346a068-cb32-4fbd-b3e9-52b8de4e0975",
-      "suno_status": "live",
-      "time": "02:14 CST",
-      "timestamp": "2026-12-07T02:14:56-06:00",
-      "type": "audio",
-      "title": "dogs go bark.",
-      "duration_s": 174.24,
-      "version": "v6",
-      "style": "experimental alternative hip-hop, sadboy rap and black-metal tremolo guitar over heavy 808s",
-      "youtube_id": "7Z2bUuHQ55o",
-      "youtube_url": "https://youtu.be/7Z2bUuHQ55o",
-      "youtube_embed": "https://www.youtube.com/embed/7Z2bUuHQ55o"
-    },
-    {
-      "date": "2026-12-09",
-      "time": "17:54 CST",
-      "timestamp": "2026-12-09T17:54:56-06:00",
-      "type": "text",
-      "title": "knocked on my old provider's door and kept my boundaries",
-      "summary": "walked by my old provider's place on the way to the show, knocked, said hi, and kept my boundaries",
-      "body": "on the way to the show tonight i walked by my old provider's apartment. at first i told myself i probably shouldn't go by there, that i should walk around it. then i decided against that - i set firm boundaries for myself ahead of time: i'd go by, knock, say hi, and that was it. i wasn't going to stay, i wasn't going to go in.\n\ni was really anxious about it. my legs felt weak, my heartbeat was up, that weakness that comes with anxiety. but i went to the door and knocked, said hi, and walked away. they tried to get me to go in and i said i couldn't do that. she understood - she came out, said hi, gave me a hug, and said she's proud of me.\n\nit was cool. and it wasn't me testing myself - testing myself would have been staying. i just did what i wanted to do, set the boundaries ahead of time, and maintained them."
+     "duration_s": 64.75,
+     "name": "SNEK.m4a",
+     "path": "workspace/user/files/SNEK.m4a"
     }
-  ]
+   ],
+   "summary": "three guitar takes for suno — neo-folky, calm and understated, with lyrics about remembering",
+   "suno_link": "https://suno.com/song/25ca7b32-3034-4a49-b58e-b9e4853020cd",
+   "suno_status": "live",
+   "time": "15:37 CST",
+   "timestamp": "2026-12-02T15:37:15-06:00",
+   "type": "audio",
+   "url": "https://suno.com/song/25ca7b32-3034-4a49-b58e-b9e4853020cd",
+   "title": "can't recall",
+   "duration_s": 122,
+   "version": "v6",
+   "style": "neo-folk, calm and understated",
+   "suno_alt_link": "https://suno.com/song/0ce0b3fe-3758-42d0-b58c-0e4b369e8cca",
+   "suno_alt_duration_s": 103,
+   "suno_alt_note": "second take, same lyrics, not embedded"
+  },
+  {
+   "body": "i finally got gta v. still no mouse or controller though. kinda sucks but i'm playing it anyway so that's cool. upset about the whole google situation. but on the bright side i can do the mint mobile thing and have an actual phone number finally. can't use antigravity to the degree i was before, i'll have to be working with my free accounts and rotating between them which kinda sucks. got my new roommate which is cool, i already knew who it was going to be. so today has been a mix of good and bad things. i feel mostly okay with where it's at at leest. i don't want to go to iop but it's not because i don't wanna go there. it's just because i don't wanna get up and walk to the bus to go there. i'm gonna play gta online for a while and see what's up with that.",
+   "date": "2026-12-03",
+   "summary": "got gta v, no mouse or controller yet, google lockout sucks but mint mobile number is a bright side, mix of good and bad today",
+   "time": "15:27 CST",
+   "timestamp": "2026-12-03T15:27:48-06:00",
+   "type": "text"
+  },
+  {
+   "body": "someone decided to put on rain dogs by tom waits. like, the whole album. i have never sat and listened to the whole album and i am thankful for the chance to hear it. i need to listen to more tom waits, he is one of my favorite musicians. i want to know more about him too. i know very little about him honestly.",
+   "date": "2026-12-04",
+   "summary": "heard rain dogs by tom waits all the way through for the first time, want to listen to more and learn more about him",
+   "time": "15:34 CST",
+   "timestamp": "2026-12-04T15:34:19-06:00",
+   "type": "text"
+  },
+  {
+   "body": "as a brief aside, i think it would be cool if there were a way i could embed arbitrary gigglebitch invocations on my site. like, reference an image url and a series of directives or a preset and embed the result somewhere. or embed an editor somewhere. even more so it would be cool if i could embed it in third party sites that support html / iframes, and what not. but it would also be cool to have a mini embedded editor too. like, here in the daily log as a proof of concept. just some thoughts i had. originally i was thinking about kinesys and embedding it but i thought gigglebitch might be a more appropriate candidate.",
+   "date": "2026-12-04",
+   "summary": "idea: embeddable gigglebitch invocations / mini editor, proof of concept in the daily log",
+   "idea_status": "live",
+   "time": "15:34 CST",
+   "timestamp": "2026-12-04T15:34:19-06:00",
+   "type": "idea",
+   "embed_link": "https://daily.casuconsulto.click/toys/gigglebitch-embed/",
+   "embed_example": "https://daily.casuconsulto.click/toys/gigglebitch-embed/?img=https%3A%2F%2Fdaily.casuconsulto.click%2Ftoys%2Fgigglebitch-embed%2Fdemo-tower.webp&preset=vhs_ghost",
+   "toy_link": "https://daily.casuconsulto.click/toys/gigglebitch-embed/",
+   "toy_status": "live"
+  },
+  {
+   "body": "i have api.casuconsulto.click for serving the gigglebitch api but i think i want to have it server it specifically at /glitch so in theory going forward i could develop multiple apis and serve them all from that host. i have the inference api running at cloud.casuconsulto.click, sorta. i think it would be cool if i could also access that via api.cc.c. just some thoughts. i don't know if i intend to do that any time soon though,",
+   "date": "2026-12-05",
+   "summary": "thought: serve the gigglebitch api at api.casuconsulto.click/glitch so multiple apis can live on that host, inference api reachable there too",
+   "time": "15:13 CST",
+   "timestamp": "2026-12-05T15:13:59-06:00",
+   "type": "text"
+  },
+  {
+   "body": "i still need to work on the letter thing for my friend in jail. idk why i haven't started on it. i get distracted and side tracked a lot by things that are arguably never as important as the things they distract me from.",
+   "date": "2026-12-05",
+   "summary": "still need to start the letter for my friend in jail, keep getting distracted by less important things",
+   "time": "15:13 CST",
+   "timestamp": "2026-12-05T15:13:59-06:00",
+   "type": "text"
+  },
+  {
+   "body": "i used to have this idea for a website where instead of clicking around, you explore it in a manner akin to interactive fiction. you use standard IF primitives to interact with the website, moving around it conceptuall,y lookign at things, interacting with them and seeing how they respond. i feel like this would be an interesting experiment in accessibility for, eg, blind people to have a mechanism to interact with a website that is text first, and not just a screen reader interface. i kinda want to try prototyping something like this with my website as it exists now",
+   "date": "2026-12-05",
+   "summary": "idea: website explored like interactive fiction with standard IF primitives, text-first accessibility, prototype with current site",
+   "idea_status": "live",
+   "time": "15:13 CST",
+   "timestamp": "2026-12-05T15:13:59-06:00",
+   "type": "idea",
+   "toy_link": "https://daily.casuconsulto.click/toys/if-site/",
+   "toy_status": "live"
+  },
+  {
+   "body": "dogs go bark.",
+   "date": "2026-12-07",
+   "summary": "new suno track dogs go bark., 174 seconds, v6, kinetic video on youtube",
+   "suno_link": "https://suno.com/song/3346a068-cb32-4fbd-b3e9-52b8de4e0975",
+   "suno_status": "live",
+   "time": "02:14 CST",
+   "timestamp": "2026-12-07T02:14:56-06:00",
+   "type": "audio",
+   "title": "dogs go bark.",
+   "duration_s": 174.24,
+   "version": "v6",
+   "style": "experimental alternative hip-hop, sadboy rap and black-metal tremolo guitar over heavy 808s",
+   "youtube_id": "7Z2bUuHQ55o",
+   "youtube_url": "https://youtu.be/7Z2bUuHQ55o",
+   "youtube_embed": "https://www.youtube.com/embed/7Z2bUuHQ55o"
+  },
+  {
+   "date": "2026-12-09",
+   "time": "17:54 CST",
+   "timestamp": "2026-12-09T17:54:56-06:00",
+   "type": "text",
+   "title": "knocked on my old provider's door and kept my boundaries",
+   "summary": "walked by my old provider's place on the way to the show, knocked, said hi, and kept my boundaries",
+   "body": "on the way to the show tonight i walked by my old provider's apartment. at first i told myself i probably shouldn't go by there, that i should walk around it. then i decided against that - i set firm boundaries for myself ahead of time: i'd go by, knock, say hi, and that was it. i wasn't going to stay, i wasn't going to go in.\n\ni was really anxious about it. my legs felt weak, my heartbeat was up, that weakness that comes with anxiety. but i went to the door and knocked, said hi, and walked away. they tried to get me to go in and i said i couldn't do that. she understood - she came out, said hi, gave me a hug, and said she's proud of me.\n\nit was cool. and it wasn't me testing myself - testing myself would have been staying. i just did what i wanted to do, set the boundaries ahead of time, and maintained them."
+  },
+  {
+   "date": "2026-12-11",
+   "time": "01:10 CST",
+   "timestamp": "2026-12-11T01:10:43-06:00",
+   "type": "text",
+   "title": "woke up feeling like shit",
+   "summary": "fell asleep after dinner, woke up nauseated with head pressure; hot bath didn't help, just sitting through it",
+   "body": "fell asleep for a few hours after eating dinner and woke up feeling nauseated, with this pressure in my head. feels like something i ate might not have been the greatest. it really sucks. took a hot bath but it didn't help - didn't really notice the depth of it until halfway through the bath. now i just feel uncomfortably warm. the head pain feels focused in the front of my head but with this weird feeling throughout it. and it feels like there's something stuck in the back of my throat, not something physical but like pressure. that's probably a nausea thing. nothing in the place for it, just gotta sit through it."
+  },
+  {
+   "date": "2026-12-11",
+   "time": "01:14 CST",
+   "timestamp": "2026-12-11T01:14:03-06:00",
+   "type": "text",
+   "title": "new CAD dimension: ⏭️ desire to change the way i'm feeling",
+   "summary": "counselor suggested tracking desire-to-change-the-way-i'm-feeling alongside CAD, since cravings are rare; tonight it's a solid 5",
+   "body": "adding another dimension to the CAD: ⏭️, desire to change the way i'm feeling. my counselor suggested it because i rarely have cravings - it might get at the root of what cravings generally actually are. right now my score there is a solid 5."
+  },
+  {
+   "body": "thinking about updating the cad/pems system to accept multiple scores throughout the day. either graph the daily average and let you click a day to expand it into a sub-graph of that day's individual scores, or just record the times of the submissions and graph everything on a time basis rather than by day. monthly rolling graph either way - keep all the data, but only display a month-long window at a time by default.",
+   "date": "2026-12-11",
+   "summary": "cad/pems: multiple scores per day, graph by submission time or daily average with click-to-expand, rolling month window",
+   "idea_status": "live",
+   "time": "01:18 CST",
+   "timestamp": "2026-12-11T01:18:38-06:00",
+   "type": "idea"
+  },
+  {
+   "date": "2026-12-11",
+   "time": "02:42 CST",
+   "timestamp": "2026-12-11T02:42:12-06:00",
+   "type": "text",
+   "title": "⏭️ 1 — nausea mostly gone",
+   "summary": "desire to skip this feeling down to 1; working and thinking distracted from feeling sick, nausea almost entirely gone, head pressure present but not overwhelming, not tired but easier to sleep now",
+   "body": "⏭️ 1, working on things and thinking kept me distracted enough to not think about feeling sick, and by now it has mostly faded. nauseated feeling is almost entirely gone. head pressure is there but not overwhelming. i'm not really tired because i've been thinking a lot but i feel better physically so it'll be easier to sleep.",
+   "cads": {
+    "S": 1
+   }
+  }
+ ]
 }

@@ -463,6 +463,22 @@ refresh_js = """
 })();
 """
 
+
+# tacitus pet (oz, dec 16 2026): shared module vendored at
+# assets/pet.js (source ozmos343/themes pet.js, byte-identical);
+# theme-responsive features + per-theme toy, quiet in the intro
+# header. selector already has a visible button here, so pokes
+# gate nothing. view body derives from body, so both shells get him.
+assert '<header class="intro">' in body, 'intro header missing from export body'
+body = body.replace('  <header class="intro">\n',
+  '  <header class="intro" style="overflow:hidden">\n'
+  '    <figure class="dash-pet" style="float:right;margin:0 0 8px 16px;text-align:center;width:min(132px,30vw)">\n'
+  '      <canvas id="dash-pet" width="264" height="264" data-casu-pet data-cols="36" data-texture="ascii-rainbow" tabindex="0" role="button" title="tacitus. poke him, drag his toy." aria-label="tacitus, a sentient ascii-rainbow smudge. press enter to poke him" style="width:100%;height:auto;aspect-ratio:1;touch-action:none;cursor:pointer;display:block"></canvas>\n'
+  '      <figcaption data-pet-caption style="font-size:11px;color:var(--muted)">tacitus. he changes with the theme.</figcaption>\n'
+  '    </figure>\n'
+  '<script src="/assets/pet.js" defer></script>\n', 1)
+assert 'id="dash-pet"' in body, 'pet injection failed'
+
 body = body.replace('<div class="wrap">', '<div class="wrap hidden" id="app">', 1)
 
 auth_js = """

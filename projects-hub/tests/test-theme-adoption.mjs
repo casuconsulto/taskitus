@@ -33,7 +33,7 @@ for (const page of pages) {
     ok(at('/assets/site.css') > -1 && at('/assets/site.css') < at('/assets/shared/css/themes-hub.css'), `${page}: themes css after site.css`);
   }
   ok(at('/assets/shared/css/themes-hub.css') < at('https://themes.casuconsulto.click/selector.css'), `${page}: hosted selector.css after themes css`);
-  ok(html.includes('<script src="https://themes.casuconsulto.click/selector.js" defer></script>'), `${page}: hosted selector.js defer`);
+  ok(html.includes('<script src="https://themes.casuconsulto.click/selector.js" async></script>'), `${page}: hosted selector.js async (cannot stall pet gate)`);
   const gate = CFG.gate ? ' data-gate="pet" data-pokes="7"' : '';
   ok(html.includes(`<script src="/assets/shared/js/theme-selector.js" data-host="${CFG.host}" data-default-theme="hub"${gate} defer></script>`), `${page}: theme-selector wiring${CFG.gate ? ' + pet gate' : ''}`);
   ok(!html.includes('src="/assets/shared/js/theme-toggle.js"'), `${page}: no legacy theme-toggle.js`);

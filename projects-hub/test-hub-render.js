@@ -216,8 +216,8 @@ check('page buttons 44px targets', /data-github-page="0"[^>]*min-height:44px/.te
 // it, so pokes on the mark fell through. pet must be the box.
 const themesCss = fs.readFileSync(path.join(here, 'assets', 'shared', 'css', 'themes-hub.css'), 'utf8');
 const petRule = (themesCss.match(/\.casu-pet\{[^}]*\}/) || [''])[0];
-check('pet positioned over sysmark', /top:10px/.test(petRule) && /left:10px/.test(petRule), petRule);
-check('pet is 40x40 poke target', /width:40px/.test(petRule) && /height:40px/.test(petRule), petRule);
+check('pet hit area centered over sysmark', /top:2px/.test(petRule) && /left:2px/.test(petRule), petRule);
+check('pet is 56x56 poke target (phone taps, dec 16)', /width:56px/.test(petRule) && /height:56px/.test(petRule), petRule);
 
 // --- no hover flip: single-sided cards (oz dec 15 2026) ---
 // mousing over cards flipped them to a second reading; annoying

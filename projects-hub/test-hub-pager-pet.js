@@ -68,16 +68,20 @@ document.dispatchEvent(new window.Event('DOMContentLoaded'));
 const pet = document.querySelector('.casu-pet');
 check('pet exists', !!pet);
 const petStyle = window.getComputedStyle(pet);
-check('pet covers sysmark box 40x40 at 10,10',
-  petStyle.width === '40px' && petStyle.height === '40px' &&
-  petStyle.top === '10px' && petStyle.left === '10px',
+check('pet hit area 56x56 centered on sysmark at 2,2 (dec 16 phone taps)',
+  petStyle.width === '56px' && petStyle.height === '56px' &&
+  petStyle.top === '2px' && petStyle.left === '2px',
   [petStyle.width, petStyle.height, petStyle.top, petStyle.left].join(' '));
 const btn = document.getElementById('themeToggle');
 check('theme button hidden before pokes', btn.hidden === true);
-for (let i = 0; i < 6; i++) pet.click();
-check('still hidden at 6 pokes', btn.hidden === true);
-pet.click();
-check('revealed at 7 pokes', btn.hidden === false);
+for (let i = 0; i < 3; i++) pet.click();
+const heroPet = document.getElementById('hero-pet');
+check('hero pet exists', !!heroPet);
+check('hero pet ascii-rainbow texture', heroPet.dataset.texture === 'ascii-rainbow');
+for (let i = 0; i < 3; i++) heroPet.click();
+check('still hidden at 6 pooled pokes (3 mini + 3 hero)', btn.hidden === true);
+heroPet.click();
+check('revealed at 7 pooled pokes', btn.hidden === false);
 const panel = document.querySelector('.casu-theme-panel');
 check('panel opened at 7 pokes', !!panel && panel.hidden === false);
 

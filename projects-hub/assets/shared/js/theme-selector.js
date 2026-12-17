@@ -20,9 +20,11 @@
      animationend/timeout when it does. theme-enter itself is
      the hosted selector's + boot snippet's job, not this mount's.
    - hub easter egg: with data-gate="pet" the button stays hidden
-     until the pet mini-glitch (button.casu-pet, upper left) has
-     been poked data-pokes times (default 7). hub default face is
-     otherwise unchanged.
+     until the pet has been poked data-pokes times (default 7) —
+     the mini-glitch (button.casu-pet, upper left) or the hero
+     pet (#hero-pet) where a property has one; both are the pet,
+     pokes pool (oz tapped the big one 7 times dec 16 2026 and
+     nothing opened). hub default face is otherwise unchanged.
 
    configure on the script tag:
      <script src="/assets/shared/js/theme-selector.js"
@@ -132,9 +134,23 @@
     panel.style.pointerEvents = '';
     hookSlot(panel, 'material-open');
     if (!window.CasuThemes) {
+      /* hosted selector.js may load async so it cannot stall the
+         pet gate (dec 16 2026); wait briefly for it, then say so. */
       mountEl.innerHTML = '<p class="casu-unavailable">theme ' +
-        'selector unavailable right now — your current theme ' +
-        'still applies.</p>';
+        'selector loading…</p>';
+      var waited = 0;
+      (function waitHosted() {
+        if (panel.hidden) return;
+        if (window.CasuThemes) { openPanel(); return; }
+        waited += 150;
+        if (waited >= 6000) {
+          mountEl.innerHTML = '<p class="casu-unavailable">theme ' +
+            'selector unavailable right now — your current theme ' +
+            'still applies.</p>';
+          return;
+        }
+        setTimeout(waitHosted, 150);
+      })();
       return;
     }
     if (!mounted) {
@@ -203,14 +219,29 @@
       }
       var pokes = 0;
       var need = parseInt(cfg.pokes || '7', 10);
-      pet.addEventListener('click', function () {
+      /* ascii texture, rainbow: the mini cycles glyph + hue per
+         poke, same identity as the hero pet's glyph field. */
+      var glyphs = ['◐', '@', '#', '%', '*', '+', '=', '◑'];
+      function countPoke() {
         pokes += 1;
-        pet.textContent = pokes % 2 ? '◑' : '◐';
+        pet.textContent = glyphs[pokes % glyphs.length];
+        pet.style.color = 'hsl(' + ((pokes * 51) % 360) +
+          ',100%,65%)';
         if (pokes >= need) {
-          if (btn) { btn.hidden = false; btn.focus(); }
+          pokes = 0;
+          if (btn) btn.hidden = false;
           openPanel();
+          if (btn) btn.focus();
         }
-      });
+      }
+      pet.addEventListener('click', countPoke);
+      var hero = document.getElementById('hero-pet');
+      if (hero) {
+        hero.addEventListener('click', countPoke);
+        hero.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') countPoke();
+        });
+      }
     }
     /* selector.js is deferred like us; if it beat us here adopt
        now, else wait for load. */
@@ -218,7 +249,11 @@
     else window.addEventListener('load', adoptLegacy);
   }
 
-  if (document.readyState === 'loading') {
+  /* deferred scripts run after parsing but DOMContentLoaded waits
+     on every deferred script — a slow hosted selector.js left the
+     pet gate unarmed for seconds (measured dec 16 2026). if the
+     body is already parsed, arm now. */
+  if (document.readyState === 'loading' && !document.body) {
     document.addEventListener('DOMContentLoaded', init);
   } else {
     init();

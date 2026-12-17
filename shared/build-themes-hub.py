@@ -108,7 +108,7 @@ body{background:var(--bg);color:var(--ink);}
 .casu-theme-panel .casu-unavailable{color:var(--ink-dim);font-size:.9rem;}
 /* hub easter egg: the pet mini-glitch, upper left. poking it
    (theme-selector.js counts) reveals the selector button. */
-.casu-pet{position:fixed;top:10px;left:10px;width:40px;height:40px;display:grid;place-items:center;z-index:9998;background:none;border:0;color:var(--green);font-family:var(--font-mono,monospace);font-size:1rem;line-height:1;padding:0;cursor:pointer;opacity:.85;}
+.casu-pet{position:fixed;top:2px;left:2px;width:56px;height:56px;min-height:56px;display:grid;place-items:center;z-index:9998;background:none;border:0;color:var(--green);font-family:var(--font-mono,monospace);font-size:1rem;line-height:1;padding:0;cursor:pointer;opacity:.85;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
 .casu-pet:hover{opacity:1;}
 """
 

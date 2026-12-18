@@ -200,6 +200,54 @@
       speed: speed, blink: blink, confidence: confidence,
       freshness: freshness, mood: mood };
   }
+  /* component registry settings (oz dec 18 2026 13:49): pet is
+     a registered component; toggles live in theme settings,
+     persist per namespace in casu-components cookie (local
+     mirror fallback), apply live via casu:component-setting.
+     defaults mirror selector/components.mjs schema — tacitus
+     call: zoom-chase default on (shipped behaviour), toggle
+     is the off switch. */
+  var PET_SETTINGS_DEFAULTS = {
+    zoomChase: true, scrollFollow: true, idleActs: true };
+  function readPetSettings() {
+    var out = Object.assign({}, PET_SETTINGS_DEFAULTS);
+    var apply = function (settings) {
+      var ns = settings && settings.pet;
+      if (!ns) return;
+      for (var k in PET_SETTINGS_DEFAULTS)
+        if (k in ns) out[k] = !!ns[k];
+    };
+    if (typeof document !== 'undefined' && document.cookie) {
+      var parts = document.cookie.split(';');
+      for (var i = 0; i < parts.length; i++) {
+        var part = parts[i].trim();
+        if (part.indexOf('casu-components=') === 0) {
+          try {
+            var state = JSON.parse(decodeURIComponent(
+              part.slice('casu-components='.length)));
+            if (state && state.v === 1) apply(state.settings);
+          } catch (e) {}
+          return out;
+        }
+      }
+    }
+    try {
+      var raw = typeof localStorage !== 'undefined' &&
+        localStorage.getItem('casu-components-settings');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.v === 1) apply(parsed.settings);
+      }
+    } catch (e) {}
+    return out;
+  }
+  /* behaviour ids a settings object disables (pure, tested) */
+  function disabledBehaviors(settings) {
+    var off = [];
+    if (settings && settings.zoomChase === false) off.push('zoom-chase');
+    if (settings && settings.scrollFollow === false) off.push('scroll-follow');
+    return off;
+  }
   /* living behaviours (oz dec 18 2026 13:37): a registry of
      animations sampled over time — click progression, idle
      autonomy, scroll-follow + cursor/tap chase easter eggs,
@@ -276,6 +324,7 @@
       if ((ctx.clicks || 0) < b.minClicks) return false;
       if (b.pages && b.pages.indexOf(ctx.page) < 0) return false;
       if (ctx.exclude && b.id === ctx.exclude) return false;
+      if (ctx.disabled && ctx.disabled.indexOf(b.id) >= 0) return false;
       var last = ctx.lastRun && ctx.lastRun[b.id];
       if (last && now - last < b.cooldown) return false;
       return true;
@@ -365,6 +414,33 @@
     var act = null, lastRun = {}, lastActId = null;
     var totalClicks = 0, lastInteract = Date.now();
     try { totalClicks = parseInt(localStorage.getItem('tacitus-pet-clicks') || '0', 10) || 0; } catch (e) {}
+    var petSettings = readPetSettings();
+    pet.dataset.petZoomChase = petSettings.zoomChase ? 'on' : 'off';
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('casu:component-setting',
+        function (ev) {
+          var d = ev && ev.detail;
+          if (!d || d.component !== 'pet') return;
+          if (d.key in PET_SETTINGS_DEFAULTS) {
+            petSettings[d.key] = !!d.value;
+            pet.dataset.petZoomChase =
+              petSettings.zoomChase ? 'on' : 'off';
+            // disabling mid-chase stops the traveller now.
+            if (!petSettings.zoomChase && act &&
+                act.b.id === 'zoom-chase') {
+              act = null; pet.dataset.petAct = ''; stopTraveler();
+            }
+            if (!petSettings.scrollFollow && act &&
+                act.b.id === 'scroll-follow') {
+              act = null; pet.dataset.petAct = ''; stopTraveler();
+            }
+          }
+        });
+      // registry interlink: theme change -> pet reaction.
+      document.addEventListener('casu:theme-change', function () {
+        if (!still && !act) sampleAndStart('page');
+      });
+    }
     function actProgress() {
       if (!act) return 0;
       var p = (Date.now() - act.start) / act.b.dur;
@@ -377,6 +453,8 @@
     }
     function startAct(b, target) {
       if (!b) return null;
+      if (disabledBehaviors(petSettings).indexOf(b.id) >= 0)
+        return null;
       act = { b: b, start: Date.now(),
         x: target && target.x, y: target && target.y };
       lastRun[b.id] = act.start; lastActId = b.id;
@@ -398,6 +476,7 @@
       var b = sampleBehavior({ trigger: trigger,
         clicks: totalClicks, batt: batt, lastRun: lastRun,
         page: pet.dataset.petPage || opts.page,
+        disabled: disabledBehaviors(petSettings),
         exclude: lastActId });
       return startAct(b, target);
     }
@@ -591,7 +670,7 @@
        rarely, battery-weighted. still = no idle motion. */
     if (!still && typeof setInterval !== 'undefined') {
       setInterval(function () {
-        if (document.hidden || act) return;
+        if (document.hidden || act || !petSettings.idleActs) return;
         var idleMs = Date.now() - lastInteract;
         if (idleMs < 20000) return;
         var chance = 0.10 + 0.25 * batt.energy + 0.15 * batt.pace;
@@ -1170,7 +1249,12 @@
     effectiveState: effectiveState, normalizeBattery: normalizeBattery,
     BATTERY_DIMS: BATTERY_DIMS, BEHAVIORS: BEHAVIORS,
     sampleBehavior: sampleBehavior, clickTier: clickTier,
-    shapeDensity: shapeDensity, seededRng: seededRng };
+    shapeDensity: shapeDensity, seededRng: seededRng,
+    PET_SETTINGS_DEFAULTS: PET_SETTINGS_DEFAULTS,
+    readPetSettings: readPetSettings,
+    disabledBehaviors: disabledBehaviors,
+    component: { id: 'pet', version: 1,
+      settings: Object.keys(PET_SETTINGS_DEFAULTS) } };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = global.CasuPet;
   }

@@ -1,7 +1,7 @@
 // sections-live: computed sections, fetch fallback, stale marking.
 'use strict';
 const assert = require('node:assert');
-const { withLiveSections, withComputedCounts, dayCount, agendaStanding, crosswordFor, WORD_SQUARES, _cache } =
+const { withLiveSections, SOBER_START, NICOTINE_START, agendaStanding, crosswordFor, WORD_SQUARES, _cache } =
   require('../api/dashboard/_sections-live');
 
 const SAT = new Date('2026-12-12T18:00:00Z'); // Sat 12:00 CST
@@ -15,8 +15,8 @@ const snap = {
 const failFetch = async () => { throw new Error('down'); };
 
 (async () => {
-  assert.strictEqual(dayCount('2026-09-14', SAT), 90);
-  assert.strictEqual(dayCount('2026-11-03', SAT), 40);
+  assert.strictEqual(SOBER_START, '2026-09-14');
+  assert.strictEqual(NICOTINE_START, '2026-11-03');
   const ag = agendaStanding(SAT);
   assert.ok(ag.today.some((e) => e.title === 'Bouldin Group' && e.time === '17:30'));
   assert.ok(ag.upcoming.some((e) => /Counselor/.test(e.title)));
@@ -29,10 +29,11 @@ const failFetch = async () => { throw new Error('down'); };
   const down = await withLiveSections(snap, { now: SAT, fetchImpl: failFetch });
   assert.strictEqual(down.live.weather, false);
   assert.strictEqual(down.data.sectionsLive.weather, 'snapshot-stale');
-  assert.strictEqual(down.data.modules[0].title, '90 days sober');
+  assert.strictEqual(down.data.modules[0].soberStart, '2026-09-14'); // start dates only, no baked count
+  assert.ok(!/\d+ days sober/.test(down.data.modules[0].title));
   assert.strictEqual(down.data.modules[1].detail, 'snap'); // snapshot weather kept
   assert.strictEqual(down.data.github[0].commitMessage, 'snapmsg');
-  assert.ok(down.data.basics[0] === 'Sober day 90');
+  assert.ok(!down.data.basics.some((b) => /sober|nicotine/i.test(b))); // chips computed client-side
   assert.ok(down.data.agenda.today.some((e) => /birthday/.test(e.title))); // extras kept
   assert.ok(down.data.sectionsLive.snapshotOnly.includes('digest'));
   assert.strictEqual(down.live.digest, false);
@@ -76,19 +77,5 @@ const failFetch = async () => { throw new Error('down'); };
   assert.strictEqual(bad.data.sectionsLive.digest, 'snapshot-stale');
   assert.strictEqual(bad.data.digest.edition.date, '2026-12-01');
   assert.ok(bad.data.sectionsLive.snapshotOnly.includes('digest'));
-  // stored sober-glance counts go stale; recompute wins, formula-driven.
-  const stale = { groups: [{ area: 'Health', items: [
-    { id: 'sober-glance', summary: '92 days sober, nicotine-free day 42', details: '87 days' },
-    { id: 'quit', summary: 'Day 42 nicotine-free.' },
-    { id: 'other', summary: '3,701 tracks' }] }],
-    projects: [{ id: 'sober-glance', where: 'stale 92/42' }] };
-  const dec18 = withComputedCounts(stale, new Date('2026-12-18T18:00:00Z'));
-  assert.ok(dec18.groups[0].items[0].summary.includes('96 days sober, nicotine-free day 46'));
-  assert.ok(dec18.groups[0].items[0].details.startsWith('96 days sober'));
-  assert.strictEqual(dec18.groups[0].items[1].summary, 'Day 46 nicotine-free.');
-  assert.strictEqual(dec18.groups[0].items[2].summary, '3,701 tracks'); // editorial untouched
-  assert.ok(dec18.projects[0].where.includes('96 days sober'));
-  const shifted = withComputedCounts(stale, new Date('2027-01-18T18:00:00Z'));
-  assert.ok(shifted.groups[0].items[0].summary.includes('127 days sober, nicotine-free day 77'));
   console.log('sections-live: all pass');
 })().catch((e) => { console.error(e); process.exit(1); });

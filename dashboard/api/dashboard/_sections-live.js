@@ -41,6 +41,10 @@
 
 const { fetchTravel } = require('./_travel-live');
 
+// Start dates are the ONLY count data the server sends (oz dec 18 2026:
+// counts are computed client-side in the browser at render, never
+// recomputed or changed server-side). Edit a start date here / in the
+// shell constants and every display follows.
 const SOBER_START = '2026-09-14'; // day 1
 const NICOTINE_START = '2026-11-03'; // day 1
 const TZ = 'America/Chicago';
@@ -71,38 +75,6 @@ function chicagoParts(now) {
   const p = {};
   for (const part of fmt.formatToParts(now)) p[part.type] = part.value;
   return p;
-}
-function dayCount(startIso, now) {
-  const p = chicagoParts(now);
-  const today = Date.UTC(+p.year, +p.month - 1, +p.day);
-  const [y, m, d] = startIso.split('-').map(Number);
-  return Math.round((today - Date.UTC(y, m - 1, d)) / 86400000) + 1;
-}
-// Derived-display task items: stored summary/details in the tasks API
-// carry day counts that go stale daily (sober-glance stored 92/42 while
-// computed was 96/46, dec 18 2026). Recompute at request time from the
-// start dates; stored text never wins. Audit dec 18: sober-glance and
-// quit are the only date-derived count summaries in live groups — other
-// numbers (tracks, files) are editorial snapshots, not formulas.
-function withComputedCounts(data, now = new Date()) {
-  const sober = dayCount(SOBER_START, now);
-  const nic = dayCount(NICOTINE_START, now);
-  const fixItem = (it) => {
-    if (!it) return it;
-    if (it.id === 'sober-glance') return { ...it,
-      summary: `One place for both counts — ${sober} days sober, nicotine-free day ${nic}.`,
-      details: `${sober} days sober since Sep 14, 2026 (day 1 Sep 14); nicotine-free day ${nic} since Nov 3, 2026 (day 1 Nov 3).` };
-    if (it.id === 'quit') return { ...it, summary: `Day ${nic} nicotine-free.` };
-    return it;
-  };
-  const out = { ...data };
-  if (Array.isArray(data.groups)) out.groups = data.groups.map((g) => (
-    { ...g, items: (g.items || []).map(fixItem) }));
-  if (Array.isArray(data.projects)) out.projects = data.projects.map((pr) => (
-    pr && pr.id === 'sober-glance'
-      ? { ...pr, where: `One place for both counts — ${sober} days sober, nicotine-free day ${nic}.` }
-      : pr));
-  return out;
 }
 function dateLabel(now) {
   return new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(now);
@@ -237,8 +209,6 @@ async function withLiveSections(data, deps = {}) {
   const now = deps.now || new Date();
   const fetchImpl = deps.fetchImpl || fetch;
   const out = { ...data };
-  const sober = dayCount(SOBER_START, now);
-  const nic = dayCount(NICOTINE_START, now);
 
   out.profile = { ...(data.profile || {}), name: (data.profile && data.profile.name) || 'oz', dateLabel: dateLabel(now) };
   out.updatedAt = updatedAtLabel(now);
@@ -272,11 +242,11 @@ async function withLiveSections(data, deps = {}) {
 
   const snapModules = Array.isArray(data.modules) ? data.modules : [];
   out.modules = [
-    { kind: 'streak', title: `${sober} days sober`, detail: `${nic} days nicotine-free · the daily log is live` },
+    { kind: 'streak', title: 'days sober', detail: 'the daily log is live', soberStart: SOBER_START, nicotineStart: NICOTINE_START },
     weather ? { kind: weather.kind, title: weather.title, detail: weather.detail }
       : snapModules.find((m) => m.kind === 'weather') || { kind: 'weather', title: 'Austin', detail: 'weather unavailable' },
   ];
-  out.basics = [`Sober day ${sober}`, `Nicotine-free day ${nic}`]
+  out.basics = [] // sober/nicotine chips are prepended client-side from start dates
     .concat(weather ? [weather.chip] : [])
     .concat(out.agenda.today.filter((e) => e.title !== 'CAD/PEMS check-in prompt' && e.time !== 'All day').map((e) => `${e.title} ${e.time}`))
     .slice(0, 5);
@@ -304,9 +274,9 @@ async function withLiveSections(data, deps = {}) {
       ...(travel ? [] : ['travel']),
       ...(agendaMerged.live ? [] : ['agenda-calendar-extras'])],
   };
-  return { data: withComputedCounts(out, now), live: { weather: !!weather,
+  return { data: out, live: { weather: !!weather,
     github: !!(github && github.length), digest: !!digest,
     agendaExtras: agendaMerged.live, travel: !!travel } };
 }
 
-module.exports = { withLiveSections, withComputedCounts, dayCount, agendaStanding, crosswordFor, travelEventsToday, WORD_SQUARES, _cache: cache };
+module.exports = { withLiveSections, SOBER_START, NICOTINE_START, agendaStanding, crosswordFor, travelEventsToday, WORD_SQUARES, _cache: cache };

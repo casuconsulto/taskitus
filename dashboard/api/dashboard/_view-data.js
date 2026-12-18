@@ -24,7 +24,7 @@
 const lib = require('./_lib');
 const { withLiveTasks } = require('./_tasks-live');
 const { withLiveCadpems } = require('./_cadpems-live');
-const { withLiveSections, withComputedCounts } = require('./_sections-live');
+const { withLiveSections } = require('./_sections-live');
 
 // field names that must never leave the server in a public payload,
 // wherever they appear in the data tree.
@@ -153,10 +153,9 @@ module.exports = async (req, res) => {
     }
     const [tasks, cadpems, sections] = await Promise.all([
       withLiveTasks(data), withLiveCadpems(data), withLiveSections(data)]);
-    // computed counts after merge: live task text must not override
-    const merged = withComputedCounts({ ...sections.data, groups: tasks.data.groups,
+    const merged = { ...sections.data, groups: tasks.data.groups,
       projects: tasks.data.projects, tasksLive: tasks.data.tasksLive,
-      cadpems: cadpems.data.cadpems, cadpemsLive: cadpems.data.cadpemsLive });
+      cadpems: cadpems.data.cadpems, cadpemsLive: cadpems.data.cadpemsLive };
     res.setHeader('X-Dashboard-Tasks', tasks.live ? 'live' : 'snapshot-stale');
     res.setHeader('X-Dashboard-Cadpems', cadpems.live ? 'live' : 'snapshot-stale');
     res.setHeader('X-Dashboard-Sections',

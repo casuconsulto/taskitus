@@ -365,6 +365,13 @@ js = js.replace(old_renderall_head, """function renderAll(){
   document.getElementById('trackCount').textContent = allItems.length + " things I\\u2019m keeping track of for you.";
   document.getElementById('builtFor').textContent = 'Built for ' + (DATA.profile.name || 'you');""")
 
+# Dec 18, 2026 (oz): counts client-side only from start dates (counts_js
+# below); strip the export hero's baked-count parsing fallback so stored
+# title/detail numbers can never render.
+js = js.replace("  if(sober==null && mod.title){ var mt=String(mod.title).match(/(\\d+)/); if(mt) sober=Number(mt[1]); }\n", "")
+js = re.sub(r"  if\(nicotine==null && mod\.detail\)\{.*?\n  \}\n", "", js, flags=re.S)
+assert 'mt=String(mod.title)' not in js, 'baked sober fallback still in shell js'
+
 # ---------- export body HTML, with the CAD/PEMS wide-sec added ----------
 m = re.search(r'<body>(.*?)<script[\s>]', export, re.S)
 assert m, 'no body in export'
@@ -476,6 +483,47 @@ img,canvas,video,svg{max-width:100%}
   .readout{grid-template-columns:repeat(2,minmax(0,1fr))}
   .chart-wrap{padding:12px 6px 6px}
 }
+"""
+counts_js = """
+/* sober/nicotine counts (oz, dec 18 2026): client-side only. start
+   dates are the only data; the browser computes day numbers at render
+   everywhere they appear. server/snapshot/stored text never carries a
+   baked count into the display — this rewrites the display copy from
+   the dates on every render. only future change = edit a start date. */
+var SOBER_START = '2026-09-14'; /* day 1 */
+var NICOTINE_START = '2026-11-03'; /* day 1 */
+function applyDerivedCounts(){
+  if(!DATA) return;
+  var today = chicagoTodayUtc();
+  var sober = streakDay(SOBER_START, today);
+  var nic = streakDay(NICOTINE_START, today);
+  if(sober == null || nic == null) return;
+  (DATA.modules || []).forEach(function(mod){
+    if(mod.kind !== 'streak') return;
+    mod.soberStart = SOBER_START; mod.nicotineStart = NICOTINE_START;
+    mod.title = sober + (sober === 1 ? ' day sober' : ' days sober');
+    mod.detail = nic + ' days nicotine-free \u00B7 the daily log is live';
+  });
+  DATA.basics = ['Sober day ' + sober, 'Nicotine-free day ' + nic].concat(
+    (DATA.basics || []).filter(function(b){ return !/sober|nicotine/i.test(b); }));
+  (DATA.groups || []).forEach(function(g){
+    (g.items || []).forEach(function(it){
+      if(it.id === 'sober-glance'){
+        it.summary = 'One place for both counts \u2014 ' + sober + ' days sober, nicotine-free day ' + nic + '.';
+        it.details = sober + ' days sober since Sep 14, 2026 (day 1 Sep 14); nicotine-free day ' + nic + ' since Nov 3, 2026 (day 1 Nov 3).';
+      } else if(it.id === 'quit'){
+        it.summary = 'Day ' + nic + ' nicotine-free.';
+      }
+    });
+  });
+  (DATA.projects || []).forEach(function(pr){
+    if(pr.id === 'sober-glance') pr.where = 'One place for both counts \u2014 ' + sober + ' days sober, nicotine-free day ' + nic + '.';
+  });
+}
+(function(){
+  var origRenderAll = renderAll;
+  renderAll = function(){ applyDerivedCounts(); origRenderAll(); };
+})();
 """
 refresh_js = """
 /* refresh (oz, dec 13, 2026): hardchats parity — a real reload for
@@ -730,7 +778,7 @@ html = """<!doctype html>
    layout, colours, copy and rendering logic are a faithful copy of the
    in-app muse dash artifact (slug your-muse-dash),
    plus the passcode gate and the CAD/PEMS section (shell additions). */
-""" + js + cad_js + refresh_js + auth_js + """</script>
+""" + js + cad_js + counts_js + refresh_js + auth_js + """</script>
 </body>
 </html>
 """
@@ -868,7 +916,7 @@ window.DASH_READONLY = true;
    artifact (slug your-muse-dash), plus the CAD/PEMS section. the
    DASH_READONLY flag above is read by the artifact JS: with it on, no
    action affordance renders at all. */
-""" + js + cad_js + refresh_js + view_js + """</script>
+""" + js + cad_js + counts_js + refresh_js + view_js + """</script>
 </body>
 </html>
 """

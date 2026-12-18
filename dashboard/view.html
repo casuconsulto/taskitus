@@ -5810,8 +5810,13 @@ function buildSplitChart(entries, win) {
     entries.forEach(function (e) {
       var ms = entryMs(e);
       var v = scoreOf(e, ser);
-      /* null (a dimension not scored in this entry) is a gap, never a zero */
-      if (!isFinite(ms) || v === null) { flush(); prevMs = null; return; }
+      /* null (dimension not scored in this entry) is never a zero,
+         but it does not break the line either (oz dec 18 16:04:
+         positives are scored sparsely, so flushing on every
+         unscored entry left only singleton markers, no lines).
+         connect scored points across unscored entries; the >36h
+         rule below still breaks genuinely stale stretches. */
+      if (!isFinite(ms) || v === null) return;
       /* a missed day shouldn't pretend to connect */
       if (prevMs !== null && ms - prevMs > 36 * 3600000) flush();
       run.push([x(ms), y(v)]);
@@ -5933,7 +5938,7 @@ function renderCadpems(c) {
   chartWrap.appendChild(el(buildSplitChart(winEntries, win)));
   chartWrap.appendChild(el('<p class="chart-panel-title">negative</p>'));
   body.appendChild(chartWrap);
-  body.appendChild(el('<p class="note">one graph, split in half \u2014 the positive four on the top half, the negative four on the bottom, both running 0 at the split to 10 at the edges on the same scale, so an inverse pair reads down the split at the same moment. points sit at the actual time each check-in happened, in a growing-then-rolling 30-day window, oldest on the left. the line breaks where check-ins are more than 36 hours apart or a dimension wasn\'t scored, instead of pretending it connects or was zero. markers are each dimension\'s emoji; the toggle switches them to dots. the chips above are the legend \u2014 tap one to isolate its series, tap it again or hit all to bring everything back.</p>'));
+  body.appendChild(el('<p class="note">one graph, split in half \u2014 the positive four on the top half, the negative four on the bottom, both running 0 at the split to 10 at the edges on the same scale, so an inverse pair reads down the split at the same moment. points sit at the actual time each check-in happened, in a growing-then-rolling 30-day window, oldest on the left. the line connects scored points across entries where a dimension wasn\'t scored, and breaks only where scored points are more than 36 hours apart, instead of pretending an unscored dimension was zero. markers are each dimension\'s emoji; the toggle switches them to dots. the chips above are the legend \u2014 tap one to isolate its series, tap it again or hit all to bring everything back.</p>'));
   /* chip solo wiring: one active chip solos its series across the
      whole graph; every other series hides and its chip dims */
   var soloSlug = null;

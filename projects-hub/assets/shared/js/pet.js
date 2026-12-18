@@ -692,6 +692,10 @@
        his centre across the page, then converge and
        restructure at another location (oz dec 18 14:50). */
     { id: 'explode-teleport', kind: 'explode', outOfCage: true, triggers: ['outclick'], minClicks: 0, weight: 1.5, cooldown: 20000, dur: 3400, affinity: { glitch: 2, energy: 1 } },
+    /* self-explode (oz dec 18 16:04): occasionally of his own
+       accord, not just a bunch of taps. low weight, long
+       cooldown; wander gets its own rare roll in wanderPlay. */
+    { id: 'explode-idle', kind: 'explode', triggers: ['idle'], minClicks: 0, weight: 0.25, cooldown: 240000, dur: 3400, affinity: { glitch: 2, energy: 1 } },
     { id: 'barrel-roll', kind: 'spin', outOfCage: true, triggers: ['outclick'], minClicks: 0, weight: 1.3, cooldown: 8000, dur: 1400, affinity: { energy: 2 } },
     { id: 'orbit-loop', kind: 'loop', outOfCage: true, triggers: ['outclick'], minClicks: 3, weight: 1.2, cooldown: 12000, dur: 2200, affinity: { pace: 2, energy: 1 } },
     { id: 'dive-swoop', kind: 'dive', outOfCage: true, triggers: ['outclick'], minClicks: 3, weight: 1.2, cooldown: 12000, dur: 1800, affinity: { energy: 1, agitation: 1 } },
@@ -897,7 +901,7 @@
     }
     function isFloatKind(b) {
       return b && (b.kind === 'chase' || b.kind === 'scroll' ||
-        b.kind === 'comet');
+        b.kind === 'comet' || b.kind === 'explode');
     }
     function startAct(b, target, trigger) {
       if (!b) return null;
@@ -926,6 +930,9 @@
         toy.vy = -0.028 - Math.random() * 0.014;
       }
       if (isFloatKind(b)) startFloat(b, target, 'act');
+      /* idle self-explode: leaves home, bursts, reassembles
+         elsewhere, then floats back as the act expires */
+      if (b.kind === 'explode' && floatState) startOutAct(b);
       if (still) draw();
       return b;
     }
@@ -989,10 +996,17 @@
     }
     /* wander play (oz dec 18 15:15): sample an out-of-cage
        act while roaming — he plays with the page/cursor
-       when he chooses. explode stays poke-only. */
+       when he chooses. explode mostly poke-only, but rarely
+       of his own accord (oz dec 18 16:04). */
     function wanderPlay() {
       if (!floatState || floatState.mode !== 'wander' ||
           outAct) return null;
+      var boom = BEHAVIORS.filter(function (b) {
+        return b.id === 'explode-idle'; })[0];
+      if (boom && Math.random() < 0.04 &&
+          (!lastRun[boom.id] ||
+           Date.now() - lastRun[boom.id] >= boom.cooldown))
+        return startOutAct(boom);
       var b = sampleBehavior({ trigger: 'outclick',
         clicks: totalClicks, batt: batt, lastRun: lastRun,
         page: pet.dataset.petPage || opts.page,

@@ -235,7 +235,16 @@
     { id: 'constellation', kind: 'constellation', invented: 'tacitus', triggers: ['idle'], minClicks: 0, weight: 0.9, cooldown: 150000, dur: 4200, affinity: { sparkle: 2, calm: 1 } },
     { id: 'comet', kind: 'comet', invented: 'tacitus', triggers: ['idle','tap'], minClicks: 21, weight: 0.7, cooldown: 120000, dur: 2400, affinity: { energy: 2, sparkle: 1 } },
     { id: 'yawn', kind: 'yawn', invented: 'tacitus', triggers: ['idle','click'], minClicks: 5, weight: 1, cooldown: 90000, dur: 2200, affinity: { droop: 2 } },
-    { id: 'hiccup', kind: 'hiccup', invented: 'tacitus', triggers: ['click','idle'], minClicks: 8, weight: 0.9, cooldown: 60000, dur: 900, affinity: { agitation: 1, jitter: 1 } }
+    { id: 'hiccup', kind: 'hiccup', invented: 'tacitus', triggers: ['click','idle'], minClicks: 8, weight: 0.9, cooldown: 60000, dur: 900, affinity: { agitation: 1, jitter: 1 } },
+    /* per-page behaviours/items (oz dec 18 13:39): pages[]
+       scopes an entry to hosts declaring data-pet-page.
+       no pages = everywhere. */
+    { id: 'dash-checkin-perk', kind: 'hop', pages: ['dashboard'], triggers: ['page','idle'], minClicks: 0, weight: 1.2, cooldown: 90000, dur: 1400, affinity: { energy: 1 } },
+    { id: 'hub-toy-showoff', kind: 'toy', pages: ['hub'], triggers: ['idle'], minClicks: 0, weight: 1.1, cooldown: 90000, dur: 2200, affinity: { energy: 1 } },
+    { id: 'trackist-note', kind: 'glyph', glyph: '♪', pages: ['trackist'], triggers: ['click','idle','page'], minClicks: 0, weight: 1.6, cooldown: 45000, dur: 2600, affinity: { sparkle: 1 } },
+    { id: 'giggle-glitch-burst', kind: 'scatter', pages: ['gigglebitch'], triggers: ['page','click'], minClicks: 0, weight: 1.4, cooldown: 60000, dur: 1500, affinity: { glitch: 2 } },
+    { id: 'kinesys-waveform', kind: 'shape', shape: 'spiral', pages: ['kinesys'], triggers: ['page','idle'], minClicks: 0, weight: 1.4, cooldown: 75000, dur: 3400, affinity: { energy: 1 } },
+    { id: 'builder-think', kind: 'constellation', pages: ['gigglebitch','kinesys'], triggers: ['page'], minClicks: 0, weight: 1.2, cooldown: 60000, dur: 3000, affinity: { sparkle: 1 } }
   ];
   /* click progression ladder: total clicks (persisted per
      browser) unlock deeper behaviours — progressively
@@ -265,6 +274,7 @@
     var pool = BEHAVIORS.filter(function (b) {
       if (b.triggers.indexOf(ctx.trigger) < 0) return false;
       if ((ctx.clicks || 0) < b.minClicks) return false;
+      if (b.pages && b.pages.indexOf(ctx.page) < 0) return false;
       if (ctx.exclude && b.id === ctx.exclude) return false;
       var last = ctx.lastRun && ctx.lastRun[b.id];
       if (last && now - last < b.cooldown) return false;
@@ -387,6 +397,7 @@
       if (act && actProgress() > 0) return null;
       var b = sampleBehavior({ trigger: trigger,
         clicks: totalClicks, batt: batt, lastRun: lastRun,
+        page: pet.dataset.petPage || opts.page,
         exclude: lastActId });
       return startAct(b, target);
     }
@@ -478,7 +489,7 @@
     pet.dataset.petToy = feat.toy;
     pet.dataset.petState = guideState;
     function setState(state, caption) {
-      if (['idle','listening','thinking','speaking','error'].indexOf(state) < 0) return;
+      if (['idle','listening','thinking','speaking','error','builder'].indexOf(state) < 0) return;
       guideState = state;
       pet.dataset.petState = state;
       var cap = opts.captionEl ||

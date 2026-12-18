@@ -356,7 +356,18 @@
     { id: 'trackist-note', kind: 'glyph', glyph: '♪', pages: ['trackist'], triggers: ['click','idle','page'], minClicks: 0, weight: 1.6, cooldown: 45000, dur: 2600, affinity: { sparkle: 1 } },
     { id: 'giggle-glitch-burst', kind: 'scatter', pages: ['gigglebitch'], triggers: ['page','click'], minClicks: 0, weight: 1.4, cooldown: 60000, dur: 1500, affinity: { glitch: 2 } },
     { id: 'kinesys-waveform', kind: 'shape', shape: 'spiral', pages: ['kinesys'], triggers: ['page','idle'], minClicks: 0, weight: 1.4, cooldown: 75000, dur: 3400, affinity: { energy: 1 } },
-    { id: 'builder-think', kind: 'constellation', pages: ['gigglebitch','kinesys'], triggers: ['page'], minClicks: 0, weight: 1.2, cooldown: 60000, dur: 3000, affinity: { sparkle: 1 } }
+    { id: 'builder-think', kind: 'constellation', pages: ['gigglebitch','kinesys'], triggers: ['page'], minClicks: 0, weight: 1.2, cooldown: 60000, dur: 3000, affinity: { sparkle: 1 } },
+    /* out-of-cage set (oz dec 18 14:44): only while chasing /
+       free-floating, clicking him samples these instead of the
+       home click set. explode: glyphs all over the page,
+       progressively reassemble at a teleported location. */
+    { id: 'explode-teleport', kind: 'explode', outOfCage: true, triggers: ['outclick'], minClicks: 0, weight: 1.5, cooldown: 20000, dur: 2600, affinity: { glitch: 2, energy: 1 } },
+    { id: 'barrel-roll', kind: 'spin', outOfCage: true, triggers: ['outclick'], minClicks: 0, weight: 1.3, cooldown: 8000, dur: 1400, affinity: { energy: 2 } },
+    { id: 'orbit-loop', kind: 'loop', outOfCage: true, triggers: ['outclick'], minClicks: 3, weight: 1.2, cooldown: 12000, dur: 2200, affinity: { pace: 2, energy: 1 } },
+    { id: 'dive-swoop', kind: 'dive', outOfCage: true, triggers: ['outclick'], minClicks: 3, weight: 1.2, cooldown: 12000, dur: 1800, affinity: { energy: 1, agitation: 1 } },
+    { id: 'shrink-peek', kind: 'shrink', outOfCage: true, triggers: ['outclick'], minClicks: 5, weight: 1, cooldown: 15000, dur: 1600, affinity: { calm: 1, jitter: 1 } },
+    { id: 'glyph-rain', kind: 'rain', outOfCage: true, triggers: ['outclick'], minClicks: 8, weight: 1, cooldown: 20000, dur: 2400, affinity: { sparkle: 2 } },
+    { id: 'split-echo', kind: 'echo', outOfCage: true, triggers: ['outclick'], minClicks: 13, weight: 0.9, cooldown: 20000, dur: 2200, affinity: { glitch: 1 } }
   ];
   /* click progression ladder: total clicks (persisted per
      browser) unlock deeper behaviours — progressively
@@ -387,6 +398,7 @@
       if (b.triggers.indexOf(ctx.trigger) < 0) return false;
       if ((ctx.clicks || 0) < b.minClicks) return false;
       if (b.pages && b.pages.indexOf(ctx.page) < 0) return false;
+      if (!!b.outOfCage !== !!ctx.outOfCage) return false;
       if (ctx.exclude && b.id === ctx.exclude) return false;
       if (ctx.disabled && ctx.disabled.indexOf(b.id) >= 0) return false;
       var last = ctx.lastRun && ctx.lastRun[b.id];
@@ -673,18 +685,106 @@
         origAriaHidden: pet.getAttribute('aria-hidden') };
       document.body.appendChild(pet);
       pet.style.cssText =
-        'position:fixed;left:0;top:0;margin:0;z-index:9999;' +
+        'position:fixed;left:0;top:0;margin:0;padding:0;' +
+        'z-index:9999;' +
         'width:' + r.width + 'px;height:' + r.height + 'px;' +
-        'pointer-events:none;background:transparent;' +
+        'pointer-events:auto;background:transparent;' +
         'transform-origin:center;opacity:.97;cursor:default;' +
-        'filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))';
-      pet.style.setProperty('pointer-events', 'none', 'important');
+        /* glyph cloud only (oz dec 18 14:43): no container
+           rectangle dragging along — kill host card chrome
+           (border/shadow/radius/filter) the stylesheet would
+           otherwise keep on the element while he floats. */
+        'border:none;outline:none;box-shadow:none;' +
+        'border-radius:0;filter:none';
+      pet.style.setProperty('pointer-events', 'auto', 'important');
+      pet.style.setProperty('cursor', 'pointer', 'important');
       pet.style.setProperty('background', 'transparent', 'important');
       pet.style.setProperty('position', 'fixed', 'important');
+      pet.style.setProperty('border', 'none', 'important');
+      pet.style.setProperty('box-shadow', 'none', 'important');
+      pet.style.setProperty('border-radius', '0', 'important');
+      pet.style.setProperty('filter', 'none', 'important');
       pet.setAttribute('aria-hidden', 'true');
       pet.setAttribute('tabindex', '-1');
       pet.dataset.petFloating = mode;
       floatState.raf = requestAnimationFrame(floatFrame);
+    }
+
+    /* out-of-cage click acts (oz dec 18 14:44): clicking him
+       while chasing/floating samples the outOfCage registry
+       set. pointer-events auto on his body only — page stays
+       clickable everywhere else. */
+    var outAct = null;
+    function outProgress() {
+      if (!outAct) return 0;
+      var p = (Date.now() - outAct.start) / outAct.b.dur;
+      if (p >= 1) { outAct = null; pet.dataset.petOutAct = '';
+        pet.style.opacity = '.97'; return 0; }
+      return p;
+    }
+    function spawnGlyphParticles(from, to, kind) {
+      if (typeof document === 'undefined' || !document.body) return;
+      var box = document.createElement('div');
+      box.setAttribute('aria-hidden', 'true');
+      box.style.cssText = 'position:fixed;inset:0;z-index:9998;' +
+        'pointer-events:none;overflow:hidden';
+      document.body.appendChild(box);
+      var ramp = feat.glyphs.replace(/ /g, '') || '*#@';
+      for (var i = 0; i < 90; i++) {
+        var sp = document.createElement('span');
+        sp.textContent = ramp[Math.floor(Math.random() * ramp.length)];
+        sp.style.cssText = 'position:absolute;left:0;top:0;' +
+          'font:bold ' + (10 + Math.random() * 16) + 'px ui-monospace,monospace;' +
+          'color:' + colorFor(i, i * 3, 0.85, baseCols) +
+          ';pointer-events:none;will-change:transform,opacity';
+        box.appendChild(sp);
+        var sx = from.x + (Math.random() - 0.5) * 70;
+        var sy = from.y + (Math.random() - 0.5) * 70;
+        var mx = kind === 'rain' ? sx + (Math.random() - 0.5) * 160
+          : Math.random() * window.innerWidth;
+        var my = kind === 'rain' ? window.innerHeight + 30
+          : Math.random() * window.innerHeight;
+        var tx = to ? to.x + (Math.random() - 0.5) * 60 : mx;
+        var ty = to ? to.y + (Math.random() - 0.5) * 60 : my;
+        var delay = Math.random() * 500; /* progressive */
+        if (sp.animate) sp.animate([
+          { transform: 'translate(' + sx + 'px,' + sy + 'px)', opacity: 1 },
+          { transform: 'translate(' + mx + 'px,' + my + 'px) rotate(' +
+              (Math.random() * 540 - 270) + 'deg)', opacity: 0.9, offset: 0.55 },
+          { transform: 'translate(' + tx + 'px,' + ty + 'px)', opacity: to ? 0 : 0 }
+        ], { duration: 2100, delay: delay, easing: 'cubic-bezier(.2,.7,.3,1)',
+             fill: 'forwards' });
+      }
+      setTimeout(function () { box.remove(); }, 3000);
+    }
+    function startOutAct(b) {
+      if (!b || !floatState) return null;
+      outAct = { b: b, start: Date.now() };
+      lastRun[b.id] = outAct.start; lastActId = b.id;
+      pet.dataset.petOutAct = b.id;
+      if (b.kind === 'explode') {
+        var size = floatDisplaySize();
+        var dest = { x: size / 2 + 20 + Math.random() *
+            Math.max(40, window.innerWidth - size - 40),
+          y: size / 2 + 20 + Math.random() *
+            Math.max(40, window.innerHeight - size - 40) };
+        if (Math.hypot(dest.x - floatState.pos.x,
+              dest.y - floatState.pos.y) < 180)
+          dest.x = window.innerWidth - dest.x;
+        spawnGlyphParticles({ x: floatState.pos.x, y: floatState.pos.y },
+          dest, 'explode');
+        setTimeout(function () {
+          if (!floatState) return;
+          floatState.pos = dest; floatState.vel = { x: 0, y: 0 };
+        }, 1250);
+      } else if (b.kind === 'rain') {
+        spawnGlyphParticles({ x: floatState.pos.x, y: floatState.pos.y },
+          null, 'rain');
+      } else if (b.kind === 'loop' || b.kind === 'dive') {
+        floatState.vel.x += (Math.random() < 0.5 ? -14 : 14);
+        floatState.vel.y -= 8;
+      }
+      return b;
     }
     function returnHome() {
       if (!floatState || floatState.returning) return;
@@ -756,6 +856,30 @@
           : { x: view.w * 0.5, y: view.h * 0.42 };
         desired = chaseDesired(point, view, size);
       }
+      var outP = outProgress();
+      if (outAct && outP > 0) {
+        if (outAct.b.kind === 'explode') {
+          desired = st.pos;
+          pet.style.opacity = outP < 0.45
+            ? String(0.97 * (1 - outP / 0.45))
+            : String(0.97 * Math.min(1, (outP - 0.5) / 0.4));
+          wantScale = floatTargetScale() *
+            (outP < 0.5 ? 1 - outP : 0.5 + outP * 0.5);
+        } else if (outAct.b.kind === 'loop' && lastMouse) {
+          var la = outP * Math.PI * 2;
+          desired = { x: lastMouse.x + Math.cos(la) * size * 0.9,
+            y: lastMouse.y + Math.sin(la) * size * 0.7 };
+        } else if (outAct.b.kind === 'dive') {
+          desired = { x: st.pos.x + Math.sin(outP * Math.PI) * 60,
+            y: clamp(st.pos.y + Math.sin(outP * Math.PI) * 170,
+              size / 2 + 4, view.h - size / 2 - 4) };
+        } else if (outAct.b.kind === 'shrink') {
+          wantScale = floatTargetScale() *
+            (1 - 0.72 * Math.sin(outP * Math.PI));
+        } else if (outAct.b.kind === 'spin') {
+          /* tilt below reads spin via outAct */
+        }
+      }
       var speed = (st.returning || p >= returnFrac)
         ? Math.max(petSettings.chaseSpeed, 95)
         : petSettings.chaseSpeed;
@@ -769,6 +893,8 @@
       st.scale += (wantScale - st.scale) *
         (1 - Math.pow(0.90, dt));
       var tilt = clamp(st.vel.x * 0.012, -0.32, 0.32) +
+        (outAct && outAct.b.kind === 'spin'
+          ? outProgress() * Math.PI * 2 : 0) +
         (st.b && st.b.kind === 'comet'
           ? Math.sin(now / 260) * 0.35 : 0);
       var bob = st.returning ? 0 : Math.sin(now / 430) * 4;
@@ -898,7 +1024,20 @@
       pet.dataset.petTier = String(clickTier(totalClicks));
       pokes = pokes.filter(function (p) { return now - p < 2500; });
       pokes.push(now);
-      if (pokes.length >= 5) {
+      if (floatState) {
+        /* out of cage: special set only; five quick pokes
+           while out = explode-teleport guaranteed */
+        if (pokes.length >= 5) {
+          pokes = [];
+          startOutAct(BEHAVIORS.filter(function (b) {
+            return b.id === 'explode-teleport'; })[0]);
+        } else {
+          startOutAct(sampleBehavior({ trigger: 'outclick',
+            clicks: totalClicks, batt: batt, lastRun: lastRun,
+            page: pet.dataset.petPage || opts.page,
+            outOfCage: true, exclude: lastActId }));
+        }
+      } else if (pokes.length >= 5) {
         pokes = [];
         startAct(BEHAVIORS.filter(function (b) {
           return b.id === 'scatter'; })[0]);
@@ -982,6 +1121,7 @@
                y: (ev.clientY - r.top) / r.height };
     }
     pet.addEventListener('pointerdown', function (ev) {
+      if (floatState) return;
       var pt = toyPoint(ev);
       if (Math.hypot(pt.x - toy.x, pt.y - toy.y) < 0.14) {
         toy.drag = true; toy.moved = 0;
@@ -1286,14 +1426,22 @@
       var cell = W / cols;
       var ramp = feat.glyphs;
       /* phosphor decay: translucent wash leaves trails; others
-         opaque. while free-floating the background is
-         transparent: the glyph cloud itself floats, no tile. */
+         opaque. while free-floating truly transparent, decay
+         wash included (oz dec 18 14:43): glyph cloud only, no
+         container rectangle/background/grid box. the cloud is
+         scaled up to fill the element so the box is glyph
+         bounds, not tile bounds. */
       if (floatState) ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = feat.motion === 'decay' && !still
         ? 'rgba(2,18,2,0.32)' : feat.bg;
       if (!floatState) ctx.fillRect(0, 0, W, H);
-      else if (feat.motion === 'decay' && !still)
-        ctx.fillRect(0, 0, W, H);
+      var floatZoom = floatState ? 1.3 : 1;
+      if (floatState) {
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(floatZoom, floatZoom);
+        ctx.translate(-W / 2, -H / 2);
+      }
       ctx.font = 'bold ' + Math.round(cell * 1.25) +
         "px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
       ctx.textAlign = 'center';
@@ -1306,6 +1454,10 @@
         cell * (0.22 + 0.5 * batt.jitter + 0.35 * batt.glitch);
       if (feat.motion === 'still' || feat.motion === 'pulse-slow') amp *= 0.35;
       var flung = scatter > 0 ? scatter / 90 : 0;
+      var outP2 = outProgress();
+      if (outAct && outAct.b.kind === 'explode' && outP2 > 0)
+        flung = Math.max(flung, 3.2 * (outP2 < 0.5
+          ? outP2 * 2 : (1 - outP2) * 2));
       var blinkPeriod = 240 / batt.blink;
       var blink = scatter > 0 || guideState === 'error' ||
         (t % blinkPeriod) > blinkPeriod - 8;
@@ -1357,6 +1509,10 @@
       /* living act modulation */
       var actEnv = actEnvelope();
       var actKind = act && actEnv > 0 ? act.b.kind : null;
+      if (!actKind && outAct && outP2 > 0 &&
+          (outAct.b.kind === 'echo' || outAct.b.kind === 'spin')) {
+        actKind = outAct.b.kind; actEnv = Math.sin(outP2 * Math.PI);
+      }
       if (actKind === 'hop') bounce += Math.abs(Math.sin(actEnv * Math.PI * 3)) * cell * 1.1;
       if (actKind === 'wave') paceX += Math.sin(t / 5) * cell * 0.8 * actEnv;
       if (actKind === 'nap' || actKind === 'yawn') droopY += cell * 0.9 * actEnv;
@@ -1491,8 +1647,11 @@
         }
         ctx.globalAlpha = 1;
       }
-      accessory(cell);
-      drawToy(cell);
+      /* container-bound theme accessory (synthwave horizon
+         grid, frames, scanlines, glass…) stays home; the toy
+         stays home too. floating = glyph cloud only. */
+      if (!floatState) { accessory(cell); drawToy(cell); }
+      if (floatState) ctx.restore();
       for (var s = 0; s < scars; s++) {
         var ang3 = t / 160 + s * 2.399963;
         var rad = W * 0.44 + Math.sin(t / 50 + s) * cell * 0.4;

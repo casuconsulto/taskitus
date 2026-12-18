@@ -53,6 +53,401 @@
     sunvox:       { toy: 'dot-planet', glyphs: ' .oO0@', color: 'duo', hue: 330, hue2: 45, motion: 'orbit', accessory: 'dot-orbit', bg: '#160a14', glow: 6 },
     nanoloop:     { toy: 'tiny-dot', glyphs: ' .:', color: 'duo', hue: 220, hue2: 20, motion: 'pulse-slow', accessory: 'none', bg: '#f2f2ee', sparse: 0.1 }
   };
+
+  /* battery behaviour (oz dec 18 2026): pet reads oz's effective
+     battery state — latest value per dimension merged across
+     partials (full 12345678 then ✨5 ▶️4 = 12345654). spec +
+     mapping table + attribution: PET-BATTERY.md. pure function
+     below; render modulation in draw(); opt-in per host via
+     data-pet-battery, no attribute = no fetch, old behaviour. */
+  var BATTERY_DIMS = ['craving','anxiety','depression','discontent',
+    'satisfaction','comfort','inspiration','contentment'];
+  var BATTERY_API_NAMES = { Cravings: 'craving', Craving: 'craving',
+    Anxiety: 'anxiety', Depression: 'depression',
+    Discontent: 'discontent', Skip: 'discontent',
+    Satisfaction: 'satisfaction', Comfort: 'comfort',
+    Inspiration: 'inspiration', Contentment: 'contentment' };
+  function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+  function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+  /* merge partial score objects (chronological) into the
+     effective state: later non-null values overwrite only
+     their own dimension. oz's 12345678 + ✨5▶️4 = 12345654. */
+  function effectiveState(entries) {
+    var out = {};
+    BATTERY_DIMS.forEach(function (k) { out[k] = null; });
+    (entries || []).forEach(function (e) {
+      var scores = (e && e.scores) || e || {};
+      BATTERY_DIMS.forEach(function (k) {
+        var v = scores[k];
+        if (v == null) { /* api-name fallback */
+          for (var name in BATTERY_API_NAMES)
+            if (BATTERY_API_NAMES[name] === k && scores[name] != null)
+              v = scores[name];
+        }
+        if (v != null && isFinite(v)) out[k] = clamp(v, 0, 10);
+      });
+    });
+    return out;
+  }
+  /* latest.json shape or flat vector -> {vector, agesHours} */
+  function normalizeBattery(state, now) {
+    now = now || Date.now();
+    var vector = {}, ages = {};
+    BATTERY_DIMS.forEach(function (k) { vector[k] = null; });
+    if (!state) return { vector: vector, agesHours: ages };
+    var latest = state.latest || state;
+    Object.keys(latest).forEach(function (name) {
+      var k = BATTERY_API_NAMES[name] || name;
+      if (BATTERY_DIMS.indexOf(k) < 0) return;
+      var entry = latest[name];
+      if (entry && typeof entry === 'object') {
+        if (entry.value != null && isFinite(entry.value))
+          vector[k] = clamp(entry.value, 0, 10);
+        var ts = entry.timestamp ? Date.parse(entry.timestamp) : NaN;
+        if (isFinite(ts)) ages[k] = Math.max(0, (now - ts) / 3600000);
+      } else if (entry != null && isFinite(entry)) {
+        vector[k] = clamp(entry, 0, 10);
+      }
+    });
+    if (state.ages) BATTERY_DIMS.forEach(function (k) {
+      if (state.ages[k] != null && isFinite(state.ages[k]))
+        ages[k] = Math.max(0, state.ages[k]);
+    });
+    return { vector: vector, agesHours: ages };
+  }
+  var NEUTRAL_BATTERY = { energy: 0.45, agitation: 0, glitch: 0,
+    jitter: 0, droop: 0, pace: 0, calm: 0.3, softness: 0,
+    sparkle: 0, hop: 0, brightness: 1, saturation: 1, speed: 1,
+    blink: 1, confidence: 0, freshness: 0, mood: 'unknown' };
+  /* deterministic: vector (null|0..10 per dim) + ages in hours
+     -> behaviour params. weights are tacitus's (PET-BATTERY.md),
+     tunable; concept + merge rule are oz's. */
+  function batteryBehavior(vector, agesHours) {
+    vector = vector || {}; agesHours = agesHours || {};
+    var n = {}, known = 0;
+    BATTERY_DIMS.forEach(function (k) {
+      var v = vector[k];
+      n[k] = (v == null || !isFinite(v)) ? null : clamp(v, 0, 10) / 10;
+      if (n[k] != null) known++;
+    });
+    if (!known) return Object.assign({}, NEUTRAL_BATTERY);
+    var confidence = known / BATTERY_DIMS.length;
+    function val(k) { return n[k] == null ? 0 : n[k]; }
+    var freshSum = 0;
+    BATTERY_DIMS.forEach(function (k) {
+      if (n[k] == null) return;
+      var age = agesHours[k] != null && isFinite(agesHours[k])
+        ? Math.max(0, agesHours[k]) : 24;
+      freshSum += Math.max(0.15, Math.exp(-age / 40));
+    });
+    var freshness = freshSum / known;
+    var stale = 1 - freshness;
+    var pairs = [['craving','satisfaction'], ['anxiety','comfort'],
+      ['depression','inspiration'], ['discontent','contentment']];
+    var netSum = 0, netCount = 0, chargeSum = 0, numbPairs = 0;
+    pairs.forEach(function (pr) {
+      if (n[pr[0]] == null || n[pr[1]] == null) return;
+      netSum += n[pr[1]] - n[pr[0]]; netCount++;
+      chargeSum += (n[pr[0]] + n[pr[1]]) / 2;
+      if (n[pr[0]] < 0.3 && n[pr[1]] < 0.3) numbPairs++;
+    });
+    var pairNet = netCount ? netSum / netCount : 0;
+    var charge = netCount ? chargeSum / netCount : 0;
+    var numb = netCount ? numbPairs / netCount : 0;
+    var posAvg = (val('satisfaction') + val('comfort') +
+      val('inspiration') + val('contentment')) / 4;
+    var softness = val('comfort');
+    var glitch = clamp01(Math.pow(val('craving'), 1.3) * 1.05);
+    var energy = clamp01(0.30 + 0.55 * posAvg + 0.25 * pairNet -
+      0.45 * val('depression') - 0.25 * numb);
+    if (val('depression') >= 0.7) energy = Math.min(energy, 0.35);
+    var agitation = clamp01(0.55 * val('craving') +
+      0.35 * val('anxiety') + 0.30 * val('discontent') +
+      0.20 * charge - 0.25 * softness);
+    var jitter = clamp01((0.9 * val('anxiety') +
+      0.2 * val('craving')) * (1 - 0.55 * softness));
+    var droop = clamp01(0.85 * val('depression') + 0.25 * stale -
+      0.15 * val('contentment'));
+    var pace = clamp01(0.9 * val('discontent') *
+      (1 - 0.6 * val('contentment')));
+    var calm = clamp01(0.6 * val('satisfaction') +
+      0.4 * val('contentment') - 0.4 * val('craving') -
+      0.2 * val('anxiety'));
+    var sparkle = clamp01(Math.pow(val('inspiration'), 1.2)) *
+      (1 - 0.7 * glitch) * (0.3 + 0.7 * freshness);
+    var hop = val('depression') >= 0.7 ? 0 :
+      clamp01((val('contentment') - 0.55) * 1.6) *
+      clamp01(energy + 0.25);
+    var brightness = clamp(0.55 + 0.6 * clamp01(0.5 +
+      0.4 * val('inspiration') + 0.2 * val('satisfaction') -
+      0.45 * val('depression')) - 0.12 * stale, 0.55, 1.15);
+    var saturation = clamp((0.35 + 0.65 * freshness) *
+      (1 - 0.45 * numb) * (1 - 0.3 * val('depression')) +
+      0.15 * val('inspiration'), 0.15, 1);
+    var speed = clamp((0.65 + 0.7 * energy + 0.45 * agitation -
+      0.35 * val('depression')) * (0.7 + 0.3 * freshness),
+      0.45, 1.6);
+    var blink = clamp(1 + 1.1 * val('anxiety') -
+      0.45 * val('satisfaction') - 0.3 * stale, 0.4, 2.2);
+    var mood = glitch > 0.6 ? 'glitchy' : droop > 0.6 ? 'droopy' :
+      jitter > 0.6 ? 'jittery' : pace > 0.6 ? 'pacing' :
+      sparkle > 0.55 ? 'sparking' : calm > 0.55 ? 'settled' :
+      numb > 0.5 ? 'numb' : freshness < 0.35 ? 'drowsy' : 'idle';
+    return { energy: energy, agitation: agitation, glitch: glitch,
+      jitter: jitter, droop: droop, pace: pace, calm: calm,
+      softness: softness, sparkle: sparkle, hop: hop,
+      brightness: brightness, saturation: saturation,
+      speed: speed, blink: blink, confidence: confidence,
+      freshness: freshness, mood: mood };
+  }
+  /* component registry settings (oz dec 18 2026 13:49, chase
+     modes + sliders 14:22): pet is a registered component;
+     settings live in theme settings, persist per namespace in
+     casu-components cookie (local mirror fallback), apply live
+     via casu:component-setting. defaults mirror
+     selector/components.mjs schema. chaseMode: off /
+     probability (sometimes, chaseProbability per eligible
+     trigger) / always (continuous free-float follow until
+     switched off). legacy zoomChase boolean migrates:
+     false -> off, true -> probability. */
+  var PET_SETTINGS_DEFAULTS = {
+    chaseMode: 'probability', chaseProbability: 50,
+    chaseSpeed: 100, chaseCooldownSec: 25, floatSize: 100,
+    scrollFollow: true, scrollIntensity: 100,
+    idleActs: true, idleIntensity: 100 };
+  var PET_SETTING_RANGES = {
+    chaseProbability: [0, 100], chaseSpeed: [25, 200],
+    chaseCooldownSec: [0, 120], floatSize: [50, 150],
+    scrollIntensity: [0, 200], idleIntensity: [0, 200] };
+  /* normalize a raw pet settings namespace (pure, tested):
+     defaults + legacy migration + enum/range clamping. */
+  function normalizePetSettings(ns) {
+    var out = Object.assign({}, PET_SETTINGS_DEFAULTS);
+    ns = ns || {};
+    if (!('chaseMode' in ns) && 'zoomChase' in ns)
+      out.chaseMode = ns.zoomChase ? 'probability' : 'off';
+    if (['off', 'probability', 'always'].indexOf(ns.chaseMode) >= 0)
+      out.chaseMode = ns.chaseMode;
+    for (var k in PET_SETTING_RANGES) {
+      var v = Number(ns[k]);
+      if (k in ns && isFinite(v))
+        out[k] = clamp(v, PET_SETTING_RANGES[k][0],
+          PET_SETTING_RANGES[k][1]);
+    }
+    if ('scrollFollow' in ns) out.scrollFollow = !!ns.scrollFollow;
+    if ('idleActs' in ns) out.idleActs = !!ns.idleActs;
+    return out;
+  }
+  function readPetSettings() {
+    var ns = null;
+    if (typeof document !== 'undefined' && document.cookie) {
+      var parts = document.cookie.split(';');
+      for (var i = 0; i < parts.length; i++) {
+        var part = parts[i].trim();
+        if (part.indexOf('casu-components=') === 0) {
+          try {
+            var state = JSON.parse(decodeURIComponent(
+              part.slice('casu-components='.length)));
+            if (state && state.v === 1 && state.settings)
+              ns = state.settings.pet;
+          } catch (e) {}
+          return normalizePetSettings(ns);
+        }
+      }
+    }
+    try {
+      var raw = typeof localStorage !== 'undefined' &&
+        localStorage.getItem('casu-components-settings');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.v === 1 && parsed.settings)
+          ns = parsed.settings.pet;
+      }
+    } catch (e) {}
+    return normalizePetSettings(ns);
+  }
+  /* behaviour ids a settings object disables (pure, tested).
+     always mode disables the sampled chase/scroll/comet acts:
+     he is already out, following continuously. */
+  function disabledBehaviors(settings) {
+    var st = normalizePetSettings(settings);
+    var off = [];
+    if (st.chaseMode !== 'probability') off.push('zoom-chase');
+    if (st.chaseMode === 'always')
+      off.push('scroll-follow', 'comet');
+    else if (!st.scrollFollow || st.scrollIntensity <= 0)
+      off.push('scroll-follow');
+    return off;
+  }
+  /* free-float helpers (pure, tested). chaseDesired: where his
+     centre wants to be for a cursor/tap point — beside it, not
+     covering it, flipping sides near viewport edges. */
+  function chaseDesired(point, view, size) {
+    var off = size * 0.62;
+    var x = point.x + off, y = point.y + off * 0.72;
+    if (x > view.w - size / 2 - 8) x = point.x - off;
+    if (y > view.h - size / 2 - 8) y = point.y - off * 0.72;
+    return {
+      x: clamp(x, size / 2 + 4, Math.max(size / 2 + 4, view.w - size / 2 - 4)),
+      y: clamp(y, size / 2 + 4, Math.max(size / 2 + 4, view.h - size / 2 - 4)) };
+  }
+  /* one spring step toward desired (dt in 60fps frame units).
+     speedPct is the chaseSpeed setting. returns new pos/vel. */
+  function floatStep(pos, vel, desired, speedPct, dt) {
+    dt = clamp(dt || 1, 0.25, 3);
+    var speed = clamp(speedPct || 100, 25, 200) / 100;
+    var k = 0.055 * speed, damp = Math.pow(0.80, dt);
+    var vx = (vel.x + (desired.x - pos.x) * k * dt) * damp;
+    var vy = (vel.y + (desired.y - pos.y) * k * dt) * damp;
+    var maxV = 30 * speed;
+    var sp = Math.hypot(vx, vy);
+    if (sp > maxV) { vx *= maxV / sp; vy *= maxV / sp; }
+    return { pos: { x: pos.x + vx * dt, y: pos.y + vy * dt },
+      vel: { x: vx, y: vy } };
+  }
+  /* scroll events needed before scroll-follow may fire, from
+     scrollIntensity (pure): 100 -> 14, 200 -> 7, 0 -> never. */
+  function scrollThreshold(intensity) {
+    if (!intensity || intensity <= 0) return Infinity;
+    return Math.max(4, Math.round(14 * 100 / intensity));
+  }
+  /* living behaviours (oz dec 18 2026 13:37): a registry of
+     animations sampled over time — click progression, idle
+     autonomy, scroll-follow + cursor/tap chase easter eggs,
+     glyph forms + cloud shapes. entries are data: add one
+     object, he can do a new thing. spec: PET-BATTERY.md
+     "living behaviours". battery params weight the sampling
+     (mood composes, never overrides); reduced-motion gets
+     still forms only; free-float acts move the actual pet
+     element out of its container (placeholder holds layout,
+     pointer-events none while out, returns home after). */
+  var BEHAVIORS = [
+    { id: 'flinch',    kind: 'flinch', triggers: ['click'], minClicks: 0,  weight: 3, cooldown: 0,     dur: 500,  affinity: {} },
+    { id: 'hop-burst', kind: 'hop',    triggers: ['click','idle','page'], minClicks: 3, weight: 2, cooldown: 20000, dur: 1400, affinity: { hop: 3, energy: 1 } },
+    { id: 'scatter',   kind: 'scatter',triggers: ['click'], minClicks: 5,  weight: 1, cooldown: 45000, dur: 1500, affinity: { agitation: 2, glitch: 2 } },
+    { id: 'glyph-heart', kind: 'glyph', glyph: '♥', triggers: ['click','idle'], minClicks: 8, weight: 1.4, cooldown: 60000, dur: 2600, affinity: { calm: 2, sparkle: 1 } },
+    { id: 'glyph-star',  kind: 'glyph', glyph: '★', triggers: ['click','idle'], minClicks: 8, weight: 1.4, cooldown: 60000, dur: 2600, affinity: { sparkle: 3 } },
+    { id: 'glyph-note',  kind: 'glyph', glyph: '♪', triggers: ['click','idle','page'], minClicks: 13, weight: 1.2, cooldown: 60000, dur: 2600, affinity: { energy: 1, sparkle: 1 } },
+    { id: 'shape-heart', kind: 'shape', shape: 'heart', triggers: ['click','idle'], minClicks: 13, weight: 1.2, cooldown: 90000, dur: 3400, affinity: { calm: 2 } },
+    { id: 'shape-star',  kind: 'shape', shape: 'star', triggers: ['click','idle'], minClicks: 13, weight: 1.2, cooldown: 90000, dur: 3400, affinity: { sparkle: 2, energy: 1 } },
+    { id: 'shape-moon',  kind: 'shape', shape: 'moon', triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 120000, dur: 3800, affinity: { droop: 2, calm: 1 } },
+    { id: 'shape-spiral',kind: 'shape', shape: 'spiral', triggers: ['click','idle'], minClicks: 21, weight: 1, cooldown: 90000, dur: 3400, affinity: { glitch: 2, agitation: 1 } },
+    { id: 'spin',      kind: 'spin',   triggers: ['click','idle'], minClicks: 21, weight: 1, cooldown: 60000, dur: 1800, affinity: { energy: 2, agitation: 1 } },
+    { id: 'toy-fling', kind: 'toy',    triggers: ['idle','click'], minClicks: 34, weight: 1.1, cooldown: 75000, dur: 2200, affinity: { energy: 2, pace: 1 } },
+    { id: 'nap',       kind: 'nap',    triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 180000, dur: 5200, affinity: { droop: 3 } },
+    { id: 'sparkle-burst', kind: 'sparkle', triggers: ['click','idle','page'], minClicks: 3, weight: 1.3, cooldown: 40000, dur: 2000, affinity: { sparkle: 3 } },
+    { id: 'wave',      kind: 'wave',   triggers: ['click','page'], minClicks: 3, weight: 1.4, cooldown: 30000, dur: 1600, affinity: { calm: 1, energy: 1 } },
+    { id: 'zoom-chase',kind: 'chase',  triggers: ['click','tap','idle'], minClicks: 0, weight: 1.6, cooldown: 25000, dur: 4600, affinity: { energy: 2, pace: 2 } },
+    { id: 'scroll-follow', kind: 'scroll', triggers: ['scroll'], minClicks: 0, weight: 1, cooldown: 90000, dur: 9000, affinity: { pace: 1, energy: 1 } },
+    { id: 'glance-page', kind: 'wave', triggers: ['page'], minClicks: 0, weight: 1, cooldown: 45000, dur: 1200, affinity: {} },
+    /* tacitus-invented (oz dec 18 13:38: pet was tacitus's
+       idea, tacitus gets a say too — tasteful, not noise) */
+    { id: 'echo-ghost', kind: 'echo', invented: 'tacitus', triggers: ['idle','click'], minClicks: 13, weight: 0.9, cooldown: 90000, dur: 3000, affinity: { glitch: 1, calm: 1 } },
+    { id: 'melt-reform', kind: 'melt', invented: 'tacitus', triggers: ['idle','click'], minClicks: 21, weight: 0.9, cooldown: 120000, dur: 3600, affinity: { droop: 2, softness: 1 } },
+    { id: 'constellation', kind: 'constellation', invented: 'tacitus', triggers: ['idle'], minClicks: 0, weight: 0.9, cooldown: 150000, dur: 4200, affinity: { sparkle: 2, calm: 1 } },
+    { id: 'comet', kind: 'comet', invented: 'tacitus', triggers: ['idle','tap'], minClicks: 21, weight: 0.7, cooldown: 120000, dur: 2400, affinity: { energy: 2, sparkle: 1 } },
+    { id: 'yawn', kind: 'yawn', invented: 'tacitus', triggers: ['idle','click'], minClicks: 5, weight: 1, cooldown: 90000, dur: 2200, affinity: { droop: 2 } },
+    { id: 'hiccup', kind: 'hiccup', invented: 'tacitus', triggers: ['click','idle'], minClicks: 8, weight: 0.9, cooldown: 60000, dur: 900, affinity: { agitation: 1, jitter: 1 } },
+    /* per-page behaviours/items (oz dec 18 13:39): pages[]
+       scopes an entry to hosts declaring data-pet-page.
+       no pages = everywhere. */
+    { id: 'dash-checkin-perk', kind: 'hop', pages: ['dashboard'], triggers: ['page','idle'], minClicks: 0, weight: 1.2, cooldown: 90000, dur: 1400, affinity: { energy: 1 } },
+    { id: 'hub-toy-showoff', kind: 'toy', pages: ['hub'], triggers: ['idle'], minClicks: 0, weight: 1.1, cooldown: 90000, dur: 2200, affinity: { energy: 1 } },
+    { id: 'trackist-note', kind: 'glyph', glyph: '♪', pages: ['trackist'], triggers: ['click','idle','page'], minClicks: 0, weight: 1.6, cooldown: 45000, dur: 2600, affinity: { sparkle: 1 } },
+    { id: 'giggle-glitch-burst', kind: 'scatter', pages: ['gigglebitch'], triggers: ['page','click'], minClicks: 0, weight: 1.4, cooldown: 60000, dur: 1500, affinity: { glitch: 2 } },
+    { id: 'kinesys-waveform', kind: 'shape', shape: 'spiral', pages: ['kinesys'], triggers: ['page','idle'], minClicks: 0, weight: 1.4, cooldown: 75000, dur: 3400, affinity: { energy: 1 } },
+    { id: 'builder-think', kind: 'constellation', pages: ['gigglebitch','kinesys'], triggers: ['page'], minClicks: 0, weight: 1.2, cooldown: 60000, dur: 3000, affinity: { sparkle: 1 } },
+    /* out-of-cage set (oz dec 18 14:44): only while chasing /
+       free-floating, clicking him samples these instead of the
+       home click set. explode: glyphs all over the page,
+       progressively reassemble at a teleported location. */
+    { id: 'explode-teleport', kind: 'explode', outOfCage: true, triggers: ['outclick'], minClicks: 0, weight: 1.5, cooldown: 20000, dur: 2600, affinity: { glitch: 2, energy: 1 } },
+    { id: 'barrel-roll', kind: 'spin', outOfCage: true, triggers: ['outclick'], minClicks: 0, weight: 1.3, cooldown: 8000, dur: 1400, affinity: { energy: 2 } },
+    { id: 'orbit-loop', kind: 'loop', outOfCage: true, triggers: ['outclick'], minClicks: 3, weight: 1.2, cooldown: 12000, dur: 2200, affinity: { pace: 2, energy: 1 } },
+    { id: 'dive-swoop', kind: 'dive', outOfCage: true, triggers: ['outclick'], minClicks: 3, weight: 1.2, cooldown: 12000, dur: 1800, affinity: { energy: 1, agitation: 1 } },
+    { id: 'shrink-peek', kind: 'shrink', outOfCage: true, triggers: ['outclick'], minClicks: 5, weight: 1, cooldown: 15000, dur: 1600, affinity: { calm: 1, jitter: 1 } },
+    { id: 'glyph-rain', kind: 'rain', outOfCage: true, triggers: ['outclick'], minClicks: 8, weight: 1, cooldown: 20000, dur: 2400, affinity: { sparkle: 2 } },
+    { id: 'split-echo', kind: 'echo', outOfCage: true, triggers: ['outclick'], minClicks: 13, weight: 0.9, cooldown: 20000, dur: 2200, affinity: { glitch: 1 } }
+  ];
+  /* click progression ladder: total clicks (persisted per
+     browser) unlock deeper behaviours — progressively
+     different interactions over time, oz dec 18. */
+  function clickTier(totalClicks) {
+    var tiers = [0, 3, 5, 8, 13, 21, 34];
+    var tier = 0;
+    tiers.forEach(function (n, i) { if (totalClicks >= n) tier = i; });
+    return tier;
+  }
+  function seededRng(seed) {
+    var a = (seed >>> 0) || 1;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  /* weighted sample from the registry. ctx: {trigger, clicks,
+     batt, lastRun:{id:ms}, now, exclude}. deterministic given
+     a seeded rng. battery affinity multiplies weight:
+     w * (1 + sum(affinity[k] * batt[k])). */
+  function sampleBehavior(ctx, rng) {
+    ctx = ctx || {}; rng = rng || Math.random;
+    var now = ctx.now || Date.now();
+    var pool = BEHAVIORS.filter(function (b) {
+      if (b.triggers.indexOf(ctx.trigger) < 0) return false;
+      if ((ctx.clicks || 0) < b.minClicks) return false;
+      if (b.pages && b.pages.indexOf(ctx.page) < 0) return false;
+      if (!!b.outOfCage !== !!ctx.outOfCage) return false;
+      if (ctx.exclude && b.id === ctx.exclude) return false;
+      if (ctx.disabled && ctx.disabled.indexOf(b.id) >= 0) return false;
+      var last = ctx.lastRun && ctx.lastRun[b.id];
+      var cooldown = ctx.cooldowns && b.id in ctx.cooldowns
+        ? ctx.cooldowns[b.id] : b.cooldown;
+      if (last && now - last < cooldown) return false;
+      return true;
+    });
+    if (!pool.length) return null;
+    var weights = pool.map(function (b) {
+      var w = b.weight;
+      if (ctx.batt) for (var k in b.affinity)
+        w *= 1 + b.affinity[k] * (ctx.batt[k] || 0);
+      return w;
+    });
+    var total = weights.reduce(function (s, w) { return s + w; }, 0);
+    var roll = rng() * total;
+    for (var i = 0; i < pool.length; i++) {
+      roll -= weights[i];
+      if (roll <= 0) return pool[i];
+    }
+    return pool[pool.length - 1];
+  }
+  /* cloud shape masks: nx,ny in -1..1 -> density 0..1.
+     shape carries the read, never colour alone. */
+  function shapeDensity(shape, nx, ny) {
+    var r = Math.sqrt(nx * nx + ny * ny);
+    if (shape === 'heart') {
+      var x = nx * 1.15, y = -ny * 1.15 + 0.25;
+      var q = Math.pow(x * x + y * y - 0.55, 3) - x * x * y * y * y;
+      return clamp01(0.5 - q * 2.2);
+    }
+    if (shape === 'star') {
+      var ang = Math.atan2(ny, nx);
+      var starR = 0.55 + 0.38 * Math.cos(ang * 5);
+      return clamp01((starR - r) * 3 + 0.5);
+    }
+    if (shape === 'moon') {
+      var outer = clamp01((0.85 - r) * 3 + 0.5);
+      var cut = Math.sqrt((nx - 0.42) * (nx - 0.42) + (ny + 0.18) * (ny + 0.18));
+      return outer * clamp01((cut - 0.62) * 3 + 0.5);
+    }
+    if (shape === 'spiral') {
+      var a2 = Math.atan2(ny, nx);
+      var band = Math.abs(((r * 2.6 - a2 / (Math.PI * 2)) % 1 + 1) % 1 - 0.5);
+      return clamp01((0.5 - band) * 2.4) * clamp01((1 - r) * 2);
+    }
+    return clamp01(1 - r);
+  }
   function featureFor(theme) { return FEATURES[theme] || FEATURES.hub; }
   function hash(x, y, s) {
     var n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) +
@@ -90,6 +485,447 @@
        of a site assistant/guide. states + caption surface exist
        now, unused by any assistant in this pass. */
     var guideState = 'idle';
+    var batt = Object.assign({}, NEUTRAL_BATTERY);
+    /* living behaviours runtime: one act at a time, sampled
+       from BEHAVIORS. act = {b, start, x, y} target for chase.
+       totalClicks persisted — progression over time. */
+    var act = null, lastRun = {}, lastActId = null;
+    var lastMouse = null; /* chase target, live (oz dec 18) */
+    var totalClicks = 0, lastInteract = Date.now();
+    try { totalClicks = parseInt(localStorage.getItem('tacitus-pet-clicks') || '0', 10) || 0; } catch (e) {}
+    var petSettings = readPetSettings();
+    pet.dataset.petChaseMode = petSettings.chaseMode;
+    /* one pet per page leaves its container: first mounted pet
+       claims float rights (hub hero, not the rec-pet miniature;
+       dashboard pet; global corner pet when alone). */
+    var canFloat = opts.float !== false &&
+      !(typeof document !== 'undefined' && document.querySelector &&
+        document.querySelector('[data-pet-float-primary]'));
+    if (canFloat) pet.dataset.petFloatPrimary = '1';
+    function applyPetSetting(key, value) {
+      var merged = Object.assign({}, petSettings);
+      merged[key] = value;
+      petSettings = normalizePetSettings(merged);
+      pet.dataset.petChaseMode = petSettings.chaseMode;
+      if (still || !canFloat) return;
+      if (petSettings.chaseMode === 'always') {
+        startAlways();
+      } else if (floatState && floatState.mode === 'always') {
+        returnHome();
+      }
+      if (petSettings.chaseMode === 'off' && act &&
+          act.b.id === 'zoom-chase') {
+        act = null; pet.dataset.petAct = ''; returnHome();
+      }
+      if ((!petSettings.scrollFollow ||
+           petSettings.scrollIntensity <= 0) && act &&
+          act.b.id === 'scroll-follow') {
+        act = null; pet.dataset.petAct = ''; returnHome();
+      }
+    }
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('casu:component-setting',
+        function (ev) {
+          var d = ev && ev.detail;
+          if (!d || d.component !== 'pet') return;
+          if (d.key in PET_SETTINGS_DEFAULTS)
+            applyPetSetting(d.key, d.value);
+          else if (d.key === 'zoomChase')
+            applyPetSetting('chaseMode',
+              d.value ? 'probability' : 'off');
+        });
+      // registry interlink: theme change -> pet reaction.
+      document.addEventListener('casu:theme-change', function () {
+        if (!still && !act && petSettings.chaseMode !== 'always')
+          sampleAndStart('page');
+      });
+    }
+    function actProgress() {
+      if (!act) return 0;
+      var p = (Date.now() - act.start) / (act.dur || act.b.dur);
+      if (p >= 1) { act = null; pet.dataset.petAct = ''; return 0; }
+      return p;
+    }
+    function actEnvelope() {
+      var p = actProgress();
+      return p ? Math.sin(p * Math.PI) : 0;
+    }
+    function isFloatKind(b) {
+      return b && (b.kind === 'chase' || b.kind === 'scroll' ||
+        b.kind === 'comet');
+    }
+    function startAct(b, target, trigger) {
+      if (!b) return null;
+      if (disabledBehaviors(petSettings).indexOf(b.id) >= 0)
+        return null;
+      if (isFloatKind(b) && (still || !canFloat)) return null;
+      /* probability gate (oz dec 18 14:22): sometimes mode rolls
+         chaseProbability per eligible trigger. manual
+         doBehavior and pre-gated sampled acts skip the roll. */
+      if (b.id === 'zoom-chase' && trigger !== 'manual' &&
+          trigger !== 'sampled' &&
+          Math.random() * 100 >= petSettings.chaseProbability)
+        return null;
+      var dur = b.dur;
+      if (b.kind === 'chase' || b.kind === 'comet')
+        dur = Math.round(b.dur * 100 / petSettings.chaseSpeed);
+      act = { b: b, start: Date.now(), dur: dur,
+        x: target && target.x, y: target && target.y };
+      lastRun[b.id] = act.start; lastActId = b.id;
+      pet.dataset.petAct = b.id;
+      if (b.kind === 'scatter') { scatter = 90;
+        scars = Math.min(12, scars + 1);
+        try { localStorage.setItem('tacitus-pet-scars', String(scars)); } catch (e) {} }
+      if (b.kind === 'toy' && !still) {
+        toy.vx = (Math.random() - 0.5) * 0.045;
+        toy.vy = -0.028 - Math.random() * 0.014;
+      }
+      if (isFloatKind(b)) startFloat(b, target, 'act');
+      if (still) draw();
+      return b;
+    }
+    function sampleAndStart(trigger, target) {
+      if (act && actProgress() > 0) return null;
+      if (floatState && floatState.mode === 'always') return null;
+      var ctx = { trigger: trigger,
+        clicks: totalClicks, batt: batt, lastRun: lastRun,
+        page: pet.dataset.petPage || opts.page,
+        disabled: disabledBehaviors(petSettings),
+        cooldowns: { 'zoom-chase':
+          petSettings.chaseCooldownSec * 1000 },
+        exclude: lastActId };
+      var b = sampleBehavior(ctx);
+      /* chase sampled but probability roll fails: resample
+         without it so the moment still gets an act. */
+      if (b && b.id === 'zoom-chase' &&
+          Math.random() * 100 >= petSettings.chaseProbability) {
+        ctx.disabled = ctx.disabled.concat('zoom-chase');
+        b = sampleBehavior(ctx);
+        return startAct(b, target, 'sampled');
+      }
+      return startAct(b, target, 'sampled');
+    }
+    /* free-float (oz dec 18 14:22): the actual pet element
+       leaves its container and floats around the viewport —
+       no overlay copy. a placeholder holds his exact layout
+       slot (no jump, empty home visible), he is
+       pointer-events:none while out (never blocks content),
+       canvas background goes transparent so the glyph cloud
+       itself floats, and he springs home when the act ends,
+       the mode is switched off, or always-follow is toggled
+       away. reduced-motion: never floats. */
+    var floatState = null;
+    function floatDisplaySize() {
+      if (!floatState) return 96;
+      return floatState.homeW * floatState.scale;
+    }
+    function floatTargetScale() {
+      var base = clamp(floatState.homeW * 0.82, 76, 156) /
+        floatState.homeW;
+      return clamp(base * petSettings.floatSize / 100, 0.25, 1.6);
+    }
+    function homeCenter() {
+      var el = floatState && floatState.placeholder
+        ? floatState.placeholder : pet;
+      var r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }
+    function startAlways() {
+      if (still || !canFloat) return;
+      var chase = BEHAVIORS.filter(function (b) {
+        return b.id === 'zoom-chase'; })[0];
+      startFloat(chase, lastMouse, 'always');
+    }
+    function startFloat(b, target, mode) {
+      if (typeof document === 'undefined' || still || !canFloat)
+        return;
+      if (floatState) {
+        /* already out: retarget / convert, never stack */
+        floatState.b = b; floatState.mode = mode;
+        floatState.start = Date.now();
+        floatState.dur = act && act.dur ? act.dur : b.dur;
+        floatState.returning = false;
+        if (target) floatState.target = target;
+        return;
+      }
+      var r = pet.getBoundingClientRect();
+      if (!r.width || !pet.parentNode) return;
+      var cs = null;
+      try { cs = window.getComputedStyle(pet); } catch (e) {}
+      var placeholder = document.createElement('div');
+      placeholder.setAttribute('aria-hidden', 'true');
+      placeholder.dataset.petPlaceholder = '1';
+      placeholder.style.cssText =
+        'width:' + r.width + 'px;height:' + r.height + 'px;' +
+        'display:' + (cs && cs.display !== 'inline'
+          ? cs.display : 'block') + ';' +
+        'margin:' + (cs ? cs.margin : '0') + ';' +
+        'box-sizing:border-box;border:1px dashed currentColor;' +
+        'border-radius:12px;opacity:.3;pointer-events:none' +
+        /* fixed/absolute home (global corner pet): placeholder
+           takes the same spot so nothing reflows. */
+        (cs && (cs.position === 'fixed' ||
+                cs.position === 'absolute')
+          ? ';position:' + cs.position + ';left:' + cs.left +
+            ';right:' + cs.right + ';top:' + cs.top +
+            ';bottom:' + cs.bottom + ';z-index:' +
+            (cs.zIndex === 'auto' ? '9997' : cs.zIndex)
+          : '');
+      pet.parentNode.insertBefore(placeholder, pet);
+      floatState = {
+        b: b, mode: mode, start: Date.now(),
+        dur: act && act.dur ? act.dur : b.dur,
+        target: target || null, placeholder: placeholder,
+        homeW: r.width, homeH: r.height,
+        pos: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
+        vel: { x: 0, y: -2 }, scale: 1, returning: false,
+        returnStart: 0, lastFrame: 0, raf: 0,
+        origStyle: pet.getAttribute('style'),
+        origTabIndex: pet.getAttribute('tabindex'),
+        origAriaHidden: pet.getAttribute('aria-hidden') };
+      document.body.appendChild(pet);
+      pet.style.cssText =
+        'position:fixed;left:0;top:0;margin:0;padding:0;' +
+        'z-index:9999;' +
+        'width:' + r.width + 'px;height:' + r.height + 'px;' +
+        'pointer-events:auto;background:transparent;' +
+        'transform-origin:center;opacity:.97;cursor:default;' +
+        /* glyph cloud only (oz dec 18 14:43): no container
+           rectangle dragging along — kill host card chrome
+           (border/shadow/radius/filter) the stylesheet would
+           otherwise keep on the element while he floats. */
+        'border:none;outline:none;box-shadow:none;' +
+        'border-radius:0;filter:none';
+      pet.style.setProperty('pointer-events', 'auto', 'important');
+      pet.style.setProperty('cursor', 'pointer', 'important');
+      pet.style.setProperty('background', 'transparent', 'important');
+      pet.style.setProperty('position', 'fixed', 'important');
+      pet.style.setProperty('border', 'none', 'important');
+      pet.style.setProperty('box-shadow', 'none', 'important');
+      pet.style.setProperty('border-radius', '0', 'important');
+      pet.style.setProperty('filter', 'none', 'important');
+      pet.setAttribute('aria-hidden', 'true');
+      pet.setAttribute('tabindex', '-1');
+      pet.dataset.petFloating = mode;
+      floatState.raf = requestAnimationFrame(floatFrame);
+    }
+
+    /* out-of-cage click acts (oz dec 18 14:44): clicking him
+       while chasing/floating samples the outOfCage registry
+       set. pointer-events auto on his body only — page stays
+       clickable everywhere else. */
+    var outAct = null;
+    function outProgress() {
+      if (!outAct) return 0;
+      var p = (Date.now() - outAct.start) / outAct.b.dur;
+      if (p >= 1) { outAct = null; pet.dataset.petOutAct = '';
+        pet.style.opacity = '.97'; return 0; }
+      return p;
+    }
+    function spawnGlyphParticles(from, to, kind) {
+      if (typeof document === 'undefined' || !document.body) return;
+      var box = document.createElement('div');
+      box.setAttribute('aria-hidden', 'true');
+      box.style.cssText = 'position:fixed;inset:0;z-index:9998;' +
+        'pointer-events:none;overflow:hidden';
+      document.body.appendChild(box);
+      var ramp = feat.glyphs.replace(/ /g, '') || '*#@';
+      for (var i = 0; i < 90; i++) {
+        var sp = document.createElement('span');
+        sp.textContent = ramp[Math.floor(Math.random() * ramp.length)];
+        sp.style.cssText = 'position:absolute;left:0;top:0;' +
+          'font:bold ' + (10 + Math.random() * 16) + 'px ui-monospace,monospace;' +
+          'color:' + colorFor(i, i * 3, 0.85, baseCols) +
+          ';pointer-events:none;will-change:transform,opacity';
+        box.appendChild(sp);
+        var sx = from.x + (Math.random() - 0.5) * 70;
+        var sy = from.y + (Math.random() - 0.5) * 70;
+        var mx = kind === 'rain' ? sx + (Math.random() - 0.5) * 160
+          : Math.random() * window.innerWidth;
+        var my = kind === 'rain' ? window.innerHeight + 30
+          : Math.random() * window.innerHeight;
+        var tx = to ? to.x + (Math.random() - 0.5) * 60 : mx;
+        var ty = to ? to.y + (Math.random() - 0.5) * 60 : my;
+        var delay = Math.random() * 500; /* progressive */
+        if (sp.animate) sp.animate([
+          { transform: 'translate(' + sx + 'px,' + sy + 'px)', opacity: 1 },
+          { transform: 'translate(' + mx + 'px,' + my + 'px) rotate(' +
+              (Math.random() * 540 - 270) + 'deg)', opacity: 0.9, offset: 0.55 },
+          { transform: 'translate(' + tx + 'px,' + ty + 'px)', opacity: to ? 0 : 0 }
+        ], { duration: 2100, delay: delay, easing: 'cubic-bezier(.2,.7,.3,1)',
+             fill: 'forwards' });
+      }
+      setTimeout(function () { box.remove(); }, 3000);
+    }
+    function startOutAct(b) {
+      if (!b || !floatState) return null;
+      outAct = { b: b, start: Date.now() };
+      lastRun[b.id] = outAct.start; lastActId = b.id;
+      pet.dataset.petOutAct = b.id;
+      if (b.kind === 'explode') {
+        var size = floatDisplaySize();
+        var dest = { x: size / 2 + 20 + Math.random() *
+            Math.max(40, window.innerWidth - size - 40),
+          y: size / 2 + 20 + Math.random() *
+            Math.max(40, window.innerHeight - size - 40) };
+        if (Math.hypot(dest.x - floatState.pos.x,
+              dest.y - floatState.pos.y) < 180)
+          dest.x = window.innerWidth - dest.x;
+        spawnGlyphParticles({ x: floatState.pos.x, y: floatState.pos.y },
+          dest, 'explode');
+        setTimeout(function () {
+          if (!floatState) return;
+          floatState.pos = dest; floatState.vel = { x: 0, y: 0 };
+        }, 1250);
+      } else if (b.kind === 'rain') {
+        spawnGlyphParticles({ x: floatState.pos.x, y: floatState.pos.y },
+          null, 'rain');
+      } else if (b.kind === 'loop' || b.kind === 'dive') {
+        floatState.vel.x += (Math.random() < 0.5 ? -14 : 14);
+        floatState.vel.y -= 8;
+      }
+      return b;
+    }
+    function returnHome() {
+      if (!floatState || floatState.returning) return;
+      floatState.returning = true;
+      floatState.returnStart = Date.now();
+    }
+    function finishFloat() {
+      if (!floatState) return;
+      var st = floatState;
+      floatState = null;
+      if (st.raf) cancelAnimationFrame(st.raf);
+      if (st.placeholder.parentNode) {
+        st.placeholder.parentNode.insertBefore(pet, st.placeholder);
+        st.placeholder.parentNode.removeChild(st.placeholder);
+      }
+      if (st.origStyle == null) pet.removeAttribute('style');
+      else pet.setAttribute('style', st.origStyle);
+      if (st.origTabIndex == null) pet.removeAttribute('tabindex');
+      else pet.setAttribute('tabindex', st.origTabIndex);
+      if (st.origAriaHidden == null)
+        pet.removeAttribute('aria-hidden');
+      else pet.setAttribute('aria-hidden', st.origAriaHidden);
+      pet.dataset.petFloating = '';
+      draw();
+    }
+    function floatFrame(nowMs) {
+      if (!floatState) return;
+      var st = floatState;
+      var now = Date.now();
+      var dt = st.lastFrame
+        ? clamp((now - st.lastFrame) / 16.667, 0.25, 3) : 1;
+      st.lastFrame = now;
+      var view = { w: window.innerWidth, h: window.innerHeight };
+      var size = floatDisplaySize();
+      var home = homeCenter();
+      var desired, wantScale = floatTargetScale();
+      var returnFrac = st.b && st.b.kind === 'scroll' ? 0.86 : 0.72;
+      var p = st.mode === 'act' ? (now - st.start) / st.dur : 0;
+      if (st.returning || (st.mode === 'act' && p >= returnFrac)) {
+        desired = home; wantScale = 1;
+        var distHome = Math.hypot(st.pos.x - home.x,
+          st.pos.y - home.y);
+        if ((distHome < 7 && st.scale > 0.96 &&
+             (st.returning || p >= 1)) ||
+            (st.returning && now - st.returnStart > 2600) ||
+            (st.mode === 'act' && p > 1.7)) {
+          finishFloat();
+          return;
+        }
+      } else if (st.mode === 'always') {
+        desired = lastMouse
+          ? chaseDesired(lastMouse, view, size)
+          : { x: clamp(home.x + 110 + Math.sin(now / 1400) * 36,
+                size / 2 + 4, view.w - size / 2 - 4),
+              y: clamp(home.y + 46 + Math.cos(now / 1100) * 26,
+                size / 2 + 4, view.h - size / 2 - 4) };
+      } else if (st.b.kind === 'scroll') {
+        var doc = document.documentElement;
+        var max = Math.max(1, doc.scrollHeight - view.h);
+        var frac = clamp01((window.scrollY || 0) / max);
+        desired = {
+          x: view.w - size / 2 - 58 + Math.sin(now / 900) * 24,
+          y: size / 2 + 26 + frac * Math.max(0, view.h - size - 52) +
+            Math.sin(now / 520) * 12 };
+      } else {
+        var point = st.b.kind === 'chase' && lastMouse
+          ? lastMouse
+          : st.target && st.target.x != null ? st.target
+          : { x: view.w * 0.5, y: view.h * 0.42 };
+        desired = chaseDesired(point, view, size);
+      }
+      var outP = outProgress();
+      if (outAct && outP > 0) {
+        if (outAct.b.kind === 'explode') {
+          desired = st.pos;
+          pet.style.opacity = outP < 0.45
+            ? String(0.97 * (1 - outP / 0.45))
+            : String(0.97 * Math.min(1, (outP - 0.5) / 0.4));
+          wantScale = floatTargetScale() *
+            (outP < 0.5 ? 1 - outP : 0.5 + outP * 0.5);
+        } else if (outAct.b.kind === 'loop' && lastMouse) {
+          var la = outP * Math.PI * 2;
+          desired = { x: lastMouse.x + Math.cos(la) * size * 0.9,
+            y: lastMouse.y + Math.sin(la) * size * 0.7 };
+        } else if (outAct.b.kind === 'dive') {
+          desired = { x: st.pos.x + Math.sin(outP * Math.PI) * 60,
+            y: clamp(st.pos.y + Math.sin(outP * Math.PI) * 170,
+              size / 2 + 4, view.h - size / 2 - 4) };
+        } else if (outAct.b.kind === 'shrink') {
+          wantScale = floatTargetScale() *
+            (1 - 0.72 * Math.sin(outP * Math.PI));
+        } else if (outAct.b.kind === 'spin') {
+          /* tilt below reads spin via outAct */
+        }
+      }
+      var speed = (st.returning || p >= returnFrac)
+        ? Math.max(petSettings.chaseSpeed, 95)
+        : petSettings.chaseSpeed;
+      var step = floatStep(st.pos, st.vel, desired, speed, dt);
+      st.pos = step.pos; st.vel = step.vel;
+      var margin = size / 2 + 2;
+      st.pos.x = clamp(st.pos.x, margin,
+        Math.max(margin, view.w - margin));
+      st.pos.y = clamp(st.pos.y, margin,
+        Math.max(margin, view.h - margin));
+      st.scale += (wantScale - st.scale) *
+        (1 - Math.pow(0.90, dt));
+      var tilt = clamp(st.vel.x * 0.012, -0.32, 0.32) +
+        (outAct && outAct.b.kind === 'spin'
+          ? outProgress() * Math.PI * 2 : 0) +
+        (st.b && st.b.kind === 'comet'
+          ? Math.sin(now / 260) * 0.35 : 0);
+      var bob = st.returning ? 0 : Math.sin(now / 430) * 4;
+      pet.style.transform = 'translate(' +
+        (st.pos.x - st.homeW / 2) + 'px,' +
+        (st.pos.y + bob - st.homeH / 2) + 'px) scale(' +
+        st.scale + ') rotate(' + tilt + 'rad)';
+      st.raf = requestAnimationFrame(floatFrame);
+    }
+    function setBattery(state) {
+      var norm = normalizeBattery(state);
+      batt = batteryBehavior(norm.vector, norm.agesHours);
+      pet.dataset.petMood = batt.mood;
+      if (still) draw();
+      return batt;
+    }
+    /* opt-in live wiring: data-pet-battery[=url] fetches the
+       battery latest.json on mount + every 5 min visible.
+       failure = neutral pet, never fake state. */
+    if (pet.dataset && pet.dataset.petBattery !== undefined &&
+        typeof fetch !== 'undefined') {
+      var battUrl = pet.dataset.petBattery ||
+        'https://api.casuconsulto.click/cads/latest.json';
+      var pullBattery = function () {
+        if (document.hidden) return;
+        fetch(battUrl).then(function (r) { return r.json(); })
+          .then(setBattery).catch(function () {});
+      };
+      pullBattery();
+      setInterval(pullBattery, 300000);
+    }
     var theme = (document.documentElement.dataset &&
       document.documentElement.dataset.theme) || opts.theme || 'hub';
     var feat = featureFor(theme);
@@ -98,12 +934,14 @@
     pet.dataset.petToy = feat.toy;
     pet.dataset.petState = guideState;
     function setState(state, caption) {
-      if (['idle','listening','thinking','speaking','error'].indexOf(state) < 0) return;
+      if (['idle','listening','thinking','speaking','error','builder'].indexOf(state) < 0) return;
       guideState = state;
       pet.dataset.petState = state;
+      var capRoot = floatState && floatState.placeholder.parentNode
+        ? floatState.placeholder.parentNode : pet.parentNode;
       var cap = opts.captionEl ||
-        (pet.parentNode && pet.parentNode.querySelector &&
-         pet.parentNode.querySelector('[data-pet-caption]'));
+        (capRoot && capRoot.querySelector &&
+         capRoot.querySelector('[data-pet-caption]'));
       if (cap && caption != null) cap.textContent = caption;
       if (still) draw();
     }
@@ -159,15 +997,18 @@
       gazeAt = Date.now();
     }
     document.addEventListener('mousemove', function (ev) {
+      lastMouse = { x: ev.clientX, y: ev.clientY };
       gazeToward(ev.clientX, ev.clientY);
     });
     document.addEventListener('touchstart', function (ev) {
       var t0 = ev.touches && ev.touches[0];
-      if (t0) gazeToward(t0.clientX, t0.clientY);
+      if (t0) { lastMouse = { x: t0.clientX, y: t0.clientY };
+        gazeToward(t0.clientX, t0.clientY); }
     }, { passive: true });
     document.addEventListener('touchmove', function (ev) {
       var t0 = ev.touches && ev.touches[0];
-      if (t0) gazeToward(t0.clientX, t0.clientY);
+      if (t0) { lastMouse = { x: t0.clientX, y: t0.clientY };
+        gazeToward(t0.clientX, t0.clientY); }
     }, { passive: true });
     pet.addEventListener('focus', function () {
       gazeX = 0; gazeY = 0; gazeAt = Date.now();
@@ -176,15 +1017,103 @@
     function pokePet() {
       poke = 30;
       var now = Date.now();
+      lastInteract = now;
+      totalClicks++;
+      try { localStorage.setItem('tacitus-pet-clicks', String(totalClicks)); } catch (e) {}
+      pet.dataset.petClicks = String(totalClicks);
+      pet.dataset.petTier = String(clickTier(totalClicks));
       pokes = pokes.filter(function (p) { return now - p < 2500; });
       pokes.push(now);
-      if (pokes.length >= 5) {
-        scatter = 90; pokes = [];
-        scars = Math.min(12, scars + 1);
-        try { localStorage.setItem('tacitus-pet-scars', String(scars)); } catch (e) {}
+      if (floatState) {
+        /* out of cage: special set only; five quick pokes
+           while out = explode-teleport guaranteed */
+        if (pokes.length >= 5) {
+          pokes = [];
+          startOutAct(BEHAVIORS.filter(function (b) {
+            return b.id === 'explode-teleport'; })[0]);
+        } else {
+          startOutAct(sampleBehavior({ trigger: 'outclick',
+            clicks: totalClicks, batt: batt, lastRun: lastRun,
+            page: pet.dataset.petPage || opts.page,
+            outOfCage: true, exclude: lastActId }));
+        }
+      } else if (pokes.length >= 5) {
+        pokes = [];
+        startAct(BEHAVIORS.filter(function (b) {
+          return b.id === 'scatter'; })[0]);
+      } else {
+        /* progressively different: sample unlocked click
+           behaviours, never the same twice in a row */
+        sampleAndStart('click', lastMouse);
       }
       if (opts.onPoke) opts.onPoke();
       if (still) draw();
+    }
+    /* idle autonomy: left alone, he occasionally does
+       something of his own accord. checked every 4s, fires
+       rarely, battery-weighted. still = no idle motion. */
+    if (!still && typeof setInterval !== 'undefined') {
+      setInterval(function () {
+        if (document.hidden || act || !petSettings.idleActs ||
+            petSettings.idleIntensity <= 0 ||
+            petSettings.chaseMode === 'always') return;
+        var idleMs = Date.now() - lastInteract;
+        if (idleMs < 20000) return;
+        var chance = (0.10 + 0.25 * batt.energy +
+          0.15 * batt.pace) * petSettings.idleIntensity / 100;
+        if (Math.random() < chance)
+          sampleAndStart('idle', lastMouse);
+      }, 4000);
+      /* scroll-follow: sustained scrolling may bring him out
+         of his container to float along; scrollIntensity
+         scales threshold + chance (0 = never). */
+      var scrollEvents = 0, scrollReset = 0;
+      document.addEventListener('scroll', function () {
+        lastInteract = Date.now();
+        scrollEvents++;
+        clearTimeout(scrollReset);
+        scrollReset = setTimeout(function () { scrollEvents = 0; }, 3000);
+        if (scrollEvents >=
+              scrollThreshold(petSettings.scrollIntensity) &&
+            !act && petSettings.chaseMode !== 'always' &&
+            Math.random() < Math.min(0.95,
+              0.5 * petSettings.scrollIntensity / 100)) {
+          scrollEvents = 0;
+          sampleAndStart('scroll');
+        }
+      }, { passive: true });
+      /* page interactions: clicking links/buttons elsewhere
+         occasionally gets a glance/wave/hop — behaviour
+         associated with interaction type (registry-ready) */
+      document.addEventListener('click', function (ev) {
+        lastInteract = Date.now();
+        if (ev.target === pet || act) return;
+        var el = ev.target;
+        var interactive = el && el.closest &&
+          el.closest('a,button,[role="button"],input,select,summary');
+        if (interactive && Math.random() < 0.22)
+          sampleAndStart('page');
+        else if (!interactive) {
+          lastMouse = { x: ev.clientX, y: ev.clientY };
+          var chase = BEHAVIORS.filter(function (b) {
+            return b.id === 'zoom-chase'; })[0];
+          var cooled = !lastRun['zoom-chase'] ||
+            Date.now() - lastRun['zoom-chase'] >
+              petSettings.chaseCooldownSec * 1000;
+          /* sometimes mode: probability roll per empty-area
+             click/tap (startAct gates); always mode already
+             follows, off never chases. */
+          if (petSettings.chaseMode === 'probability' &&
+              cooled && !still &&
+              startAct(chase, lastMouse, 'tap')) {}
+          else if (petSettings.chaseMode !== 'always' &&
+                   Math.random() < 0.06)
+            sampleAndStart('tap', lastMouse);
+        }
+      }, true);
+      document.addEventListener('mousemove', function () {
+        lastInteract = Date.now();
+      }, { passive: true });
     }
     function toyPoint(ev) {
       var r = pet.getBoundingClientRect();
@@ -192,6 +1121,7 @@
                y: (ev.clientY - r.top) / r.height };
     }
     pet.addEventListener('pointerdown', function (ev) {
+      if (floatState) return;
       var pt = toyPoint(ev);
       if (Math.hypot(pt.x - toy.x, pt.y - toy.y) < 0.14) {
         toy.drag = true; toy.moved = 0;
@@ -237,12 +1167,12 @@
       var dim = feat.dim || 1;
       if (feat.color === 'rainbow' || feat.color === 'pastel') {
         var hue = (gx / cols * 300 + gy / cols * 140 + t * 0.7) % 360;
-        return hsl(hue, feat.color === 'pastel' ? 70 : 100,
-          (feat.color === 'pastel' ? 72 : 52 + density * 22) * dim);
+        return hsl(hue, (feat.color === 'pastel' ? 70 : 100) * batt.saturation,
+          (feat.color === 'pastel' ? 72 : 52 + density * 22) * dim * batt.brightness);
       }
       if (feat.color === 'bands') {
         var bh = (Math.floor(gy / 6) * 47 + t * 0.4) % 360;
-        return hsl(bh, 90, 55 + density * 20);
+        return hsl(bh, 90 * batt.saturation, (55 + density * 20) * batt.brightness);
       }
       if (feat.color === 'shades') {
         var idx = Math.min(feat.shades.length - 1,
@@ -255,9 +1185,9 @@
         var h = density > 0.62 ? feat.hue : feat.hue2;
         var l = feat.bg === '#f2f2ee' || feat.bg === '#fdf3d8' || feat.bg === '#c0c0c0'
           ? 32 + density * 18 : 52 + density * 22;
-        return hsl(h, 85, l * dim);
+        return hsl(h, 85 * batt.saturation, l * dim * batt.brightness);
       }
-      return hsl(feat.hue, 95, (48 + density * 30) * dim);
+      return hsl(feat.hue, 95 * batt.saturation, (48 + density * 30) * dim * batt.brightness);
     }
     function accessory(cell) {
       var a = feat.accessory, u = W / 528;
@@ -488,16 +1418,30 @@
     }
     function draw(units) {
       units = units == null ? 1 : units;
+      if (!still) units *= batt.speed;
       t += units;
       if (poke > 0) poke = Math.max(0, poke - units);
       if (scatter > 0) scatter = Math.max(0, scatter - units);
       var cols = Math.max(16, Math.round(baseCols * (feat.colsFactor || 1)));
       var cell = W / cols;
       var ramp = feat.glyphs;
-      /* phosphor decay: translucent wash leaves trails; others opaque */
+      /* phosphor decay: translucent wash leaves trails; others
+         opaque. while free-floating truly transparent, decay
+         wash included (oz dec 18 14:43): glyph cloud only, no
+         container rectangle/background/grid box. the cloud is
+         scaled up to fill the element so the box is glyph
+         bounds, not tile bounds. */
+      if (floatState) ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = feat.motion === 'decay' && !still
         ? 'rgba(2,18,2,0.32)' : feat.bg;
-      ctx.fillRect(0, 0, W, H);
+      if (!floatState) ctx.fillRect(0, 0, W, H);
+      var floatZoom = floatState ? 1.3 : 1;
+      if (floatState) {
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(floatZoom, floatZoom);
+        ctx.translate(-W / 2, -H / 2);
+      }
       ctx.font = 'bold ' + Math.round(cell * 1.25) +
         "px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
       ctx.textAlign = 'center';
@@ -506,10 +1450,17 @@
       ctx.shadowColor = feat.bleed ? 'rgba(43,36,28,.6)' : 'currentColor';
       var bounce = (feat.motion === 'bounce' || feat.motion === 'thunk') && poke > 0
         ? Math.sin(poke / 30 * Math.PI) * cell * (feat.motion === 'thunk' ? 0.5 : 1.2) : 0;
-      var amp = scatter > 0 ? cell * 1.6 : poke > 0 ? cell * 0.9 : cell * 0.22;
+      var amp = scatter > 0 ? cell * 1.6 : poke > 0 ? cell * 0.9 :
+        cell * (0.22 + 0.5 * batt.jitter + 0.35 * batt.glitch);
       if (feat.motion === 'still' || feat.motion === 'pulse-slow') amp *= 0.35;
       var flung = scatter > 0 ? scatter / 90 : 0;
-      var blink = scatter > 0 || guideState === 'error' || (t % 240) > 232;
+      var outP2 = outProgress();
+      if (outAct && outAct.b.kind === 'explode' && outP2 > 0)
+        flung = Math.max(flung, 3.2 * (outP2 < 0.5
+          ? outP2 * 2 : (1 - outP2) * 2));
+      var blinkPeriod = 240 / batt.blink;
+      var blink = scatter > 0 || guideState === 'error' ||
+        (t % blinkPeriod) > blinkPeriod - 8;
       /* gaze priority (oz dec 17 01:22): cursor by default, toy
          only while it is actually moving; toy settles -> back
          to last cursor. no cursor yet / long idle -> slow drift. */
@@ -544,6 +1495,10 @@
         feat.motion === 'step8' ? Math.floor(t / 12) : t;
       var flick = Math.floor(stepT / (guideState === 'thinking' ? 3 : 7));
       if (guideState === 'speaking') bounce += Math.abs(Math.sin(t / 6)) * cell * 0.35;
+      if (!still && batt.hop > 0)
+        bounce += Math.pow(Math.max(0, Math.sin(t / 28)), 3) * batt.hop * cell * 0.9;
+      var paceX = still ? 0 : Math.sin(t / 30) * batt.pace * cell * 1.5;
+      var droopY = batt.droop * cell * 1.2;
       var pulse = feat.motion === 'pulse' ? Math.sin(t / 22) * 0.02 :
         feat.motion === 'pulse-slow' ? Math.sin(t / 60) * 0.015 : 0;
       var tearY = feat.motion === 'tear' ? (t * 3) % H : -999;
@@ -551,19 +1506,41 @@
         feat.motion === 'typein-slow' ? (t % 320) / 320 : 1;
       var cells = cellsFor(cols, cell);
       var fontPx = Math.round(cell * 1.25);
+      /* living act modulation */
+      var actEnv = actEnvelope();
+      var actKind = act && actEnv > 0 ? act.b.kind : null;
+      if (!actKind && outAct && outP2 > 0 &&
+          (outAct.b.kind === 'echo' || outAct.b.kind === 'spin')) {
+        actKind = outAct.b.kind; actEnv = Math.sin(outP2 * Math.PI);
+      }
+      if (actKind === 'hop') bounce += Math.abs(Math.sin(actEnv * Math.PI * 3)) * cell * 1.1;
+      if (actKind === 'wave') paceX += Math.sin(t / 5) * cell * 0.8 * actEnv;
+      if (actKind === 'nap' || actKind === 'yawn') droopY += cell * 0.9 * actEnv;
+      if (actKind === 'hiccup') bounce += (actEnv > 0.45 && actEnv < 0.6 ? cell * 1.3 : 0);
+      var spinAng = actKind === 'spin' ? actEnv * Math.PI * 2 : 0;
+      var meltK = actKind === 'melt' ? actEnv : 0;
       for (var gy = 0; gy < cols; gy++) {
         for (var gx = 0; gx < cols; gx++) {
           var ci = gy * cols + gx;
-          var x = cells.x[ci], y = cells.y[ci] - bounce;
+          var x = cells.x[ci] + paceX, y = cells.y[ci] - bounce + droopY;
           var dx = cells.dx[ci], dy = cells.dy[ci] - bounce;
           var d = cells.d[ci];
           var wob = Math.sin(stepT / 14 + d / (cell * 2)) * amp;
-          var edge = W * (0.36 + 0.22 * flung + pulse);
-          if (d + wob >= edge) continue;
+          var edge = W * (0.36 + 0.22 * flung + pulse - 0.045 * batt.droop);
+          var shapeD = null;
+          if (actKind === 'shape' || actKind === 'glyph') {
+            shapeD = shapeDensity(act.b.shape ||
+              (act.b.glyph === '♥' ? 'heart' :
+               act.b.glyph === '★' ? 'star' : 'spiral'),
+              dx / (W * 0.42), (dy) / (H * 0.42));
+            if (shapeD < 0.35 - 0.3 * (1 - actEnv)) continue;
+          } else if (d + wob >= edge * (1 + meltK * 0.25)) continue;
           if (gx / cols > reveal && hash(gx, gy, 3) > 0.15) continue;
           if (feat.motion === 'dither' && (gx + gy) % 2 === 0 && d > W * 0.22) continue;
-          var density = cells.density[ci];
-          if (hash(gx, gy, flick) > density + 0.25 - 0.3 * flung - (feat.sparse || 0)) continue;
+          var density = shapeD != null
+            ? cells.density[ci] * (1 - actEnv) + shapeD * actEnv
+            : cells.density[ci];
+          if (hash(gx, gy, flick) > density + 0.25 - 0.3 * flung - (feat.sparse || 0) - 0.18 * batt.droop) continue;
           if (!blink) {
             var ex1 = W * 0.415 + eyeX, ex2 = W * 0.575 + eyeX;
             var ey = H * 0.46 + eyeY - bounce;
@@ -576,6 +1553,8 @@
           if (ramp[level] === ' ') continue;
           var out = d > 0 ? flung * cell * 1.5 / d : 0;
           var px = x + dx * out + (hash(gx, gy, stepT) - 0.5) * amp;
+          if (batt.glitch > 0 && hash(gx, gy, flick + 91) < batt.glitch * 0.22)
+            px += (hash(gy, gx, flick) - 0.5) * cell * 3 * batt.glitch;
           var py = y + dy * out + (hash(gy, gx, stepT) - 0.5) * amp * 0.6;
           if (feat.motion === 'wave') px += Math.sin(py / (cell * 3) + t / 16) * cell * 0.7;
           if (feat.motion === 'tear' && Math.abs(py - tearY) < cell * 1.6) px += cell * 2.2;
@@ -594,13 +1573,85 @@
             ctx.fillStyle = '#00e5d0'; ctx.fillText(ramp[level], px + cell * 0.35, py);
             ctx.globalAlpha = 1;
           }
+          if (spinAng) {
+            var cosS = Math.cos(spinAng), sinS = Math.sin(spinAng);
+            var rx = px - W / 2, ry = py - H / 2;
+            px = W / 2 + rx * cosS - ry * sinS;
+            py = H / 2 + rx * sinS + ry * cosS;
+          }
+          if (meltK) {
+            py += meltK * Math.max(0, dy) * 0.35;
+            px += (px - W / 2) * meltK * 0.3;
+          }
+          var glyphCh = actKind === 'glyph' && density > 0.45
+            ? act.b.glyph : ramp[level];
           ctx.fillStyle = colorFor(gx, gy, density, cols);
-          ctx.fillText(ramp[level], px, py);
+          if (actKind === 'echo') {
+            ctx.globalAlpha = 0.35 * actEnv;
+            ctx.fillText(glyphCh, px + cell * 1.6 * actEnv,
+              py - cell * 0.8 * actEnv);
+            ctx.globalAlpha = 1;
+          }
+          ctx.fillText(glyphCh, px, py);
         }
       }
       ctx.shadowBlur = 0;
-      accessory(cell);
-      drawToy(cell);
+      if (batt.sparkle > 0.02) {
+        var sparks = Math.round(batt.sparkle * 14);
+        for (var sp = 0; sp < sparks; sp++) {
+          var sAng = hash(sp, 7, 3) * Math.PI * 2;
+          var sRad = W * (0.30 + 0.16 * hash(sp, 11, 5));
+          var rise = still ? 0 : ((t * 0.6 + sp * 37) % 60) / 60;
+          ctx.globalAlpha = 0.35 + 0.65 * batt.sparkle * (1 - rise);
+          ctx.fillStyle = colorFor(sp * 5, sp * 3, 0.95, cols);
+          ctx.fillText(sp % 3 === 0 ? '*' : sp % 3 === 1 ? '+' : '.',
+            W / 2 + Math.cos(sAng) * sRad + paceX,
+            H / 2 + Math.sin(sAng) * sRad - rise * cell * 2.2 + droopY);
+        }
+        ctx.globalAlpha = 1;
+      }
+      if (actKind === 'constellation') {
+        ctx.save();
+        ctx.globalAlpha = 0.75 * actEnv;
+        ctx.strokeStyle = colorFor(2, 2, 0.9, cols);
+        ctx.lineWidth = 1;
+        var pts = [];
+        for (var cp = 0; cp < 9; cp++)
+          pts.push([W / 2 + (hash(cp, 21, 4) - 0.5) * W * 0.8,
+                    H / 2 + (hash(cp, 33, 6) - 0.5) * H * 0.8]);
+        ctx.beginPath();
+        pts.forEach(function (pt, i) {
+          if (i) ctx.lineTo(pt[0], pt[1]); else ctx.moveTo(pt[0], pt[1]);
+        });
+        ctx.stroke();
+        pts.forEach(function (pt) { ctx.fillText('*', pt[0], pt[1]); });
+        ctx.restore();
+      }
+      if (actKind === 'nap') {
+        ctx.save();
+        ctx.globalAlpha = actEnv;
+        ctx.fillStyle = colorFor(4, 4, 0.9, cols);
+        ctx.fillText('z', W * 0.68, H * 0.30 - actEnv * cell);
+        ctx.fillText('Z', W * 0.76, H * 0.20 - actEnv * cell * 1.6);
+        ctx.restore();
+      }
+      if (actKind === 'sparkle') {
+        for (var sb = 0; sb < 22; sb++) {
+          var sbA = hash(sb, 41, 2) * Math.PI * 2;
+          var sbR = W * 0.44 * actEnv * (0.5 + hash(sb, 43, 3));
+          ctx.globalAlpha = 1 - actEnv * 0.6;
+          ctx.fillStyle = colorFor(sb * 3, sb, 0.95, cols);
+          ctx.fillText(sb % 2 ? '*' : '+',
+            W / 2 + Math.cos(sbA) * sbR,
+            H / 2 + Math.sin(sbA) * sbR);
+        }
+        ctx.globalAlpha = 1;
+      }
+      /* container-bound theme accessory (synthwave horizon
+         grid, frames, scanlines, glass…) stays home; the toy
+         stays home too. floating = glyph cloud only. */
+      if (!floatState) { accessory(cell); drawToy(cell); }
+      if (floatState) ctx.restore();
       for (var s = 0; s < scars; s++) {
         var ang3 = t / 160 + s * 2.399963;
         var rad = W * 0.44 + Math.sin(t / 50 + s) * cell * 0.4;
@@ -609,8 +1660,10 @@
           W / 2 + Math.cos(ang3) * rad, H / 2 + Math.sin(ang3) * rad);
       }
     }
-    if (still) { draw(); return { setTheme: setTheme, poke: pokePet, setState: setState, toy: toy,
-      gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; } }; }
+    if (still) { draw(); return { setTheme: setTheme, poke: pokePet, setState: setState, setBattery: setBattery, toy: toy,
+      gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; },
+      act: function () { return act ? act.b.id : null; },
+      doBehavior: function (id) { var b = BEHAVIORS.filter(function (x) { return x.id === id; })[0]; return startAct(b, lastMouse, 'manual'); } }; }
     var last = 0;
     (function loop(now) {
       requestAnimationFrame(loop);
@@ -619,10 +1672,26 @@
       last = now;
       draw(units);
     })(0);
-    return { setTheme: setTheme, poke: pokePet, setState: setState, toy: toy,
-      gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; } };
+    if (petSettings.chaseMode === 'always') startAlways();
+    return { setTheme: setTheme, poke: pokePet, setState: setState, setBattery: setBattery, toy: toy,
+      gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; },
+      act: function () { return act ? act.b.id : null; },
+      doBehavior: function (id) { var b = BEHAVIORS.filter(function (x) { return x.id === id; })[0]; return startAct(b, lastMouse, 'manual'); } };
   }
-  global.CasuPet = { mount: mount, FEATURES: FEATURES, FULL: FULL, featureFor: featureFor };
+  global.CasuPet = { mount: mount, FEATURES: FEATURES, FULL: FULL,
+    featureFor: featureFor, batteryBehavior: batteryBehavior,
+    effectiveState: effectiveState, normalizeBattery: normalizeBattery,
+    BATTERY_DIMS: BATTERY_DIMS, BEHAVIORS: BEHAVIORS,
+    sampleBehavior: sampleBehavior, clickTier: clickTier,
+    shapeDensity: shapeDensity, seededRng: seededRng,
+    PET_SETTINGS_DEFAULTS: PET_SETTINGS_DEFAULTS,
+    normalizePetSettings: normalizePetSettings,
+    readPetSettings: readPetSettings,
+    disabledBehaviors: disabledBehaviors,
+    chaseDesired: chaseDesired, floatStep: floatStep,
+    scrollThreshold: scrollThreshold,
+    component: { id: 'pet', version: 1,
+      settings: Object.keys(PET_SETTINGS_DEFAULTS) } };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = global.CasuPet;
   }

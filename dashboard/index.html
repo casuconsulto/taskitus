@@ -4677,8 +4677,24 @@ body:not(.compact) .row{padding-top:var(--theme-density-row-padding-y);padding-b
 
 /* ---- phone width (oz, dec 18, 2026): only the kanban strip may
    scroll horizontally; page/topbar/cards must fit the viewport ---- */
-html,body{overflow-x:clip;max-width:100%}
+/* dec 18 16:03 ios regression: overflow-x:clip alone does not
+   lock horizontal pan on ios safari when fixed/transformed pet
+   layers extend past the viewport. hidden fallback first, then
+   clip; overscroll + touch-action lock the pan itself. only the
+   kanban strip may scroll sideways. */
+html,body{overflow-x:hidden;overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
+body{position:relative;width:100%}
 .wrap{width:100%;max-width:min(1240px,100%)}
+.layout,.rail,.groups,.board-subgroups,.readout{min-width:0}
+.layout>*,.rail>*,.groups>*,.board-subgroups>*{min-width:0}
+.sheet,.overlay{max-width:100%}
+pre,code{max-width:100%;overflow-wrap:anywhere}
+@media (max-width:640px){
+  html,body{touch-action:pan-y pinch-zoom}
+  .kanban-strip,[data-kanban]{touch-action:pan-x pan-y}
+  .rail,.groups{grid-template-columns:minmax(0,1fr)}
+  .readout{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 img,canvas,video,svg{max-width:100%}
 .pills,.week-strip{flex-wrap:wrap;overflow-x:visible}
 .table-scroll{overflow-x:visible}
@@ -4729,8 +4745,24 @@ img,canvas,video,svg{max-width:100%}
 @keyframes dash-refresh-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.topbar .refresh-btn.refreshing svg{animation:none}}/* ---- phone width (oz, dec 18, 2026): only the kanban strip may
    scroll horizontally; page/topbar/cards must fit the viewport ---- */
-html,body{overflow-x:clip;max-width:100%}
+/* dec 18 16:03 ios regression: overflow-x:clip alone does not
+   lock horizontal pan on ios safari when fixed/transformed pet
+   layers extend past the viewport. hidden fallback first, then
+   clip; overscroll + touch-action lock the pan itself. only the
+   kanban strip may scroll sideways. */
+html,body{overflow-x:hidden;overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
+body{position:relative;width:100%}
 .wrap{width:100%;max-width:min(1240px,100%)}
+.layout,.rail,.groups,.board-subgroups,.readout{min-width:0}
+.layout>*,.rail>*,.groups>*,.board-subgroups>*{min-width:0}
+.sheet,.overlay{max-width:100%}
+pre,code{max-width:100%;overflow-wrap:anywhere}
+@media (max-width:640px){
+  html,body{touch-action:pan-y pinch-zoom}
+  .kanban-strip,[data-kanban]{touch-action:pan-x pan-y}
+  .rail,.groups{grid-template-columns:minmax(0,1fr)}
+  .readout{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 img,canvas,video,svg{max-width:100%}
 .pills,.week-strip{flex-wrap:wrap;overflow-x:visible}
 .table-scroll{overflow-x:visible}

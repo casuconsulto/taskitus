@@ -143,22 +143,28 @@ tacitus's corner — live — tacitus's own room, under his direction
 
 github — everything else public
 
-deploy-budget (PYTHON) — a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers
-  https://github.com/ozmos343/deploy-budget
-taskitus (JAVASCRIPT) — The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.
-  https://github.com/ozmos343/taskitus
-specs () — every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public
-  https://github.com/ozmos343/specs
 themes (PYTHON) — The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.
   https://github.com/ozmos343/themes
 laplaya-remote (C#) — global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required
   https://github.com/ozmos343/laplaya-remote
+agent-onboarding (PYTHON) — 
+  https://github.com/ozmos343/agent-onboarding
+specs () — every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public
+  https://github.com/ozmos343/specs
+casu-mcp (PYTHON) — one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl
+  https://github.com/ozmos343/casu-mcp
 local-agent (GO) — 
   https://github.com/ozmos343/local-agent
 approve (CSS) — passkey approval page for oz's local-agent — approve.casuconsulto.click
   https://github.com/ozmos343/approve
-casu-mcp (PYTHON) — one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl
-  https://github.com/ozmos343/casu-mcp
+taskitus (JAVASCRIPT) — The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.
+  https://github.com/ozmos343/taskitus
+deploy-budget (PYTHON) — a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers
+  https://github.com/ozmos343/deploy-budget
+retention-pond (PYTHON) — Standalone music download and tagging service — YouTube, SoundCloud and Suno — with its /add interface. Extracted from la.playa.
+  https://github.com/ozmos343/retention-pond
+tcpbot (RUBY) — Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.
+  https://github.com/ozmos343/tcpbot
 bownser (GO) — Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI
   https://github.com/ozmos343/bownser
 343-harness (RUST) — A Rust service that routes all cloud AI inference through one OpenAI-compatible endpoint — providers, failover, and a usage ledger in one place.
@@ -167,8 +173,6 @@ la-logos (PYTHON) — local unlimited dictation: go brain + wpf shell, casu-deck
   https://github.com/ozmos343/la-logos
 toys (PYTHON) — rapid-prototype tier: *.toys.casuconsulto.click
   https://github.com/ozmos343/toys
-retention-pond (PYTHON) — Standalone music download and tagging service — YouTube, SoundCloud and Suno — with its /add interface. Extracted from la.playa.
-  https://github.com/ozmos343/retention-pond
 sigsegv (JAVASCRIPT) — glitch horde climbing a firewall — browser pachinko-rpg lane, offline pwa
   https://github.com/ozmos343/sigsegv
 suno-art-dice (PYTHON) — 
@@ -179,10 +183,6 @@ preview-host (PYTHON) — the generic preview vhost server — every project get
   https://github.com/ozmos343/preview-host
 wake-trigger (PYTHON) — Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.
   https://github.com/ozmos343/wake-trigger
-agent-onboarding (PYTHON) — 
-  https://github.com/ozmos343/agent-onboarding
-tcpbot (RUBY) — Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.
-  https://github.com/ozmos343/tcpbot
 poop-structures (JAVASCRIPT) — a live-coding music dsl where notes and audio are both first-class citizens. song a day. name is a typo, canon.
   https://github.com/ozmos343/poop-structures
 euthymia (JAVASCRIPT) — a mobile-first, touch-first, multimodal daw in a box of peculiar gadgets; euthymia is curiosity and intrigue

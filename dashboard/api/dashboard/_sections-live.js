@@ -78,6 +78,32 @@ function dayCount(startIso, now) {
   const [y, m, d] = startIso.split('-').map(Number);
   return Math.round((today - Date.UTC(y, m - 1, d)) / 86400000) + 1;
 }
+// Derived-display task items: stored summary/details in the tasks API
+// carry day counts that go stale daily (sober-glance stored 92/42 while
+// computed was 96/46, dec 18 2026). Recompute at request time from the
+// start dates; stored text never wins. Audit dec 18: sober-glance and
+// quit are the only date-derived count summaries in live groups — other
+// numbers (tracks, files) are editorial snapshots, not formulas.
+function withComputedCounts(data, now = new Date()) {
+  const sober = dayCount(SOBER_START, now);
+  const nic = dayCount(NICOTINE_START, now);
+  const fixItem = (it) => {
+    if (!it) return it;
+    if (it.id === 'sober-glance') return { ...it,
+      summary: `One place for both counts — ${sober} days sober, nicotine-free day ${nic}.`,
+      details: `${sober} days sober since Sep 14, 2026 (day 1 Sep 14); nicotine-free day ${nic} since Nov 3, 2026 (day 1 Nov 3).` };
+    if (it.id === 'quit') return { ...it, summary: `Day ${nic} nicotine-free.` };
+    return it;
+  };
+  const out = { ...data };
+  if (Array.isArray(data.groups)) out.groups = data.groups.map((g) => (
+    { ...g, items: (g.items || []).map(fixItem) }));
+  if (Array.isArray(data.projects)) out.projects = data.projects.map((pr) => (
+    pr && pr.id === 'sober-glance'
+      ? { ...pr, where: `One place for both counts — ${sober} days sober, nicotine-free day ${nic}.` }
+      : pr));
+  return out;
+}
 function dateLabel(now) {
   return new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(now);
 }
@@ -278,9 +304,9 @@ async function withLiveSections(data, deps = {}) {
       ...(travel ? [] : ['travel']),
       ...(agendaMerged.live ? [] : ['agenda-calendar-extras'])],
   };
-  return { data: out, live: { weather: !!weather,
+  return { data: withComputedCounts(out, now), live: { weather: !!weather,
     github: !!(github && github.length), digest: !!digest,
     agendaExtras: agendaMerged.live, travel: !!travel } };
 }
 
-module.exports = { withLiveSections, dayCount, agendaStanding, crosswordFor, travelEventsToday, WORD_SQUARES, _cache: cache };
+module.exports = { withLiveSections, withComputedCounts, dayCount, agendaStanding, crosswordFor, travelEventsToday, WORD_SQUARES, _cache: cache };

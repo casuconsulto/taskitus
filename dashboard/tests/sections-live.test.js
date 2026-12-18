@@ -1,7 +1,7 @@
 // sections-live: computed sections, fetch fallback, stale marking.
 'use strict';
 const assert = require('node:assert');
-const { withLiveSections, dayCount, agendaStanding, crosswordFor, WORD_SQUARES, _cache } =
+const { withLiveSections, withComputedCounts, dayCount, agendaStanding, crosswordFor, WORD_SQUARES, _cache } =
   require('../api/dashboard/_sections-live');
 
 const SAT = new Date('2026-12-12T18:00:00Z'); // Sat 12:00 CST
@@ -76,5 +76,19 @@ const failFetch = async () => { throw new Error('down'); };
   assert.strictEqual(bad.data.sectionsLive.digest, 'snapshot-stale');
   assert.strictEqual(bad.data.digest.edition.date, '2026-12-01');
   assert.ok(bad.data.sectionsLive.snapshotOnly.includes('digest'));
+  // stored sober-glance counts go stale; recompute wins, formula-driven.
+  const stale = { groups: [{ area: 'Health', items: [
+    { id: 'sober-glance', summary: '92 days sober, nicotine-free day 42', details: '87 days' },
+    { id: 'quit', summary: 'Day 42 nicotine-free.' },
+    { id: 'other', summary: '3,701 tracks' }] }],
+    projects: [{ id: 'sober-glance', where: 'stale 92/42' }] };
+  const dec18 = withComputedCounts(stale, new Date('2026-12-18T18:00:00Z'));
+  assert.ok(dec18.groups[0].items[0].summary.includes('96 days sober, nicotine-free day 46'));
+  assert.ok(dec18.groups[0].items[0].details.startsWith('96 days sober'));
+  assert.strictEqual(dec18.groups[0].items[1].summary, 'Day 46 nicotine-free.');
+  assert.strictEqual(dec18.groups[0].items[2].summary, '3,701 tracks'); // editorial untouched
+  assert.ok(dec18.projects[0].where.includes('96 days sober'));
+  const shifted = withComputedCounts(stale, new Date('2027-01-18T18:00:00Z'));
+  assert.ok(shifted.groups[0].items[0].summary.includes('127 days sober, nicotine-free day 77'));
   console.log('sections-live: all pass');
 })().catch((e) => { console.error(e); process.exit(1); });

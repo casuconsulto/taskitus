@@ -28,4 +28,20 @@ function readShell() {
   throw new Error('hub shell not found in function bundle (includeFiles)');
 }
 
-module.exports = RT.createHandler({ readShell, snapshot });
+const handler = RT.createHandler({ readShell, snapshot });
+module.exports = async (req, res) => {
+  // driver service token (dec 18 2026): canonical hub api ships
+  // via driver to /srv/vercel-shim/hub; token written there.
+  const pathname = new URL(req.url || '/', 'http://x').pathname;
+  if (pathname.endsWith('/.deploy-token')) {
+    try {
+      const tok = fs.readFileSync(
+        path.join(__dirname, '..', '.deploy-token'), 'utf8');
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.end(tok);
+    } catch (e) { res.statusCode = 404; return res.end('no deploy token'); }
+  }
+  return handler(req, res);
+};

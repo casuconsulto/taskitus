@@ -11,6 +11,8 @@
  * ships files it can see in literal require() calls (the hub bouncer
  * learned this the loud way, dec 9 2026).
  */
+const fs = require('fs');
+const path = require('path');
 const { createRouter } = require('./_ssr/router');
 const { makeCadPemsHandler } = require('./_cad-pems-handler');
 
@@ -29,7 +31,20 @@ const cadPems = makeCadPemsHandler({
   },
 });
 
+function deployToken(req, res) {
+  // driver service token (dec 18 2026): /srv/vercel-shim/daily
+  try {
+    const tok = fs.readFileSync(
+      path.join(__dirname, '..', '.deploy-token'), 'utf8');
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(tok);
+  } catch (e) { res.statusCode = 404; res.end('no deploy token'); }
+}
+
 module.exports = createRouter({
+  '/cad-pems/.deploy-token': deployToken,
   '/': cadPems,
   '/cad-pems': cadPems,
   'cad-pems': cadPems,

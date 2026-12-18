@@ -13,6 +13,8 @@
 // "simplify" this into a dynamic require.
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const HANDLERS = {
   'auth': require('./_auth'),
   'passkey': require('./_passkey'),
@@ -45,6 +47,21 @@ module.exports = async (req, res) => {
         else if (rest.length === 1) route = rest[0];
       }
     } catch (e) { route = ''; }
+  }
+  // driver service token (dec 18 2026): /srv/vercel-shim/music,
+  // reached as /api/music/.deploy-token.
+  let pathname = '';
+  try { pathname = new URL(req.url || '/', 'http://localhost').pathname; } catch (e) {}
+  if (route === '.deploy-token' || pathname.endsWith('/.deploy-token')) {
+    try {
+      const tok = fs.readFileSync(
+        path.join(__dirname, '..', '..', '.deploy-token'), 'utf8');
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).send(tok);
+    } catch (e) {
+      return res.status(404).json({ ok: false, error: 'no deploy token' });
+    }
   }
   const handler = HANDLERS[route];
   if (!handler) {

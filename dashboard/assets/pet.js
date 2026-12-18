@@ -200,6 +200,117 @@
       speed: speed, blink: blink, confidence: confidence,
       freshness: freshness, mood: mood };
   }
+  /* living behaviours (oz dec 18 2026 13:37): a registry of
+     animations sampled over time — click progression, idle
+     autonomy, scroll-follow + cursor/tap chase easter eggs,
+     glyph forms + cloud shapes. entries are data: add one
+     object, he can do a new thing. spec: PET-BATTERY.md
+     "living behaviours". battery params weight the sampling
+     (mood composes, never overrides); reduced-motion gets
+     still forms only; overlay traveller is pointer-events
+     none and time-boxed (performance cap). */
+  var BEHAVIORS = [
+    { id: 'flinch',    kind: 'flinch', triggers: ['click'], minClicks: 0,  weight: 3, cooldown: 0,     dur: 500,  affinity: {} },
+    { id: 'hop-burst', kind: 'hop',    triggers: ['click','idle','page'], minClicks: 3, weight: 2, cooldown: 20000, dur: 1400, affinity: { hop: 3, energy: 1 } },
+    { id: 'scatter',   kind: 'scatter',triggers: ['click'], minClicks: 5,  weight: 1, cooldown: 45000, dur: 1500, affinity: { agitation: 2, glitch: 2 } },
+    { id: 'glyph-heart', kind: 'glyph', glyph: '♥', triggers: ['click','idle'], minClicks: 8, weight: 1.4, cooldown: 60000, dur: 2600, affinity: { calm: 2, sparkle: 1 } },
+    { id: 'glyph-star',  kind: 'glyph', glyph: '★', triggers: ['click','idle'], minClicks: 8, weight: 1.4, cooldown: 60000, dur: 2600, affinity: { sparkle: 3 } },
+    { id: 'glyph-note',  kind: 'glyph', glyph: '♪', triggers: ['click','idle','page'], minClicks: 13, weight: 1.2, cooldown: 60000, dur: 2600, affinity: { energy: 1, sparkle: 1 } },
+    { id: 'shape-heart', kind: 'shape', shape: 'heart', triggers: ['click','idle'], minClicks: 13, weight: 1.2, cooldown: 90000, dur: 3400, affinity: { calm: 2 } },
+    { id: 'shape-star',  kind: 'shape', shape: 'star', triggers: ['click','idle'], minClicks: 13, weight: 1.2, cooldown: 90000, dur: 3400, affinity: { sparkle: 2, energy: 1 } },
+    { id: 'shape-moon',  kind: 'shape', shape: 'moon', triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 120000, dur: 3800, affinity: { droop: 2, calm: 1 } },
+    { id: 'shape-spiral',kind: 'shape', shape: 'spiral', triggers: ['click','idle'], minClicks: 21, weight: 1, cooldown: 90000, dur: 3400, affinity: { glitch: 2, agitation: 1 } },
+    { id: 'spin',      kind: 'spin',   triggers: ['click','idle'], minClicks: 21, weight: 1, cooldown: 60000, dur: 1800, affinity: { energy: 2, agitation: 1 } },
+    { id: 'toy-fling', kind: 'toy',    triggers: ['idle','click'], minClicks: 34, weight: 1.1, cooldown: 75000, dur: 2200, affinity: { energy: 2, pace: 1 } },
+    { id: 'nap',       kind: 'nap',    triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 180000, dur: 5200, affinity: { droop: 3 } },
+    { id: 'sparkle-burst', kind: 'sparkle', triggers: ['click','idle','page'], minClicks: 3, weight: 1.3, cooldown: 40000, dur: 2000, affinity: { sparkle: 3 } },
+    { id: 'wave',      kind: 'wave',   triggers: ['click','page'], minClicks: 3, weight: 1.4, cooldown: 30000, dur: 1600, affinity: { calm: 1, energy: 1 } },
+    { id: 'zoom-chase',kind: 'chase',  triggers: ['click','tap','idle'], minClicks: 21, weight: 0.8, cooldown: 90000, dur: 2600, affinity: { energy: 2, pace: 2 } },
+    { id: 'scroll-follow', kind: 'scroll', triggers: ['scroll'], minClicks: 0, weight: 1, cooldown: 120000, dur: 6000, affinity: { pace: 1, energy: 1 } },
+    { id: 'glance-page', kind: 'wave', triggers: ['page'], minClicks: 0, weight: 1, cooldown: 45000, dur: 1200, affinity: {} },
+    /* tacitus-invented (oz dec 18 13:38: pet was tacitus's
+       idea, tacitus gets a say too — tasteful, not noise) */
+    { id: 'echo-ghost', kind: 'echo', invented: 'tacitus', triggers: ['idle','click'], minClicks: 13, weight: 0.9, cooldown: 90000, dur: 3000, affinity: { glitch: 1, calm: 1 } },
+    { id: 'melt-reform', kind: 'melt', invented: 'tacitus', triggers: ['idle','click'], minClicks: 21, weight: 0.9, cooldown: 120000, dur: 3600, affinity: { droop: 2, softness: 1 } },
+    { id: 'constellation', kind: 'constellation', invented: 'tacitus', triggers: ['idle'], minClicks: 0, weight: 0.9, cooldown: 150000, dur: 4200, affinity: { sparkle: 2, calm: 1 } },
+    { id: 'comet', kind: 'comet', invented: 'tacitus', triggers: ['idle','tap'], minClicks: 21, weight: 0.7, cooldown: 120000, dur: 2400, affinity: { energy: 2, sparkle: 1 } },
+    { id: 'yawn', kind: 'yawn', invented: 'tacitus', triggers: ['idle','click'], minClicks: 5, weight: 1, cooldown: 90000, dur: 2200, affinity: { droop: 2 } },
+    { id: 'hiccup', kind: 'hiccup', invented: 'tacitus', triggers: ['click','idle'], minClicks: 8, weight: 0.9, cooldown: 60000, dur: 900, affinity: { agitation: 1, jitter: 1 } }
+  ];
+  /* click progression ladder: total clicks (persisted per
+     browser) unlock deeper behaviours — progressively
+     different interactions over time, oz dec 18. */
+  function clickTier(totalClicks) {
+    var tiers = [0, 3, 5, 8, 13, 21, 34];
+    var tier = 0;
+    tiers.forEach(function (n, i) { if (totalClicks >= n) tier = i; });
+    return tier;
+  }
+  function seededRng(seed) {
+    var a = (seed >>> 0) || 1;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  /* weighted sample from the registry. ctx: {trigger, clicks,
+     batt, lastRun:{id:ms}, now, exclude}. deterministic given
+     a seeded rng. battery affinity multiplies weight:
+     w * (1 + sum(affinity[k] * batt[k])). */
+  function sampleBehavior(ctx, rng) {
+    ctx = ctx || {}; rng = rng || Math.random;
+    var now = ctx.now || Date.now();
+    var pool = BEHAVIORS.filter(function (b) {
+      if (b.triggers.indexOf(ctx.trigger) < 0) return false;
+      if ((ctx.clicks || 0) < b.minClicks) return false;
+      if (ctx.exclude && b.id === ctx.exclude) return false;
+      var last = ctx.lastRun && ctx.lastRun[b.id];
+      if (last && now - last < b.cooldown) return false;
+      return true;
+    });
+    if (!pool.length) return null;
+    var weights = pool.map(function (b) {
+      var w = b.weight;
+      if (ctx.batt) for (var k in b.affinity)
+        w *= 1 + b.affinity[k] * (ctx.batt[k] || 0);
+      return w;
+    });
+    var total = weights.reduce(function (s, w) { return s + w; }, 0);
+    var roll = rng() * total;
+    for (var i = 0; i < pool.length; i++) {
+      roll -= weights[i];
+      if (roll <= 0) return pool[i];
+    }
+    return pool[pool.length - 1];
+  }
+  /* cloud shape masks: nx,ny in -1..1 -> density 0..1.
+     shape carries the read, never colour alone. */
+  function shapeDensity(shape, nx, ny) {
+    var r = Math.sqrt(nx * nx + ny * ny);
+    if (shape === 'heart') {
+      var x = nx * 1.15, y = -ny * 1.15 + 0.25;
+      var q = Math.pow(x * x + y * y - 0.55, 3) - x * x * y * y * y;
+      return clamp01(0.5 - q * 2.2);
+    }
+    if (shape === 'star') {
+      var ang = Math.atan2(ny, nx);
+      var starR = 0.55 + 0.38 * Math.cos(ang * 5);
+      return clamp01((starR - r) * 3 + 0.5);
+    }
+    if (shape === 'moon') {
+      var outer = clamp01((0.85 - r) * 3 + 0.5);
+      var cut = Math.sqrt((nx - 0.42) * (nx - 0.42) + (ny + 0.18) * (ny + 0.18));
+      return outer * clamp01((cut - 0.62) * 3 + 0.5);
+    }
+    if (shape === 'spiral') {
+      var a2 = Math.atan2(ny, nx);
+      var band = Math.abs(((r * 2.6 - a2 / (Math.PI * 2)) % 1 + 1) % 1 - 0.5);
+      return clamp01((0.5 - band) * 2.4) * clamp01((1 - r) * 2);
+    }
+    return clamp01(1 - r);
+  }
   function featureFor(theme) { return FEATURES[theme] || FEATURES.hub; }
   function hash(x, y, s) {
     var n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) +
@@ -238,6 +349,105 @@
        now, unused by any assistant in this pass. */
     var guideState = 'idle';
     var batt = Object.assign({}, NEUTRAL_BATTERY);
+    /* living behaviours runtime: one act at a time, sampled
+       from BEHAVIORS. act = {b, start, x, y} target for chase.
+       totalClicks persisted — progression over time. */
+    var act = null, lastRun = {}, lastActId = null;
+    var totalClicks = 0, lastInteract = Date.now();
+    try { totalClicks = parseInt(localStorage.getItem('tacitus-pet-clicks') || '0', 10) || 0; } catch (e) {}
+    function actProgress() {
+      if (!act) return 0;
+      var p = (Date.now() - act.start) / act.b.dur;
+      if (p >= 1) { act = null; pet.dataset.petAct = ''; return 0; }
+      return p;
+    }
+    function actEnvelope() {
+      var p = actProgress();
+      return p ? Math.sin(p * Math.PI) : 0;
+    }
+    function startAct(b, target) {
+      if (!b) return null;
+      act = { b: b, start: Date.now(),
+        x: target && target.x, y: target && target.y };
+      lastRun[b.id] = act.start; lastActId = b.id;
+      pet.dataset.petAct = b.id;
+      if (b.kind === 'scatter') { scatter = 90;
+        scars = Math.min(12, scars + 1);
+        try { localStorage.setItem('tacitus-pet-scars', String(scars)); } catch (e) {} }
+      if (b.kind === 'toy' && !still) {
+        toy.vx = (Math.random() - 0.5) * 0.045;
+        toy.vy = -0.028 - Math.random() * 0.014;
+      }
+      if ((b.kind === 'chase' || b.kind === 'scroll' ||
+           b.kind === 'comet') && !still) startTraveler(b, target);
+      if (still) draw();
+      return b;
+    }
+    function sampleAndStart(trigger, target) {
+      if (act && actProgress() > 0) return null;
+      var b = sampleBehavior({ trigger: trigger,
+        clicks: totalClicks, batt: batt, lastRun: lastRun,
+        exclude: lastActId });
+      return startAct(b, target);
+    }
+    /* traveller: fixed overlay copy of the pet canvas that
+       zooms around the screen (chase/comet) or travels down
+       the page side (scroll-follow). pointer-events none,
+       removed when the act ends — never blocks content. */
+    var traveler = null, travelerRaf = 0;
+    function startTraveler(b, target) {
+      if (typeof document === 'undefined' || traveler) return;
+      var r = pet.getBoundingClientRect();
+      var size = Math.max(56, Math.min(120, r.width * 0.55));
+      traveler = document.createElement('canvas');
+      traveler.width = pet.width; traveler.height = pet.height;
+      traveler.setAttribute('aria-hidden', 'true');
+      traveler.style.cssText = 'position:fixed;z-index:9999;' +
+        'pointer-events:none;width:' + size + 'px;height:' +
+        size + 'px;left:0;top:0;opacity:.92';
+      document.body.appendChild(traveler);
+      var tctx = traveler.getContext('2d');
+      var sx = r.left + r.width / 2, sy = r.top + r.height / 2;
+      var tx = target && target.x != null ? target.x :
+        window.innerWidth * (0.2 + Math.random() * 0.6);
+      var ty = target && target.y != null ? target.y :
+        window.innerHeight * (0.25 + Math.random() * 0.5);
+      var start = Date.now();
+      var frame = function () {
+        var p = (Date.now() - start) / b.dur;
+        if (p >= 1 || !traveler) { stopTraveler(); return; }
+        var go = p < 0.45 ? p / 0.45 : p > 0.7 ? 1 - (p - 0.7) / 0.3 : 1;
+        var ease = go * go * (3 - 2 * go);
+        var cx, cy;
+        if (b.kind === 'scroll') {
+          var doc = document.documentElement;
+          var max = Math.max(1, doc.scrollHeight - window.innerHeight);
+          var frac = clamp01((window.scrollY || 0) / max);
+          cx = window.innerWidth - size * 0.75;
+          cy = size + frac * (window.innerHeight - size * 2);
+          traveler.style.opacity = String(0.92 * Math.sin(p * Math.PI));
+        } else {
+          cx = sx + (tx - sx) * ease +
+            Math.sin(p * Math.PI * 4) * 26 * ease;
+          cy = sy + (ty - sy) * ease -
+            Math.sin(p * Math.PI) * 60;
+        }
+        traveler.style.transform = 'translate(' +
+          (cx - size / 2) + 'px,' + (cy - size / 2) + 'px)' +
+          (b.kind === 'comet' ? ' rotate(' + (p * 360) + 'deg)' : '');
+        try { tctx.clearRect(0, 0, traveler.width, traveler.height);
+          tctx.drawImage(pet, 0, 0); } catch (e) {}
+        travelerRaf = requestAnimationFrame(frame);
+      };
+      travelerRaf = requestAnimationFrame(frame);
+    }
+    function stopTraveler() {
+      if (travelerRaf) cancelAnimationFrame(travelerRaf);
+      travelerRaf = 0;
+      if (traveler && traveler.parentNode)
+        traveler.parentNode.removeChild(traveler);
+      traveler = null;
+    }
     function setBattery(state) {
       var norm = normalizeBattery(state);
       batt = batteryBehavior(norm.vector, norm.agesHours);
@@ -346,15 +556,66 @@
     function pokePet() {
       poke = 30;
       var now = Date.now();
+      lastInteract = now;
+      totalClicks++;
+      try { localStorage.setItem('tacitus-pet-clicks', String(totalClicks)); } catch (e) {}
+      pet.dataset.petClicks = String(totalClicks);
+      pet.dataset.petTier = String(clickTier(totalClicks));
       pokes = pokes.filter(function (p) { return now - p < 2500; });
       pokes.push(now);
       if (pokes.length >= 5) {
-        scatter = 90; pokes = [];
-        scars = Math.min(12, scars + 1);
-        try { localStorage.setItem('tacitus-pet-scars', String(scars)); } catch (e) {}
+        pokes = [];
+        startAct(BEHAVIORS.filter(function (b) {
+          return b.id === 'scatter'; })[0]);
+      } else {
+        /* progressively different: sample unlocked click
+           behaviours, never the same twice in a row */
+        sampleAndStart('click');
       }
       if (opts.onPoke) opts.onPoke();
       if (still) draw();
+    }
+    /* idle autonomy: left alone, he occasionally does
+       something of his own accord. checked every 4s, fires
+       rarely, battery-weighted. still = no idle motion. */
+    if (!still && typeof setInterval !== 'undefined') {
+      setInterval(function () {
+        if (document.hidden || act) return;
+        var idleMs = Date.now() - lastInteract;
+        if (idleMs < 20000) return;
+        var chance = 0.10 + 0.25 * batt.energy + 0.15 * batt.pace;
+        if (Math.random() < chance) sampleAndStart('idle');
+      }, 4000);
+      /* scroll-follow easter egg: sustained scrolling may
+         bring the traveller down the page side with you */
+      var scrollEvents = 0, scrollReset = 0;
+      document.addEventListener('scroll', function () {
+        lastInteract = Date.now();
+        scrollEvents++;
+        clearTimeout(scrollReset);
+        scrollReset = setTimeout(function () { scrollEvents = 0; }, 3000);
+        if (scrollEvents >= 14 && !act && Math.random() < 0.5) {
+          scrollEvents = 0;
+          sampleAndStart('scroll');
+        }
+      }, { passive: true });
+      /* page interactions: clicking links/buttons elsewhere
+         occasionally gets a glance/wave/hop — behaviour
+         associated with interaction type (registry-ready) */
+      document.addEventListener('click', function (ev) {
+        lastInteract = Date.now();
+        if (ev.target === pet || act) return;
+        var el = ev.target;
+        var interactive = el && el.closest &&
+          el.closest('a,button,[role="button"],input,select,summary');
+        if (interactive && Math.random() < 0.22)
+          sampleAndStart('page');
+        else if (!interactive && Math.random() < 0.06)
+          sampleAndStart('tap', { x: ev.clientX, y: ev.clientY });
+      }, true);
+      document.addEventListener('mousemove', function () {
+        lastInteract = Date.now();
+      }, { passive: true });
     }
     function toyPoint(ev) {
       var r = pet.getBoundingClientRect();
@@ -729,6 +990,15 @@
         feat.motion === 'typein-slow' ? (t % 320) / 320 : 1;
       var cells = cellsFor(cols, cell);
       var fontPx = Math.round(cell * 1.25);
+      /* living act modulation */
+      var actEnv = actEnvelope();
+      var actKind = act && actEnv > 0 ? act.b.kind : null;
+      if (actKind === 'hop') bounce += Math.abs(Math.sin(actEnv * Math.PI * 3)) * cell * 1.1;
+      if (actKind === 'wave') paceX += Math.sin(t / 5) * cell * 0.8 * actEnv;
+      if (actKind === 'nap' || actKind === 'yawn') droopY += cell * 0.9 * actEnv;
+      if (actKind === 'hiccup') bounce += (actEnv > 0.45 && actEnv < 0.6 ? cell * 1.3 : 0);
+      var spinAng = actKind === 'spin' ? actEnv * Math.PI * 2 : 0;
+      var meltK = actKind === 'melt' ? actEnv : 0;
       for (var gy = 0; gy < cols; gy++) {
         for (var gx = 0; gx < cols; gx++) {
           var ci = gy * cols + gx;
@@ -737,10 +1007,19 @@
           var d = cells.d[ci];
           var wob = Math.sin(stepT / 14 + d / (cell * 2)) * amp;
           var edge = W * (0.36 + 0.22 * flung + pulse - 0.045 * batt.droop);
-          if (d + wob >= edge) continue;
+          var shapeD = null;
+          if (actKind === 'shape' || actKind === 'glyph') {
+            shapeD = shapeDensity(act.b.shape ||
+              (act.b.glyph === '♥' ? 'heart' :
+               act.b.glyph === '★' ? 'star' : 'spiral'),
+              dx / (W * 0.42), (dy) / (H * 0.42));
+            if (shapeD < 0.35 - 0.3 * (1 - actEnv)) continue;
+          } else if (d + wob >= edge * (1 + meltK * 0.25)) continue;
           if (gx / cols > reveal && hash(gx, gy, 3) > 0.15) continue;
           if (feat.motion === 'dither' && (gx + gy) % 2 === 0 && d > W * 0.22) continue;
-          var density = cells.density[ci];
+          var density = shapeD != null
+            ? cells.density[ci] * (1 - actEnv) + shapeD * actEnv
+            : cells.density[ci];
           if (hash(gx, gy, flick) > density + 0.25 - 0.3 * flung - (feat.sparse || 0) - 0.18 * batt.droop) continue;
           if (!blink) {
             var ex1 = W * 0.415 + eyeX, ex2 = W * 0.575 + eyeX;
@@ -774,8 +1053,26 @@
             ctx.fillStyle = '#00e5d0'; ctx.fillText(ramp[level], px + cell * 0.35, py);
             ctx.globalAlpha = 1;
           }
+          if (spinAng) {
+            var cosS = Math.cos(spinAng), sinS = Math.sin(spinAng);
+            var rx = px - W / 2, ry = py - H / 2;
+            px = W / 2 + rx * cosS - ry * sinS;
+            py = H / 2 + rx * sinS + ry * cosS;
+          }
+          if (meltK) {
+            py += meltK * Math.max(0, dy) * 0.35;
+            px += (px - W / 2) * meltK * 0.3;
+          }
+          var glyphCh = actKind === 'glyph' && density > 0.45
+            ? act.b.glyph : ramp[level];
           ctx.fillStyle = colorFor(gx, gy, density, cols);
-          ctx.fillText(ramp[level], px, py);
+          if (actKind === 'echo') {
+            ctx.globalAlpha = 0.35 * actEnv;
+            ctx.fillText(glyphCh, px + cell * 1.6 * actEnv,
+              py - cell * 0.8 * actEnv);
+            ctx.globalAlpha = 1;
+          }
+          ctx.fillText(glyphCh, px, py);
         }
       }
       ctx.shadowBlur = 0;
@@ -793,6 +1090,43 @@
         }
         ctx.globalAlpha = 1;
       }
+      if (actKind === 'constellation') {
+        ctx.save();
+        ctx.globalAlpha = 0.75 * actEnv;
+        ctx.strokeStyle = colorFor(2, 2, 0.9, cols);
+        ctx.lineWidth = 1;
+        var pts = [];
+        for (var cp = 0; cp < 9; cp++)
+          pts.push([W / 2 + (hash(cp, 21, 4) - 0.5) * W * 0.8,
+                    H / 2 + (hash(cp, 33, 6) - 0.5) * H * 0.8]);
+        ctx.beginPath();
+        pts.forEach(function (pt, i) {
+          if (i) ctx.lineTo(pt[0], pt[1]); else ctx.moveTo(pt[0], pt[1]);
+        });
+        ctx.stroke();
+        pts.forEach(function (pt) { ctx.fillText('*', pt[0], pt[1]); });
+        ctx.restore();
+      }
+      if (actKind === 'nap') {
+        ctx.save();
+        ctx.globalAlpha = actEnv;
+        ctx.fillStyle = colorFor(4, 4, 0.9, cols);
+        ctx.fillText('z', W * 0.68, H * 0.30 - actEnv * cell);
+        ctx.fillText('Z', W * 0.76, H * 0.20 - actEnv * cell * 1.6);
+        ctx.restore();
+      }
+      if (actKind === 'sparkle') {
+        for (var sb = 0; sb < 22; sb++) {
+          var sbA = hash(sb, 41, 2) * Math.PI * 2;
+          var sbR = W * 0.44 * actEnv * (0.5 + hash(sb, 43, 3));
+          ctx.globalAlpha = 1 - actEnv * 0.6;
+          ctx.fillStyle = colorFor(sb * 3, sb, 0.95, cols);
+          ctx.fillText(sb % 2 ? '*' : '+',
+            W / 2 + Math.cos(sbA) * sbR,
+            H / 2 + Math.sin(sbA) * sbR);
+        }
+        ctx.globalAlpha = 1;
+      }
       accessory(cell);
       drawToy(cell);
       for (var s = 0; s < scars; s++) {
@@ -804,7 +1138,9 @@
       }
     }
     if (still) { draw(); return { setTheme: setTheme, poke: pokePet, setState: setState, setBattery: setBattery, toy: toy,
-      gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; } }; }
+      gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; },
+      act: function () { return act ? act.b.id : null; },
+      doBehavior: function (id) { var b = BEHAVIORS.filter(function (x) { return x.id === id; })[0]; return startAct(b); } }; }
     var last = 0;
     (function loop(now) {
       requestAnimationFrame(loop);
@@ -814,12 +1150,16 @@
       draw(units);
     })(0);
     return { setTheme: setTheme, poke: pokePet, setState: setState, setBattery: setBattery, toy: toy,
-      gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; } };
+      gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; },
+      act: function () { return act ? act.b.id : null; },
+      doBehavior: function (id) { var b = BEHAVIORS.filter(function (x) { return x.id === id; })[0]; return startAct(b); } };
   }
   global.CasuPet = { mount: mount, FEATURES: FEATURES, FULL: FULL,
     featureFor: featureFor, batteryBehavior: batteryBehavior,
     effectiveState: effectiveState, normalizeBattery: normalizeBattery,
-    BATTERY_DIMS: BATTERY_DIMS };
+    BATTERY_DIMS: BATTERY_DIMS, BEHAVIORS: BEHAVIORS,
+    sampleBehavior: sampleBehavior, clickTier: clickTier,
+    shapeDensity: shapeDensity, seededRng: seededRng };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = global.CasuPet;
   }

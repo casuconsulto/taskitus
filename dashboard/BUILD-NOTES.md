@@ -86,7 +86,7 @@ data ships in the page source. After auth the shell fetches data from
   behind the passcode gate. The Dec 10 token-gated design (KV key
   `dashboard:view-token`, `?token=` links) is retired — do not re-add
   a token to `/view`.
-- `data-seed.json` — real data for the ingest push ONLY (see warning).
+- `data-seed.json` — shape-only seed (dec 18, 2026 scrub; see end).
 - `BUILD-NOTES.md` — this file.
 - `build-shell.py` — rebuilds `index.html` from a fresh export of
   `your-muse-dash`, carrying the gate + CAD/PEMS additions forward.
@@ -483,3 +483,27 @@ window-scoped. /view exposure unchanged in category: cadpems
 entries were already public there; positive scores are the same
 public numbers the cads api serves. Code names stay cadpems;
 user-facing section is "the battery".
+
+## no kv blob dependency (dec 18, 2026 — architecture sweep 2+3b, oz FIX)
+
+- Routes synthesize their base (`api/dashboard/_base.js`) and fetch/compute
+  every section live; `dashboard:data` is a read-only legacy migration
+  fallback, `dashboard:fallback` is the ingest-merged last-good cover.
+  Wiped/unconfigured/erroring store => live data, never 404/503 on reads.
+  `X-Dashboard-Base: synthesized|fallback|legacy-blob` names which.
+- `shared` is config: `api/dashboard/shared.json` (ships in the api deploy
+  set, survives a wiped store). Ingest `{shared: [...]}` writes a
+  `dashboard:shared` override row; `{shared: null}` clears it to config.
+  Precedence: stored override > config > fallback blob.
+- Ingest merges per-section over the fallback; partial payloads are the
+  norm. It never rewrites `dashboard:data`. Baked count text is scrubbed
+  on ingest and on load: counts are client-side from
+  `soberStart`/`nicotineStart` only, and view-data now picks those fields.
+- `dashboard_sync.py` data push is decoupled from the space export: it
+  builds the fallback directly from the tasks api + cads api + shared
+  config, omitting (and logging) any source that fails. The space export
+  feeds shell sync only. The space is a daily snapshot surface; the
+  dashboard is not downstream of it anymore.
+- `data-seed.json` scrubbed to shape-only (start dates, empty sections):
+  the dec 5 baked counts/weather fossil is gone. It is not deployed and
+  not a data source; `_base.js` synthesizeBase() is the real seed.

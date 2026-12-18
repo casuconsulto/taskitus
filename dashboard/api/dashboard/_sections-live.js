@@ -28,10 +28,9 @@
 // DASHBOARD_TRAVEL_CONFIG env var, never this repo); snapshotOnly
 // only while that fetch fails or no config is set.
 //
-// Still snapshot-only, honestly: shared (curated carryover; oz Dec 12:
-// out for now, drive is fucked currently). It keeps
-// coming from the KV snapshot and is named in
-// data.sectionsLive.snapshotOnly so stale is never silent.
+// shared (curated carryover) is config/stored-override since dec 18,
+// 2026 (_base.js + shared.json), not snapshot — it passes through
+// from the base data and is no longer named snapshotOnly.
 //
 // Every fetched section falls back to the snapshot value on error and
 // is marked stale in data.sectionsLive + X-Dashboard-Sections header
@@ -270,7 +269,7 @@ async function withLiveSections(data, deps = {}) {
     digest: digest ? 'live' : 'snapshot-stale',
     agendaExtras: agendaMerged.live ? 'live' : 'snapshot-stale',
     travel: travel ? 'live' : 'snapshot-stale',
-    snapshotOnly: [...(digest ? [] : ['digest']), 'shared',
+    snapshotOnly: [...(digest ? [] : ['digest']),
       ...(travel ? [] : ['travel']),
       ...(agendaMerged.live ? [] : ['agenda-calendar-extras'])],
   };

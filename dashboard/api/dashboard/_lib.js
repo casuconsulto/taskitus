@@ -22,7 +22,9 @@ const MAX_BODY_BYTES = 256 * 1024;
 const MAX_DASHBOARD_BODY_BYTES = 1024 * 1024; // 1 MB cap on ingest bodies
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24h
 
-const DASHBOARD_DATA_KEY = 'dashboard:data';
+const DASHBOARD_DATA_KEY = 'dashboard:data'; // legacy blob, read-only migration fallback (dec 18, 2026)
+const DASHBOARD_FALLBACK_KEY = 'dashboard:fallback'; // last-good sections, ingest-merged
+const DASHBOARD_SHARED_KEY = 'dashboard:shared'; // shared-section override row
 const SESSION_COOKIE_NAME = 'dashboard_session';
 const SESSION_COOKIE_PATH = '/api/dashboard';
 
@@ -73,6 +75,7 @@ function fileKv(command) {
     storeSave();
     return 'OK';
   }
+  if (op === 'DEL') { const had = key in store; delete store[key]; storeSave(); return had ? 1 : 0; }
   throw Object.assign(new Error(`unsupported kv command ${op}`), { status: 501 });
 }
 
@@ -245,7 +248,8 @@ function passcodeMatches(passcode) {
 
 module.exports = {
   MAX_BODY_BYTES, MAX_DASHBOARD_BODY_BYTES, SESSION_TTL_MS,
-  DASHBOARD_DATA_KEY, SESSION_COOKIE_NAME, SESSION_COOKIE_PATH,
+  DASHBOARD_DATA_KEY, DASHBOARD_FALLBACK_KEY, DASHBOARD_SHARED_KEY,
+  SESSION_COOKIE_NAME, SESSION_COOKIE_PATH,
   kv, kvPipeline, kvConfigured,
   sendJson, sendError, readJson,
   timingSafeEqual, parseCookies, signSession, verifySession,

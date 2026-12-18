@@ -1,12 +1,20 @@
-// POST /api/dashboard/ingest — refresh job -> kv. bearer DASHBOARD_REFRESH_TOKEN.
-// consolidated dec 11, 2026: underscore module dispatched by router.js;
-// the public url is unchanged (vercel.json rewrite).
-// body: the dashboard data object (a plain json object).
-// writes it to kv key `dashboard:data` (SET), overwriting the previous copy.
-// 401 on a bad or missing token, 400 on an invalid body, 413 over the 1 MB
-// cap, 503 when kv is not configured, 502 when kv errors.
+// POST /api/dashboard/ingest — refresh job -> last-good fallback.
+// bearer refresh token. body: a plain json object, partial allowed.
+//
+// dec 18, 2026 (architecture sweep 2+3b): ingest no longer replaces
+// a dashboard:data blob the routes depend on (they synthesize the
+// base and fetch live; see _base.js). The payload shallow-merges
+// per-section over dashboard:fallback — the outage cover only — and
+// a `shared` array additionally writes the dashboard:shared
+// override row (`shared: null` clears it back to shared.json
+// config). Baked count text is scrubbed on the way in: counts are
+// client-side from soberStart/nicotineStart only.
+// 401 bad token, 400 invalid body, 413 over 1 MB, 503 store not
+// configured (writes honestly need a store; reads do not), 502
+// store errors.
 
 const lib = require('./_lib');
+const { mergeFallback } = require('./_base');
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
@@ -27,9 +35,29 @@ module.exports = async (req, res) => {
   }
 
   try {
-    await lib.kv('SET', lib.DASHBOARD_DATA_KEY, JSON.stringify(body));
+    const [fbRaw, legacyRaw] = await lib.kvPipeline([
+      ['GET', lib.DASHBOARD_FALLBACK_KEY],
+      ['GET', lib.DASHBOARD_DATA_KEY],
+    ]);
+    let previous = null;
+    for (const raw of [fbRaw, legacyRaw]) {
+      if (raw === null || raw === undefined) continue;
+      try { previous = JSON.parse(raw); break; } catch { /* keep looking */ }
+    }
+    const { shared, ...rest } = body;
+    const merged = mergeFallback(previous, rest);
+    const commands = [['SET', lib.DASHBOARD_FALLBACK_KEY, JSON.stringify(merged)]];
+    const stored = ['fallback'];
+    if (Array.isArray(shared)) {
+      commands.push(['SET', lib.DASHBOARD_SHARED_KEY, JSON.stringify(shared)]);
+      stored.push('shared');
+    } else if (shared === null) {
+      commands.push(['DEL', lib.DASHBOARD_SHARED_KEY]);
+      stored.push('shared-cleared');
+    }
+    await lib.kvPipeline(commands);
+    return lib.sendJson(res, 200, { ok: true, stored });
   } catch (e) {
     return lib.sendError(res, e.status || 502, 'kv unavailable');
   }
-  return lib.sendJson(res, 200, { ok: true });
 };

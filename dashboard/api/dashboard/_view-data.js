@@ -12,8 +12,9 @@
 // token / passcode / secret / hash field anywhere in the payload.
 // The full data stays behind the passcode gate at /api/dashboard/data;
 // dispatch and every other write still require a dashboard session
-// (see dispatch.js / dispatch-status.js). 404 when no data has been
-// ingested yet, 503 when kv is not configured.
+// (see dispatch.js / dispatch-status.js). dec 18, 2026: no kv blob
+// dependency — base synthesized (_base.js), sections live; a wiped
+// store still serves this route (never 404/503 for missing data).
 //
 // Dec 11, 2026: task groups are fetched LIVE from the tasks api at
 // request time (server-side read token, see _tasks-live.js) and merged
@@ -22,6 +23,7 @@
 // snapshot groups did. snapshot fallback is marked stale, never silent.
 
 const lib = require('./_lib');
+const { loadBaseData } = require('./_base');
 const { withLiveTasks } = require('./_tasks-live');
 const { withLiveCadpems } = require('./_cadpems-live');
 const { withLiveSections } = require('./_sections-live');
@@ -113,8 +115,10 @@ function publicSubset(data) {
     },
     basics: (Array.isArray(data.basics) ? data.basics : []).filter((s) => typeof s === 'string'),
     crossword: pick(data.crossword, ['grid', 'across', 'down']),
+    // soberStart/nicotineStart ride along: counts are computed
+    // client-side from start dates only (oz dec 18, 2026).
     modules: (Array.isArray(data.modules) ? data.modules : []).map((m) =>
-      pick(m, ['kind', 'title', 'detail'])),
+      pick(m, ['kind', 'title', 'detail', 'soberStart', 'nicotineStart'])),
     shared: (Array.isArray(data.shared) ? data.shared : []).map((s) =>
       pick(s, ['title', 'detail'])),
     github: (Array.isArray(data.github) ? data.github : []).map((g) =>
@@ -139,31 +143,20 @@ module.exports = async (req, res) => {
     res.setHeader('Allow', 'GET');
     return lib.sendError(res, 405, 'method not allowed');
   }
-  if (!lib.kvConfigured()) return lib.sendError(res, 503, 'kv not configured');
-  try {
-    const raw = await lib.kv('GET', lib.DASHBOARD_DATA_KEY);
-    if (raw === null || raw === undefined) {
-      return lib.sendError(res, 404, 'no data');
-    }
-    let data;
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      return lib.sendError(res, 502, 'stored data is not valid json');
-    }
-    const [tasks, cadpems, sections] = await Promise.all([
-      withLiveTasks(data), withLiveCadpems(data), withLiveSections(data)]);
-    const merged = { ...sections.data, groups: tasks.data.groups,
-      projects: tasks.data.projects, tasksLive: tasks.data.tasksLive,
-      cadpems: cadpems.data.cadpems, cadpemsLive: cadpems.data.cadpemsLive };
-    res.setHeader('X-Dashboard-Tasks', tasks.live ? 'live' : 'snapshot-stale');
-    res.setHeader('X-Dashboard-Cadpems', cadpems.live ? 'live' : 'snapshot-stale');
-    res.setHeader('X-Dashboard-Sections',
-      `weather=${sections.live.weather ? 'live' : 'snapshot-stale'},github=${sections.live.github ? 'live' : 'snapshot-stale'},digest=${sections.live.digest ? 'live' : 'snapshot-stale'},agenda=${sections.live.agendaExtras ? 'live' : 'snapshot-stale'},travel=${sections.live.travel ? 'live' : 'snapshot-stale'}`);
-    return lib.sendJson(res, 200, { ok: true, data: publicSubset(merged) });
-  } catch (e) {
-    return lib.sendError(res, e.status || 502, 'kv unavailable');
-  }
+  const base = await loadBaseData(lib);
+  const data = base.data;
+  const [tasks, cadpems, sections] = await Promise.all([
+    withLiveTasks(data), withLiveCadpems(data), withLiveSections(data)]);
+  const merged = { ...sections.data, groups: tasks.data.groups,
+    projects: tasks.data.projects, tasksLive: tasks.data.tasksLive,
+    cadpems: cadpems.data.cadpems, cadpemsLive: cadpems.data.cadpemsLive };
+  res.setHeader('X-Dashboard-Base', base.source);
+  res.setHeader('X-Dashboard-Tasks', tasks.live ? 'live' : 'snapshot-stale');
+  res.setHeader('X-Dashboard-Cadpems', cadpems.live ? 'live' : 'snapshot-stale');
+  res.setHeader('X-Dashboard-Sections',
+    `weather=${sections.live.weather ? 'live' : 'snapshot-stale'},github=${sections.live.github ? 'live' : 'snapshot-stale'},digest=${sections.live.digest ? 'live' : 'snapshot-stale'},agenda=${sections.live.agendaExtras ? 'live' : 'snapshot-stale'},travel=${sections.live.travel ? 'live' : 'snapshot-stale'}`);
+  return lib.sendJson(res, 200, { ok: true, data: publicSubset(merged) });
 };
 
 module.exports.publicTravel = publicTravel;
+module.exports.publicSubset = publicSubset;

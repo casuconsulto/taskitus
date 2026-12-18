@@ -229,8 +229,12 @@
     glyphRotation: 50,
     /* glyph emission (oz dec 18 15:02): moving fast sheds
        glyphs opposite the movement direction, a jet trail
-       with gravity, culled at the viewport edge. */
-    glyphEmission: 100,
+       with gravity, culled at the viewport edge.
+       glyphEmission = density, glyphEmissionThreshold =
+       speed threshold (oz dec 18 15:17, shipped late:
+       density/threshold options were asked for then, only
+       the internal budget shipped). */
+    glyphEmission: 100, glyphEmissionThreshold: 5,
     /* glyph physics (oz dec 18 15:19): off = culled at
        edges (old), bounce = viewport sides + page panes
        are physical, full = bounce + panes wobble rooted
@@ -240,7 +244,8 @@
     chaseProbability: [0, 100], chaseSpeed: [25, 200],
     chaseCooldownSec: [0, 120], floatSize: [50, 150],
     scrollIntensity: [0, 200], idleIntensity: [0, 200],
-    glyphRotation: [0, 200], glyphEmission: [0, 200] };
+    glyphRotation: [0, 200], glyphEmission: [0, 200],
+    glyphEmissionThreshold: [0, 20] };
   /* glyph palettes (density-ordered ramps, space = void),
      gigglebitch-style picker in theme settings. theme is
      absent here: it means the feature table's own ramp. */
@@ -340,15 +345,21 @@
   }
   /* emission budget (oz dec 18 15:17: jet stream slows
      down crazy eventually): not every movement emits.
-     threshold 5px/frame (was 2), rate cap 80/s (was 220),
+     threshold default 5px/frame (was 2; user setting
+     glyphEmissionThreshold 0-20, oz dec 18 15:17 shipped
+     late), rate cap 80/s (was 220),
      particle cap 90 (was 240), shorter life — steady state
      ~50 particles, not a full-screen 240 fillText/frame.
      frameMs adapts: a struggling frame rate sheds less,
      so emission can never feed its own slowdown. */
   var EMISSION_CAP = 90;
-  function emissionRate(speedPxFrame, intensity, frameMs) {
+  function emissionRate(speedPxFrame, intensity, frameMs,
+      threshold) {
     if (!intensity || intensity <= 0) return 0;
-    var over = Math.max(0, (speedPxFrame || 0) - 5);
+    var thr = (threshold === undefined || threshold === null ||
+      !isFinite(Number(threshold))) ? 5 :
+      clamp(Number(threshold), 0, 20);
+    var over = Math.max(0, (speedPxFrame || 0) - thr);
     var rate = Math.min(80, over * 7) * intensity / 100;
     if (frameMs > 40) rate *= 0.25;
     else if (frameMs > 25) rate *= 0.5;
@@ -1378,7 +1389,7 @@
       if (st && !still && !isExploding()) {
         var speed = Math.hypot(st.vel.x, st.vel.y);
         var rate = emissionRate(speed, petSettings.glyphEmission,
-          dtSec * 1000);
+          dtSec * 1000, petSettings.glyphEmissionThreshold);
         emission.acc += rate * dtSec;
         var ramp = paletteRamp(petSettings, feat.glyphs)
           .replace(/ /g, '') || '*#@';

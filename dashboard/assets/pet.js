@@ -200,23 +200,46 @@
       speed: speed, blink: blink, confidence: confidence,
       freshness: freshness, mood: mood };
   }
-  /* component registry settings (oz dec 18 2026 13:49): pet is
-     a registered component; toggles live in theme settings,
-     persist per namespace in casu-components cookie (local
-     mirror fallback), apply live via casu:component-setting.
-     defaults mirror selector/components.mjs schema — tacitus
-     call: zoom-chase default on (shipped behaviour), toggle
-     is the off switch. */
+  /* component registry settings (oz dec 18 2026 13:49, chase
+     modes + sliders 14:22): pet is a registered component;
+     settings live in theme settings, persist per namespace in
+     casu-components cookie (local mirror fallback), apply live
+     via casu:component-setting. defaults mirror
+     selector/components.mjs schema. chaseMode: off /
+     probability (sometimes, chaseProbability per eligible
+     trigger) / always (continuous free-float follow until
+     switched off). legacy zoomChase boolean migrates:
+     false -> off, true -> probability. */
   var PET_SETTINGS_DEFAULTS = {
-    zoomChase: true, scrollFollow: true, idleActs: true };
-  function readPetSettings() {
+    chaseMode: 'probability', chaseProbability: 50,
+    chaseSpeed: 100, chaseCooldownSec: 25, floatSize: 100,
+    scrollFollow: true, scrollIntensity: 100,
+    idleActs: true, idleIntensity: 100 };
+  var PET_SETTING_RANGES = {
+    chaseProbability: [0, 100], chaseSpeed: [25, 200],
+    chaseCooldownSec: [0, 120], floatSize: [50, 150],
+    scrollIntensity: [0, 200], idleIntensity: [0, 200] };
+  /* normalize a raw pet settings namespace (pure, tested):
+     defaults + legacy migration + enum/range clamping. */
+  function normalizePetSettings(ns) {
     var out = Object.assign({}, PET_SETTINGS_DEFAULTS);
-    var apply = function (settings) {
-      var ns = settings && settings.pet;
-      if (!ns) return;
-      for (var k in PET_SETTINGS_DEFAULTS)
-        if (k in ns) out[k] = !!ns[k];
-    };
+    ns = ns || {};
+    if (!('chaseMode' in ns) && 'zoomChase' in ns)
+      out.chaseMode = ns.zoomChase ? 'probability' : 'off';
+    if (['off', 'probability', 'always'].indexOf(ns.chaseMode) >= 0)
+      out.chaseMode = ns.chaseMode;
+    for (var k in PET_SETTING_RANGES) {
+      var v = Number(ns[k]);
+      if (k in ns && isFinite(v))
+        out[k] = clamp(v, PET_SETTING_RANGES[k][0],
+          PET_SETTING_RANGES[k][1]);
+    }
+    if ('scrollFollow' in ns) out.scrollFollow = !!ns.scrollFollow;
+    if ('idleActs' in ns) out.idleActs = !!ns.idleActs;
+    return out;
+  }
+  function readPetSettings() {
+    var ns = null;
     if (typeof document !== 'undefined' && document.cookie) {
       var parts = document.cookie.split(';');
       for (var i = 0; i < parts.length; i++) {
@@ -225,9 +248,10 @@
           try {
             var state = JSON.parse(decodeURIComponent(
               part.slice('casu-components='.length)));
-            if (state && state.v === 1) apply(state.settings);
+            if (state && state.v === 1 && state.settings)
+              ns = state.settings.pet;
           } catch (e) {}
-          return out;
+          return normalizePetSettings(ns);
         }
       }
     }
@@ -236,17 +260,56 @@
         localStorage.getItem('casu-components-settings');
       if (raw) {
         var parsed = JSON.parse(raw);
-        if (parsed && parsed.v === 1) apply(parsed.settings);
+        if (parsed && parsed.v === 1 && parsed.settings)
+          ns = parsed.settings.pet;
       }
     } catch (e) {}
-    return out;
+    return normalizePetSettings(ns);
   }
-  /* behaviour ids a settings object disables (pure, tested) */
+  /* behaviour ids a settings object disables (pure, tested).
+     always mode disables the sampled chase/scroll/comet acts:
+     he is already out, following continuously. */
   function disabledBehaviors(settings) {
+    var st = normalizePetSettings(settings);
     var off = [];
-    if (settings && settings.zoomChase === false) off.push('zoom-chase');
-    if (settings && settings.scrollFollow === false) off.push('scroll-follow');
+    if (st.chaseMode !== 'probability') off.push('zoom-chase');
+    if (st.chaseMode === 'always')
+      off.push('scroll-follow', 'comet');
+    else if (!st.scrollFollow || st.scrollIntensity <= 0)
+      off.push('scroll-follow');
     return off;
+  }
+  /* free-float helpers (pure, tested). chaseDesired: where his
+     centre wants to be for a cursor/tap point — beside it, not
+     covering it, flipping sides near viewport edges. */
+  function chaseDesired(point, view, size) {
+    var off = size * 0.62;
+    var x = point.x + off, y = point.y + off * 0.72;
+    if (x > view.w - size / 2 - 8) x = point.x - off;
+    if (y > view.h - size / 2 - 8) y = point.y - off * 0.72;
+    return {
+      x: clamp(x, size / 2 + 4, Math.max(size / 2 + 4, view.w - size / 2 - 4)),
+      y: clamp(y, size / 2 + 4, Math.max(size / 2 + 4, view.h - size / 2 - 4)) };
+  }
+  /* one spring step toward desired (dt in 60fps frame units).
+     speedPct is the chaseSpeed setting. returns new pos/vel. */
+  function floatStep(pos, vel, desired, speedPct, dt) {
+    dt = clamp(dt || 1, 0.25, 3);
+    var speed = clamp(speedPct || 100, 25, 200) / 100;
+    var k = 0.055 * speed, damp = Math.pow(0.80, dt);
+    var vx = (vel.x + (desired.x - pos.x) * k * dt) * damp;
+    var vy = (vel.y + (desired.y - pos.y) * k * dt) * damp;
+    var maxV = 30 * speed;
+    var sp = Math.hypot(vx, vy);
+    if (sp > maxV) { vx *= maxV / sp; vy *= maxV / sp; }
+    return { pos: { x: pos.x + vx * dt, y: pos.y + vy * dt },
+      vel: { x: vx, y: vy } };
+  }
+  /* scroll events needed before scroll-follow may fire, from
+     scrollIntensity (pure): 100 -> 14, 200 -> 7, 0 -> never. */
+  function scrollThreshold(intensity) {
+    if (!intensity || intensity <= 0) return Infinity;
+    return Math.max(4, Math.round(14 * 100 / intensity));
   }
   /* living behaviours (oz dec 18 2026 13:37): a registry of
      animations sampled over time — click progression, idle
@@ -255,8 +318,9 @@
      object, he can do a new thing. spec: PET-BATTERY.md
      "living behaviours". battery params weight the sampling
      (mood composes, never overrides); reduced-motion gets
-     still forms only; overlay traveller is pointer-events
-     none and time-boxed (performance cap). */
+     still forms only; free-float acts move the actual pet
+     element out of its container (placeholder holds layout,
+     pointer-events none while out, returns home after). */
   var BEHAVIORS = [
     { id: 'flinch',    kind: 'flinch', triggers: ['click'], minClicks: 0,  weight: 3, cooldown: 0,     dur: 500,  affinity: {} },
     { id: 'hop-burst', kind: 'hop',    triggers: ['click','idle','page'], minClicks: 3, weight: 2, cooldown: 20000, dur: 1400, affinity: { hop: 3, energy: 1 } },
@@ -273,7 +337,7 @@
     { id: 'nap',       kind: 'nap',    triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 180000, dur: 5200, affinity: { droop: 3 } },
     { id: 'sparkle-burst', kind: 'sparkle', triggers: ['click','idle','page'], minClicks: 3, weight: 1.3, cooldown: 40000, dur: 2000, affinity: { sparkle: 3 } },
     { id: 'wave',      kind: 'wave',   triggers: ['click','page'], minClicks: 3, weight: 1.4, cooldown: 30000, dur: 1600, affinity: { calm: 1, energy: 1 } },
-    { id: 'zoom-chase',kind: 'chase',  triggers: ['click','tap','idle'], minClicks: 0, weight: 1.6, cooldown: 25000, dur: 3400, affinity: { energy: 2, pace: 2 } },
+    { id: 'zoom-chase',kind: 'chase',  triggers: ['click','tap','idle'], minClicks: 0, weight: 1.6, cooldown: 25000, dur: 4600, affinity: { energy: 2, pace: 2 } },
     { id: 'scroll-follow', kind: 'scroll', triggers: ['scroll'], minClicks: 0, weight: 1, cooldown: 90000, dur: 9000, affinity: { pace: 1, energy: 1 } },
     { id: 'glance-page', kind: 'wave', triggers: ['page'], minClicks: 0, weight: 1, cooldown: 45000, dur: 1200, affinity: {} },
     /* tacitus-invented (oz dec 18 13:38: pet was tacitus's
@@ -326,7 +390,9 @@
       if (ctx.exclude && b.id === ctx.exclude) return false;
       if (ctx.disabled && ctx.disabled.indexOf(b.id) >= 0) return false;
       var last = ctx.lastRun && ctx.lastRun[b.id];
-      if (last && now - last < b.cooldown) return false;
+      var cooldown = ctx.cooldowns && b.id in ctx.cooldowns
+        ? ctx.cooldowns[b.id] : b.cooldown;
+      if (last && now - last < cooldown) return false;
       return true;
     });
     if (!pool.length) return null;
@@ -416,35 +482,55 @@
     var totalClicks = 0, lastInteract = Date.now();
     try { totalClicks = parseInt(localStorage.getItem('tacitus-pet-clicks') || '0', 10) || 0; } catch (e) {}
     var petSettings = readPetSettings();
-    pet.dataset.petZoomChase = petSettings.zoomChase ? 'on' : 'off';
+    pet.dataset.petChaseMode = petSettings.chaseMode;
+    /* one pet per page leaves its container: first mounted pet
+       claims float rights (hub hero, not the rec-pet miniature;
+       dashboard pet; global corner pet when alone). */
+    var canFloat = opts.float !== false &&
+      !(typeof document !== 'undefined' && document.querySelector &&
+        document.querySelector('[data-pet-float-primary]'));
+    if (canFloat) pet.dataset.petFloatPrimary = '1';
+    function applyPetSetting(key, value) {
+      var merged = Object.assign({}, petSettings);
+      merged[key] = value;
+      petSettings = normalizePetSettings(merged);
+      pet.dataset.petChaseMode = petSettings.chaseMode;
+      if (still || !canFloat) return;
+      if (petSettings.chaseMode === 'always') {
+        startAlways();
+      } else if (floatState && floatState.mode === 'always') {
+        returnHome();
+      }
+      if (petSettings.chaseMode === 'off' && act &&
+          act.b.id === 'zoom-chase') {
+        act = null; pet.dataset.petAct = ''; returnHome();
+      }
+      if ((!petSettings.scrollFollow ||
+           petSettings.scrollIntensity <= 0) && act &&
+          act.b.id === 'scroll-follow') {
+        act = null; pet.dataset.petAct = ''; returnHome();
+      }
+    }
     if (typeof document !== 'undefined' && document.addEventListener) {
       document.addEventListener('casu:component-setting',
         function (ev) {
           var d = ev && ev.detail;
           if (!d || d.component !== 'pet') return;
-          if (d.key in PET_SETTINGS_DEFAULTS) {
-            petSettings[d.key] = !!d.value;
-            pet.dataset.petZoomChase =
-              petSettings.zoomChase ? 'on' : 'off';
-            // disabling mid-chase stops the traveller now.
-            if (!petSettings.zoomChase && act &&
-                act.b.id === 'zoom-chase') {
-              act = null; pet.dataset.petAct = ''; stopTraveler();
-            }
-            if (!petSettings.scrollFollow && act &&
-                act.b.id === 'scroll-follow') {
-              act = null; pet.dataset.petAct = ''; stopTraveler();
-            }
-          }
+          if (d.key in PET_SETTINGS_DEFAULTS)
+            applyPetSetting(d.key, d.value);
+          else if (d.key === 'zoomChase')
+            applyPetSetting('chaseMode',
+              d.value ? 'probability' : 'off');
         });
       // registry interlink: theme change -> pet reaction.
       document.addEventListener('casu:theme-change', function () {
-        if (!still && !act) sampleAndStart('page');
+        if (!still && !act && petSettings.chaseMode !== 'always')
+          sampleAndStart('page');
       });
     }
     function actProgress() {
       if (!act) return 0;
-      var p = (Date.now() - act.start) / act.b.dur;
+      var p = (Date.now() - act.start) / (act.dur || act.b.dur);
       if (p >= 1) { act = null; pet.dataset.petAct = ''; return 0; }
       return p;
     }
@@ -452,11 +538,26 @@
       var p = actProgress();
       return p ? Math.sin(p * Math.PI) : 0;
     }
-    function startAct(b, target) {
+    function isFloatKind(b) {
+      return b && (b.kind === 'chase' || b.kind === 'scroll' ||
+        b.kind === 'comet');
+    }
+    function startAct(b, target, trigger) {
       if (!b) return null;
       if (disabledBehaviors(petSettings).indexOf(b.id) >= 0)
         return null;
-      act = { b: b, start: Date.now(),
+      if (isFloatKind(b) && (still || !canFloat)) return null;
+      /* probability gate (oz dec 18 14:22): sometimes mode rolls
+         chaseProbability per eligible trigger. manual
+         doBehavior and pre-gated sampled acts skip the roll. */
+      if (b.id === 'zoom-chase' && trigger !== 'manual' &&
+          trigger !== 'sampled' &&
+          Math.random() * 100 >= petSettings.chaseProbability)
+        return null;
+      var dur = b.dur;
+      if (b.kind === 'chase' || b.kind === 'comet')
+        dur = Math.round(b.dur * 100 / petSettings.chaseSpeed);
+      act = { b: b, start: Date.now(), dur: dur,
         x: target && target.x, y: target && target.y };
       lastRun[b.id] = act.start; lastActId = b.id;
       pet.dataset.petAct = b.id;
@@ -467,86 +568,215 @@
         toy.vx = (Math.random() - 0.5) * 0.045;
         toy.vy = -0.028 - Math.random() * 0.014;
       }
-      if ((b.kind === 'chase' || b.kind === 'scroll' ||
-           b.kind === 'comet') && !still) startTraveler(b, target);
+      if (isFloatKind(b)) startFloat(b, target, 'act');
       if (still) draw();
       return b;
     }
     function sampleAndStart(trigger, target) {
       if (act && actProgress() > 0) return null;
-      var b = sampleBehavior({ trigger: trigger,
+      if (floatState && floatState.mode === 'always') return null;
+      var ctx = { trigger: trigger,
         clicks: totalClicks, batt: batt, lastRun: lastRun,
         page: pet.dataset.petPage || opts.page,
         disabled: disabledBehaviors(petSettings),
-        exclude: lastActId });
-      return startAct(b, target);
+        cooldowns: { 'zoom-chase':
+          petSettings.chaseCooldownSec * 1000 },
+        exclude: lastActId };
+      var b = sampleBehavior(ctx);
+      /* chase sampled but probability roll fails: resample
+         without it so the moment still gets an act. */
+      if (b && b.id === 'zoom-chase' &&
+          Math.random() * 100 >= petSettings.chaseProbability) {
+        ctx.disabled = ctx.disabled.concat('zoom-chase');
+        b = sampleBehavior(ctx);
+        return startAct(b, target, 'sampled');
+      }
+      return startAct(b, target, 'sampled');
     }
-    /* traveller: fixed overlay copy of the pet canvas that
-       zooms around the screen (chase/comet) or travels down
-       the page side (scroll-follow). pointer-events none,
-       removed when the act ends — never blocks content. */
-    var traveler = null, travelerRaf = 0;
-    function startTraveler(b, target) {
-      if (typeof document === 'undefined' || traveler) return;
+    /* free-float (oz dec 18 14:22): the actual pet element
+       leaves its container and floats around the viewport —
+       no overlay copy. a placeholder holds his exact layout
+       slot (no jump, empty home visible), he is
+       pointer-events:none while out (never blocks content),
+       canvas background goes transparent so the glyph cloud
+       itself floats, and he springs home when the act ends,
+       the mode is switched off, or always-follow is toggled
+       away. reduced-motion: never floats. */
+    var floatState = null;
+    function floatDisplaySize() {
+      if (!floatState) return 96;
+      return floatState.homeW * floatState.scale;
+    }
+    function floatTargetScale() {
+      var base = clamp(floatState.homeW * 0.82, 76, 156) /
+        floatState.homeW;
+      return clamp(base * petSettings.floatSize / 100, 0.25, 1.6);
+    }
+    function homeCenter() {
+      var el = floatState && floatState.placeholder
+        ? floatState.placeholder : pet;
+      var r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }
+    function startAlways() {
+      if (still || !canFloat) return;
+      var chase = BEHAVIORS.filter(function (b) {
+        return b.id === 'zoom-chase'; })[0];
+      startFloat(chase, lastMouse, 'always');
+    }
+    function startFloat(b, target, mode) {
+      if (typeof document === 'undefined' || still || !canFloat)
+        return;
+      if (floatState) {
+        /* already out: retarget / convert, never stack */
+        floatState.b = b; floatState.mode = mode;
+        floatState.start = Date.now();
+        floatState.dur = act && act.dur ? act.dur : b.dur;
+        floatState.returning = false;
+        if (target) floatState.target = target;
+        return;
+      }
       var r = pet.getBoundingClientRect();
-      var size = Math.max(56, Math.min(120, r.width * 0.55));
-      traveler = document.createElement('canvas');
-      traveler.width = pet.width; traveler.height = pet.height;
-      traveler.setAttribute('aria-hidden', 'true');
-      traveler.style.cssText = 'position:fixed;z-index:9999;' +
-        'pointer-events:none;width:' + size + 'px;height:' +
-        size + 'px;left:0;top:0;opacity:.92';
-      document.body.appendChild(traveler);
-      var tctx = traveler.getContext('2d');
-      var sx = r.left + r.width / 2, sy = r.top + r.height / 2;
-      var tx = target && target.x != null ? target.x :
-        window.innerWidth * (0.2 + Math.random() * 0.6);
-      var ty = target && target.y != null ? target.y :
-        window.innerHeight * (0.25 + Math.random() * 0.5);
-      var start = Date.now();
-      var frame = function () {
-        var p = (Date.now() - start) / b.dur;
-        if (p >= 1 || !traveler) { stopTraveler(); return; }
-        var go = p < 0.18 ? p / 0.18 : p > 0.82 ? 1 - (p - 0.82) / 0.18 : 1;
-        var ease = go * go * (3 - 2 * go);
-        var cx, cy;
-        if (b.kind === 'scroll') {
-          /* lane inset from the scrollbar, enters from the pet,
-             rides scroll position with sway, returns to the pet
-             (oz dec 18: was pinned to the scrollbar, then gone) */
-          var doc = document.documentElement;
-          var max = Math.max(1, doc.scrollHeight - window.innerHeight);
-          var frac = clamp01((window.scrollY || 0) / max);
-          var laneX = window.innerWidth - size / 2 - 34;
-          var laneY = size + frac * (window.innerHeight - size * 2) +
-            Math.sin(Date.now() / 420) * 10;
-          cx = sx + (laneX - sx) * ease +
-            Math.sin(p * Math.PI * 6) * 14 * ease;
-          cy = sy + (laneY - sy) * ease;
-          traveler.style.opacity = '0.95';
-        } else {
-          /* chase the live cursor/tap point, not a snapshot */
-          if (lastMouse) { tx = lastMouse.x; ty = lastMouse.y; }
-          cx = sx + (tx - sx) * ease +
-            Math.sin(p * Math.PI * 4) * 26 * ease;
-          cy = sy + (ty - sy) * ease -
-            Math.sin(p * Math.PI) * 60;
-        }
-        traveler.style.transform = 'translate(' +
-          (cx - size / 2) + 'px,' + (cy - size / 2) + 'px)' +
-          (b.kind === 'comet' ? ' rotate(' + (p * 360) + 'deg)' : '');
-        try { tctx.clearRect(0, 0, traveler.width, traveler.height);
-          tctx.drawImage(pet, 0, 0); } catch (e) {}
-        travelerRaf = requestAnimationFrame(frame);
-      };
-      travelerRaf = requestAnimationFrame(frame);
+      if (!r.width || !pet.parentNode) return;
+      var cs = null;
+      try { cs = window.getComputedStyle(pet); } catch (e) {}
+      var placeholder = document.createElement('div');
+      placeholder.setAttribute('aria-hidden', 'true');
+      placeholder.dataset.petPlaceholder = '1';
+      placeholder.style.cssText =
+        'width:' + r.width + 'px;height:' + r.height + 'px;' +
+        'display:' + (cs && cs.display !== 'inline'
+          ? cs.display : 'block') + ';' +
+        'margin:' + (cs ? cs.margin : '0') + ';' +
+        'box-sizing:border-box;border:1px dashed currentColor;' +
+        'border-radius:12px;opacity:.3;pointer-events:none' +
+        /* fixed/absolute home (global corner pet): placeholder
+           takes the same spot so nothing reflows. */
+        (cs && (cs.position === 'fixed' ||
+                cs.position === 'absolute')
+          ? ';position:' + cs.position + ';left:' + cs.left +
+            ';right:' + cs.right + ';top:' + cs.top +
+            ';bottom:' + cs.bottom + ';z-index:' +
+            (cs.zIndex === 'auto' ? '9997' : cs.zIndex)
+          : '');
+      pet.parentNode.insertBefore(placeholder, pet);
+      floatState = {
+        b: b, mode: mode, start: Date.now(),
+        dur: act && act.dur ? act.dur : b.dur,
+        target: target || null, placeholder: placeholder,
+        homeW: r.width, homeH: r.height,
+        pos: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
+        vel: { x: 0, y: -2 }, scale: 1, returning: false,
+        returnStart: 0, lastFrame: 0, raf: 0,
+        origStyle: pet.getAttribute('style'),
+        origTabIndex: pet.getAttribute('tabindex'),
+        origAriaHidden: pet.getAttribute('aria-hidden') };
+      document.body.appendChild(pet);
+      pet.style.cssText =
+        'position:fixed;left:0;top:0;margin:0;z-index:9999;' +
+        'width:' + r.width + 'px;height:' + r.height + 'px;' +
+        'pointer-events:none;background:transparent;' +
+        'transform-origin:center;opacity:.97;cursor:default;' +
+        'filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))';
+      pet.style.setProperty('pointer-events', 'none', 'important');
+      pet.style.setProperty('background', 'transparent', 'important');
+      pet.style.setProperty('position', 'fixed', 'important');
+      pet.setAttribute('aria-hidden', 'true');
+      pet.setAttribute('tabindex', '-1');
+      pet.dataset.petFloating = mode;
+      floatState.raf = requestAnimationFrame(floatFrame);
     }
-    function stopTraveler() {
-      if (travelerRaf) cancelAnimationFrame(travelerRaf);
-      travelerRaf = 0;
-      if (traveler && traveler.parentNode)
-        traveler.parentNode.removeChild(traveler);
-      traveler = null;
+    function returnHome() {
+      if (!floatState || floatState.returning) return;
+      floatState.returning = true;
+      floatState.returnStart = Date.now();
+    }
+    function finishFloat() {
+      if (!floatState) return;
+      var st = floatState;
+      floatState = null;
+      if (st.raf) cancelAnimationFrame(st.raf);
+      if (st.placeholder.parentNode) {
+        st.placeholder.parentNode.insertBefore(pet, st.placeholder);
+        st.placeholder.parentNode.removeChild(st.placeholder);
+      }
+      if (st.origStyle == null) pet.removeAttribute('style');
+      else pet.setAttribute('style', st.origStyle);
+      if (st.origTabIndex == null) pet.removeAttribute('tabindex');
+      else pet.setAttribute('tabindex', st.origTabIndex);
+      if (st.origAriaHidden == null)
+        pet.removeAttribute('aria-hidden');
+      else pet.setAttribute('aria-hidden', st.origAriaHidden);
+      pet.dataset.petFloating = '';
+      draw();
+    }
+    function floatFrame(nowMs) {
+      if (!floatState) return;
+      var st = floatState;
+      var now = Date.now();
+      var dt = st.lastFrame
+        ? clamp((now - st.lastFrame) / 16.667, 0.25, 3) : 1;
+      st.lastFrame = now;
+      var view = { w: window.innerWidth, h: window.innerHeight };
+      var size = floatDisplaySize();
+      var home = homeCenter();
+      var desired, wantScale = floatTargetScale();
+      var returnFrac = st.b && st.b.kind === 'scroll' ? 0.86 : 0.72;
+      var p = st.mode === 'act' ? (now - st.start) / st.dur : 0;
+      if (st.returning || (st.mode === 'act' && p >= returnFrac)) {
+        desired = home; wantScale = 1;
+        var distHome = Math.hypot(st.pos.x - home.x,
+          st.pos.y - home.y);
+        if ((distHome < 7 && st.scale > 0.96 &&
+             (st.returning || p >= 1)) ||
+            (st.returning && now - st.returnStart > 2600) ||
+            (st.mode === 'act' && p > 1.7)) {
+          finishFloat();
+          return;
+        }
+      } else if (st.mode === 'always') {
+        desired = lastMouse
+          ? chaseDesired(lastMouse, view, size)
+          : { x: clamp(home.x + 110 + Math.sin(now / 1400) * 36,
+                size / 2 + 4, view.w - size / 2 - 4),
+              y: clamp(home.y + 46 + Math.cos(now / 1100) * 26,
+                size / 2 + 4, view.h - size / 2 - 4) };
+      } else if (st.b.kind === 'scroll') {
+        var doc = document.documentElement;
+        var max = Math.max(1, doc.scrollHeight - view.h);
+        var frac = clamp01((window.scrollY || 0) / max);
+        desired = {
+          x: view.w - size / 2 - 58 + Math.sin(now / 900) * 24,
+          y: size / 2 + 26 + frac * Math.max(0, view.h - size - 52) +
+            Math.sin(now / 520) * 12 };
+      } else {
+        var point = st.b.kind === 'chase' && lastMouse
+          ? lastMouse
+          : st.target && st.target.x != null ? st.target
+          : { x: view.w * 0.5, y: view.h * 0.42 };
+        desired = chaseDesired(point, view, size);
+      }
+      var speed = (st.returning || p >= returnFrac)
+        ? Math.max(petSettings.chaseSpeed, 95)
+        : petSettings.chaseSpeed;
+      var step = floatStep(st.pos, st.vel, desired, speed, dt);
+      st.pos = step.pos; st.vel = step.vel;
+      var margin = size / 2 + 2;
+      st.pos.x = clamp(st.pos.x, margin,
+        Math.max(margin, view.w - margin));
+      st.pos.y = clamp(st.pos.y, margin,
+        Math.max(margin, view.h - margin));
+      st.scale += (wantScale - st.scale) *
+        (1 - Math.pow(0.90, dt));
+      var tilt = clamp(st.vel.x * 0.012, -0.32, 0.32) +
+        (st.b && st.b.kind === 'comet'
+          ? Math.sin(now / 260) * 0.35 : 0);
+      var bob = st.returning ? 0 : Math.sin(now / 430) * 4;
+      pet.style.transform = 'translate(' +
+        (st.pos.x - st.homeW / 2) + 'px,' +
+        (st.pos.y + bob - st.homeH / 2) + 'px) scale(' +
+        st.scale + ') rotate(' + tilt + 'rad)';
+      st.raf = requestAnimationFrame(floatFrame);
     }
     function setBattery(state) {
       var norm = normalizeBattery(state);
@@ -581,9 +811,11 @@
       if (['idle','listening','thinking','speaking','error','builder'].indexOf(state) < 0) return;
       guideState = state;
       pet.dataset.petState = state;
+      var capRoot = floatState && floatState.placeholder.parentNode
+        ? floatState.placeholder.parentNode : pet.parentNode;
       var cap = opts.captionEl ||
-        (pet.parentNode && pet.parentNode.querySelector &&
-         pet.parentNode.querySelector('[data-pet-caption]'));
+        (capRoot && capRoot.querySelector &&
+         capRoot.querySelector('[data-pet-caption]'));
       if (cap && caption != null) cap.textContent = caption;
       if (still) draw();
     }
@@ -644,11 +876,13 @@
     });
     document.addEventListener('touchstart', function (ev) {
       var t0 = ev.touches && ev.touches[0];
-      if (t0) gazeToward(t0.clientX, t0.clientY);
+      if (t0) { lastMouse = { x: t0.clientX, y: t0.clientY };
+        gazeToward(t0.clientX, t0.clientY); }
     }, { passive: true });
     document.addEventListener('touchmove', function (ev) {
       var t0 = ev.touches && ev.touches[0];
-      if (t0) gazeToward(t0.clientX, t0.clientY);
+      if (t0) { lastMouse = { x: t0.clientX, y: t0.clientY };
+        gazeToward(t0.clientX, t0.clientY); }
     }, { passive: true });
     pet.addEventListener('focus', function () {
       gazeX = 0; gazeY = 0; gazeAt = Date.now();
@@ -671,7 +905,7 @@
       } else {
         /* progressively different: sample unlocked click
            behaviours, never the same twice in a row */
-        sampleAndStart('click');
+        sampleAndStart('click', lastMouse);
       }
       if (opts.onPoke) opts.onPoke();
       if (still) draw();
@@ -681,21 +915,30 @@
        rarely, battery-weighted. still = no idle motion. */
     if (!still && typeof setInterval !== 'undefined') {
       setInterval(function () {
-        if (document.hidden || act || !petSettings.idleActs) return;
+        if (document.hidden || act || !petSettings.idleActs ||
+            petSettings.idleIntensity <= 0 ||
+            petSettings.chaseMode === 'always') return;
         var idleMs = Date.now() - lastInteract;
         if (idleMs < 20000) return;
-        var chance = 0.10 + 0.25 * batt.energy + 0.15 * batt.pace;
-        if (Math.random() < chance) sampleAndStart('idle');
+        var chance = (0.10 + 0.25 * batt.energy +
+          0.15 * batt.pace) * petSettings.idleIntensity / 100;
+        if (Math.random() < chance)
+          sampleAndStart('idle', lastMouse);
       }, 4000);
-      /* scroll-follow easter egg: sustained scrolling may
-         bring the traveller down the page side with you */
+      /* scroll-follow: sustained scrolling may bring him out
+         of his container to float along; scrollIntensity
+         scales threshold + chance (0 = never). */
       var scrollEvents = 0, scrollReset = 0;
       document.addEventListener('scroll', function () {
         lastInteract = Date.now();
         scrollEvents++;
         clearTimeout(scrollReset);
         scrollReset = setTimeout(function () { scrollEvents = 0; }, 3000);
-        if (scrollEvents >= 14 && !act && Math.random() < 0.5) {
+        if (scrollEvents >=
+              scrollThreshold(petSettings.scrollIntensity) &&
+            !act && petSettings.chaseMode !== 'always' &&
+            Math.random() < Math.min(0.95,
+              0.5 * petSettings.scrollIntensity / 100)) {
           scrollEvents = 0;
           sampleAndStart('scroll');
         }
@@ -716,10 +959,16 @@
           var chase = BEHAVIORS.filter(function (b) {
             return b.id === 'zoom-chase'; })[0];
           var cooled = !lastRun['zoom-chase'] ||
-            Date.now() - lastRun['zoom-chase'] > chase.cooldown;
-          if (petSettings.zoomChase && cooled && !still)
-            startAct(chase, lastMouse);
-          else if (Math.random() < 0.06)
+            Date.now() - lastRun['zoom-chase'] >
+              petSettings.chaseCooldownSec * 1000;
+          /* sometimes mode: probability roll per empty-area
+             click/tap (startAct gates); always mode already
+             follows, off never chases. */
+          if (petSettings.chaseMode === 'probability' &&
+              cooled && !still &&
+              startAct(chase, lastMouse, 'tap')) {}
+          else if (petSettings.chaseMode !== 'always' &&
+                   Math.random() < 0.06)
             sampleAndStart('tap', lastMouse);
         }
       }, true);
@@ -1036,10 +1285,15 @@
       var cols = Math.max(16, Math.round(baseCols * (feat.colsFactor || 1)));
       var cell = W / cols;
       var ramp = feat.glyphs;
-      /* phosphor decay: translucent wash leaves trails; others opaque */
+      /* phosphor decay: translucent wash leaves trails; others
+         opaque. while free-floating the background is
+         transparent: the glyph cloud itself floats, no tile. */
+      if (floatState) ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = feat.motion === 'decay' && !still
         ? 'rgba(2,18,2,0.32)' : feat.bg;
-      ctx.fillRect(0, 0, W, H);
+      if (!floatState) ctx.fillRect(0, 0, W, H);
+      else if (feat.motion === 'decay' && !still)
+        ctx.fillRect(0, 0, W, H);
       ctx.font = 'bold ' + Math.round(cell * 1.25) +
         "px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
       ctx.textAlign = 'center';
@@ -1250,7 +1504,7 @@
     if (still) { draw(); return { setTheme: setTheme, poke: pokePet, setState: setState, setBattery: setBattery, toy: toy,
       gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; },
       act: function () { return act ? act.b.id : null; },
-      doBehavior: function (id) { var b = BEHAVIORS.filter(function (x) { return x.id === id; })[0]; return startAct(b); } }; }
+      doBehavior: function (id) { var b = BEHAVIORS.filter(function (x) { return x.id === id; })[0]; return startAct(b, lastMouse, 'manual'); } }; }
     var last = 0;
     (function loop(now) {
       requestAnimationFrame(loop);
@@ -1259,10 +1513,11 @@
       last = now;
       draw(units);
     })(0);
+    if (petSettings.chaseMode === 'always') startAlways();
     return { setTheme: setTheme, poke: pokePet, setState: setState, setBattery: setBattery, toy: toy,
       gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; },
       act: function () { return act ? act.b.id : null; },
-      doBehavior: function (id) { var b = BEHAVIORS.filter(function (x) { return x.id === id; })[0]; return startAct(b); } };
+      doBehavior: function (id) { var b = BEHAVIORS.filter(function (x) { return x.id === id; })[0]; return startAct(b, lastMouse, 'manual'); } };
   }
   global.CasuPet = { mount: mount, FEATURES: FEATURES, FULL: FULL,
     featureFor: featureFor, batteryBehavior: batteryBehavior,
@@ -1271,8 +1526,11 @@
     sampleBehavior: sampleBehavior, clickTier: clickTier,
     shapeDensity: shapeDensity, seededRng: seededRng,
     PET_SETTINGS_DEFAULTS: PET_SETTINGS_DEFAULTS,
+    normalizePetSettings: normalizePetSettings,
     readPetSettings: readPetSettings,
     disabledBehaviors: disabledBehaviors,
+    chaseDesired: chaseDesired, floatStep: floatStep,
+    scrollThreshold: scrollThreshold,
     component: { id: 'pet', version: 1,
       settings: Object.keys(PET_SETTINGS_DEFAULTS) } };
   if (typeof module !== 'undefined' && module.exports) {

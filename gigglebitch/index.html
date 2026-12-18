@@ -3714,9 +3714,9 @@ function mountThemeSelector(el) {
   }
   return window.CasuThemes.mount(el, Object.assign(
     casuMountConfig(),
-    // the single Apply closes the panel (dashboard reference
-    // behaviour); palette + font live in the same interface.
-    { onApply: () => themeTogglePanel(false) }));
+    // picks persist immediately (oz dec 18 2026): selecting
+    // must not close the panel; x/toggle closes.
+    {}));
 }
 function themeTogglePanel(force) {
   const panel = $("themePanel");

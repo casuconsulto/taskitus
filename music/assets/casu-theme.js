@@ -75,8 +75,8 @@
     if (!mounted) {
       mountEl.innerHTML = '';
       var opts = mountOptions();
-      /* the single apply closes the panel (dashboard reference) */
-      opts.onApply = closePanel;
+      /* picks persist immediately (oz dec 18 2026): no apply
+         button, selecting must not close; x/escape closes. */
       mounted = window.CasuThemes.mount(mountEl, opts);
       adopted = true;
     }

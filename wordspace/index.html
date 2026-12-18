@@ -8619,9 +8619,9 @@ fetch("data:application/json;base64,ewogICJlZGdlcyI6IFsKICAgIHsKICAgICAgImNvbmZp
         'unavailable right now — your current theme still applies.</p>';
       return null;
     }
-    return window.CasuThemes.mount(el, Object.assign(
-      casuMountConfig(),
-      { onApply: function () { themeTogglePanel(false); } }));
+    /* picks persist immediately (oz dec 18 2026): selecting
+       must not close the panel; x/toggle closes. */
+    return window.CasuThemes.mount(el, casuMountConfig());
   }
   function themeTogglePanel(force) {
     var panel = document.getElementById("themePanel");

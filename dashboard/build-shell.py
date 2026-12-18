@@ -191,6 +191,21 @@ old_data = "var DATA = JSON.parse(document.getElementById('dash-data').textConte
 assert old_data in js
 js = js.replace(old_data, "var DATA = null; /* set by loadData() from GET /api/dashboard/data after auth */")
 
+# Dec 18, 2026 (oz): theme selector picks persist immediately, no
+# apply/save button, x just closes. the component commits on
+# select and fires onApply per pick, so the export's
+# onApply-closes-sheet wiring would close on first pick. strip it;
+# fail loud if the export shape moves.
+_old_onapply = '''    /* the theme sheet's single Apply closes the sheet
+       (reference behaviour); Customize has no component mount. */
+    onApply: mode==='both' ? function(){ closeSheet(); } : null'''
+if _old_onapply in js:
+    js = js.replace(_old_onapply, '''    /* picks persist immediately (oz dec 18 2026): no apply
+       button, selecting must not close the sheet; x closes. */
+    onApply: null''')
+assert 'onApply: null' in js, 'selector persist-on-select rewrite missing'
+assert 'closeSheet(); } : null' not in js, 'selector still closes on pick'
+
 # Dec 16, 2026: dispatch auth seam. the artifact calls the tasks api
 # directly (its own tasks/bidipoqo passcode sign-in + localStorage
 # token); the shell must not — oz already signed in with the dashboard

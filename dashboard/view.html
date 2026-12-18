@@ -5323,9 +5323,9 @@ function mountSelector(el, mode){
   return window.CasuThemes.mount(el, {
     host:'dashboard', defaultTheme:'hub', fonts:CASU_FONTS,
     mode:mode, readonly:READONLY,
-    /* the theme sheet's single Apply closes the sheet
-       (reference behaviour); Customize has no component mount. */
-    onApply: mode==='both' ? function(){ closeSheet(); } : null
+    /* picks persist immediately (oz dec 18 2026): no apply
+       button, selecting must not close the sheet; x closes. */
+    onApply: null
   });
 }
 /* adopt legacy muse-dash-prefs theme fields into the casu-theme

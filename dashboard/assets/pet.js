@@ -205,13 +205,17 @@
      settings live in theme settings, persist per namespace in
      casu-components cookie (local mirror fallback), apply live
      via casu:component-setting. defaults mirror
-     selector/components.mjs schema. chaseMode: off /
-     probability (sometimes, chaseProbability per eligible
-     trigger) / always (continuous free-float follow until
-     switched off). legacy zoomChase boolean migrates:
-     false -> off, true -> probability. */
+     selector/components.mjs schema. chaseMode (oz dec 18
+     15:15): off / sometimes (chaseProbability per eligible
+     trigger) / wander (label "always": stays out of his
+     container roaming the page in view, choosing chase
+     bursts, play acts, roam, rest) / follow (label
+     "always follow": continuous cursor/tap follow).
+     legacy stored values migrate: probability ->
+     sometimes, always (meant follow) -> follow, zoomChase
+     false -> off, true -> sometimes. */
   var PET_SETTINGS_DEFAULTS = {
-    chaseMode: 'probability', chaseProbability: 50,
+    chaseMode: 'sometimes', chaseProbability: 50,
     chaseSpeed: 100, chaseCooldownSec: 25, floatSize: 100,
     scrollFollow: true, scrollIntensity: 100,
     idleActs: true, idleIntensity: 100,
@@ -226,7 +230,12 @@
     /* glyph emission (oz dec 18 15:02): moving fast sheds
        glyphs opposite the movement direction, a jet trail
        with gravity, culled at the viewport edge. */
-    glyphEmission: 100 };
+    glyphEmission: 100,
+    /* glyph physics (oz dec 18 15:19): off = culled at
+       edges (old), bounce = viewport sides + page panes
+       are physical, full = bounce + panes wobble rooted
+       when hit hard enough. */
+    glyphPhysics: 'bounce' };
   var PET_SETTING_RANGES = {
     chaseProbability: [0, 100], chaseSpeed: [25, 200],
     chaseCooldownSec: [0, 120], floatSize: [50, 150],
@@ -243,7 +252,26 @@
     hex: ' .0123456789ABCDEF',
     katakana: ' ・:ﾊﾐﾋｰｳｼﾅﾓﾆｻﾜﾂｵﾘｱﾎﾃﾏｹﾒｴｶｷﾑﾕﾗｾﾈｽﾀﾇﾍ',
     runes: ' ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛋᛏᛒᛖᛗᛚᛜᛞᛟ',
-    symbols: ' .·:✦✧★♥♠♣◆●■'
+    symbols: ' .·:✦✧★♥♠♣◆●■',
+    /* all 16 gigglebitch ascii palettes, imported exact
+       (oz dec 18 15:17; source gigglebitch-core
+       filters/ascii.py PALETTES, darkest first) */
+    dense: " .:-=+*#%@",
+    sparse: "  ..::##@@",
+    brutal: " .#",
+    matrix: " .01",
+    baroque: " .·:;!|/\\(){}[]~@",
+    wet_socks: "  ~",
+    liturgical: " .:;coO0@",
+    meat_printer: " ░▒▓█",
+    aphasia: "  ..??!!",
+    low_tide: "  ,.~≈≋@",
+    braille_fog: " ⠁⠃⠇⠧⠷⠿",
+    debt: "  .i1$€£",
+    static_litany: "  .:lILX#",
+    moth_ball: "  .oO0@",
+    phoneme_soup: "  əɪʊæɔŋʃ",
+    wet_socks_2: "   ~~~≈≈≋Ω"
   };
   /* sanitize a custom ramp: strip whitespace/control, dedupe
      keeping order, cap length, void first. <2 usable chars
@@ -267,6 +295,35 @@
         themeRamp;
     return GLYPH_PALETTES[st.glyphPalette] || themeRamp;
   }
+  /* block glyphs (oz dec 18 15:18: blocks palette slows,
+     others don't): ░▒▓█ are font-fallback glyphs in the
+     mono stack and full-ink rasters — fillText per cell
+     per frame, worse under theme glow shadowBlur, is the
+     cost. they render as alpha rects instead: one fillRect,
+     no shaping, no fallback, density as opacity. */
+  var BLOCK_DENSITY = { '░': 0.28, '▒': 0.52, '▓': 0.76,
+    '█': 1 };
+  function blockDensity(ch) {
+    return BLOCK_DENSITY[ch] || null;
+  }
+  /* draw one glyph centred at x,y. block chars take the
+     rect path (size = cell px); everything else fillText
+     with the caller's font/fillStyle already set. */
+  function drawGlyph(c2, ch, x, y, size) {
+    var d = BLOCK_DENSITY[ch];
+    if (d) {
+      var prevAlpha = c2.globalAlpha;
+      var prevShadow = c2.shadowBlur;
+      c2.shadowBlur = 0;
+      c2.globalAlpha = prevAlpha * d;
+      var w = size * 0.94;
+      c2.fillRect(x - w / 2, y - w / 2, w, w);
+      c2.globalAlpha = prevAlpha;
+      c2.shadowBlur = prevShadow;
+      return;
+    }
+    c2.fillText(ch, x, y);
+  }
   /* glyph rotation (pure, tested): at rate>0 each cell's
      glyph cycles within a density band around its level,
      phase offset per cell, period 240 frames at 100%. the
@@ -281,25 +338,79 @@
     var off = Math.round((tri * 2 - 1) * band);
     return clamp(level + off, 1, n - 1);
   }
-  var EMISSION_CAP = 240;
-  /* emission rate glyphs/sec (pure, tested): only real
-     movement sheds — below ~2px/frame nothing, then rate
-     scales with speed and the intensity setting. */
-  function emissionRate(speedPxFrame, intensity) {
+  /* emission budget (oz dec 18 15:17: jet stream slows
+     down crazy eventually): not every movement emits.
+     threshold 5px/frame (was 2), rate cap 80/s (was 220),
+     particle cap 90 (was 240), shorter life — steady state
+     ~50 particles, not a full-screen 240 fillText/frame.
+     frameMs adapts: a struggling frame rate sheds less,
+     so emission can never feed its own slowdown. */
+  var EMISSION_CAP = 90;
+  function emissionRate(speedPxFrame, intensity, frameMs) {
     if (!intensity || intensity <= 0) return 0;
-    var over = Math.max(0, (speedPxFrame || 0) - 2);
-    return Math.min(220, over * 14) * intensity / 100;
+    var over = Math.max(0, (speedPxFrame || 0) - 5);
+    var rate = Math.min(80, over * 7) * intensity / 100;
+    if (frameMs > 40) rate *= 0.25;
+    else if (frameMs > 25) rate *= 0.5;
+    return rate;
   }
-  /* one emission particle step (pure-ish): gravity pulls
-     the trail down, life ticks, culled once it leaves the
-     viewport (margin) or dies. returns alive boolean. */
-  function emissionStep(p, dt, view) {
+  /* one emission particle step (pure-ish, tested): gravity,
+     life tick. mode off/absent: culled leaving viewport
+     (old). bounce/full (oz dec 18 15:19): viewport sides
+     and pane rects are physical — reflect with restitution,
+     tangential damping; p.hit = {id, impact} on a pane hit
+     (full mode turns hard hits into rooted wobble).
+     p.passId: pane he spawned over (pet above it) — that
+     pane is passed through until the glyph exits it, other
+     panes still bounce. rects: {id,x,y,w,h} viewport coords. */
+  function emissionStep(p, dt, view, rects, mode) {
     p.vy += 520 * dt;
     p.x += p.vx * dt; p.y += p.vy * dt;
     p.rot += p.spin * dt;
     p.life -= dt;
-    return p.life > 0 && p.x > -40 && p.x < view.w + 40 &&
-      p.y > -40 && p.y < view.h + 40;
+    p.hit = null;
+    if (p.life <= 0) return false;
+    if (mode !== 'bounce' && mode !== 'full')
+      return p.x > -40 && p.x < view.w + 40 &&
+        p.y > -40 && p.y < view.h + 40;
+    var r = Math.max(3, (p.fontPx || 12) * 0.35);
+    if (p.x < r) { p.x = r; p.vx = Math.abs(p.vx) * 0.55;
+      p.spin *= -0.6; }
+    else if (p.x > view.w - r) { p.x = view.w - r;
+      p.vx = -Math.abs(p.vx) * 0.55; p.spin *= -0.6; }
+    if (p.y < r) { p.y = r; p.vy = Math.abs(p.vy) * 0.5; }
+    else if (p.y > view.h - r) { p.y = view.h - r;
+      p.vy = -Math.abs(p.vy) * 0.5; p.vx *= 0.92; }
+    if (rects) for (var i = 0; i < rects.length; i++) {
+      var b = rects[i];
+      var inside = p.x > b.x - r && p.x < b.x + b.w + r &&
+        p.y > b.y - r && p.y < b.y + b.h + r;
+      if (!inside) {
+        if (p.passId === b.id) p.passId = null;
+        continue;
+      }
+      if (p.passId === b.id) continue;
+      /* push out along smallest penetration axis */
+      var left = p.x - (b.x - r), right = (b.x + b.w + r) - p.x;
+      var top = p.y - (b.y - r), bottom = (b.y + b.h + r) - p.y;
+      var m = Math.min(left, right, top, bottom);
+      var impact;
+      if (m === top) { p.y = b.y - r; impact = Math.abs(p.vy);
+        p.vy = -Math.abs(p.vy) * 0.52; p.vx *= 0.92; }
+      else if (m === bottom) { p.y = b.y + b.h + r;
+        impact = Math.abs(p.vy);
+        p.vy = Math.abs(p.vy) * 0.52; p.vx *= 0.92; }
+      else if (m === left) { p.x = b.x - r;
+        impact = Math.abs(p.vx);
+        p.vx = -Math.abs(p.vx) * 0.55; p.vy *= 0.94; }
+      else { p.x = b.x + b.w + r; impact = Math.abs(p.vx);
+        p.vx = Math.abs(p.vx) * 0.55; p.vy *= 0.94; }
+      p.spin *= -0.6;
+      p.hit = { id: b.id, impact: impact,
+        vx: p.vx, vy: p.vy };
+      break;
+    }
+    return true;
   }
   /* normalize a raw pet settings namespace (pure, tested):
      defaults + legacy migration + enum/range clamping. */
@@ -307,8 +418,13 @@
     var out = Object.assign({}, PET_SETTINGS_DEFAULTS);
     ns = ns || {};
     if (!('chaseMode' in ns) && 'zoomChase' in ns)
-      out.chaseMode = ns.zoomChase ? 'probability' : 'off';
-    if (['off', 'probability', 'always'].indexOf(ns.chaseMode) >= 0)
+      out.chaseMode = ns.zoomChase ? 'sometimes' : 'off';
+    else if (ns.chaseMode === 'probability')
+      out.chaseMode = 'sometimes';
+    else if (ns.chaseMode === 'always')
+      out.chaseMode = 'follow'; /* legacy always meant follow */
+    else if (['off', 'sometimes', 'wander', 'follow']
+        .indexOf(ns.chaseMode) >= 0)
       out.chaseMode = ns.chaseMode;
     for (var k in PET_SETTING_RANGES) {
       var v = Number(ns[k]);
@@ -322,6 +438,8 @@
         ns.glyphPalette === 'custom' ||
         GLYPH_PALETTES[ns.glyphPalette])
       out.glyphPalette = ns.glyphPalette;
+    if (['off', 'bounce', 'full'].indexOf(ns.glyphPhysics) >= 0)
+      out.glyphPhysics = ns.glyphPhysics;
     if (typeof ns.glyphPaletteCustom === 'string')
       out.glyphPaletteCustom =
         Array.from(ns.glyphPaletteCustom).slice(0, 64).join('');
@@ -356,13 +474,14 @@
     return normalizePetSettings(ns);
   }
   /* behaviour ids a settings object disables (pure, tested).
-     always mode disables the sampled chase/scroll/comet acts:
-     he is already out, following continuously. */
+     wander/follow disable sampled chase/scroll/comet acts:
+     he is already out — wandering chooses its own chase
+     bursts, follow never leaves the cursor. */
   function disabledBehaviors(settings) {
     var st = normalizePetSettings(settings);
     var off = [];
-    if (st.chaseMode !== 'probability') off.push('zoom-chase');
-    if (st.chaseMode === 'always')
+    if (st.chaseMode !== 'sometimes') off.push('zoom-chase');
+    if (st.chaseMode === 'wander' || st.chaseMode === 'follow')
       off.push('scroll-follow', 'comet');
     else if (!st.scrollFollow || st.scrollIntensity <= 0)
       off.push('scroll-follow');
@@ -379,6 +498,42 @@
     return {
       x: clamp(x, size / 2 + 4, Math.max(size / 2 + 4, view.w - size / 2 - 4)),
       y: clamp(y, size / 2 + 4, Math.max(size / 2 + 4, view.h - size / 2 - 4)) };
+  }
+  /* wander decision (pure, tested; oz dec 18 15:15 "always"
+     mode): each decision he chooses — roam to a new spot,
+     a chase burst at the cursor/tap, a play act, or rest.
+     battery energy/pace tilt toward chase/play, droop
+     toward rest. roll is 0..1. no cursor known = chase
+     becomes roam. */
+  function wanderDecision(roll, hasMouse, batt) {
+    var energy = batt && isFinite(batt.energy) ? batt.energy : 0.5;
+    var pace = batt && isFinite(batt.pace) ? batt.pace : 0;
+    var droop = batt && isFinite(batt.droop) ? batt.droop : 0;
+    var chaseW = hasMouse ? 0.16 + 0.22 * energy + 0.12 * pace : 0;
+    var playW = 0.08 + 0.14 * energy;
+    var restW = Math.max(0.04, 0.16 + 0.3 * droop - 0.1 * energy);
+    var roamW = Math.max(0.2, 1 - chaseW - playW - restW);
+    var total = chaseW + playW + restW + roamW;
+    var r = clamp(roll || 0, 0, 0.999999) * total;
+    if (r < chaseW) return 'chase';
+    if (r < chaseW + playW) return 'play';
+    if (r < chaseW + playW + restW) return 'rest';
+    return 'roam';
+  }
+  /* roam target (pure, tested): random point kept in view,
+     inset by his size, biased away from where he is so
+     roaming actually travels. rx/ry are 0..1 rolls. */
+  function wanderTarget(rx, ry, view, size, pos) {
+    var m = size / 2 + 10;
+    var x = m + clamp(rx || 0, 0, 1) *
+      Math.max(0, view.w - 2 * m);
+    var y = m + clamp(ry || 0, 0, 1) *
+      Math.max(0, view.h - 2 * m);
+    if (pos && Math.hypot(x - pos.x, y - pos.y) < size * 1.6) {
+      x = clamp(view.w - x, m, Math.max(m, view.w - m));
+      y = clamp(view.h - y, m, Math.max(m, view.h - m));
+    }
+    return { x: x, y: y };
   }
   /* one spring step toward desired (dt in 60fps frame units).
      speedPct is the chaseSpeed setting. returns new pos/vel. */
@@ -690,9 +845,12 @@
       pet.dataset.petGlyphPalette = petSettings.glyphPalette;
       if (still) { draw(); return; }
       if (!canFloat) return;
-      if (petSettings.chaseMode === 'always') {
-        startAlways();
-      } else if (floatState && floatState.mode === 'always') {
+      if (petSettings.chaseMode === 'follow' ||
+          petSettings.chaseMode === 'wander') {
+        startPersistent(petSettings.chaseMode);
+      } else if (floatState &&
+          (floatState.mode === 'follow' ||
+           floatState.mode === 'wander')) {
         returnHome();
       }
       if (petSettings.chaseMode === 'off' && act &&
@@ -714,12 +872,17 @@
             applyPetSetting(d.key, d.value);
           else if (d.key === 'zoomChase')
             applyPetSetting('chaseMode',
-              d.value ? 'probability' : 'off');
+              d.value ? 'sometimes' : 'off');
         });
       // registry interlink: theme change -> pet reaction.
       document.addEventListener('casu:theme-change', function () {
-        if (!still && !act && petSettings.chaseMode !== 'always')
+        if (!still && !act &&
+            petSettings.chaseMode !== 'follow' &&
+            petSettings.chaseMode !== 'wander')
           sampleAndStart('page');
+        else if (!still && floatState &&
+            floatState.mode === 'wander')
+          wanderPlay(); /* theme change: he reacts out there */
       });
     }
     function actProgress() {
@@ -768,7 +931,7 @@
     }
     function sampleAndStart(trigger, target) {
       if (act && actProgress() > 0) return null;
-      if (floatState && floatState.mode === 'always') return null;
+      if (floatState && floatState.mode === 'follow') return null;
       var ctx = { trigger: trigger,
         clicks: totalClicks, batt: batt, lastRun: lastRun,
         page: pet.dataset.petPage || opts.page,
@@ -812,11 +975,30 @@
       var r = el.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     }
-    function startAlways() {
+    function startPersistent(mode) {
       if (still || !canFloat) return;
       var chase = BEHAVIORS.filter(function (b) {
         return b.id === 'zoom-chase'; })[0];
-      startFloat(chase, lastMouse, 'always');
+      startFloat(chase, lastMouse, mode);
+      if (floatState) {
+        floatState.wanderKind = null;
+        floatState.wanderUntil = 0;
+        floatState.wanderTarget = null;
+      }
+      pet.dataset.petFloating = mode;
+    }
+    /* wander play (oz dec 18 15:15): sample an out-of-cage
+       act while roaming — he plays with the page/cursor
+       when he chooses. explode stays poke-only. */
+    function wanderPlay() {
+      if (!floatState || floatState.mode !== 'wander' ||
+          outAct) return null;
+      var b = sampleBehavior({ trigger: 'outclick',
+        clicks: totalClicks, batt: batt, lastRun: lastRun,
+        page: pet.dataset.petPage || opts.page,
+        outOfCage: true, exclude: lastActId,
+        disabled: ['explode-teleport'] });
+      return b ? startOutAct(b) : null;
     }
     function startFloat(b, target, mode) {
       if (typeof document === 'undefined' || still || !canFloat)
@@ -828,6 +1010,7 @@
         floatState.dur = act && act.dur ? act.dur : b.dur;
         floatState.returning = false;
         if (target) floatState.target = target;
+        pet.dataset.petFloating = mode;
         return;
       }
       var r = pet.getBoundingClientRect();
@@ -1000,7 +1183,7 @@
           c2.font = 'bold ' + Math.max(6, Math.round(p.fontPx)) +
             "px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
           c2.fillStyle = p.col;
-          c2.fillText(p.ch, 0, 0);
+          drawGlyph(c2, p.ch, 0, 0, p.fontPx);
           c2.restore();
         }
       }
@@ -1065,13 +1248,123 @@
        never under reduced-motion (he never floats there).
        stepped from floatFrame; canvas exists only while
        particles live. */
-    var emission = { parts: [], acc: 0, cv: null, c2: null };
+    var emission = { parts: [], acc: 0, cv: null, c2: null,
+      rects: [], rectsAt: 0, wobbles: {} };
+    /* pane collision rects (oz dec 18 15:19): sampled
+       throttled (600ms), capped (scan 120, keep 32), only
+       while physics on + particles/pet out. perf guard:
+       no layout reads per frame. */
+    function samplePhysicsRects(view) {
+      var now = Date.now();
+      if (now - emission.rectsAt < 600) return emission.rects;
+      emission.rectsAt = now;
+      if (petSettings.glyphPhysics === 'off' ||
+          typeof document === 'undefined' ||
+          !document.querySelectorAll) {
+        emission.rects = []; return emission.rects;
+      }
+      var nodes = document.querySelectorAll(
+        '[data-pet-physics], main section, main article, ' +
+        '.card, .pane, .panel, section, article');
+      var out = [], seen = [];
+      for (var i = 0; i < nodes.length && seen.length < 120; i++) {
+        var el = nodes[i];
+        if (el === pet || seen.indexOf(el) >= 0) continue;
+        seen.push(el);
+        if (el.dataset && (el.dataset.petPlaceholder ||
+            el.dataset.casuSelector !== undefined)) continue;
+        var r = el.getBoundingClientRect();
+        if (r.width < 80 || r.height < 48) continue;
+        if (r.bottom < 0 || r.top > view.h ||
+            r.right < 0 || r.left > view.w) continue;
+        out.push({ id: i, el: el, x: r.left, y: r.top,
+          w: r.width, h: r.height });
+      }
+      /* outermost panes win: drop rects mostly contained
+         in a bigger kept rect (nested cards in a section
+         would double-collide) */
+      out.sort(function (a, b) { return b.w * b.h - a.w * a.h; });
+      var kept = [];
+      out.forEach(function (b) {
+        var contained = kept.some(function (k) {
+          return b.x >= k.x - 4 && b.y >= k.y - 4 &&
+            b.x + b.w <= k.x + k.w + 4 &&
+            b.y + b.h <= k.y + k.h + 4;
+        });
+        if (!contained && kept.length < 32) kept.push(b);
+      });
+      emission.rects = kept;
+      return kept;
+    }
+    /* rooted wobble (full physics): hard pane hits impart
+       a capped spring impulse — translate ≤2.5px, rotate
+       ≤0.45deg, origin centre, original transform restored.
+       elements with their own transform are left alone.
+       max 8 wobbling at once. */
+    function wobbleImpulse(hit) {
+      if (petSettings.glyphPhysics !== 'full' ||
+          !hit || hit.impact < 180) return;
+      var rect = emission.rects.filter(function (b) {
+        return b.id === hit.id; })[0];
+      if (!rect || !rect.el) return;
+      var w = emission.wobbles[hit.id];
+      if (!w) {
+        if (Object.keys(emission.wobbles).length >= 8) return;
+        var cs = null;
+        try { cs = window.getComputedStyle(rect.el); } catch (e) {}
+        if (cs && cs.transform && cs.transform !== 'none') return;
+        w = emission.wobbles[hit.id] = { el: rect.el,
+          orig: rect.el.style.transform || '',
+          origOrigin: rect.el.style.transformOrigin || '',
+          x: 0, y: 0, rot: 0, vx: 0, vy: 0, vr: 0, raf: 0 };
+        rect.el.style.transformOrigin = 'center';
+      }
+      w.vx += clamp(-hit.vx * 0.004, -1.2, 1.2);
+      w.vy += clamp(-hit.vy * 0.004, -1.2, 1.2);
+      w.vr += clamp((Math.random() - 0.5) * hit.impact *
+        0.00004, -0.12, 0.12);
+      if (!w.raf) w.raf = requestAnimationFrame(function () {
+        wobbleTick(hit.id); });
+    }
+    function wobbleTick(id) {
+      var w = emission.wobbles[id];
+      if (!w) return;
+      w.raf = 0;
+      w.vx = (w.vx - w.x * 0.09) * 0.86;
+      w.vy = (w.vy - w.y * 0.09) * 0.86;
+      w.vr = (w.vr - w.rot * 0.09) * 0.86;
+      w.x += w.vx; w.y += w.vy; w.rot += w.vr;
+      var energy = Math.abs(w.x) + Math.abs(w.y) +
+        Math.abs(w.rot) * 4 + Math.abs(w.vx) + Math.abs(w.vy);
+      if (energy < 0.02) {
+        w.el.style.transform = w.orig;
+        w.el.style.transformOrigin = w.origOrigin;
+        delete emission.wobbles[id];
+        return;
+      }
+      w.el.style.transform = 'translate(' +
+        clamp(w.x, -2.5, 2.5).toFixed(2) + 'px,' +
+        clamp(w.y, -2.5, 2.5).toFixed(2) + 'px) rotate(' +
+        clamp(w.rot, -0.45, 0.45).toFixed(3) + 'deg)';
+      w.raf = requestAnimationFrame(function () {
+        wobbleTick(id); });
+    }
+    function clearWobbles() {
+      Object.keys(emission.wobbles).forEach(function (id) {
+        var w = emission.wobbles[id];
+        if (w.raf) cancelAnimationFrame(w.raf);
+        w.el.style.transform = w.orig;
+        w.el.style.transformOrigin = w.origOrigin;
+      });
+      emission.wobbles = {};
+    }
     function emissionFrame(dtSec) {
       var st = floatState;
       var view = { w: window.innerWidth, h: window.innerHeight };
       if (st && !still && !isExploding()) {
         var speed = Math.hypot(st.vel.x, st.vel.y);
-        var rate = emissionRate(speed, petSettings.glyphEmission);
+        var rate = emissionRate(speed, petSettings.glyphEmission,
+          dtSec * 1000);
         emission.acc += rate * dtSec;
         var ramp = paletteRamp(petSettings, feat.glyphs)
           .replace(/ /g, '') || '*#@';
@@ -1086,11 +1379,24 @@
           /* jet velocity: opposite travel, ~40% of his
              speed (vel is px/frame -> px/s), plus jitter */
           var jet = speed * 60 * (0.30 + Math.random() * 0.25);
+          var sx = st.pos.x - ux * size * 0.30 +
+            (Math.random() - 0.5) * size * 0.22;
+          var sy = st.pos.y + (st.lastBob || 0) -
+            uy * size * 0.30 +
+            (Math.random() - 0.5) * size * 0.22;
+          /* pet over a pane: glyphs pass through THAT pane
+             (he is above it) until they exit; outside a
+             pane, every pane bounces */
+          var passId = null, passArea = Infinity;
+          samplePhysicsRects(view).forEach(function (b) {
+            if (sx > b.x && sx < b.x + b.w &&
+                sy > b.y && sy < b.y + b.h &&
+                b.w * b.h < passArea) {
+              passArea = b.w * b.h; passId = b.id;
+            }
+          });
           emission.parts.push({
-            x: st.pos.x - ux * size * 0.30 +
-              (Math.random() - 0.5) * size * 0.22,
-            y: st.pos.y + (st.lastBob || 0) - uy * size * 0.30 +
-              (Math.random() - 0.5) * size * 0.22,
+            x: sx, y: sy, passId: passId,
             vx: (-ux * cosS + uy * sinS) * jet +
               (Math.random() - 0.5) * 40,
             vy: (-uy * cosS - ux * sinS) * jet +
@@ -1100,9 +1406,9 @@
               Math.floor(Math.random() * baseCols), 0.8, baseCols),
             fontPx: 9 + Math.random() * 13,
             rot: 0, spin: (Math.random() - 0.5) * 7,
-            life: 1.1 + Math.random() * 0.7 });
+            life: 0.65 + Math.random() * 0.45 });
         }
-        if (emission.acc > 4) emission.acc = 4;
+        if (emission.acc > 2) emission.acc = 2;
       }
       if (!emission.parts.length) {
         if (emission.cv) {
@@ -1111,11 +1417,15 @@
         }
         return;
       }
+      var physRects = samplePhysicsRects(view);
       emission.parts = emission.parts.filter(function (p) {
-        return emissionStep(p, dtSec, view);
+        var alive = emissionStep(p, dtSec, view, physRects,
+          petSettings.glyphPhysics);
+        if (alive && p.hit) wobbleImpulse(p.hit);
+        return alive;
       });
       if (!emission.cv) {
-        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        var dpr = Math.min(1.25, window.devicePixelRatio || 1);
         emission.cv = document.createElement('canvas');
         emission.cv.setAttribute('aria-hidden', 'true');
         emission.cv.width = Math.round(view.w * dpr);
@@ -1131,17 +1441,25 @@
       }
       var c2 = emission.c2;
       c2.clearRect(0, 0, view.w, view.h);
+      /* batched: setTransform per particle, font only on
+         size-bucket change, block glyphs via rect path —
+         no save/restore/font-string churn per particle */
+      var lastFontPx = 0;
       emission.parts.forEach(function (p) {
-        c2.save();
-        c2.translate(p.x, p.y);
-        c2.rotate(p.rot);
-        c2.globalAlpha = Math.min(0.9, p.life);
-        c2.font = 'bold ' + Math.round(p.fontPx) +
-          "px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
+        var cosR = Math.cos(p.rot), sinR = Math.sin(p.rot);
+        c2.setTransform(cosR, sinR, -sinR, cosR, p.x, p.y);
+        c2.globalAlpha = Math.min(0.9, p.life * 1.4);
+        var fpx = Math.round(p.fontPx);
+        if (fpx !== lastFontPx) {
+          lastFontPx = fpx;
+          c2.font = 'bold ' + fpx +
+            "px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
+        }
         c2.fillStyle = p.col;
-        c2.fillText(p.ch, 0, 0);
-        c2.restore();
+        drawGlyph(c2, p.ch, 0, 0, p.fontPx);
       });
+      c2.setTransform(1, 0, 0, 1, 0, 0);
+      c2.globalAlpha = 1;
     }
     function startOutAct(b) {
       if (!b || !floatState) return null;
@@ -1228,8 +1546,9 @@
       if (st.origAriaHidden == null)
         pet.removeAttribute('aria-hidden');
       else pet.setAttribute('aria-hidden', st.origAriaHidden);
-      pet.dataset.petFloating = '';
+      pet.dataset.petFloating = ''; pet.dataset.petWander = '';
       emission.parts = [];
+      clearWobbles();
       if (emission.cv) { emission.cv.remove();
         emission.cv = null; emission.c2 = null; }
       draw();
@@ -1265,13 +1584,56 @@
           finishFloat();
           return;
         }
-      } else if (st.mode === 'always') {
+      } else if (st.mode === 'follow') {
+        /* always follow: continuous cursor/tap follow */
         desired = lastMouse
           ? chaseDesired(lastMouse, view, size)
           : { x: clamp(home.x + 110 + Math.sin(now / 1400) * 36,
                 size / 2 + 4, view.w - size / 2 - 4),
               y: clamp(home.y + 46 + Math.cos(now / 1100) * 26,
                 size / 2 + 4, view.h - size / 2 - 4) };
+      } else if (st.mode === 'wander') {
+        /* always (oz dec 18 15:15): stays out, in view,
+           free-roaming the page. every few seconds he
+           chooses: roam somewhere new, chase burst at the
+           cursor/tap, play act, or rest/hover. decision
+           weights read battery state. */
+        if (!st.wanderKind || now >= (st.wanderUntil || 0)) {
+          st.wanderKind = wanderDecision(Math.random(),
+            !!lastMouse, batt);
+          var base = st.wanderKind === 'chase' ? 2400
+            : st.wanderKind === 'rest' ? 3200
+            : st.wanderKind === 'play' ? 2600 : 4200;
+          st.wanderUntil = now + base *
+            (0.7 + Math.random() * 0.8) *
+            (100 / Math.max(40, petSettings.idleIntensity || 100) > 2
+              ? 2 : 100 / Math.max(40,
+                  petSettings.idleIntensity || 100));
+          if (st.wanderKind === 'roam')
+            st.wanderTarget = wanderTarget(Math.random(),
+              Math.random(), view, size, st.pos);
+          if (st.wanderKind === 'play') wanderPlay();
+          pet.dataset.petWander = st.wanderKind;
+        }
+        if (st.wanderKind === 'chase' && lastMouse) {
+          desired = chaseDesired(lastMouse, view, size);
+        } else if (st.wanderKind === 'rest') {
+          desired = { x: clamp(st.pos.x +
+                Math.sin(now / 1600) * 14,
+                size / 2 + 4, view.w - size / 2 - 4),
+              y: clamp(st.pos.y + Math.cos(now / 1900) * 10,
+                size / 2 + 4, view.h - size / 2 - 4) };
+        } else {
+          if (!st.wanderTarget)
+            st.wanderTarget = wanderTarget(Math.random(),
+              Math.random(), view, size, st.pos);
+          desired = st.wanderTarget;
+          /* arrived early: pick the next decision sooner */
+          if (Math.hypot(desired.x - st.pos.x,
+                desired.y - st.pos.y) < size * 0.5 &&
+              st.wanderUntil - now > 900)
+            st.wanderUntil = now + 700;
+        }
       } else if (st.b.kind === 'scroll') {
         var doc = document.documentElement;
         var max = Math.max(1, doc.scrollHeight - view.h);
@@ -1315,6 +1677,13 @@
       var speed = (st.returning || p >= returnFrac)
         ? Math.max(petSettings.chaseSpeed, 95)
         : petSettings.chaseSpeed;
+      /* wander pace: roam ambles, rest drifts, chase bursts
+         use full chase speed */
+      if (st.mode === 'wander' && !st.returning) {
+        if (st.wanderKind === 'roam' || st.wanderKind === 'play')
+          speed *= 0.55;
+        else if (st.wanderKind === 'rest') speed *= 0.3;
+      }
       var step = floatStep(st.pos, st.vel, desired, speed, dt);
       st.pos = step.pos; st.vel = step.vel;
       var margin = size / 2 + 2;
@@ -1495,7 +1864,8 @@
       setInterval(function () {
         if (document.hidden || act || !petSettings.idleActs ||
             petSettings.idleIntensity <= 0 ||
-            petSettings.chaseMode === 'always') return;
+            petSettings.chaseMode === 'follow' ||
+            petSettings.chaseMode === 'wander') return;
         var idleMs = Date.now() - lastInteract;
         if (idleMs < 20000) return;
         var chance = (0.10 + 0.25 * batt.energy +
@@ -1514,7 +1884,8 @@
         scrollReset = setTimeout(function () { scrollEvents = 0; }, 3000);
         if (scrollEvents >=
               scrollThreshold(petSettings.scrollIntensity) &&
-            !act && petSettings.chaseMode !== 'always' &&
+            !act && petSettings.chaseMode !== 'follow' &&
+            petSettings.chaseMode !== 'wander' &&
             Math.random() < Math.min(0.95,
               0.5 * petSettings.scrollIntensity / 100)) {
           scrollEvents = 0;
@@ -1540,12 +1911,22 @@
             Date.now() - lastRun['zoom-chase'] >
               petSettings.chaseCooldownSec * 1000;
           /* sometimes mode: probability roll per empty-area
-             click/tap (startAct gates); always mode already
-             follows, off never chases. */
-          if (petSettings.chaseMode === 'probability' &&
+             click/tap (startAct gates); follow already
+             follows, off never chases. wander: a click/tap
+             may tempt him into a chase burst at it — his
+             choice, rolled at chaseProbability. */
+          if (petSettings.chaseMode === 'wander' &&
+              floatState && floatState.mode === 'wander' &&
+              Math.random() * 100 < petSettings.chaseProbability) {
+            floatState.wanderKind = 'chase';
+            floatState.wanderUntil = Date.now() + 2600;
+            pet.dataset.petWander = 'chase';
+          }
+          else if (petSettings.chaseMode === 'sometimes' &&
               cooled && !still &&
               startAct(chase, lastMouse, 'tap')) {}
-          else if (petSettings.chaseMode !== 'always' &&
+          else if (petSettings.chaseMode !== 'follow' &&
+                   petSettings.chaseMode !== 'wander' &&
                    Math.random() < 0.06)
             sampleAndStart('tap', lastMouse);
         }
@@ -2016,8 +2397,10 @@
           }
           if (feat.chroma) {
             ctx.globalAlpha = 0.45;
-            ctx.fillStyle = '#ff00c8'; ctx.fillText(ramp[level], px - cell * 0.35, py);
-            ctx.fillStyle = '#00e5d0'; ctx.fillText(ramp[level], px + cell * 0.35, py);
+            ctx.fillStyle = '#ff00c8';
+            drawGlyph(ctx, ramp[level], px - cell * 0.35, py, cell);
+            ctx.fillStyle = '#00e5d0';
+            drawGlyph(ctx, ramp[level], px + cell * 0.35, py, cell);
             ctx.globalAlpha = 1;
           }
           if (spinAng) {
@@ -2037,11 +2420,11 @@
           ctx.fillStyle = colorFor(gx, gy, density, cols);
           if (actKind === 'echo') {
             ctx.globalAlpha = 0.35 * actEnv;
-            ctx.fillText(glyphCh, px + cell * 1.6 * actEnv,
-              py - cell * 0.8 * actEnv);
+            drawGlyph(ctx, glyphCh, px + cell * 1.6 * actEnv,
+              py - cell * 0.8 * actEnv, cell);
             ctx.globalAlpha = 1;
           }
-          ctx.fillText(glyphCh, px, py);
+          drawGlyph(ctx, glyphCh, px, py, cell);
           frameGlyphs.push({ ch: glyphCh, x: px, y: py,
             col: ctx.fillStyle, fontPx: fontPx });
         }
@@ -2133,7 +2516,9 @@
       last = now;
       draw(units);
     })(0);
-    if (petSettings.chaseMode === 'always') startAlways();
+    if (petSettings.chaseMode === 'follow' ||
+        petSettings.chaseMode === 'wander')
+      startPersistent(petSettings.chaseMode);
     return { setTheme: setTheme, poke: pokePet, setState: setState, setBattery: setBattery, toy: toy,
       gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; },
       act: function () { return act ? act.b.id : null; },
@@ -2150,12 +2535,14 @@
     readPetSettings: readPetSettings,
     disabledBehaviors: disabledBehaviors,
     chaseDesired: chaseDesired, floatStep: floatStep,
+    wanderDecision: wanderDecision, wanderTarget: wanderTarget,
     scrollThreshold: scrollThreshold,
     explodePlan: explodePlan, explodeStep: explodeStep,
     GLYPH_PALETTES: GLYPH_PALETTES,
     sanitizeGlyphRamp: sanitizeGlyphRamp,
     paletteRamp: paletteRamp, rotatedLevel: rotatedLevel,
     emissionRate: emissionRate, emissionStep: emissionStep,
+    blockDensity: blockDensity, drawGlyph: drawGlyph,
     EMISSION_CAP: EMISSION_CAP,
     component: { id: 'pet', version: 1,
       settings: Object.keys(PET_SETTINGS_DEFAULTS) } };

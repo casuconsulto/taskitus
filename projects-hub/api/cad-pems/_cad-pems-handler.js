@@ -23,7 +23,9 @@ const { sendHtml, redirect } = require('./_ssr/router');
 const { renderCadPemsPage } = require('./_render-cad-pems');
 
 const DEFAULT_API_BASE = 'https://api.casuconsulto.click/cads';
-const DEFAULT_LIFELOG_URL = 'https://daily.casuconsulto.click/lifelog.json';
+// dec 18 2026 (sweep #6): lifelog single source is cads-api
+// sqlite; daily/lifelog.json is only a labeled fallback snapshot.
+const DEFAULT_LIFELOG_URL = 'https://api.casuconsulto.click/cads/lifelog.json';
 
 /**
  * build the route handler.

@@ -21,8 +21,8 @@
 // shipping this now would detour ?env=preview to a
 // placeholder. ship only after a real preview surface exists
 // and the ssr-projects daily entry is live. matcher covers
-// only the rendered page routes; assets/toys/data.json/
-// lifelog.json/index-static.html stay prod static in both
+// only the rendered page routes; assets/toys/lifelog.json
+// (labeled fallback)/index-static.html stay prod static in both
 // modes (rng api-route pattern).
 
 const SLUG = "daily";

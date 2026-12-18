@@ -3,7 +3,7 @@
  * api/router.js — daily's single serverless function.
  *
  * vercel.json rewrites / and /cad-pems(/) here with ?route=cad-pems;
- * everything else (assets/, toys/, data.json, lifelog.json) keeps
+ * everything else (assets/, toys/, lifelog.json fallback) keeps
  * serving as static files. handlers + the vendored ssr-kit live in
  * underscore modules so vercel makes exactly one function of this.
  *

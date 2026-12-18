@@ -15,6 +15,8 @@
 //                              to the passcode hash)
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_DASHBOARD_BODY_BYTES = 1024 * 1024; // 1 MB cap on ingest bodies
@@ -34,7 +36,44 @@ function kvConfig() {
 
 function kvConfigured() {
   const { url, token } = kvConfig();
-  return Boolean(url && token);
+  return Boolean((url && token) || process.env.DASHBOARD_STORE_FILE);
+}
+
+// file-store kv (dec 18 2026 vercel exit): upstash creds were
+// secret-type vercel env, unrecoverable on pull. when
+// DASHBOARD_STORE_FILE is set and no kv creds exist, GET/SET
+// (incl. SET ... EX) run against a json file, atomic rename.
+let storeCache = null;
+function storeLoad() {
+  if (storeCache) return storeCache;
+  try {
+    storeCache = JSON.parse(fs.readFileSync(process.env.DASHBOARD_STORE_FILE, 'utf8'));
+  } catch (e) { storeCache = {}; }
+  return storeCache;
+}
+function storeSave() {
+  const file = process.env.DASHBOARD_STORE_FILE;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(storeCache), { mode: 0o600 });
+  fs.renameSync(tmp, file);
+}
+function fileKv(command) {
+  const store = storeLoad();
+  const [op, key, value, exFlag, exSec] = command;
+  if (op === 'GET') {
+    const entry = store[key];
+    if (!entry) return null;
+    if (entry.exp && entry.exp < Date.now()) { delete store[key]; storeSave(); return null; }
+    return entry.value;
+  }
+  if (op === 'SET') {
+    store[key] = { value: String(value) };
+    if (exFlag === 'EX' && exSec) store[key].exp = Date.now() + Number(exSec) * 1000;
+    storeSave();
+    return 'OK';
+  }
+  throw Object.assign(new Error(`unsupported kv command ${op}`), { status: 501 });
 }
 
 // run one or more redis commands via the rest pipeline endpoint.
@@ -42,6 +81,9 @@ function kvConfigured() {
 // returns the array of `result` values, in order.
 async function kvPipeline(commands) {
   const { url, token } = kvConfig();
+  if ((!url || !token) && process.env.DASHBOARD_STORE_FILE) {
+    return commands.map((c) => fileKv(c));
+  }
   if (!url || !token) throw Object.assign(new Error('kv not configured'), { status: 503 });
   const res = await fetch(`${url}/pipeline`, {
     method: 'POST',

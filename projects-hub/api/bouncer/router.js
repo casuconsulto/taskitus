@@ -8,7 +8,7 @@
 // dispatches to them by the route param. the public urls never change:
 // /api/bouncer/ingest, /messages, /users, /send, /outbox, /ack, /auth,
 // /status, /archive, /prune, /push/config, /push/subscribe,
-// /push/unsubscribe all still
+// /push/unsubscribe, /passkey/session all still
 // answer at their own urls, so the daemon and the ui need no changes.
 // /api/bouncer/push/test is gone entirely (removed dec 9, 2026 —
 // oz: not necessary): it 404s now, and the ui no longer offers it.
@@ -25,6 +25,7 @@ const lib = require('./_lib');
 const HANDLERS = {
   ack: require('./_ack'),
   archive: require('./_archive'),
+  'bownser-token': require('./_bownser-token'),
   auth: require('./_auth'),
   ingest: require('./_ingest'),
   messages: require('./_messages'),
@@ -36,6 +37,10 @@ const HANDLERS = {
   'push-config': require('./_push-config'),
   'push-subscribe': require('./_push-subscribe'),
   'push-unsubscribe': require('./_push-unsubscribe'),
+  // passkey ceremony + registry live in bownser (rp
+  // hardchats.casuconsulto.click); this only adopts the minted
+  // session as the ui cookie. see _passkey-session.js.
+  'passkey-session': require('./_passkey-session'),
 };
 
 module.exports = async (req, res) => {

@@ -566,7 +566,7 @@ assert '<header class="intro">' in body, 'intro header missing from export body'
 body = body.replace('  <header class="intro">\n',
   '  <header class="intro" style="overflow:hidden">\n'
   '    <figure class="dash-pet" style="float:right;margin:0 0 8px 16px;text-align:center;width:min(132px,30vw)">\n'
-  '      <canvas id="dash-pet" width="264" height="264" data-casu-pet data-pet-battery data-cols="36" data-texture="ascii-rainbow" tabindex="0" role="button" title="tacitus. poke him, drag his toy." aria-label="tacitus, a sentient ascii-rainbow smudge. press enter to poke him" style="width:100%;height:auto;aspect-ratio:1;touch-action:none;cursor:pointer;display:block"></canvas>\n'
+  '      <canvas id="dash-pet" width="264" height="264" data-casu-pet data-pet-page="dashboard" data-pet-battery data-cols="36" data-texture="ascii-rainbow" tabindex="0" role="button" title="tacitus. poke him, drag his toy." aria-label="tacitus, a sentient ascii-rainbow smudge. press enter to poke him" style="width:100%;height:auto;aspect-ratio:1;touch-action:none;cursor:pointer;display:block"></canvas>\n'
   '      <figcaption data-pet-caption style="font-size:11px;color:var(--muted)">tacitus. he changes with the theme.</figcaption>\n'
   '    </figure>\n'
   '<script src="/assets/pet.js" defer></script>\n', 1)

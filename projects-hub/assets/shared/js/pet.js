@@ -214,11 +214,93 @@
     chaseMode: 'probability', chaseProbability: 50,
     chaseSpeed: 100, chaseCooldownSec: 25, floatSize: 100,
     scrollFollow: true, scrollIntensity: 100,
-    idleActs: true, idleIntensity: 100 };
+    idleActs: true, idleIntensity: 100,
+    /* glyph palette + rotation (oz dec 18 15:01): palette
+       picks the density ramp he is made of (theme = the
+       per-theme ramp, custom = glyphPaletteCustom chars,
+       light -> dense as typed); rotation cycles each cell's
+       glyph within its density band over time so it is not
+       the same ones always. 0 = static assignment. */
+    glyphPalette: 'theme', glyphPaletteCustom: '',
+    glyphRotation: 50,
+    /* glyph emission (oz dec 18 15:02): moving fast sheds
+       glyphs opposite the movement direction, a jet trail
+       with gravity, culled at the viewport edge. */
+    glyphEmission: 100 };
   var PET_SETTING_RANGES = {
     chaseProbability: [0, 100], chaseSpeed: [25, 200],
     chaseCooldownSec: [0, 120], floatSize: [50, 150],
-    scrollIntensity: [0, 200], idleIntensity: [0, 200] };
+    scrollIntensity: [0, 200], idleIntensity: [0, 200],
+    glyphRotation: [0, 200], glyphEmission: [0, 200] };
+  /* glyph palettes (density-ordered ramps, space = void),
+     gigglebitch-style picker in theme settings. theme is
+     absent here: it means the feature table's own ramp. */
+  var GLYPH_PALETTES = {
+    'full-ascii': FULL,
+    blocks: ' ░▒▓█',
+    braille: ' ⠁⠉⠙⠚⠜⠞⠦⠧⠇⠏⠟⠿',
+    binary: ' 01',
+    hex: ' .0123456789ABCDEF',
+    katakana: ' ・:ﾊﾐﾋｰｳｼﾅﾓﾆｻﾜﾂｵﾘｱﾎﾃﾏｹﾒｴｶｷﾑﾕﾗｾﾈｽﾀﾇﾍ',
+    runes: ' ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛋᛏᛒᛖᛗᛚᛜᛞᛟ',
+    symbols: ' .·:✦✧★♥♠♣◆●■'
+  };
+  /* sanitize a custom ramp: strip whitespace/control, dedupe
+     keeping order, cap length, void first. <2 usable chars
+     = null (caller falls back to the theme ramp). */
+  function sanitizeGlyphRamp(raw) {
+    if (typeof raw !== 'string') return null;
+    var seen = {}, out = '';
+    var chars = Array.from(raw);
+    for (var i = 0; i < chars.length && out.length < 64; i++) {
+      var ch = chars[i];
+      if (ch <= ' ' || ch === '\x7f' || seen[ch]) continue;
+      seen[ch] = 1; out += ch;
+    }
+    return out.length >= 2 ? ' ' + out : null;
+  }
+  /* the ramp he is currently made of (pure, tested). */
+  function paletteRamp(settings, themeRamp) {
+    var st = normalizePetSettings(settings);
+    if (st.glyphPalette === 'custom')
+      return sanitizeGlyphRamp(st.glyphPaletteCustom) ||
+        themeRamp;
+    return GLYPH_PALETTES[st.glyphPalette] || themeRamp;
+  }
+  /* glyph rotation (pure, tested): at rate>0 each cell's
+     glyph cycles within a density band around its level,
+     phase offset per cell, period 240 frames at 100%. the
+     silhouette (which cells exist) is untouched; the
+     texture churns. rate 0 = identity. */
+  function rotatedLevel(ramp, level, gx, gy, t, rate) {
+    var n = ramp.length;
+    if (!rate || rate <= 0 || n <= 2 || level <= 0) return level;
+    var band = Math.max(1, Math.round((n - 1) / 4));
+    var pos = ((t * rate / 100 / 240) + hash(gx, gy, 77)) % 1;
+    var tri = 1 - Math.abs(2 * pos - 1); /* 0..1..0 */
+    var off = Math.round((tri * 2 - 1) * band);
+    return clamp(level + off, 1, n - 1);
+  }
+  var EMISSION_CAP = 240;
+  /* emission rate glyphs/sec (pure, tested): only real
+     movement sheds — below ~2px/frame nothing, then rate
+     scales with speed and the intensity setting. */
+  function emissionRate(speedPxFrame, intensity) {
+    if (!intensity || intensity <= 0) return 0;
+    var over = Math.max(0, (speedPxFrame || 0) - 2);
+    return Math.min(220, over * 14) * intensity / 100;
+  }
+  /* one emission particle step (pure-ish): gravity pulls
+     the trail down, life ticks, culled once it leaves the
+     viewport (margin) or dies. returns alive boolean. */
+  function emissionStep(p, dt, view) {
+    p.vy += 520 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.rot += p.spin * dt;
+    p.life -= dt;
+    return p.life > 0 && p.x > -40 && p.x < view.w + 40 &&
+      p.y > -40 && p.y < view.h + 40;
+  }
   /* normalize a raw pet settings namespace (pure, tested):
      defaults + legacy migration + enum/range clamping. */
   function normalizePetSettings(ns) {
@@ -236,6 +318,13 @@
     }
     if ('scrollFollow' in ns) out.scrollFollow = !!ns.scrollFollow;
     if ('idleActs' in ns) out.idleActs = !!ns.idleActs;
+    if (ns.glyphPalette === 'theme' ||
+        ns.glyphPalette === 'custom' ||
+        GLYPH_PALETTES[ns.glyphPalette])
+      out.glyphPalette = ns.glyphPalette;
+    if (typeof ns.glyphPaletteCustom === 'string')
+      out.glyphPaletteCustom =
+        Array.from(ns.glyphPaletteCustom).slice(0, 64).join('');
     return out;
   }
   function readPetSettings() {
@@ -311,51 +400,49 @@
     if (!intensity || intensity <= 0) return Infinity;
     return Math.max(4, Math.round(14 * 100 / intensity));
   }
-  /* explode-teleport plan (pure, tested; oz dec 18 14:50:
-     an actual explosion — glyphs flow out randomly from his
-     centre in all directions, scatter across the page, then
-     average/converge on another location and restructure
-     there glyph by glyph. no shrink/grow/teleport cheat:
-     the body never scales, it is simply absent while its
-     glyphs are in flight and present again, full size, once
-     they have reassembled).
-     each particle: starts exactly at the centre, radial
-     velocity (angle uniform, speed varied so the cloud
-     thins as it expands), a landing slot in a disc around
-     the destination (slots average on the destination), and
-     a staggered convergeAt so reassembly is progressive.
-     ballistic phase integrates velocity with drag + wall
-     bounce; converge phase springs to the slot. */
-  function explodePlan(from, to, view, count, rng, size) {
+  /* explode-teleport plan (pure, tested; oz dec 18 14:50
+     radial explosion, 15:01 actual glyphs): the particles
+     ARE the glyphs he is currently made of — captured from
+     the last rendered frame (char, offset from his centre,
+     colour, font size). each starts exactly where it was
+     drawn, bursts outward from his centre (direction =
+     its own offset direction + random spread, core glyphs
+     random), scatters across the page with drag + wall
+     bounce, then springs to its own slot at the
+     destination: destination + the same offset, so the
+     reassembled glyphs form him exactly, glyph by glyph,
+     staggered. no fade-in overlay, no shrink/grow: the
+     body is hidden for the whole act and restored the
+     same frame the particle canvas is removed, at the
+     place the glyphs reassembled.
+     glyphs: [{ch, dx, dy, col, fontPx}] offsets in
+     viewport px from his centre. */
+  function explodePlan(from, to, view, glyphs, rng) {
     rng = rng || Math.random;
-    count = count || 160;
+    glyphs = glyphs || [];
     var diag = Math.hypot(view.w, view.h) || 800;
-    var slotR = (size || 120) * 0.34;
     var parts = [];
-    for (var i = 0; i < count; i++) {
-      var angle = rng() * Math.PI * 2;
-      /* scatter radius: most glyphs cross a good chunk of
-         the page, a few stay near, a few go far. drag
-         k=1.35/s in the integrator, so v = radius * k
-         lands the ballistic asymptote near radius. */
+    for (var i = 0; i < glyphs.length; i++) {
+      var g = glyphs[i];
+      var dist = Math.hypot(g.dx, g.dy);
+      /* outward from centre along the glyph's own direction,
+         spread wider for core glyphs (no clear direction) */
+      var base = dist > 4 ? Math.atan2(g.dy, g.dx)
+        : rng() * Math.PI * 2;
+      var angle = base + (rng() - 0.5) *
+        (dist > 4 ? 1.15 : Math.PI * 2);
       var radius = diag * (0.10 + 0.44 * Math.pow(rng(), 0.72));
       var speed = radius * 1.35;
-      var slotAngle = rng() * Math.PI * 2;
-      var slotDist = slotR * Math.sqrt(rng());
       parts.push({
-        x: from.x, y: from.y,
+        ch: g.ch, col: g.col, fontPx: g.fontPx,
+        x: from.x + g.dx, y: from.y + g.dy,
         angle: angle, speed: speed,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        slot: { x: to.x + Math.cos(slotAngle) * slotDist,
-                y: to.y + Math.sin(slotAngle) * slotDist },
-        /* progressive: glyphs turn for the destination and
-           land spread across the back half of the act */
-        convergeAt: 0.80 + rng() * 0.85,
+        slot: { x: to.x + g.dx, y: to.y + g.dy },
+        convergeAt: 0.70 + rng() * 0.85,
         spin: (rng() - 0.5) * 9,
-        rot: rng() * Math.PI * 2,
-        fontPx: 9 + Math.pow(rng(), 1.7) * 15,
-        glyph: Math.floor(rng() * 997),
+        rot: 0,
         landed: false
       });
     }
@@ -364,11 +451,12 @@
   /* one physics step for an explode particle (pure-ish:
      mutates + returns p). t = seconds since detonation,
      dt = seconds. ballistic: drag + viewport wall bounce.
-     converging: damped spring to the slot, spin decays;
-     landed once close + slow, then pinned to the slot so
-     the reassembled cloud holds its shape. */
+     converging: damped spring to the glyph's own slot,
+     spin decays to upright; landed once close + slow,
+     then pinned so the reassembled pet holds his shape. */
   function explodeStep(p, t, dt, view) {
-    if (p.landed) { p.x = p.slot.x; p.y = p.slot.y; return p; }
+    if (p.landed) { p.x = p.slot.x; p.y = p.slot.y; p.rot = 0;
+      return p; }
     if (t < p.convergeAt) {
       var drag = Math.exp(-1.35 * dt);
       p.vx *= drag; p.vy *= drag;
@@ -379,15 +467,18 @@
       if (p.y > view.h - 6) { p.y = view.h - 6; p.vy = -Math.abs(p.vy) * 0.55; }
       p.rot += p.spin * dt;
     } else {
-      var stiff = 30, damp = 9.2;
+      var stiff = 42, damp = 11.5;
       p.vx += ((p.slot.x - p.x) * stiff - p.vx * damp) * dt;
       p.vy += ((p.slot.y - p.y) * stiff - p.vy * damp) * dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
       p.spin *= Math.exp(-3.2 * dt);
       p.rot += p.spin * dt;
+      /* ease rotation home as he restructures: landed
+         glyphs are upright, exactly as drawn */
+      p.rot *= Math.exp(-2.6 * dt);
       var d = Math.hypot(p.slot.x - p.x, p.slot.y - p.y);
       var sp = Math.hypot(p.vx, p.vy);
-      if (d < 2.5 && sp < 55) {
+      if (d < 1.6 && sp < 55) {
         p.landed = true; p.x = p.slot.x; p.y = p.slot.y;
         p.vx = 0; p.vy = 0; p.rot = 0;
       }
@@ -579,6 +670,11 @@
     try { totalClicks = parseInt(localStorage.getItem('tacitus-pet-clicks') || '0', 10) || 0; } catch (e) {}
     var petSettings = readPetSettings();
     pet.dataset.petChaseMode = petSettings.chaseMode;
+    pet.dataset.petGlyphPalette = petSettings.glyphPalette;
+    /* last rendered frame's glyphs (char + canvas pos +
+       colour + size): explode-teleport bursts THESE, not
+       invented particles (oz dec 18 15:01). */
+    var lastGlyphs = [], lastGlyphZoom = 1;
     /* one pet per page leaves its container: first mounted pet
        claims float rights (hub hero, not the rec-pet miniature;
        dashboard pet; global corner pet when alone). */
@@ -591,7 +687,9 @@
       merged[key] = value;
       petSettings = normalizePetSettings(merged);
       pet.dataset.petChaseMode = petSettings.chaseMode;
-      if (still || !canFloat) return;
+      pet.dataset.petGlyphPalette = petSettings.glyphPalette;
+      if (still) { draw(); return; }
+      if (!canFloat) return;
       if (petSettings.chaseMode === 'always') {
         startAlways();
       } else if (floatState && floatState.mode === 'always') {
@@ -802,9 +900,18 @@
     function outProgress() {
       if (!outAct) return 0;
       var p = (Date.now() - outAct.start) / outAct.b.dur;
+      /* explode ends via its particle onDone (same-frame
+         body restore, no fade): never expire it here, or
+         the body would show over still-flying glyphs. */
+      if (outAct.b.kind === 'explode')
+        return Math.min(p, 0.999);
       if (p >= 1) { outAct = null; pet.dataset.petOutAct = '';
         pet.style.opacity = '.97'; return 0; }
       return p;
+    }
+    function isExploding() {
+      return !!(outAct && outAct.b.kind === 'explode' &&
+        outAct.burst);
     }
     function spawnGlyphParticles(from, to, kind) {
       if (typeof document === 'undefined' || !document.body) return;
@@ -813,7 +920,8 @@
       box.style.cssText = 'position:fixed;inset:0;z-index:9998;' +
         'pointer-events:none;overflow:hidden';
       document.body.appendChild(box);
-      var ramp = feat.glyphs.replace(/ /g, '') || '*#@';
+      var ramp = paletteRamp(petSettings, feat.glyphs)
+        .replace(/ /g, '') || '*#@';
       for (var i = 0; i < 90; i++) {
         var sp = document.createElement('span');
         sp.textContent = ramp[Math.floor(Math.random() * ramp.length)];
@@ -841,17 +949,23 @@
       }
       setTimeout(function () { box.remove(); }, 3000);
     }
-    /* explode renderer (oz dec 18 14:50): one fullscreen
-       canvas, glyphs integrated frame by frame — radial
-       ballistic scatter from his centre with drag + wall
-       bounce, then a damped spring converging each glyph
-       onto its slot around the destination, landed glyphs
-       pinned so the cloud visibly restructures there.
-       particles crossfade out only as the full-size body
-       crossfades in at the same place. */
+    /* explode renderer (oz dec 18 15:01): the glyphs he is
+       made of, captured from the last frame, burst out and
+       reassemble at the destination — they ARE him, so
+       there is no fade anywhere: first particle frame is
+       drawn synchronously at detonation (identical to the
+       body frame it replaces), the body stays hidden the
+       whole act, a final frame of fully reassembled
+       glyphs paints, then onDone restores the body at
+       that exact place and removes this canvas in the
+       same tick, before paint. */
     var explodeCleanup = null;
-    function spawnExplodeParticles(from, dest, size, durMs) {
-      if (typeof document === 'undefined' || !document.body) return;
+    function spawnExplodeParticles(from, dest, glyphs, durMs,
+        onDone) {
+      if (typeof document === 'undefined' || !document.body) {
+        if (onDone) onDone();
+        return;
+      }
       if (explodeCleanup) explodeCleanup();
       var view = { w: window.innerWidth, h: window.innerHeight };
       var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -866,52 +980,168 @@
       c2.scale(dpr, dpr);
       c2.textAlign = 'center';
       c2.textBaseline = 'middle';
-      var ramp = feat.glyphs.replace(/ /g, '') || '*#@';
-      var parts = explodePlan(from, dest, view, 170,
-        Math.random, size);
-      parts.forEach(function (p, i) {
-        p.ch = ramp[p.glyph % ramp.length];
-        p.col = colorFor(i % baseCols, Math.floor(i / baseCols),
-          0.55 + (p.glyph % 40) / 90, baseCols);
-      });
-      var start = Date.now(), last = start, raf = 0, dead = false;
+      var parts = explodePlan(from, dest, view, glyphs,
+        Math.random);
+      var start = Date.now(), last = start, raf = 0,
+        dead = false, finalPainted = false;
       explodeCleanup = function () {
         dead = true;
         if (raf) cancelAnimationFrame(raf);
         if (cv.parentNode) cv.parentNode.removeChild(cv);
         explodeCleanup = null;
       };
+      function paint() {
+        c2.clearRect(0, 0, view.w, view.h);
+        for (var j = 0; j < parts.length; j++) {
+          var p = parts[j];
+          c2.save();
+          c2.translate(p.x, p.y);
+          c2.rotate(p.rot);
+          c2.font = 'bold ' + Math.max(6, Math.round(p.fontPx)) +
+            "px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
+          c2.fillStyle = p.col;
+          c2.fillText(p.ch, 0, 0);
+          c2.restore();
+        }
+      }
       function frame() {
         if (dead) return;
         var now = Date.now();
         var t = (now - start) / 1000;
         var dt = Math.min(0.05, (now - last) / 1000);
         last = now;
-        /* substep so springs stay stable at low fps */
+        if (t * 1000 >= durMs) {
+          if (!finalPainted) {
+            /* pin every glyph to its slot and paint the
+               reassembled pet for one real frame */
+            parts.forEach(function (p) {
+              p.landed = true; p.x = p.slot.x; p.y = p.slot.y;
+              p.rot = 0;
+            });
+            paint();
+            finalPainted = true;
+            raf = requestAnimationFrame(frame);
+            return;
+          }
+          var done = onDone;
+          if (explodeCleanup) explodeCleanup();
+          if (done) done();
+          return;
+        }
         var steps = Math.max(1, Math.ceil(dt / 0.008));
         for (var s = 0; s < steps; s++)
           for (var i = 0; i < parts.length; i++)
             explodeStep(parts[i], t, dt / steps, view);
-        c2.clearRect(0, 0, view.w, view.h);
-        /* fade only in the last stretch, as the reassembled
-           body takes over at the same size + place */
-        var fade = clamp01((durMs / 1000 - t) / 0.45);
-        for (var j = 0; j < parts.length; j++) {
-          var p = parts[j];
-          c2.save();
-          c2.translate(p.x, p.y);
-          c2.rotate(p.rot);
-          c2.globalAlpha = 0.95 * fade;
-          c2.font = 'bold ' + Math.round(p.fontPx) +
-            'px ui-monospace,monospace';
-          c2.fillStyle = p.col;
-          c2.fillText(p.ch, 0, 0);
-          c2.restore();
-        }
-        if (t * 1000 < durMs + 60) raf = requestAnimationFrame(frame);
-        else if (explodeCleanup) explodeCleanup();
+        paint();
+        raf = requestAnimationFrame(frame);
       }
+      paint(); /* detonation frame = the frame he was */
       raf = requestAnimationFrame(frame);
+    }
+    /* his actual glyphs in viewport space (oz dec 18
+       15:01): map the last frame's captured canvas glyphs
+       through float zoom, element scale and current tilt,
+       as offsets from his centre. explode bursts these
+       and reassembles these. */
+    function captureGlyphs() {
+      if (!lastGlyphs.length) draw(0);
+      var st = floatState;
+      var sx = st.homeW / W * st.scale * lastGlyphZoom;
+      var sy = st.homeH / H * st.scale * lastGlyphZoom;
+      var tilt = st.lastTilt || 0;
+      var cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+      return lastGlyphs.map(function (g) {
+        var ox = (g.x - W / 2) * sx, oy = (g.y - H / 2) * sy;
+        return { ch: g.ch, col: g.col,
+          fontPx: g.fontPx * sx,
+          dx: ox * cosT - oy * sinT,
+          dy: ox * sinT + oy * cosT };
+      });
+    }
+    /* glyph emission trail (oz dec 18 15:02): fast movement
+       sheds glyphs opposite the direction of travel — a
+       jet stream with gravity, culled leaving the
+       viewport, hard particle cap, intensity setting,
+       never under reduced-motion (he never floats there).
+       stepped from floatFrame; canvas exists only while
+       particles live. */
+    var emission = { parts: [], acc: 0, cv: null, c2: null };
+    function emissionFrame(dtSec) {
+      var st = floatState;
+      var view = { w: window.innerWidth, h: window.innerHeight };
+      if (st && !still && !isExploding()) {
+        var speed = Math.hypot(st.vel.x, st.vel.y);
+        var rate = emissionRate(speed, petSettings.glyphEmission);
+        emission.acc += rate * dtSec;
+        var ramp = paletteRamp(petSettings, feat.glyphs)
+          .replace(/ /g, '') || '*#@';
+        var size = floatDisplaySize();
+        while (emission.acc >= 1 &&
+               emission.parts.length < EMISSION_CAP) {
+          emission.acc -= 1;
+          var ux = speed ? st.vel.x / speed : 0;
+          var uy = speed ? st.vel.y / speed : 0;
+          var spread = (Math.random() - 0.5) * 0.9;
+          var cosS = Math.cos(spread), sinS = Math.sin(spread);
+          /* jet velocity: opposite travel, ~40% of his
+             speed (vel is px/frame -> px/s), plus jitter */
+          var jet = speed * 60 * (0.30 + Math.random() * 0.25);
+          emission.parts.push({
+            x: st.pos.x - ux * size * 0.30 +
+              (Math.random() - 0.5) * size * 0.22,
+            y: st.pos.y + (st.lastBob || 0) - uy * size * 0.30 +
+              (Math.random() - 0.5) * size * 0.22,
+            vx: (-ux * cosS + uy * sinS) * jet +
+              (Math.random() - 0.5) * 40,
+            vy: (-uy * cosS - ux * sinS) * jet +
+              (Math.random() - 0.5) * 40,
+            ch: ramp[Math.floor(Math.random() * ramp.length)],
+            col: colorFor(Math.floor(Math.random() * baseCols),
+              Math.floor(Math.random() * baseCols), 0.8, baseCols),
+            fontPx: 9 + Math.random() * 13,
+            rot: 0, spin: (Math.random() - 0.5) * 7,
+            life: 1.1 + Math.random() * 0.7 });
+        }
+        if (emission.acc > 4) emission.acc = 4;
+      }
+      if (!emission.parts.length) {
+        if (emission.cv) {
+          emission.cv.remove(); emission.cv = null;
+          emission.c2 = null;
+        }
+        return;
+      }
+      emission.parts = emission.parts.filter(function (p) {
+        return emissionStep(p, dtSec, view);
+      });
+      if (!emission.cv) {
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        emission.cv = document.createElement('canvas');
+        emission.cv.setAttribute('aria-hidden', 'true');
+        emission.cv.width = Math.round(view.w * dpr);
+        emission.cv.height = Math.round(view.h * dpr);
+        emission.cv.style.cssText = 'position:fixed;inset:0;' +
+          'width:100%;height:100%;z-index:9997;' +
+          'pointer-events:none';
+        document.body.appendChild(emission.cv);
+        emission.c2 = emission.cv.getContext('2d');
+        emission.c2.scale(dpr, dpr);
+        emission.c2.textAlign = 'center';
+        emission.c2.textBaseline = 'middle';
+      }
+      var c2 = emission.c2;
+      c2.clearRect(0, 0, view.w, view.h);
+      emission.parts.forEach(function (p) {
+        c2.save();
+        c2.translate(p.x, p.y);
+        c2.rotate(p.rot);
+        c2.globalAlpha = Math.min(0.9, p.life);
+        c2.font = 'bold ' + Math.round(p.fontPx) +
+          "px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
+        c2.fillStyle = p.col;
+        c2.fillText(p.ch, 0, 0);
+        c2.restore();
+      });
     }
     function startOutAct(b) {
       if (!b || !floatState) return null;
@@ -940,10 +1170,34 @@
                 dest.y - floatState.pos.y) >= minDist) break;
         }
         outAct.dest = dest;
-        outAct.moved = false;
-        spawnExplodeParticles(
-          { x: floatState.pos.x, y: floatState.pos.y },
-          dest, size, b.dur);
+        var from = { x: floatState.pos.x,
+          y: floatState.pos.y + (floatState.lastBob || 0) };
+        var glyphs = captureGlyphs();
+        var bob = floatState.lastBob || 0;
+        /* body hidden for the whole act; the particle
+           canvas's first frame (drawn synchronously in
+           spawn) is the frame he was just wearing */
+        pet.style.opacity = '0';
+        outAct.burst = true;
+        spawnExplodeParticles(from, dest, glyphs, b.dur,
+          function () {
+            /* reassembled glyphs ARE him: restore the body
+               exactly there, same tick the canvas was
+               removed, redraw the frozen frame — no fade,
+               no overlay, no jump */
+            if (floatState) {
+              floatState.pos = { x: dest.x, y: dest.y - bob };
+              floatState.vel = { x: 0, y: 0 };
+              pet.style.transform = 'translate(' +
+                (floatState.pos.x - floatState.homeW / 2) +
+                'px,' + (floatState.pos.y + bob -
+                  floatState.homeH / 2) + 'px) scale(' +
+                floatState.scale + ') rotate(0rad)';
+            }
+            outAct = null; pet.dataset.petOutAct = '';
+            pet.style.opacity = '.97';
+            draw(0);
+          });
       } else if (b.kind === 'rain') {
         spawnGlyphParticles({ x: floatState.pos.x, y: floatState.pos.y },
           null, 'rain');
@@ -975,6 +1229,9 @@
         pet.removeAttribute('aria-hidden');
       else pet.setAttribute('aria-hidden', st.origAriaHidden);
       pet.dataset.petFloating = '';
+      emission.parts = [];
+      if (emission.cv) { emission.cv.remove();
+        emission.cv = null; emission.c2 = null; }
       draw();
     }
     function floatFrame(nowMs) {
@@ -1032,23 +1289,14 @@
       }
       if (outAct && outP > 0) {
         if (outAct.b.kind === 'explode') {
+          /* he is his glyphs in flight (oz dec 18 15:01):
+             body hidden the whole act — no fade in or out —
+             position/scale frozen; the particle onDone
+             restores him where the glyphs reassembled. */
           st.vel = { x: 0, y: 0 };
-          /* body never shrinks/grows (oz dec 18 14:50): full
-             size at detonation, absent while its glyphs are
-             in flight, full size again as they finish
-             restructuring at the destination. scale is
-             untouched — wantScale stays floatTargetScale. */
           desired = st.pos;
-          if (outP >= 0.5 && outAct.dest && !outAct.moved) {
-            outAct.moved = true;
-            st.pos = { x: outAct.dest.x, y: outAct.dest.y };
-            st.vel = { x: 0, y: 0 };
-            desired = st.pos;
-          }
-          pet.style.opacity = outP < 0.035 ? '.97'
-            : outP > 0.87
-              ? String(0.97 * clamp01((outP - 0.87) / 0.13))
-              : '0';
+          wantScale = st.scale;
+          pet.style.opacity = '0';
         } else if (outAct.b.kind === 'loop' && lastMouse) {
           var la = outP * Math.PI * 2;
           desired = { x: lastMouse.x + Math.cos(la) * size * 0.9,
@@ -1081,11 +1329,17 @@
           ? outProgress() * Math.PI * 2 : 0) +
         (st.b && st.b.kind === 'comet'
           ? Math.sin(now / 260) * 0.35 : 0);
-      var bob = st.returning ? 0 : Math.sin(now / 430) * 4;
+      /* bob phase accumulates only while not exploding, so
+         the reassembled frame lands exactly where the
+         glyphs put him (no bob jump at handoff) */
+      st.bobT = (st.bobT || 0) + (exploding ? 0 : dt * 16.667);
+      var bob = st.returning ? 0 : Math.sin(st.bobT / 430) * 4;
+      st.lastBob = bob; st.lastTilt = tilt;
       pet.style.transform = 'translate(' +
         (st.pos.x - st.homeW / 2) + 'px,' +
         (st.pos.y + bob - st.homeH / 2) + 'px) scale(' +
         st.scale + ') rotate(' + tilt + 'rad)';
+      emissionFrame(dt / 60);
       st.raf = requestAnimationFrame(floatFrame);
     }
     function setBattery(state) {
@@ -1199,6 +1453,7 @@
     });
     try { scars = Math.min(12, parseInt(localStorage.getItem('tacitus-pet-scars') || '0', 10) || 0); } catch (e) {}
     function pokePet() {
+      if (isExploding()) return; /* he is glyphs right now */
       poke = 30;
       var now = Date.now();
       lastInteract = now;
@@ -1601,6 +1856,10 @@
       return c;
     }
     function draw(units) {
+      /* while exploded he is glyphs in flight: freeze the
+         frame (time too) so reassembly hands back to the
+         exact frame that burst — seamless, no fade */
+      if (isExploding()) return;
       units = units == null ? 1 : units;
       if (!still) units *= batt.speed;
       t += units;
@@ -1608,7 +1867,8 @@
       if (scatter > 0) scatter = Math.max(0, scatter - units);
       var cols = Math.max(16, Math.round(baseCols * (feat.colsFactor || 1)));
       var cell = W / cols;
-      var ramp = feat.glyphs;
+      var ramp = paletteRamp(petSettings, feat.glyphs);
+      var frameGlyphs = [];
       /* phosphor decay: translucent wash leaves trails; others
          opaque. while free-floating truly transparent, decay
          wash included (oz dec 18 14:43): glyph cloud only, no
@@ -1732,9 +1992,11 @@
             if ((Math.abs(x - ex1) < cell * 0.85 || Math.abs(x - ex2) < cell * 0.85) &&
                 Math.abs(y - ey) < cell * 1.15) continue;
           }
+          var levelJitter = petSettings.glyphRotation > 0
+            ? hash(gy, gx, flick) : hash(gy, gx, 0);
           var level = Math.max(0, Math.min(ramp.length - 1,
             Math.floor(((density - 0.34) / 0.66) * (ramp.length - 1) +
-              (hash(gy, gx, flick) - 0.5) * Math.max(2, ramp.length / 10))));
+              (levelJitter - 0.5) * Math.max(2, ramp.length / 10))));
           if (ramp[level] === ' ') continue;
           var out = d > 0 ? flung * cell * 1.5 / d : 0;
           var px = x + dx * out + (hash(gx, gy, stepT) - 0.5) * amp;
@@ -1769,7 +2031,9 @@
             px += (px - W / 2) * meltK * 0.3;
           }
           var glyphCh = actKind === 'glyph' && density > 0.45
-            ? act.b.glyph : ramp[level];
+            ? act.b.glyph
+            : ramp[rotatedLevel(ramp, level, gx, gy, t,
+                petSettings.glyphRotation)];
           ctx.fillStyle = colorFor(gx, gy, density, cols);
           if (actKind === 'echo') {
             ctx.globalAlpha = 0.35 * actEnv;
@@ -1778,6 +2042,8 @@
             ctx.globalAlpha = 1;
           }
           ctx.fillText(glyphCh, px, py);
+          frameGlyphs.push({ ch: glyphCh, x: px, y: py,
+            col: ctx.fillStyle, fontPx: fontPx });
         }
       }
       ctx.shadowBlur = 0;
@@ -1789,9 +2055,13 @@
           var rise = still ? 0 : ((t * 0.6 + sp * 37) % 60) / 60;
           ctx.globalAlpha = 0.35 + 0.65 * batt.sparkle * (1 - rise);
           ctx.fillStyle = colorFor(sp * 5, sp * 3, 0.95, cols);
-          ctx.fillText(sp % 3 === 0 ? '*' : sp % 3 === 1 ? '+' : '.',
-            W / 2 + Math.cos(sAng) * sRad + paceX,
-            H / 2 + Math.sin(sAng) * sRad - rise * cell * 2.2 + droopY);
+          var sparkCh = sp % 3 === 0 ? '*' : sp % 3 === 1 ? '+' : '.';
+          var sparkX = W / 2 + Math.cos(sAng) * sRad + paceX;
+          var sparkY = H / 2 + Math.sin(sAng) * sRad -
+            rise * cell * 2.2 + droopY;
+          ctx.fillText(sparkCh, sparkX, sparkY);
+          frameGlyphs.push({ ch: sparkCh, x: sparkX, y: sparkY,
+            col: ctx.fillStyle, fontPx: fontPx });
         }
         ctx.globalAlpha = 1;
       }
@@ -1841,9 +2111,15 @@
         var ang3 = t / 160 + s * 2.399963;
         var rad = W * 0.44 + Math.sin(t / 50 + s) * cell * 0.4;
         ctx.fillStyle = colorFor(s * 7, s * 3, 0.85, cols);
-        ctx.fillText(ramp[1 + ((s * 37) % (ramp.length - 1))],
-          W / 2 + Math.cos(ang3) * rad, H / 2 + Math.sin(ang3) * rad);
+        var scarCh = ramp[1 + ((s * 37) % (ramp.length - 1))];
+        var scarX = W / 2 + Math.cos(ang3) * rad;
+        var scarY = H / 2 + Math.sin(ang3) * rad;
+        ctx.fillText(scarCh, scarX, scarY);
+        frameGlyphs.push({ ch: scarCh, x: scarX, y: scarY,
+          col: ctx.fillStyle, fontPx: fontPx });
       }
+      lastGlyphs = frameGlyphs;
+      lastGlyphZoom = floatZoom;
     }
     if (still) { draw(); return { setTheme: setTheme, poke: pokePet, setState: setState, setBattery: setBattery, toy: toy,
       gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; },
@@ -1876,6 +2152,11 @@
     chaseDesired: chaseDesired, floatStep: floatStep,
     scrollThreshold: scrollThreshold,
     explodePlan: explodePlan, explodeStep: explodeStep,
+    GLYPH_PALETTES: GLYPH_PALETTES,
+    sanitizeGlyphRamp: sanitizeGlyphRamp,
+    paletteRamp: paletteRamp, rotatedLevel: rotatedLevel,
+    emissionRate: emissionRate, emissionStep: emissionStep,
+    EMISSION_CAP: EMISSION_CAP,
     component: { id: 'pet', version: 1,
       settings: Object.keys(PET_SETTINGS_DEFAULTS) } };
   if (typeof module !== 'undefined' && module.exports) {

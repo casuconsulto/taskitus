@@ -273,8 +273,8 @@
     { id: 'nap',       kind: 'nap',    triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 180000, dur: 5200, affinity: { droop: 3 } },
     { id: 'sparkle-burst', kind: 'sparkle', triggers: ['click','idle','page'], minClicks: 3, weight: 1.3, cooldown: 40000, dur: 2000, affinity: { sparkle: 3 } },
     { id: 'wave',      kind: 'wave',   triggers: ['click','page'], minClicks: 3, weight: 1.4, cooldown: 30000, dur: 1600, affinity: { calm: 1, energy: 1 } },
-    { id: 'zoom-chase',kind: 'chase',  triggers: ['click','tap','idle'], minClicks: 21, weight: 0.8, cooldown: 90000, dur: 2600, affinity: { energy: 2, pace: 2 } },
-    { id: 'scroll-follow', kind: 'scroll', triggers: ['scroll'], minClicks: 0, weight: 1, cooldown: 120000, dur: 6000, affinity: { pace: 1, energy: 1 } },
+    { id: 'zoom-chase',kind: 'chase',  triggers: ['click','tap','idle'], minClicks: 0, weight: 1.6, cooldown: 25000, dur: 3400, affinity: { energy: 2, pace: 2 } },
+    { id: 'scroll-follow', kind: 'scroll', triggers: ['scroll'], minClicks: 0, weight: 1, cooldown: 90000, dur: 9000, affinity: { pace: 1, energy: 1 } },
     { id: 'glance-page', kind: 'wave', triggers: ['page'], minClicks: 0, weight: 1, cooldown: 45000, dur: 1200, affinity: {} },
     /* tacitus-invented (oz dec 18 13:38: pet was tacitus's
        idea, tacitus gets a say too — tasteful, not noise) */
@@ -412,6 +412,7 @@
        from BEHAVIORS. act = {b, start, x, y} target for chase.
        totalClicks persisted — progression over time. */
     var act = null, lastRun = {}, lastActId = null;
+    var lastMouse = null; /* chase target, live (oz dec 18) */
     var totalClicks = 0, lastInteract = Date.now();
     try { totalClicks = parseInt(localStorage.getItem('tacitus-pet-clicks') || '0', 10) || 0; } catch (e) {}
     var petSettings = readPetSettings();
@@ -506,17 +507,26 @@
       var frame = function () {
         var p = (Date.now() - start) / b.dur;
         if (p >= 1 || !traveler) { stopTraveler(); return; }
-        var go = p < 0.45 ? p / 0.45 : p > 0.7 ? 1 - (p - 0.7) / 0.3 : 1;
+        var go = p < 0.18 ? p / 0.18 : p > 0.82 ? 1 - (p - 0.82) / 0.18 : 1;
         var ease = go * go * (3 - 2 * go);
         var cx, cy;
         if (b.kind === 'scroll') {
+          /* lane inset from the scrollbar, enters from the pet,
+             rides scroll position with sway, returns to the pet
+             (oz dec 18: was pinned to the scrollbar, then gone) */
           var doc = document.documentElement;
           var max = Math.max(1, doc.scrollHeight - window.innerHeight);
           var frac = clamp01((window.scrollY || 0) / max);
-          cx = window.innerWidth - size * 0.75;
-          cy = size + frac * (window.innerHeight - size * 2);
-          traveler.style.opacity = String(0.92 * Math.sin(p * Math.PI));
+          var laneX = window.innerWidth - size / 2 - 34;
+          var laneY = size + frac * (window.innerHeight - size * 2) +
+            Math.sin(Date.now() / 420) * 10;
+          cx = sx + (laneX - sx) * ease +
+            Math.sin(p * Math.PI * 6) * 14 * ease;
+          cy = sy + (laneY - sy) * ease;
+          traveler.style.opacity = '0.95';
         } else {
+          /* chase the live cursor/tap point, not a snapshot */
+          if (lastMouse) { tx = lastMouse.x; ty = lastMouse.y; }
           cx = sx + (tx - sx) * ease +
             Math.sin(p * Math.PI * 4) * 26 * ease;
           cy = sy + (ty - sy) * ease -
@@ -629,6 +639,7 @@
       gazeAt = Date.now();
     }
     document.addEventListener('mousemove', function (ev) {
+      lastMouse = { x: ev.clientX, y: ev.clientY };
       gazeToward(ev.clientX, ev.clientY);
     });
     document.addEventListener('touchstart', function (ev) {
@@ -700,8 +711,17 @@
           el.closest('a,button,[role="button"],input,select,summary');
         if (interactive && Math.random() < 0.22)
           sampleAndStart('page');
-        else if (!interactive && Math.random() < 0.06)
-          sampleAndStart('tap', { x: ev.clientX, y: ev.clientY });
+        else if (!interactive) {
+          lastMouse = { x: ev.clientX, y: ev.clientY };
+          var chase = BEHAVIORS.filter(function (b) {
+            return b.id === 'zoom-chase'; })[0];
+          var cooled = !lastRun['zoom-chase'] ||
+            Date.now() - lastRun['zoom-chase'] > chase.cooldown;
+          if (petSettings.zoomChase && cooled && !still)
+            startAct(chase, lastMouse);
+          else if (Math.random() < 0.06)
+            sampleAndStart('tap', lastMouse);
+        }
       }, true);
       document.addEventListener('mousemove', function () {
         lastInteract = Date.now();

@@ -1,0 +1,1 @@
+{"$schema":"https://openapi.vercel.sh/vercel.json","rewrites":[{"destination":"/api/router?route=cad-pems","source":"/"},{"destination":"/api/router?route=cad-pems","source":"/cad-pems"},{"destination":"/api/router?route=cad-pems","source":"/cad-pems/"}]}

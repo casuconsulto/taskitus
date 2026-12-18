@@ -1,0 +1,371 @@
+/* casu themes — shared selector component styles.
+ *
+ * the selector reskins with the theme it is previewing: colors
+ * come from the canonical --theme-* tokens the vendored theme css
+ * defines, with neutral fallbacks for projects whose adapter maps
+ * colors to their own names (the component still lays out and
+ * reads fine; it just won't tint). layout is the component's own:
+ * projects place it, the component dresses itself.
+ */
+
+.casu-selector {
+  --casu-bg: var(--theme-background, #111);
+  --casu-surface: var(--theme-surface, #1a1a1a);
+  --casu-raised: var(--theme-surface-raised, #222);
+  --casu-border: var(--theme-border, #333);
+  --casu-border-strong: var(--theme-border-strong, #555);
+  --casu-text: var(--theme-text, #eee);
+  --casu-muted: var(--theme-muted, #999);
+  --casu-accent: var(--theme-positive, #00ff66);
+  --casu-radius: var(--theme-radius-card, 8px);
+  color: var(--casu-text);
+  font: inherit;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.casu-selector *,
+.casu-selector *::before,
+.casu-selector *::after {
+  box-sizing: inherit;
+}
+
+.casu-filter {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  margin: 0 0 12px;
+  background: var(--casu-surface);
+  color: var(--casu-text);
+  border: 1px solid var(--casu-border-strong);
+  border-radius: var(--casu-radius);
+  font: inherit;
+}
+
+.casu-random-row {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.casu-random {
+  flex: 1;
+}
+
+.casu-shuffle {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 14px;
+  background: var(--casu-surface);
+  color: var(--casu-text);
+  border: 1px solid var(--casu-border-strong);
+  border-radius: var(--casu-radius);
+  font: inherit;
+  cursor: pointer;
+}
+
+.casu-group {
+  margin: 0 0 16px;
+}
+
+.casu-group-title {
+  margin: 0 0 8px;
+  font-size: 0.85em;
+  letter-spacing: 0.08em;
+  text-transform: lowercase;
+  color: var(--casu-muted);
+}
+
+.casu-grid {
+  display: grid;
+  /* 220px floor: at 160px the swatches crushed the name to a few
+     characters in wide containers (la.playa settings, Dec 11,
+     2026). badges no longer share this row at all (Dec 13). */
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.casu-grid-palettes {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.casu-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: var(--casu-surface);
+  color: var(--casu-text);
+  border: 1px solid var(--casu-border);
+  border-radius: var(--casu-radius);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+
+button.casu-card:hover {
+  background: var(--casu-raised);
+  border-color: var(--casu-border-strong);
+}
+
+.casu-card.casu-selected {
+  border-color: var(--casu-accent);
+  box-shadow: inset 0 0 0 1px var(--casu-accent);
+}
+
+.casu-readonly .casu-card {
+  cursor: default;
+}
+
+.casu-swatches {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--casu-border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.casu-swatch {
+  width: 8px;
+  height: 28px;
+  display: block;
+}
+
+.casu-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.casu-card-name {
+  font-weight: bold;
+  /* wrap, never truncate: "Phos…" is not a theme name
+     (cloud-browser visual pass, Dec 13, 2026). */
+  overflow-wrap: anywhere;
+}
+
+.casu-card-desc {
+  color: var(--casu-muted);
+  font-size: 0.85em;
+  /* wrap to two lines instead of one ellipsized line. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.casu-card-meta {
+  color: var(--casu-muted);
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
+}
+
+/* current/previewing badges sit in the card body flow on their
+   own row under the meta line, so they take no width from the
+   name or description at any container size (Dec 13, 2026). */
+.casu-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.casu-card-check {
+  flex: none;
+  color: var(--casu-accent);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 0.7em;
+  text-transform: lowercase;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.casu-card-previewing {
+  color: var(--casu-muted);
+}
+
+.casu-preview-note {
+  color: var(--casu-muted);
+  margin: 0 0 12px;
+  font-size: 0.9em;
+}
+
+.casu-readonly-note {
+  color: var(--casu-muted);
+  margin: 0 0 8px;
+}
+
+.casu-font-select {
+  min-height: 44px;
+  padding: 10px 12px;
+  margin: 0 12px 8px 0;
+  background: var(--casu-surface);
+  color: var(--casu-text);
+  border: 1px solid var(--casu-border-strong);
+  border-radius: var(--casu-radius);
+  font: inherit;
+  max-width: 100%;
+}
+
+.casu-font-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.casu-font-lock input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.casu-footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.casu-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 18px;
+  background: var(--casu-surface);
+  color: var(--casu-text);
+  border: 1px solid var(--casu-border-strong);
+  border-radius: var(--casu-radius);
+  font: inherit;
+  cursor: pointer;
+}
+
+.casu-btn.casu-apply {
+  border-color: var(--casu-accent);
+  color: var(--casu-accent);
+}
+
+.casu-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (max-width: 480px) {
+  .casu-grid {
+    /* two readable columns on a phone; names wrap instead of
+       truncating and badges are in-flow, so nothing is squeezed
+       by the badge. */
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  .casu-card {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .casu-footer .casu-btn {
+    flex: 1;
+  }
+}
+
+/* ---- universal single-include sheet (oz dec 15 2026) ----
+   panel/toggle/pet chrome for data-casu-selector auto-mount.
+   canonical --theme-* tokens only, neutral fallbacks: a project
+   that includes one script tag gets a dressed sheet, not bare
+   markup it has to style itself (that styling lived per-project
+   in themes-hub.css before). */
+.casu-theme-panel {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 9999;
+  max-height: 92dvh;
+  overflow: auto;
+  background: var(--theme-background, #111);
+  color: var(--theme-text, #eee);
+  border-top: var(--theme-card-border-width, 2px)
+    var(--theme-border-panel-style, solid)
+    var(--theme-border-strong, #555);
+  border-radius: var(--theme-radius-sheet, 14px)
+    var(--theme-radius-sheet, 14px) 0 0;
+  box-shadow: var(--theme-card-shadow, 0 -8px 32px rgba(0,0,0,.5));
+  padding: 1rem;
+  font: inherit;
+  box-sizing: border-box;
+}
+@media (min-width: 720px) {
+  .casu-theme-panel {
+    inset: 4dvh auto auto 50%;
+    transform: translateX(-50%);
+    width: min(46rem, 94vw);
+    border: var(--theme-card-border-width, 2px)
+      var(--theme-border-panel-style, solid)
+      var(--theme-border-strong, #555);
+    border-radius: var(--theme-radius-sheet, 14px);
+  }
+}
+.casu-theme-panel[hidden] { display: none; }
+.casu-theme-panel .casu-theme-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: .75rem;
+}
+.casu-theme-panel .casu-theme-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  text-transform: lowercase;
+}
+.casu-theme-panel button { min-height: 2.75rem; }
+.casu-theme-close {
+  background: var(--theme-surface, #1a1a1a);
+  color: var(--theme-text, #eee);
+  border: 1px solid var(--theme-border-strong, #555);
+  border-radius: var(--theme-radius-card, 8px);
+  padding: 8px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+/* created toggle only (pages with their own button keep its
+   styling): fixed bottom-left, clear of the under-development
+   pill bottom-right and the pet upper-left. */
+.casu-theme-toggle {
+  position: fixed;
+  left: 10px;
+  bottom: 10px;
+  z-index: 9998;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: var(--theme-surface, #1a1a1a);
+  color: var(--theme-text, #eee);
+  border: 1px solid var(--theme-border-strong, #555);
+  border-radius: var(--theme-radius-card, 8px);
+  font: inherit;
+  cursor: pointer;
+}
+.casu-theme-toggle[hidden] { display: none; }
+.casu-pet {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  z-index: 9998;
+  background: none;
+  border: 0;
+  color: var(--theme-positive, #00ff66);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  opacity: .85;
+}
+.casu-pet:hover { opacity: 1; }

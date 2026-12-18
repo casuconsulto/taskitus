@@ -1,0 +1,118 @@
+# ci — the gate that rejects bad deploys.
+#
+# every push and pull request runs the full gate: definition
+# validation, the python suite, the component/contract suite, and
+# a vendored-build smoke check. red means no merge, no deploy —
+# a bad change never reaches projects because it never ships.
+#
+# preview-deploy smoke checks need a vercel token. that job is
+# present but gated off until the repo is configured for it:
+#   - secret:   VERCEL_TOKEN
+#   - secret:   VERCEL_ORG_ID
+#   - secret:   VERCEL_PROJECT_ID   (the themes.casuconsulto.click project)
+#   - variable: ENABLE_PREVIEW_SMOKE = true
+# until then it skips cleanly and the gate above is the rejection
+# mechanism. production deploys happen outside ci (parent-driven,
+# verified live); ci's job is to make sure what could deploy is
+# never broken.
+
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: validate every theme definition
+        run: |
+          for f in themes/*.json; do
+            python3 generate.py "$f" --check
+          done
+
+      - name: python suite (schema, generator, contrast gate)
+        run: python3 -m unittest discover -s tests -v
+
+      - name: themes-all.css is current
+        run: |
+          python3 build_themes_all.py
+          git diff --exit-code themes-all.css
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: install component test deps
+        run: npm install --no-audit --no-fund
+
+      - name: component + contract + endpoint suite
+        run: npm test
+
+      - name: vendored build smoke
+        run: |
+          node selector/build-vendored.mjs --out dist-check \
+            --host dashboard --default-theme hub
+          test -f dist-check/selector.js
+          test -f dist-check/selector.css
+          test -f dist-check/catalogue.json
+          test -f dist-check/boot-snippet.html
+          node -e "
+            const c = require('./dist-check/catalogue.json');
+            if (c.themes.length !== 24) {
+              console.error('catalogue themes:', c.themes.length);
+              process.exit(1);
+            }
+            const js = require('fs')
+              .readFileSync('dist-check/selector.js', 'utf8');
+            if (js.includes('/*__CATALOGUE__*/')) process.exit(1);
+          "
+
+  preview-smoke:
+    # gated: see header comment. needs VERCEL_TOKEN /
+    # VERCEL_ORG_ID / VERCEL_PROJECT_ID secrets and the
+    # ENABLE_PREVIEW_SMOKE repo variable set to 'true'.
+    if: vars.ENABLE_PREVIEW_SMOKE == 'true'
+    needs: gate
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: deploy preview
+        id: deploy
+        run: |
+          npm install --global vercel@latest
+          url=$(vercel deploy --yes --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: smoke the preview routes
+        run: |
+          base="${{ steps.deploy.outputs.url }}"
+          for route in / /selector.js /selector.css \
+              /catalogue.json /boot-snippet.txt \
+              /v1/selector.js /healthz /og-image.png; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' \
+              "$base$route")
+            echo "$route -> $code"
+            test "$code" = "200"
+          done
+          curl -s "$base/catalogue.json" | node -e "
+            let s = '';
+            process.stdin.on('data', (d) => { s += d; });
+            process.stdin.on('end', () => {
+              const c = JSON.parse(s);
+              if (c.themes.length !== 24) process.exit(1);
+            });
+          "

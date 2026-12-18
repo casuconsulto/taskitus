@@ -1,0 +1,89 @@
+{
+  "id": "milky",
+  "name": "MilkyTracker",
+  "description": "milkytracker / openmpt modern classic: soft pill controls, floating rounded panels, calm density. extracted from trackist (default palette one-dark).",
+  "origin": "trackist",
+  "scheme": "dark",
+  "font": {
+    "preferred": "mononoki"
+  },
+  "colors": {
+    "background": "#21252b",
+    "surface": "#2b2f35",
+    "surfaceRaised": "#2f333a",
+    "separator": "#373c43",
+    "border": "#3f444c",
+    "borderStrong": "#56b6c2",
+    "dim": "#6c727c",
+    "text": "#abb2bf",
+    "muted": "#949ba7",
+    "positive": "#98c379",
+    "warning": "#e5c07b",
+    "attention": "#585041",
+    "highlight": "#c678dd",
+    "info": "#56b6c2",
+    "danger": "#e06c75",
+    "tint": "#2f333a",
+    "tintActive": "#3a3e46",
+    "onPositive": "#000000",
+    "onInfo": "#000000",
+    "onHighlight": "#000000"
+  },
+  "structure": {
+    "border": {
+      "width": "1px",
+      "emphasisWidth": "1px",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "solid"
+    },
+    "shadow": {
+      "style": "soft",
+      "value": "0 6px 24px rgba(0,0,0,.4)"
+    },
+    "typography": {
+      "headingCase": "none",
+      "headingLetterSpacing": ".01em",
+      "buttonCase": "none",
+      "buttonLetterSpacing": "0",
+      "headingShadow": "none",
+      "lineHeight": 1.6
+    },
+    "markers": {
+      "section": ""
+    },
+    "selection": {
+      "background": "info",
+      "color": "background"
+    },
+    "density": {
+      "scale": "roomy",
+      "rowPaddingY": "13px"
+    },
+    "chrome": {
+      "card": "plain"
+    },
+    "radius": {
+      "card": "14px",
+      "control": "999px",
+      "sheet": "16px"
+    },
+    "texture": {
+      "kind": "none",
+      "intensity": 0,
+      "scale": "6px"
+    },
+    "motion": {
+      "kind": "none"
+    }
+  },
+  "animation": {
+    "select": {
+      "name": "soft-pulse",
+      "duration": "480ms",
+      "easing": "ease-in-out",
+      "intensity": 0.5
+    }
+  },
+  "palettes": []
+}

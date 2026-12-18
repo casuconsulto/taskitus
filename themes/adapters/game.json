@@ -1,0 +1,53 @@
+{
+    "_comment": "game adapter (incremental-game, game.casuconsulto.click): canonical tokens -> the game's css variables. the game had no variables before dec 13 2026 adoption (hardcoded #0b0e0c/#cfe3d4/#7dff9a/#ff7dc4 in assets/style.css); adoption introduced a hub-flavoured vocabulary (--bg/--surface/--ink/--muted/--dim/--line/--green/--pink/--amber) so hub is close to the old look. the rest of the canonical vocabulary rides as _derived so canonical --theme-* aliases and palettes reskin everything. dec 13 2026 material batch: _structureVars bind the hub-language material set (border roles/width, texture/motion/heading/card rendered vars, radius trio, shadow) so vendoring material.css reskins materially.",
+    "_derived": {
+        "--amber-bg": "{attention}",
+        "--cyan": "{info}",
+        "--green-bg": "{tint}",
+        "--line-strong": "{borderStrong}",
+        "--on-cyan": "{onInfo}",
+        "--on-green": "{onPositive}",
+        "--on-pink": "{onHighlight}",
+        "--red": "{danger}",
+        "--separator": "{separator}",
+        "--surface-2": "{surfaceRaised}",
+        "--surface-3": "{tintActive}"
+    },
+    "_order": [
+        "background",
+        "surface",
+        "border",
+        "dim",
+        "text",
+        "muted",
+        "positive",
+        "warning",
+        "highlight"
+    ],
+    "_structureVars": {
+        "--border-control-style": "border.controlStyle",
+        "--border-panel-style": "border.panelStyle",
+        "--border-separator-style": "border.separatorStyle",
+        "--border-width": "border.width",
+        "--card-backdrop-filter": "@card-backdrop-filter",
+        "--card-shadow": "@card-shadow",
+        "--heading-text-shadow": "@heading-text-shadow",
+        "--motion-animation": "@motion-animation",
+        "--radius": "radius.card",
+        "--radius-control": "radius.control",
+        "--radius-sheet": "radius.sheet",
+        "--shadow": "shadow.value",
+        "--texture-image": "@texture-image",
+        "--texture-opacity": "@texture-opacity",
+        "--texture-size": "@texture-size"
+    },
+    "background": "--bg",
+    "border": "--line",
+    "dim": "--dim",
+    "highlight": "--pink",
+    "muted": "--muted",
+    "positive": "--green",
+    "surface": "--surface",
+    "text": "--ink",
+    "warning": "--amber"
+}

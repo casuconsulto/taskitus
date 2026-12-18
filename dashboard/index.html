@@ -4609,6 +4609,11 @@ body:not(.compact) .row{padding-top:var(--theme-density-row-padding-y);padding-b
    hosted (themes.casuconsulto.click/selector.css). */
 :root{--theme-background:var(--paper);--theme-surface:var(--card);--theme-surface-raised:var(--pause);--theme-border:var(--line);--theme-border-strong:var(--btn-line);--theme-text:var(--ink);--theme-muted:var(--muted);--theme-positive:var(--ok)}
 #casuMount{margin-top:4px}
+/* persist-on-select (oz, dec 18 2026): the shared selector
+   component writes the casu-theme cookie immediately when a
+   theme, palette or font is picked — there is no footer
+   Apply/Cancel button and no previewing state, and closing
+   the sheet reverts nothing. */
 .casu-unavailable{color:var(--muted);font-size:13.5px;margin:8px 0}
 
 /* ---- settings sheet: themes / palettes / fonts ---- */
@@ -4670,6 +4675,30 @@ body:not(.compact) .row{padding-top:var(--theme-density-row-padding-y);padding-b
 
 
 
+/* ---- phone width (oz, dec 18, 2026): only the kanban strip may
+   scroll horizontally; page/topbar/cards must fit the viewport ---- */
+html,body{overflow-x:clip;max-width:100%}
+.wrap{width:100%;max-width:min(1240px,100%)}
+img,canvas,video,svg{max-width:100%}
+.pills,.week-strip{flex-wrap:wrap;overflow-x:visible}
+.table-scroll{overflow-x:visible}
+.table-scroll table{max-width:100%}
+.chips{flex-wrap:wrap}
+.topbar{flex-wrap:wrap}
+.topbar .btn{min-width:0}
+@media (max-width:640px){
+  .wrap{padding:0 12px 22px}
+  .topbar{gap:6px;justify-content:stretch}
+  .topbar .btn{flex:1 1 0;padding:0 6px;font-size:12px;gap:5px;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:44px}
+  .topbar .refresh-btn{flex:0 0 44px;font-size:0}
+  .topbar #passkeyEnrollBtn{flex:1.5 1 0}
+  .intro h1{overflow-wrap:break-word}
+  .dash-pet{width:min(104px,28vw)!important;margin-left:10px!important}
+  .layout,.groups,.board-subgroups{grid-template-columns:minmax(0,1fr)}
+  .wcard,.gcard,.rcard,.board-section{max-width:100%}
+  .readout{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .chart-wrap{padding:12px 6px 6px}
+}
 
 /* ---- passcode gate (shell addition; shown first, app hidden until auth) ---- */
 #gate{min-height:100svh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--paper)}
@@ -4698,8 +4727,7 @@ body:not(.compact) .row{padding-top:var(--theme-density-row-padding-y);padding-b
 .topbar .refresh-btn[disabled]{opacity:.6;cursor:default}
 .topbar .refresh-btn.refreshing svg{animation:dash-refresh-spin .8s linear infinite}
 @keyframes dash-refresh-spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.topbar .refresh-btn.refreshing svg{animation:none}}
-/* ---- phone width (oz, dec 18, 2026): only the kanban strip may
+@media (prefers-reduced-motion:reduce){.topbar .refresh-btn.refreshing svg{animation:none}}/* ---- phone width (oz, dec 18, 2026): only the kanban strip may
    scroll horizontally; page/topbar/cards must fit the viewport ---- */
 html,body{overflow-x:clip;max-width:100%}
 .wrap{width:100%;max-width:min(1240px,100%)}
@@ -5189,11 +5217,6 @@ function renderSoberHero(){
   var sober=null, nicotine=null;
   if(mod.soberStart){ sober=streakDay(mod.soberStart, chicagoTodayUtc()); }
   if(mod.nicotineStart){ nicotine=streakDay(mod.nicotineStart, chicagoTodayUtc()); }
-  if(sober==null && mod.title){ var mt=String(mod.title).match(/(\d+)/); if(mt) sober=Number(mt[1]); }
-  if(nicotine==null && mod.detail){
-    var mn=String(mod.detail).match(/(\d+)\s*days?\s+nicotine-free/i) || String(mod.detail).match(/nicotine-free\s*(?:day\s*)?(\d+)/i);
-    if(mn) nicotine=Number(mn[1]);
-  }
   if(sober==null){ hero.style.display='none'; return; }
   hero.style.display='';
   document.getElementById('soberNum').textContent=sober;
@@ -5306,16 +5329,21 @@ function openCrossword(){
    the Theme button opens the whole appearance interface (component
    mode 'both': origin-grouped cards, host origin first,
    random/shuffle, filter, palette, font with the
-   keep-across-themes lock) behind a single Apply; Customize opens
-   the other settings only (layout, sections, reset) with its own
-   single Apply and no component mount. Theme state lives in the
-   casu-theme cookie, written by the component on Apply;
-   layout/sections stay in localStorage muse-dash-prefs. Preview
-   is live in both sheets; closing a sheet reverts whatever was
-   not applied (destroying the component mount reverts its dirty
-   draft). Read-only (/view): theme sheet only, component
-   readonly — zero buttons, inputs or selects rendered. Symbols
-   Nerd Font is fallback-only, never a selectable font. */
+   keep-across-themes lock). Theme picks persist on select (oz,
+   Dec 18 2026): there is no Apply button — the component writes
+   the casu-theme cookie immediately when a theme, palette, font
+   or font-lock is picked, and closing the sheet with the X,
+   Escape or the overlay keeps whatever was picked instead of
+   reverting it. An unlocked font pick stays local-only per the
+   lock semantics. Customize opens the other settings
+   only (layout, sections, reset) with its own single Apply and
+   no component mount; closing that sheet still reverts its
+   un-applied layout draft. Theme state lives in the casu-theme
+   cookie, written by the component on commit; layout/sections
+   stay in localStorage muse-dash-prefs. Read-only (/view):
+   theme sheet only, component readonly — zero buttons, inputs
+   or selects rendered. Symbols Nerd Font is fallback-only,
+   never a selectable font. */
 var PREF_KEY='muse-dash-prefs';
 var SECTIONS=[{key:'cadpems',label:'the battery',id:'cadpemsSec'},{key:'foryou',label:'For you',id:'foryouSec'},{key:'coming',label:'Coming up',id:'comingSec'},{key:'glance',label:'Today at a glance',id:'glanceSec'},{key:'travel',label:"today's travel",id:'travelSec'},{key:'projects',label:'Projects in motion',id:'projectsSec'},{key:'github',label:'GitHub repos',id:'githubSec'},{key:'digest',label:'Daily tech digest',id:'digestSec'},{key:'shared',label:'Shared with you',id:'sharedSec'},{key:'pause',label:'A small pause',id:'pauseSec'}];
 var CASU_FONTS=['gohu','mononoki','bigblueterm','3270','hack','departuremono','daddytimemono','lekton','profont','proggyclean','fantasquesansm','shuretechmono','hurmit','monofur','monoid','mplus','iosevkatermslab','opendyslexic','terminess','heavydata','system'];
@@ -5349,15 +5377,18 @@ function mountSelector(el, mode){
   return window.CasuThemes.mount(el, {
     host:'dashboard', defaultTheme:'hub', fonts:CASU_FONTS,
     mode:mode, readonly:READONLY,
-    /* picks persist immediately (oz dec 18 2026): no apply
-       button, selecting must not close the sheet; x closes. */
-    onApply: null
+    /* persist-on-select: the component saves each pick itself
+       and fires onApply per pick; keep both callbacks nulled so
+       selecting never closes the sheet — only the X, Escape or
+       overlay click does. Customize has no component mount. */
+    onApply: null,
+    onCancel: null
   });
 }
 /* adopt legacy muse-dash-prefs theme fields into the casu-theme
-   cookie on page load (the contract's one non-Apply write), via a
-   throwaway mount, so migration does not wait for the sheet to
-   open. The store survives the destroy; later mounts reuse it. */
+   cookie on page load, via a throwaway mount, so migration does
+   not wait for the sheet to open. The store survives the
+   destroy; later mounts reuse it. */
 function adoptLegacyPrefs(){
   if(!window.CasuThemes || selectorMount) return;
   var tmp=document.createElement('div');
@@ -5366,7 +5397,11 @@ function adoptLegacyPrefs(){
 }
 window.addEventListener('load', adoptLegacyPrefs);
 function revertSettingsPreview(){
-  if(selectorMount){ selectorMount.destroy(); selectorMount=null; }
+  if(selectorMount){
+    /* theme sheet: the component persists each pick on select,
+       so destroy/close reverts nothing — just tear down. */
+    selectorMount.destroy(); selectorMount=null;
+  }
   if(settingsMode==='customize'){ prefsPreview=null; applyPrefs(); }
   settingsOpen=false; customizeDraft=null;
 }
@@ -5391,8 +5426,10 @@ function openSettings(mode){
     h+='<div class="set-actions"><button class="btn" type="button" id="setCancel">Cancel</button><button class="btn primary" type="button" id="setApply">Apply</button><button class="btn" type="button" id="resetLayout">Reset layout</button></div>';
   }
   openSheet(h);
-  if(mode==='theme')
-    selectorMount=mountSelector(document.getElementById('casuMount'), 'both');
+  if(mode==='theme'){
+    var casuEl=document.getElementById('casuMount');
+    selectorMount=mountSelector(casuEl, 'both');
+  }
   if(mode==='customize'){
     function setLayout(l){ customizeDraft.layout=l; previewCustomize();
       document.getElementById('layComf').setAttribute('aria-pressed', l!=='compact'); document.getElementById('layComp').setAttribute('aria-pressed', l==='compact'); }
@@ -6040,6 +6077,45 @@ function renderAll(){
 }
 dispatchStartPolling();
 
+/* sober/nicotine counts (oz, dec 18 2026): client-side only. start
+   dates are the only data; the browser computes day numbers at render
+   everywhere they appear. server/snapshot/stored text never carries a
+   baked count into the display — this rewrites the display copy from
+   the dates on every render. only future change = edit a start date. */
+var SOBER_START = '2026-09-14'; /* day 1 */
+var NICOTINE_START = '2026-11-03'; /* day 1 */
+function applyDerivedCounts(){
+  if(!DATA) return;
+  var today = chicagoTodayUtc();
+  var sober = streakDay(SOBER_START, today);
+  var nic = streakDay(NICOTINE_START, today);
+  if(sober == null || nic == null) return;
+  (DATA.modules || []).forEach(function(mod){
+    if(mod.kind !== 'streak') return;
+    mod.soberStart = SOBER_START; mod.nicotineStart = NICOTINE_START;
+    mod.title = sober + (sober === 1 ? ' day sober' : ' days sober');
+    mod.detail = nic + ' days nicotine-free \u00B7 the daily log is live';
+  });
+  DATA.basics = ['Sober day ' + sober, 'Nicotine-free day ' + nic].concat(
+    (DATA.basics || []).filter(function(b){ return !/sober|nicotine/i.test(b); }));
+  (DATA.groups || []).forEach(function(g){
+    (g.items || []).forEach(function(it){
+      if(it.id === 'sober-glance'){
+        it.summary = 'One place for both counts \u2014 ' + sober + ' days sober, nicotine-free day ' + nic + '.';
+        it.details = sober + ' days sober since Sep 14, 2026 (day 1 Sep 14); nicotine-free day ' + nic + ' since Nov 3, 2026 (day 1 Nov 3).';
+      } else if(it.id === 'quit'){
+        it.summary = 'Day ' + nic + ' nicotine-free.';
+      }
+    });
+  });
+  (DATA.projects || []).forEach(function(pr){
+    if(pr.id === 'sober-glance') pr.where = 'One place for both counts \u2014 ' + sober + ' days sober, nicotine-free day ' + nic + '.';
+  });
+}
+(function(){
+  var origRenderAll = renderAll;
+  renderAll = function(){ applyDerivedCounts(); origRenderAll(); };
+})();
 /* refresh (oz, dec 13, 2026): hardchats parity — a real reload for
    the home-screen web app, which has no browser chrome. revalidate
    the shell first (cache:'reload' bypasses a stale http cache; no
@@ -6243,6 +6319,7 @@ async function passkeyCall(payload){
     finally{enroll.disabled=false;}
   });}
 })();
+
 </script>
 </body>
 </html>

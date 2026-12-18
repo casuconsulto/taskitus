@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+node_modules/
+dist/
+
+# pilot screenshot matrix output (regenerate: node tools/screenshot-pilot.cjs)
+pilot-screenshots/

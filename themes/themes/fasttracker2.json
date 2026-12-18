@@ -1,0 +1,95 @@
+{
+  "id": "fasttracker2",
+  "name": "FastTracker II",
+  "description": "dos text-mode panel: double rules, inset fields, dense uppercase, zero radius. extracted from trackist (default palette tango-dark).",
+  "origin": "trackist",
+  "scheme": "dark",
+  "font": {
+    "preferred": "proggyclean"
+  },
+  "colors": {
+    "background": "#000000",
+    "surface": "#121212",
+    "surfaceRaised": "#1a1a1a",
+    "separator": "#292929",
+    "border": "#383838",
+    "borderStrong": "#c4a000",
+    "dim": "#5b5b5b",
+    "text": "#ffffff",
+    "muted": "#8c8c8c",
+    "positive": "#4e9a06",
+    "warning": "#c4a000",
+    "attention": "#372d00",
+    "highlight": "#75507b",
+    "info": "#06989a",
+    "danger": "#cc0000",
+    "tint": "#1a1a1a",
+    "tintActive": "#2e2e2e",
+    "onPositive": "#000000",
+    "onInfo": "#000000",
+    "onHighlight": "#ffffff"
+  },
+  "structure": {
+    "border": {
+      "width": "3px",
+      "emphasisWidth": "3px",
+      "panelStyle": "double",
+      "controlStyle": "inset",
+      "separatorStyle": "double"
+    },
+    "shadow": {
+      "style": "inset",
+      "value": "inset 1px 1px 0 rgba(255,255,255,.28), inset -1px -1px 0 rgba(0,0,0,.65)"
+    },
+    "typography": {
+      "headingCase": "uppercase",
+      "headingLetterSpacing": ".14em",
+      "buttonCase": "uppercase",
+      "buttonLetterSpacing": ".08em",
+      "headingShadow": "none",
+      "lineHeight": 1.4
+    },
+    "markers": {
+      "section": "■ "
+    },
+    "selection": {
+      "background": "warning",
+      "color": "background"
+    },
+    "density": {
+      "scale": "compact",
+      "rowPaddingY": "8px"
+    },
+    "chrome": {
+      "card": "boxed"
+    },
+    "radius": {
+      "card": "0px",
+      "control": "0px",
+      "sheet": "0px"
+    },
+    "texture": {
+      "kind": "none",
+      "intensity": 0,
+      "scale": "6px"
+    },
+    "motion": {
+      "kind": "none"
+    }
+  },
+  "animation": {
+    "theme-enter": {
+      "name": "load-stripes",
+      "duration": "760ms",
+      "easing": "steps(12, end)",
+      "intensity": 0.7
+    },
+    "press": {
+      "name": "bevel-press",
+      "duration": "80ms",
+      "easing": "steps(2, end)",
+      "intensity": 0.95
+    }
+  },
+  "palettes": []
+}

@@ -1,0 +1,14 @@
+{
+  "description": "central theme set + shared selector component for casuconsulto.click",
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  },
+  "name": "themes",
+  "private": true,
+  "scripts": {
+    "build:vendored": "node selector/build-vendored.mjs",
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

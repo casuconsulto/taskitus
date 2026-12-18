@@ -1,0 +1,53 @@
+{
+    "_comment": "cybergnosis adapter: canonical tokens -> the game HUD's css vars (bundled assets/index-*.css :root). the bundle only names bg/text/accent vars, so dim/surface/border/danger/tint/on-* have no project var: canonical aliases in index.html derive them for selector.css, and _derived reskins the translucent panel ground, cyan glow and the (unused) neon border shorthand. canvas sprite colours are hardcoded in the js bundle and do not reskin; HUD/modal chrome does. dec 13 2026 material batch: _structureVars bind the hub-language material set (border roles/width, texture/motion/heading/card rendered vars, radius trio, shadow) so vendoring material.css reskins materially.",
+    "_derived": {
+        "--bg-dark-translucent": "color-mix(in srgb, {background} 92%, transparent)",
+        "--border-neon": "1px solid {info}",
+        "--cyan-glow": "color-mix(in srgb, {info} 45%, transparent)"
+    },
+    "_order": [
+        "background",
+        "surface",
+        "surfaceRaised",
+        "border",
+        "borderStrong",
+        "dim",
+        "text",
+        "muted",
+        "positive",
+        "warning",
+        "attention",
+        "highlight",
+        "info",
+        "danger",
+        "tint",
+        "tintActive",
+        "onPositive",
+        "onInfo",
+        "onHighlight"
+    ],
+    "_structureVars": {
+        "--border-control-style": "border.controlStyle",
+        "--border-panel-style": "border.panelStyle",
+        "--border-separator-style": "border.separatorStyle",
+        "--border-width": "border.width",
+        "--card-backdrop-filter": "@card-backdrop-filter",
+        "--card-shadow": "@card-shadow",
+        "--heading-text-shadow": "@heading-text-shadow",
+        "--motion-animation": "@motion-animation",
+        "--radius": "radius.card",
+        "--radius-control": "radius.control",
+        "--radius-sheet": "radius.sheet",
+        "--shadow": "shadow.value",
+        "--texture-image": "@texture-image",
+        "--texture-opacity": "@texture-opacity",
+        "--texture-size": "@texture-size"
+    },
+    "background": "--bg-dark",
+    "highlight": "--magenta-glitch",
+    "info": "--cyan-primary",
+    "muted": "--text-dim",
+    "positive": "--green-acid",
+    "text": "--text-main",
+    "warning": "--amber-gold"
+}

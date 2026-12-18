@@ -1,0 +1,96 @@
+{
+  "id": "midnight",
+  "name": "Midnight",
+  "description": "Dark and minimal, almost no chrome.",
+  "origin": "dashboard",
+  "scheme": "dark",
+  "font": {
+    "preferred": "lekton"
+  },
+  "colors": {
+    "background": "#0b0e13",
+    "surface": "#10141b",
+    "surfaceRaised": "#0e1219",
+    "separator": "#1e242e",
+    "border": "#1e242e",
+    "borderStrong": "#232a36",
+    "dim": "#8e96a2",
+    "text": "#d7dde6",
+    "muted": "#8e96a2",
+    "positive": "#4caf7d",
+    "warning": "#c9a227",
+    "attention": "#1d1a10",
+    "highlight": "#4a4020",
+    "info": "#7aa2f7",
+    "danger": "#dd6f7d",
+    "tint": "#16203a",
+    "tintActive": "#121c16",
+    "onPositive": "#0b0e13",
+    "onInfo": "#0b0e13",
+    "onHighlight": "#d7dde6"
+  },
+  "structure": {
+    "border": {
+      "width": "1px",
+      "emphasisWidth": "1px",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "solid"
+    },
+    "shadow": {
+      "style": "soft",
+      "value": "0 12px 32px rgba(0,0,0,.45)"
+    },
+    "typography": {
+      "headingCase": "lowercase",
+      "headingLetterSpacing": ".02em",
+      "buttonCase": "lowercase",
+      "buttonLetterSpacing": ".02em",
+      "headingShadow": "none",
+      "lineHeight": 1.6
+    },
+    "markers": {
+      "section": ""
+    },
+    "selection": {
+      "background": "info",
+      "color": "background"
+    },
+    "density": {
+      "scale": "roomy",
+      "rowPaddingY": "14px"
+    },
+    "chrome": {
+      "card": "glass",
+      "cardBlur": "8px"
+    },
+    "radius": {
+      "card": "14px",
+      "control": "8px",
+      "sheet": "14px"
+    },
+    "texture": {
+      "kind": "none",
+      "intensity": 0,
+      "scale": "6px"
+    },
+    "motion": {
+      "kind": "none"
+    }
+  },
+  "animation": {
+    "hover": {
+      "name": "glow-bloom",
+      "duration": "600ms",
+      "easing": "ease",
+      "intensity": 0.35
+    },
+    "open": {
+      "name": "glass-sheen",
+      "duration": "700ms",
+      "easing": "ease-out",
+      "intensity": 0.55
+    }
+  },
+  "palettes": []
+}

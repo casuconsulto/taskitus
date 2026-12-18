@@ -1,0 +1,107 @@
+{
+  "id": "famitracker",
+  "name": "FamiTracker",
+  "description": "nes dark room: red accent language, pixel-step shadows, faint scanlines. extracted from trackist (default palette nes).",
+  "origin": "trackist",
+  "scheme": "dark",
+  "font": {
+    "preferred": "departuremono"
+  },
+  "colors": {
+    "background": "#101014",
+    "surface": "#212124",
+    "surfaceRaised": "#28282b",
+    "separator": "#363639",
+    "border": "#444447",
+    "borderStrong": "#f83800",
+    "dim": "#646467",
+    "text": "#fcfcfc",
+    "muted": "#929294",
+    "positive": "#00d800",
+    "warning": "#f8b800",
+    "attention": "#511b0e",
+    "highlight": "#f85898",
+    "info": "#00b8f8",
+    "danger": "#f83800",
+    "tint": "#28282b",
+    "tintActive": "#3a3a3e",
+    "onPositive": "#000000",
+    "onInfo": "#000000",
+    "onHighlight": "#000000"
+  },
+  "structure": {
+    "border": {
+      "width": "2px",
+      "emphasisWidth": "3px",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "solid"
+    },
+    "shadow": {
+      "style": "hard",
+      "value": "0 3px 0 rgba(0,0,0,.65)"
+    },
+    "typography": {
+      "headingCase": "uppercase",
+      "headingLetterSpacing": ".1em",
+      "buttonCase": "uppercase",
+      "buttonLetterSpacing": ".06em",
+      "headingShadow": "offset",
+      "lineHeight": 1.45
+    },
+    "markers": {
+      "section": "▶ "
+    },
+    "selection": {
+      "background": "danger",
+      "color": "background"
+    },
+    "focus": {
+      "outlineWidth": "2px",
+      "outlineColor": "danger",
+      "outlineOffset": "2px"
+    },
+    "density": {
+      "scale": "compact",
+      "rowPaddingY": "9px"
+    },
+    "chrome": {
+      "card": "boxed"
+    },
+    "radius": {
+      "card": "0px",
+      "control": "0px",
+      "sheet": "0px"
+    },
+    "texture": {
+      "kind": "scanlines",
+      "intensity": 0.22,
+      "scale": "4px"
+    },
+    "motion": {
+      "kind": "none"
+    }
+  },
+  "animation": {
+    "ambient": {
+      "name": "scanline-drift",
+      "duration": "11s",
+      "easing": "linear",
+      "intensity": 0.3
+    },
+    "hover": {
+      "name": "blink",
+      "duration": "300ms",
+      "easing": "steps(1, end)",
+      "intensity": 0.9,
+      "iteration": 3
+    },
+    "press": {
+      "name": "bevel-press",
+      "duration": "100ms",
+      "easing": "steps(2, end)",
+      "intensity": 0.7
+    }
+  },
+  "palettes": []
+}

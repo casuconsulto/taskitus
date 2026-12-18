@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>themes — casuconsulto.click</title>
+<meta name="description" content="the central theme set for casuconsulto.click: one shared selector component, generated from theme definitions, remembered across the whole site.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://themes.casuconsulto.click/">
+<meta property="og:site_name" content="casuconsulto.click">
+<meta property="og:title" content="themes — casuconsulto.click">
+<meta property="og:description" content="the central theme set for casuconsulto.click: one shared selector component, generated from theme definitions, remembered across the whole site.">
+<meta property="og:image" content="https://themes.casuconsulto.click/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="themes: the word themes in pale mint on true black, with phosphor green, teal cyan, and hot pink swatches">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="themes — casuconsulto.click">
+<meta name="twitter:description" content="the central theme set for casuconsulto.click: one shared selector component, generated from theme definitions, remembered across the whole site.">
+<meta name="twitter:image" content="https://themes.casuconsulto.click/og-image.png">
+<link rel="stylesheet" href="/themes-all.css">
+<link rel="stylesheet" href="/material.css">
+<link rel="stylesheet" href="/selector.css">
+<style>
+  body {
+    background: var(--theme-background, #050505);
+    color: var(--theme-text, #d8ffe9); margin: 0 auto;
+    padding: 24px 16px 64px; max-width: 780px; line-height: 1.5;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  h1 { color: var(--theme-positive, #00ff66); margin: 0 0 4px; font-size: 28px; }
+  h2 { color: var(--theme-info, #00e5d0); margin: 32px 0 8px; font-size: 18px; }
+  a { color: var(--theme-info, #00e5d0); }
+  .pink { color: var(--theme-highlight, #ff00c8); }
+  .muted { color: var(--theme-muted, #9aa79f); }
+  code { color: var(--theme-warning, #ffb000); }
+  ul.routes { list-style: none; padding: 0; }
+  ul.routes li { padding: 4px 0; }
+  #theme-list { list-style: none; padding: 0; }
+  #theme-list li { padding: 6px 0; border-bottom: var(--theme-border-width,1px) var(--theme-border-separator-style,solid) var(--theme-border, #222); }
+  .sw { display: inline-block; width: 12px; height: 12px;
+        margin-right: 2px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<h1>themes</h1>
+<p>the central theme set for <span class="pink">casuconsulto.click</span>.
+a theme is a reskin, a palette is a color scheme inside a theme,
+font follows theme unless locked. every project gets a selector;
+every selector is the same component, generated from the
+definitions and served fresh from here; your pick is remembered
+across the whole site.</p>
+
+<h2>the set</h2>
+<ul id="theme-list"><li class="muted">loading catalogue…</li></ul>
+
+<h2>try the selector</h2>
+<p class="muted">the shared component, mounted live. applying a
+pick here writes the same cross-site cookie every project reads.</p>
+<div id="demo"></div>
+
+<h2>routes</h2>
+<ul class="routes">
+  <li><code>GET /selector.js</code> — the component, catalogue baked in</li>
+  <li><code>GET /selector.css</code> — component styles</li>
+  <li><code>GET /catalogue.json</code> — generated theme catalogue</li>
+  <li><code>GET /boot-snippet.txt</code> — pre-paint snippet to paste inline</li>
+  <li><code>GET /themes-all.css</code> — canonical css for the whole set</li>
+  <li><code>GET /material.css</code> — the material layer: texture, border roles, chrome, motion</li>
+  <li><code>/v1/…</code> — same routes, contract version pinned</li>
+</ul>
+<p>definitions, schema, and the contract live in
+<a href="https://github.com/ozmos343/themes">ozmos343/themes</a> —
+see <code>CONTRACT.md</code> there for how a project opts in.</p>
+
+<script src="/selector.js" defer></script>
+<script>
+  fetch('/catalogue.json')
+    .then(function (r) { return r.json(); })
+    .then(function (catalogue) {
+      var list = document.getElementById('theme-list');
+      list.innerHTML = '';
+      catalogue.themes.forEach(function (t) {
+        var li = document.createElement('li');
+        ['background', 'positive', 'highlight', 'info'].forEach(
+          function (token) {
+            var sw = document.createElement('span');
+            sw.className = 'sw';
+            sw.style.background = t.swatches[token];
+            li.appendChild(sw);
+          });
+        li.appendChild(document.createTextNode(
+          ' ' + t.name + ' — ' + t.description +
+          ' (' + t.origin + ')'));
+        list.appendChild(li);
+      });
+      if (window.CasuThemes) {
+        window.CasuThemes.mount(document.getElementById('demo'), {
+          host: 'themes',
+          defaultTheme: 'hub',
+          fonts: catalogue.fonts,
+        });
+      }
+    })
+    .catch(function () {
+      document.getElementById('theme-list').innerHTML =
+        '<li class="muted">catalogue unavailable right now</li>';
+    });
+</script>
+</body>
+</html>

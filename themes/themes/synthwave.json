@@ -1,0 +1,105 @@
+{
+  "id": "synthwave",
+  "name": "Synthwave",
+  "description": "Pink and cyan over a grid sunset.",
+  "origin": "dashboard",
+  "scheme": "dark",
+  "font": {
+    "preferred": "fantasquesansm"
+  },
+  "colors": {
+    "background": "#160a2e",
+    "surface": "#1f1140",
+    "surfaceRaised": "#1a0d33",
+    "separator": "#3a2166",
+    "border": "#3a2166",
+    "borderStrong": "#4a2a7a",
+    "dim": "#a58fd0",
+    "text": "#f5e9ff",
+    "muted": "#a58fd0",
+    "positive": "#00ffa3",
+    "warning": "#ffd319",
+    "attention": "#33103d",
+    "highlight": "#ff2fb3",
+    "info": "#00e5ff",
+    "danger": "#ff5c96",
+    "tint": "#122a4a",
+    "tintActive": "#0f2b3a",
+    "onPositive": "#160a2e",
+    "onInfo": "#160a2e",
+    "onHighlight": "#f5e9ff"
+  },
+  "structure": {
+    "border": {
+      "width": "1px",
+      "emphasisWidth": "2px",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "dashed"
+    },
+    "shadow": {
+      "style": "glow",
+      "value": "0 0 18px rgba(0,229,255,.13)"
+    },
+    "overlay": {
+      "kind": "grid-floor",
+      "intensity": 0.5
+    },
+    "background": {
+      "kind": "gradient"
+    },
+    "typography": {
+      "headingCase": "uppercase",
+      "headingLetterSpacing": ".08em",
+      "buttonCase": "uppercase",
+      "buttonLetterSpacing": ".06em",
+      "headingShadow": "glow",
+      "lineHeight": 1.5
+    },
+    "markers": {
+      "section": "◆ "
+    },
+    "selection": {
+      "background": "highlight",
+      "color": "background"
+    },
+    "density": {
+      "scale": "normal",
+      "rowPaddingY": "12px"
+    },
+    "chrome": {
+      "card": "plain"
+    },
+    "radius": {
+      "card": "10px",
+      "control": "6px",
+      "sheet": "10px"
+    },
+    "texture": {
+      "kind": "grid",
+      "intensity": 0.26,
+      "scale": "24px"
+    }
+  },
+  "animation": {
+    "ambient": {
+      "name": "grid-scroll",
+      "duration": "12s",
+      "easing": "linear",
+      "intensity": 0.35
+    },
+    "theme-enter": {
+      "name": "grid-rush",
+      "duration": "900ms",
+      "easing": "ease-out",
+      "intensity": 0.8
+    },
+    "hover": {
+      "name": "glow-bloom",
+      "duration": "320ms",
+      "easing": "ease-out",
+      "intensity": 0.7
+    }
+  },
+  "palettes": []
+}

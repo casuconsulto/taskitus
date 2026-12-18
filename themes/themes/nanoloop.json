@@ -1,0 +1,89 @@
+{
+  "id": "nanoloop",
+  "name": "Nanoloop",
+  "description": "nanoloop minimal: near-black, thin lines, wide-tracked caps, no grain.",
+  "origin": "trackist",
+  "scheme": "dark",
+  "font": {
+    "preferred": "gohu"
+  },
+  "colors": {
+    "background": "#0a0a0a",
+    "surface": "#1a1a1a",
+    "surfaceRaised": "#202020",
+    "separator": "#2a2a2a",
+    "border": "#3b3b3b",
+    "borderStrong": "#555555",
+    "dim": "#6a6a6a",
+    "text": "#e8e8e8",
+    "muted": "#848484",
+    "positive": "#b8e6b8",
+    "warning": "#e8c96a",
+    "attention": "#323232",
+    "highlight": "#ff9ecf",
+    "info": "#8fd8e8",
+    "danger": "#ff7a6e",
+    "tint": "#202020",
+    "tintActive": "#323232",
+    "onPositive": "#000000",
+    "onInfo": "#000000",
+    "onHighlight": "#000000"
+  },
+  "structure": {
+    "border": {
+      "width": "1px",
+      "emphasisWidth": "1px",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "solid"
+    },
+    "shadow": {
+      "style": "none",
+      "value": "none"
+    },
+    "texture": {
+      "kind": "none",
+      "intensity": 0,
+      "scale": "6px"
+    },
+    "motion": {
+      "kind": "none"
+    },
+    "typography": {
+      "headingCase": "uppercase",
+      "headingLetterSpacing": ".18em",
+      "buttonCase": "uppercase",
+      "buttonLetterSpacing": ".12em",
+      "headingShadow": "none",
+      "lineHeight": 1.6
+    },
+    "markers": {
+      "section": ""
+    },
+    "selection": {
+      "background": "warning",
+      "color": "background"
+    },
+    "density": {
+      "scale": "roomy",
+      "rowPaddingY": "13px"
+    },
+    "chrome": {
+      "card": "flat"
+    },
+    "radius": {
+      "card": "0px",
+      "control": "0px",
+      "sheet": "0px"
+    }
+  },
+  "animation": {
+    "select": {
+      "name": "soft-pulse",
+      "duration": "360ms",
+      "easing": "ease-out",
+      "intensity": 0.7
+    }
+  },
+  "palettes": []
+}

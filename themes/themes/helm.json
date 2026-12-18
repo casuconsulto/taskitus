@@ -1,0 +1,102 @@
+{
+  "id": "helm",
+  "name": "Helm",
+  "description": "Futuristic control surface — HUD glass and glowing readouts.",
+  "origin": "dashboard",
+  "scheme": "dark",
+  "font": {
+    "preferred": "3270"
+  },
+  "colors": {
+    "background": "#04090f",
+    "surface": "#0a1926",
+    "surfaceRaised": "#071522",
+    "separator": "#14405c",
+    "border": "#14405c",
+    "borderStrong": "#1a5a7a",
+    "dim": "#7ca0b5",
+    "text": "#d6f4ff",
+    "muted": "#7ca0b5",
+    "positive": "#00ff9d",
+    "warning": "#ffc400",
+    "attention": "#0d2436",
+    "highlight": "#00b3cc",
+    "info": "#00e5ff",
+    "danger": "#ff4778",
+    "tint": "#082a3d",
+    "tintActive": "#07271f",
+    "onPositive": "#04090f",
+    "onInfo": "#04090f",
+    "onHighlight": "#d6f4ff"
+  },
+  "structure": {
+    "border": {
+      "width": "1px",
+      "emphasisWidth": "2px",
+      "panelStyle": "solid",
+      "controlStyle": "solid",
+      "separatorStyle": "dashed"
+    },
+    "shadow": {
+      "style": "glow",
+      "value": "0 0 14px rgba(0,229,255,.14)"
+    },
+    "typography": {
+      "headingCase": "uppercase",
+      "headingLetterSpacing": ".11em",
+      "buttonCase": "uppercase",
+      "buttonLetterSpacing": ".06em",
+      "headingShadow": "glow",
+      "lineHeight": 1.5
+    },
+    "markers": {
+      "section": "◈ "
+    },
+    "selection": {
+      "background": "info",
+      "color": "background"
+    },
+    "density": {
+      "scale": "compact",
+      "rowPaddingY": "10px"
+    },
+    "chrome": {
+      "card": "glass",
+      "cardBlur": "5px"
+    },
+    "radius": {
+      "card": "4px",
+      "control": "2px",
+      "sheet": "4px"
+    },
+    "texture": {
+      "kind": "grid",
+      "intensity": 0.16,
+      "scale": "32px"
+    },
+    "motion": {
+      "kind": "none"
+    }
+  },
+  "animation": {
+    "ambient": {
+      "name": "radar-sweep",
+      "duration": "14s",
+      "easing": "linear",
+      "intensity": 0.3
+    },
+    "focus": {
+      "name": "reticle-crawl",
+      "duration": "600ms",
+      "easing": "linear",
+      "intensity": 0.5
+    },
+    "open": {
+      "name": "sweep-in",
+      "duration": "640ms",
+      "easing": "ease-out",
+      "intensity": 0.75
+    }
+  },
+  "palettes": []
+}

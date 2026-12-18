@@ -1,0 +1,52 @@
+{
+    "_comment": "music adapter: canonical tokens -> the music explorer's css variables. music had no variables at all before dec 13 2026 adoption (hardcoded #050505/#d8ffe9/#00ff66/#00e5d0/#ff00c8 in build.py's CSS template); adoption introduced a hub-flavoured vocabulary (--bg/--surface/--ink/--muted/--line/--green/--cyan/--pink) in that template and the generated assets/style.css, so hub reproduces the old look. the rest of the canonical vocabulary rides as _derived so canonical --theme-* aliases and palettes reskin everything. dec 13 2026 material batch: _structureVars bind the hub-language material set (border roles/width, texture/motion/heading/card rendered vars, radius trio, shadow) so vendoring material.css reskins materially.",
+    "_derived": {
+        "--amber": "{warning}",
+        "--amber-bg": "{attention}",
+        "--dim": "{dim}",
+        "--green-bg": "{tint}",
+        "--line-strong": "{borderStrong}",
+        "--on-cyan": "{onInfo}",
+        "--on-green": "{onPositive}",
+        "--on-pink": "{onHighlight}",
+        "--red": "{danger}",
+        "--separator": "{separator}",
+        "--surface-2": "{surfaceRaised}",
+        "--surface-3": "{tintActive}"
+    },
+    "_order": [
+        "background",
+        "surface",
+        "border",
+        "text",
+        "muted",
+        "positive",
+        "highlight",
+        "info"
+    ],
+    "_structureVars": {
+        "--border-control-style": "border.controlStyle",
+        "--border-panel-style": "border.panelStyle",
+        "--border-separator-style": "border.separatorStyle",
+        "--border-width": "border.width",
+        "--card-backdrop-filter": "@card-backdrop-filter",
+        "--card-shadow": "@card-shadow",
+        "--heading-text-shadow": "@heading-text-shadow",
+        "--motion-animation": "@motion-animation",
+        "--radius": "radius.card",
+        "--radius-control": "radius.control",
+        "--radius-sheet": "radius.sheet",
+        "--shadow": "shadow.value",
+        "--texture-image": "@texture-image",
+        "--texture-opacity": "@texture-opacity",
+        "--texture-size": "@texture-size"
+    },
+    "background": "--bg",
+    "border": "--line",
+    "highlight": "--pink",
+    "info": "--cyan",
+    "muted": "--muted",
+    "positive": "--green",
+    "surface": "--surface",
+    "text": "--ink"
+}

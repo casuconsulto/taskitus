@@ -10,6 +10,48 @@
    only under [data-theme="light"], which the taskbar toggle sets and
    persists (see the theme script in the head).
    ===================================================================== */
+
+/* fonts — GohuFont is the primary font for the whole hub (oz, dec 10,
+   2026), self-hosted woff2 in ./fonts/, no external font loads (google
+   fonts breaks spaces — see AGENTS.md). body copy and all the ui
+   details run in gohu (--font-mono). headings run in bigblue term
+   (--font-display), per oz dec 10: bigterm is the better face for the
+   big letters — wider, heavier, vga-terminal presence at large sizes,
+   which is also the bbs theme's preferred font. anton was named for
+   headings before but never loaded, so they were really rendering in
+   impact. bigterm ships regular-weight only (1,055,332 bytes — the
+   patched nerd font carries the full glyph set), so the headings'
+   weight 800 is synthesized bold from the regular face; it is already
+   a heavy face, so that reads fine. if bigterm ever fails to load,
+   headings fall back to gohu, not to a system font. the one exception
+   is .rec-h, a 9px micro-label — gohu scaled that far below its 14px
+   design size goes muddy, so that one rule uses the plain system mono
+   stack instead (see .rec-h below). symbols nerd font is deliberately
+   NOT bundled here: 1.2mb for a glyph fallback the hub never needs
+   (no nerd-icon glyphs on this page); any missing glyph falls through
+   to the system mono stack. when the shared fonts + themes repo lands,
+   these files should come from there instead. */
+@font-face {
+  font-family: "GohuFont";
+  src: url("./fonts/gohufont-regular-14px-square.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "GohuFont";
+  src: url("./fonts/gohufont-bold-14px-square.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "BigBlueTerm437 Nerd Font Mono";
+  src: url("./fonts/bigblueterm-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 :root{
   color-scheme: dark;
   /* direction 04 tokens */
@@ -53,8 +95,8 @@
   --shadow:6px 6px 0 rgba(0,0,0,.55);
   --border:2px solid var(--line-strong);
   --topbar-bg:rgba(5,5,5,.97);
-  --font-mono:"IBM Plex Mono", ui-monospace, monospace;
-  --font-display:"Anton", Impact, sans-serif;
+  --font-mono:"GohuFont", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --font-display:"BigBlueTerm437 Nerd Font Mono", "GohuFont", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --font-serif:"Newsreader", Georgia, serif;
 }
 :root[data-theme="light"]{
@@ -110,7 +152,7 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 .hero{display:grid;grid-template-columns:1.15fr .85fr;gap:36px;align-items:start;padding:68px 0 10px;position:relative}
 .hero-kicker{font-family:var(--font-mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--green);font-weight:700;margin:0 0 14px}
 .hero-kicker::before{content:"▸ "}
-h1{font-family:var(--font-display);text-transform:uppercase;font-size:clamp(2.7rem,5.6vw,4.3rem);line-height:.98;font-weight:800;letter-spacing:.015em;margin:0 0 20px;text-shadow:3px 0 0 var(--chroma-p),-3px 0 0 var(--chroma-c)}
+h1{font-family:var(--font-display);font-size:clamp(2.7rem,5.6vw,4.3rem);line-height:.98;font-weight:800;letter-spacing:.015em;margin:0 0 20px;text-shadow:3px 0 0 var(--chroma-p),-3px 0 0 var(--chroma-c)}
 .hero-sub{font-size:1.25rem;color:var(--ink-dim);margin:0 0 20px;line-height:1.4}
 .hero-visual{position:relative}
 .hero-img{border:var(--border);box-shadow:var(--shadow);background:#0b0d0b;margin:0}
@@ -137,7 +179,11 @@ h1{font-family:var(--font-display);text-transform:uppercase;font-size:clamp(2.7r
 .rec-body{display:flex;gap:8px;padding:8px}
 .rec-body img{width:52px;height:52px;object-fit:cover;border:1px solid var(--line-strong);flex:none}
 .rec-lines{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
-.rec-h{font-family:var(--font-display);font-size:.56rem;letter-spacing:.05em;color:var(--ink);white-space:nowrap;overflow:hidden}
+/* .rec-h is a 9px micro-label: gohu scaled that far below its 14px
+   design size goes muddy, so this one rule uses the system mono stack
+   with no gohu — the only place on the hub where a different font is
+   genuinely more pertinent. */
+.rec-h{font-family:ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;font-size:.56rem;letter-spacing:.05em;color:var(--ink);white-space:nowrap;overflow:hidden}
 .rec-l{display:block;height:5px;background:var(--line-strong);opacity:.65}
 .rec-l.w80{width:80%}.rec-l.w60{width:60%}.rec-l.w70{width:70%}.rec-l.w50{width:50%}
 .rec-mini{border:1px solid var(--line-strong);padding:4px;display:flex;gap:5px;align-items:center;margin-top:1px}

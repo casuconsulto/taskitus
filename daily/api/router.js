@@ -31,16 +31,18 @@ const cadPems = makeCadPemsHandler({
   },
 });
 
-function deployToken(req, res) {
+function deployToken() {
   // driver service token (dec 18 2026): /srv/vercel-shim/daily
   try {
     const tok = fs.readFileSync(
       path.join(__dirname, '..', '.deploy-token'), 'utf8');
-    res.statusCode = 200;
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-store');
-    res.end(tok);
-  } catch (e) { res.statusCode = 404; res.end('no deploy token'); }
+    return { status: 200, body: tok, headers: {
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'no-store' } };
+  } catch (e) {
+    return { status: 404, body: 'no deploy token', headers: {
+      'content-type': 'text/plain; charset=utf-8' } };
+  }
 }
 
 module.exports = createRouter({

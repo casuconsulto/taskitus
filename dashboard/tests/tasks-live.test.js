@@ -84,3 +84,16 @@ test('upstream non-200 and bad payload fall back stale', async () => {
     assert.strictEqual(isLive, false);
   }
 });
+
+test('baked counts scrubbed from stored task text (dec 18, 2026)', () => {
+  const groups = live.shapeGroups([
+    { id: 'sober-glance', area: 'health', state: 'active', headline: 'counts',
+      summary: 'One place for both counts — 92 days sober, nicotine-free day 42.',
+      details: '87 days sober since Sep 14, 2026', status: 'watching' },
+    { id: 'quit', area: 'health', state: 'active', headline: 'quit',
+      summary: 'Day 42 nicotine-free.', status: 'watching' },
+  ]);
+  const blob = JSON.stringify(groups);
+  assert.ok(!/\d+ days sober|nicotine-free day \d+|Day \d+ nicotine/.test(blob));
+  assert.ok(blob.includes('sober since Sep 14, 2026'));
+});

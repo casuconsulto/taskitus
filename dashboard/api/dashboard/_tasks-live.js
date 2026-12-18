@@ -60,6 +60,17 @@ function shapeGroups(tasks) {
           dispatch_updated_at: t.dispatch_updated_at ?? null,
         };
         if (t.source) item.source = t.source;
+        // counts are client-side from start dates only (oz dec 18,
+        // 2026): stored task text carrying a baked count is scrubbed
+        // to start-date text here; the shell recomputes at render.
+        // mirror: dash-refresh/fetch_tasks.py emit().
+        if (item.id === 'sober-glance') {
+          item.summary = 'One place for both counts.';
+          item.details = 'sober since Sep 14, 2026 (day 1 Sep 14); ' +
+            'nicotine-free since Nov 3, 2026 (day 1 Nov 3).';
+        } else if (item.id === 'quit') {
+          item.summary = 'nicotine-free.';
+        }
         return item;
       }),
   }));

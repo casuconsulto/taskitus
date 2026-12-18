@@ -4699,6 +4699,30 @@ body:not(.compact) .row{padding-top:var(--theme-density-row-padding-y);padding-b
 .topbar .refresh-btn.refreshing svg{animation:dash-refresh-spin .8s linear infinite}
 @keyframes dash-refresh-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.topbar .refresh-btn.refreshing svg{animation:none}}
+/* ---- phone width (oz, dec 18, 2026): only the kanban strip may
+   scroll horizontally; page/topbar/cards must fit the viewport ---- */
+html,body{overflow-x:clip;max-width:100%}
+.wrap{width:100%;max-width:min(1240px,100%)}
+img,canvas,video,svg{max-width:100%}
+.pills,.week-strip{flex-wrap:wrap;overflow-x:visible}
+.table-scroll{overflow-x:visible}
+.table-scroll table{max-width:100%}
+.chips{flex-wrap:wrap}
+.topbar{flex-wrap:wrap}
+.topbar .btn{min-width:0}
+@media (max-width:640px){
+  .wrap{padding:0 12px 22px}
+  .topbar{gap:6px;justify-content:stretch}
+  .topbar .btn{flex:1 1 0;padding:0 6px;font-size:12px;gap:5px;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:44px}
+  .topbar .refresh-btn{flex:0 0 44px;font-size:0}
+  .topbar #passkeyEnrollBtn{flex:1.5 1 0}
+  .intro h1{overflow-wrap:break-word}
+  .dash-pet{width:min(104px,28vw)!important;margin-left:10px!important}
+  .layout,.groups,.board-subgroups{grid-template-columns:minmax(0,1fr)}
+  .wcard,.gcard,.rcard,.board-section{max-width:100%}
+  .readout{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .chart-wrap{padding:12px 6px 6px}
+}
 </style>
 </head>
 <body>

@@ -53,6 +53,153 @@
     sunvox:       { toy: 'dot-planet', glyphs: ' .oO0@', color: 'duo', hue: 330, hue2: 45, motion: 'orbit', accessory: 'dot-orbit', bg: '#160a14', glow: 6 },
     nanoloop:     { toy: 'tiny-dot', glyphs: ' .:', color: 'duo', hue: 220, hue2: 20, motion: 'pulse-slow', accessory: 'none', bg: '#f2f2ee', sparse: 0.1 }
   };
+
+  /* battery behaviour (oz dec 18 2026): pet reads oz's effective
+     battery state — latest value per dimension merged across
+     partials (full 12345678 then ✨5 ▶️4 = 12345654). spec +
+     mapping table + attribution: PET-BATTERY.md. pure function
+     below; render modulation in draw(); opt-in per host via
+     data-pet-battery, no attribute = no fetch, old behaviour. */
+  var BATTERY_DIMS = ['craving','anxiety','depression','discontent',
+    'satisfaction','comfort','inspiration','contentment'];
+  var BATTERY_API_NAMES = { Cravings: 'craving', Craving: 'craving',
+    Anxiety: 'anxiety', Depression: 'depression',
+    Discontent: 'discontent', Skip: 'discontent',
+    Satisfaction: 'satisfaction', Comfort: 'comfort',
+    Inspiration: 'inspiration', Contentment: 'contentment' };
+  function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+  function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+  /* merge partial score objects (chronological) into the
+     effective state: later non-null values overwrite only
+     their own dimension. oz's 12345678 + ✨5▶️4 = 12345654. */
+  function effectiveState(entries) {
+    var out = {};
+    BATTERY_DIMS.forEach(function (k) { out[k] = null; });
+    (entries || []).forEach(function (e) {
+      var scores = (e && e.scores) || e || {};
+      BATTERY_DIMS.forEach(function (k) {
+        var v = scores[k];
+        if (v == null) { /* api-name fallback */
+          for (var name in BATTERY_API_NAMES)
+            if (BATTERY_API_NAMES[name] === k && scores[name] != null)
+              v = scores[name];
+        }
+        if (v != null && isFinite(v)) out[k] = clamp(v, 0, 10);
+      });
+    });
+    return out;
+  }
+  /* latest.json shape or flat vector -> {vector, agesHours} */
+  function normalizeBattery(state, now) {
+    now = now || Date.now();
+    var vector = {}, ages = {};
+    BATTERY_DIMS.forEach(function (k) { vector[k] = null; });
+    if (!state) return { vector: vector, agesHours: ages };
+    var latest = state.latest || state;
+    Object.keys(latest).forEach(function (name) {
+      var k = BATTERY_API_NAMES[name] || name;
+      if (BATTERY_DIMS.indexOf(k) < 0) return;
+      var entry = latest[name];
+      if (entry && typeof entry === 'object') {
+        if (entry.value != null && isFinite(entry.value))
+          vector[k] = clamp(entry.value, 0, 10);
+        var ts = entry.timestamp ? Date.parse(entry.timestamp) : NaN;
+        if (isFinite(ts)) ages[k] = Math.max(0, (now - ts) / 3600000);
+      } else if (entry != null && isFinite(entry)) {
+        vector[k] = clamp(entry, 0, 10);
+      }
+    });
+    if (state.ages) BATTERY_DIMS.forEach(function (k) {
+      if (state.ages[k] != null && isFinite(state.ages[k]))
+        ages[k] = Math.max(0, state.ages[k]);
+    });
+    return { vector: vector, agesHours: ages };
+  }
+  var NEUTRAL_BATTERY = { energy: 0.45, agitation: 0, glitch: 0,
+    jitter: 0, droop: 0, pace: 0, calm: 0.3, softness: 0,
+    sparkle: 0, hop: 0, brightness: 1, saturation: 1, speed: 1,
+    blink: 1, confidence: 0, freshness: 0, mood: 'unknown' };
+  /* deterministic: vector (null|0..10 per dim) + ages in hours
+     -> behaviour params. weights are tacitus's (PET-BATTERY.md),
+     tunable; concept + merge rule are oz's. */
+  function batteryBehavior(vector, agesHours) {
+    vector = vector || {}; agesHours = agesHours || {};
+    var n = {}, known = 0;
+    BATTERY_DIMS.forEach(function (k) {
+      var v = vector[k];
+      n[k] = (v == null || !isFinite(v)) ? null : clamp(v, 0, 10) / 10;
+      if (n[k] != null) known++;
+    });
+    if (!known) return Object.assign({}, NEUTRAL_BATTERY);
+    var confidence = known / BATTERY_DIMS.length;
+    function val(k) { return n[k] == null ? 0 : n[k]; }
+    var freshSum = 0;
+    BATTERY_DIMS.forEach(function (k) {
+      if (n[k] == null) return;
+      var age = agesHours[k] != null && isFinite(agesHours[k])
+        ? Math.max(0, agesHours[k]) : 24;
+      freshSum += Math.max(0.15, Math.exp(-age / 40));
+    });
+    var freshness = freshSum / known;
+    var stale = 1 - freshness;
+    var pairs = [['craving','satisfaction'], ['anxiety','comfort'],
+      ['depression','inspiration'], ['discontent','contentment']];
+    var netSum = 0, netCount = 0, chargeSum = 0, numbPairs = 0;
+    pairs.forEach(function (pr) {
+      if (n[pr[0]] == null || n[pr[1]] == null) return;
+      netSum += n[pr[1]] - n[pr[0]]; netCount++;
+      chargeSum += (n[pr[0]] + n[pr[1]]) / 2;
+      if (n[pr[0]] < 0.3 && n[pr[1]] < 0.3) numbPairs++;
+    });
+    var pairNet = netCount ? netSum / netCount : 0;
+    var charge = netCount ? chargeSum / netCount : 0;
+    var numb = netCount ? numbPairs / netCount : 0;
+    var posAvg = (val('satisfaction') + val('comfort') +
+      val('inspiration') + val('contentment')) / 4;
+    var softness = val('comfort');
+    var glitch = clamp01(Math.pow(val('craving'), 1.3) * 1.05);
+    var energy = clamp01(0.30 + 0.55 * posAvg + 0.25 * pairNet -
+      0.45 * val('depression') - 0.25 * numb);
+    if (val('depression') >= 0.7) energy = Math.min(energy, 0.35);
+    var agitation = clamp01(0.55 * val('craving') +
+      0.35 * val('anxiety') + 0.30 * val('discontent') +
+      0.20 * charge - 0.25 * softness);
+    var jitter = clamp01((0.9 * val('anxiety') +
+      0.2 * val('craving')) * (1 - 0.55 * softness));
+    var droop = clamp01(0.85 * val('depression') + 0.25 * stale -
+      0.15 * val('contentment'));
+    var pace = clamp01(0.9 * val('discontent') *
+      (1 - 0.6 * val('contentment')));
+    var calm = clamp01(0.6 * val('satisfaction') +
+      0.4 * val('contentment') - 0.4 * val('craving') -
+      0.2 * val('anxiety'));
+    var sparkle = clamp01(Math.pow(val('inspiration'), 1.2)) *
+      (1 - 0.7 * glitch) * (0.3 + 0.7 * freshness);
+    var hop = val('depression') >= 0.7 ? 0 :
+      clamp01((val('contentment') - 0.55) * 1.6) *
+      clamp01(energy + 0.25);
+    var brightness = clamp(0.55 + 0.6 * clamp01(0.5 +
+      0.4 * val('inspiration') + 0.2 * val('satisfaction') -
+      0.45 * val('depression')) - 0.12 * stale, 0.55, 1.15);
+    var saturation = clamp((0.35 + 0.65 * freshness) *
+      (1 - 0.45 * numb) * (1 - 0.3 * val('depression')) +
+      0.15 * val('inspiration'), 0.15, 1);
+    var speed = clamp((0.65 + 0.7 * energy + 0.45 * agitation -
+      0.35 * val('depression')) * (0.7 + 0.3 * freshness),
+      0.45, 1.6);
+    var blink = clamp(1 + 1.1 * val('anxiety') -
+      0.45 * val('satisfaction') - 0.3 * stale, 0.4, 2.2);
+    var mood = glitch > 0.6 ? 'glitchy' : droop > 0.6 ? 'droopy' :
+      jitter > 0.6 ? 'jittery' : pace > 0.6 ? 'pacing' :
+      sparkle > 0.55 ? 'sparking' : calm > 0.55 ? 'settled' :
+      numb > 0.5 ? 'numb' : freshness < 0.35 ? 'drowsy' : 'idle';
+    return { energy: energy, agitation: agitation, glitch: glitch,
+      jitter: jitter, droop: droop, pace: pace, calm: calm,
+      softness: softness, sparkle: sparkle, hop: hop,
+      brightness: brightness, saturation: saturation,
+      speed: speed, blink: blink, confidence: confidence,
+      freshness: freshness, mood: mood };
+  }
   function featureFor(theme) { return FEATURES[theme] || FEATURES.hub; }
   function hash(x, y, s) {
     var n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) +
@@ -90,6 +237,29 @@
        of a site assistant/guide. states + caption surface exist
        now, unused by any assistant in this pass. */
     var guideState = 'idle';
+    var batt = Object.assign({}, NEUTRAL_BATTERY);
+    function setBattery(state) {
+      var norm = normalizeBattery(state);
+      batt = batteryBehavior(norm.vector, norm.agesHours);
+      pet.dataset.petMood = batt.mood;
+      if (still) draw();
+      return batt;
+    }
+    /* opt-in live wiring: data-pet-battery[=url] fetches the
+       battery latest.json on mount + every 5 min visible.
+       failure = neutral pet, never fake state. */
+    if (pet.dataset && pet.dataset.petBattery !== undefined &&
+        typeof fetch !== 'undefined') {
+      var battUrl = pet.dataset.petBattery ||
+        'https://api.casuconsulto.click/cads/latest.json';
+      var pullBattery = function () {
+        if (document.hidden) return;
+        fetch(battUrl).then(function (r) { return r.json(); })
+          .then(setBattery).catch(function () {});
+      };
+      pullBattery();
+      setInterval(pullBattery, 300000);
+    }
     var theme = (document.documentElement.dataset &&
       document.documentElement.dataset.theme) || opts.theme || 'hub';
     var feat = featureFor(theme);
@@ -237,12 +407,12 @@
       var dim = feat.dim || 1;
       if (feat.color === 'rainbow' || feat.color === 'pastel') {
         var hue = (gx / cols * 300 + gy / cols * 140 + t * 0.7) % 360;
-        return hsl(hue, feat.color === 'pastel' ? 70 : 100,
-          (feat.color === 'pastel' ? 72 : 52 + density * 22) * dim);
+        return hsl(hue, (feat.color === 'pastel' ? 70 : 100) * batt.saturation,
+          (feat.color === 'pastel' ? 72 : 52 + density * 22) * dim * batt.brightness);
       }
       if (feat.color === 'bands') {
         var bh = (Math.floor(gy / 6) * 47 + t * 0.4) % 360;
-        return hsl(bh, 90, 55 + density * 20);
+        return hsl(bh, 90 * batt.saturation, (55 + density * 20) * batt.brightness);
       }
       if (feat.color === 'shades') {
         var idx = Math.min(feat.shades.length - 1,
@@ -255,9 +425,9 @@
         var h = density > 0.62 ? feat.hue : feat.hue2;
         var l = feat.bg === '#f2f2ee' || feat.bg === '#fdf3d8' || feat.bg === '#c0c0c0'
           ? 32 + density * 18 : 52 + density * 22;
-        return hsl(h, 85, l * dim);
+        return hsl(h, 85 * batt.saturation, l * dim * batt.brightness);
       }
-      return hsl(feat.hue, 95, (48 + density * 30) * dim);
+      return hsl(feat.hue, 95 * batt.saturation, (48 + density * 30) * dim * batt.brightness);
     }
     function accessory(cell) {
       var a = feat.accessory, u = W / 528;
@@ -488,6 +658,7 @@
     }
     function draw(units) {
       units = units == null ? 1 : units;
+      if (!still) units *= batt.speed;
       t += units;
       if (poke > 0) poke = Math.max(0, poke - units);
       if (scatter > 0) scatter = Math.max(0, scatter - units);
@@ -506,10 +677,13 @@
       ctx.shadowColor = feat.bleed ? 'rgba(43,36,28,.6)' : 'currentColor';
       var bounce = (feat.motion === 'bounce' || feat.motion === 'thunk') && poke > 0
         ? Math.sin(poke / 30 * Math.PI) * cell * (feat.motion === 'thunk' ? 0.5 : 1.2) : 0;
-      var amp = scatter > 0 ? cell * 1.6 : poke > 0 ? cell * 0.9 : cell * 0.22;
+      var amp = scatter > 0 ? cell * 1.6 : poke > 0 ? cell * 0.9 :
+        cell * (0.22 + 0.5 * batt.jitter + 0.35 * batt.glitch);
       if (feat.motion === 'still' || feat.motion === 'pulse-slow') amp *= 0.35;
       var flung = scatter > 0 ? scatter / 90 : 0;
-      var blink = scatter > 0 || guideState === 'error' || (t % 240) > 232;
+      var blinkPeriod = 240 / batt.blink;
+      var blink = scatter > 0 || guideState === 'error' ||
+        (t % blinkPeriod) > blinkPeriod - 8;
       /* gaze priority (oz dec 17 01:22): cursor by default, toy
          only while it is actually moving; toy settles -> back
          to last cursor. no cursor yet / long idle -> slow drift. */
@@ -544,6 +718,10 @@
         feat.motion === 'step8' ? Math.floor(t / 12) : t;
       var flick = Math.floor(stepT / (guideState === 'thinking' ? 3 : 7));
       if (guideState === 'speaking') bounce += Math.abs(Math.sin(t / 6)) * cell * 0.35;
+      if (!still && batt.hop > 0)
+        bounce += Math.pow(Math.max(0, Math.sin(t / 28)), 3) * batt.hop * cell * 0.9;
+      var paceX = still ? 0 : Math.sin(t / 30) * batt.pace * cell * 1.5;
+      var droopY = batt.droop * cell * 1.2;
       var pulse = feat.motion === 'pulse' ? Math.sin(t / 22) * 0.02 :
         feat.motion === 'pulse-slow' ? Math.sin(t / 60) * 0.015 : 0;
       var tearY = feat.motion === 'tear' ? (t * 3) % H : -999;
@@ -554,16 +732,16 @@
       for (var gy = 0; gy < cols; gy++) {
         for (var gx = 0; gx < cols; gx++) {
           var ci = gy * cols + gx;
-          var x = cells.x[ci], y = cells.y[ci] - bounce;
+          var x = cells.x[ci] + paceX, y = cells.y[ci] - bounce + droopY;
           var dx = cells.dx[ci], dy = cells.dy[ci] - bounce;
           var d = cells.d[ci];
           var wob = Math.sin(stepT / 14 + d / (cell * 2)) * amp;
-          var edge = W * (0.36 + 0.22 * flung + pulse);
+          var edge = W * (0.36 + 0.22 * flung + pulse - 0.045 * batt.droop);
           if (d + wob >= edge) continue;
           if (gx / cols > reveal && hash(gx, gy, 3) > 0.15) continue;
           if (feat.motion === 'dither' && (gx + gy) % 2 === 0 && d > W * 0.22) continue;
           var density = cells.density[ci];
-          if (hash(gx, gy, flick) > density + 0.25 - 0.3 * flung - (feat.sparse || 0)) continue;
+          if (hash(gx, gy, flick) > density + 0.25 - 0.3 * flung - (feat.sparse || 0) - 0.18 * batt.droop) continue;
           if (!blink) {
             var ex1 = W * 0.415 + eyeX, ex2 = W * 0.575 + eyeX;
             var ey = H * 0.46 + eyeY - bounce;
@@ -576,6 +754,8 @@
           if (ramp[level] === ' ') continue;
           var out = d > 0 ? flung * cell * 1.5 / d : 0;
           var px = x + dx * out + (hash(gx, gy, stepT) - 0.5) * amp;
+          if (batt.glitch > 0 && hash(gx, gy, flick + 91) < batt.glitch * 0.22)
+            px += (hash(gy, gx, flick) - 0.5) * cell * 3 * batt.glitch;
           var py = y + dy * out + (hash(gy, gx, stepT) - 0.5) * amp * 0.6;
           if (feat.motion === 'wave') px += Math.sin(py / (cell * 3) + t / 16) * cell * 0.7;
           if (feat.motion === 'tear' && Math.abs(py - tearY) < cell * 1.6) px += cell * 2.2;
@@ -599,6 +779,20 @@
         }
       }
       ctx.shadowBlur = 0;
+      if (batt.sparkle > 0.02) {
+        var sparks = Math.round(batt.sparkle * 14);
+        for (var sp = 0; sp < sparks; sp++) {
+          var sAng = hash(sp, 7, 3) * Math.PI * 2;
+          var sRad = W * (0.30 + 0.16 * hash(sp, 11, 5));
+          var rise = still ? 0 : ((t * 0.6 + sp * 37) % 60) / 60;
+          ctx.globalAlpha = 0.35 + 0.65 * batt.sparkle * (1 - rise);
+          ctx.fillStyle = colorFor(sp * 5, sp * 3, 0.95, cols);
+          ctx.fillText(sp % 3 === 0 ? '*' : sp % 3 === 1 ? '+' : '.',
+            W / 2 + Math.cos(sAng) * sRad + paceX,
+            H / 2 + Math.sin(sAng) * sRad - rise * cell * 2.2 + droopY);
+        }
+        ctx.globalAlpha = 1;
+      }
       accessory(cell);
       drawToy(cell);
       for (var s = 0; s < scars; s++) {
@@ -609,7 +803,7 @@
           W / 2 + Math.cos(ang3) * rad, H / 2 + Math.sin(ang3) * rad);
       }
     }
-    if (still) { draw(); return { setTheme: setTheme, poke: pokePet, setState: setState, toy: toy,
+    if (still) { draw(); return { setTheme: setTheme, poke: pokePet, setState: setState, setBattery: setBattery, toy: toy,
       gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; } }; }
     var last = 0;
     (function loop(now) {
@@ -619,10 +813,13 @@
       last = now;
       draw(units);
     })(0);
-    return { setTheme: setTheme, poke: pokePet, setState: setState, toy: toy,
+    return { setTheme: setTheme, poke: pokePet, setState: setState, setBattery: setBattery, toy: toy,
       gaze: function () { return { x: eyeX, y: eyeY, target: pet.dataset.petGaze }; } };
   }
-  global.CasuPet = { mount: mount, FEATURES: FEATURES, FULL: FULL, featureFor: featureFor };
+  global.CasuPet = { mount: mount, FEATURES: FEATURES, FULL: FULL,
+    featureFor: featureFor, batteryBehavior: batteryBehavior,
+    effectiveState: effectiveState, normalizeBattery: normalizeBattery,
+    BATTERY_DIMS: BATTERY_DIMS };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = global.CasuPet;
   }

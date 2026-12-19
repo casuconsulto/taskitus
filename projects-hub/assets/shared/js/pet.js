@@ -826,6 +826,22 @@
     { id: 'giggle-glitch-burst', kind: 'scatter', pages: ['gigglebitch'], triggers: ['page','click'], minClicks: 0, weight: 1.4, cooldown: 60000, dur: 1500, affinity: { glitch: 2 } },
     { id: 'kinesys-waveform', kind: 'shape', shape: 'spiral', pages: ['kinesys'], triggers: ['page','idle'], minClicks: 0, weight: 1.4, cooldown: 75000, dur: 3400, affinity: { energy: 1 } },
     { id: 'builder-think', kind: 'constellation', pages: ['gigglebitch','kinesys'], triggers: ['page'], minClicks: 0, weight: 1.2, cooldown: 60000, dur: 3000, affinity: { sparkle: 1 } },
+    /* cat repertoire (oz dec 19 14:46): tacitus is mostly a
+       glitch cat with a dog toy/fetch streak. ids mirror the
+       desktop pet exactly; editor-weighted like every act,
+       battery affinity composes. poke-at-cursor is visual
+       only — a glyph paw, never a real cursor move/click. */
+    { id: 'rub-against-cursor', kind: 'cat', cat: 'rub', triggers: ['idle','page','click'], minClicks: 3, weight: 1.3, cooldown: 45000, dur: 2800, affinity: { calm: 2, softness: 2 } },
+    { id: 'poke-at-cursor', kind: 'cat', cat: 'poke', triggers: ['idle','page','click'], minClicks: 3, weight: 1.2, cooldown: 40000, dur: 1800, affinity: { energy: 1, jitter: 1 } },
+    { id: 'curious-inspect', kind: 'cat', cat: 'inspect', triggers: ['idle','page','click'], minClicks: 3, weight: 1.3, cooldown: 50000, dur: 3000, affinity: { sparkle: 1, calm: 1 } },
+    { id: 'knead', kind: 'cat', cat: 'knead', triggers: ['idle','click'], minClicks: 5, weight: 1.2, cooldown: 70000, dur: 3600, affinity: { calm: 2, softness: 2 } },
+    { id: 'loaf-slow-blink', kind: 'cat', cat: 'loaf', triggers: ['idle'], minClicks: 0, weight: 1.2, cooldown: 90000, dur: 5200, affinity: { calm: 3, droop: 1 } },
+    { id: 'stretch-yawn', kind: 'cat', cat: 'stretch', triggers: ['idle','click'], minClicks: 3, weight: 1.1, cooldown: 70000, dur: 2800, affinity: { droop: 2, energy: 1 } },
+    { id: 'glyph-tail-flick', kind: 'cat', cat: 'tail', triggers: ['idle','click'], minClicks: 3, weight: 1.2, cooldown: 35000, dur: 2200, affinity: { agitation: 1, pace: 1 } },
+    { id: 'zoomies', kind: 'cat', cat: 'zoomies', triggers: ['idle','click'], minClicks: 8, weight: 0.9, cooldown: 90000, dur: 2600, affinity: { energy: 3, pace: 2 } },
+    { id: 'sit-and-stare', kind: 'cat', cat: 'stare', triggers: ['idle','page'], minClicks: 0, weight: 1, cooldown: 80000, dur: 4200, affinity: { calm: 1, glitch: 1 } },
+    { id: 'knock-toy', kind: 'cat', cat: 'knock', triggers: ['idle','click'], minClicks: 5, weight: 1.1, cooldown: 60000, dur: 2000, affinity: { energy: 2, pace: 1 } },
+    { id: 'sleep-curl', kind: 'cat', cat: 'sleep', triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 150000, dur: 6500, affinity: { droop: 3, calm: 2 } },
     /* out-of-cage set (oz dec 18 14:44): only while chasing /
        free-floating, clicking him samples these instead of the
        home click set. explode: glyphs burst radially from
@@ -973,6 +989,11 @@
        drag/throw it; gaze follows it while it moves. */
     var toy = { x: 0.78, y: 0.72, vx: 0, vy: 0, drag: false,
       lastX: 0, lastY: 0, lastT: 0, moved: 0 };
+    /* toy out of container (oz dec 19 14:47): follows him
+       on scroll/chase/wander/follow as its own small fixed
+       canvas — drag/throw it, he chases/catches/carries it,
+       it shrinks while out. desktop parity slice. */
+    var toyOut = null;
     /* guide hooks (oz dec 16 20:23, future): pet will be the face
        of a site assistant/guide. states + caption surface exist
        now, unused by any assistant in this pass. */
@@ -981,7 +1002,7 @@
     /* living behaviours runtime: one act at a time, sampled
        from BEHAVIORS. act = {b, start, x, y} target for chase.
        totalClicks persisted — progression over time. */
-    var act = null, lastRun = {}, lastActId = null;
+    var act = null, actStack = [], lastRun = {}, lastActId = null;
     var lastMouse = null; /* chase target, live (oz dec 18) */
     var totalClicks = 0, lastInteract = Date.now();
     try { totalClicks = parseInt(localStorage.getItem('tacitus-pet-clicks') || '0', 10) || 0; } catch (e) {}
@@ -1048,10 +1069,28 @@
       });
     }
     function actProgress() {
+      var now = Date.now();
+      actStack = actStack.filter(function (a) {
+        return now - a.start < (a.dur || a.b.dur); });
+      pet.dataset.petActStack = actStack.map(function (a) {
+        return a.b.id; }).join(',');
       if (!act) return 0;
-      var p = (Date.now() - act.start) / (act.dur || act.b.dur);
-      if (p >= 1) { act = null; pet.dataset.petAct = ''; return 0; }
+      var p = (now - act.start) / (act.dur || act.b.dur);
+      if (p >= 1) {
+        act = actStack.shift() || null;
+        pet.dataset.petAct = act ? act.b.id : '';
+        return act ? actProgress() : 0;
+      }
       return p;
+    }
+    /* act stacking (oz dec 19 14:47, desktop parity): up to
+       three visual acts compose; float/explode acts never
+       stack (one body, one trajectory). */
+    function activeActs() {
+      actProgress();
+      var list = act ? [act].concat(actStack) : actStack.slice();
+      if (outAct && outProgress() > 0) list.push(outAct);
+      return list;
     }
     function actEnvelope() {
       var p = actProgress();
@@ -1080,17 +1119,35 @@
       var dur = b.dur;
       if (b.kind === 'chase' || b.kind === 'comet')
         dur = Math.round(b.dur * 100 / petSettings.chaseSpeed);
-      act = { b: b, start: Date.now(), dur: dur,
+      var entry = { b: b, start: Date.now(), dur: dur,
         x: target && target.x, y: target && target.y };
+      actProgress();
+      if (act && !isFloatKind(b) && !isFloatKind(act.b) &&
+          actStack.length < 2 &&
+          activeActs().every(function (a) {
+            return a.b.id !== b.id; })) {
+        actStack.push(entry);
+      } else {
+        if (isFloatKind(b)) actStack = [];
+        act = entry;
+      }
+      pet.dataset.petActStack = actStack.map(function (a) {
+        return a.b.id; }).join(',');
       lastRun[b.id] = act.start; lastActId = b.id;
       pet.dataset.petAct = b.id;
       if (b.kind === 'scatter') { scatter = 90;
         scars = Math.min(12, scars + 1);
         try { localStorage.setItem('tacitus-pet-scars', String(scars)); } catch (e) {} }
-      if (b.kind === 'toy' && !still) {
-        toy.vx = (Math.random() - 0.5) * 0.045;
-        toy.vy = -0.028 - Math.random() * 0.014;
+      if ((b.kind === 'toy' || b.cat === 'knock') && !still) {
+        if (floatState && toyOut) knockToyOut();
+        else {
+          toy.vx = (Math.random() < 0.5 ? -1 : 1) *
+            (0.02 + Math.random() * 0.025);
+          toy.vy = -0.028 - Math.random() * 0.014;
+        }
       }
+      if (b.cat === 'zoomies' && floatState)
+        floatState.vel.x += (Math.random() < 0.5 ? -16 : 16);
       if (isFloatKind(b)) startFloat(b, target, 'act');
       /* idle self-explode: leaves home, bursts, reassembles
          elsewhere, then floats back as the act expires */
@@ -1099,12 +1156,16 @@
       return b;
     }
     function sampleAndStart(trigger, target) {
-      if (act && actProgress() > 0) return null;
-      if (floatState && floatState.mode === 'follow') return null;
+      actProgress();
+      if (act && (isFloatKind(act.b) || actStack.length >= 2))
+        return null;
+      if (floatState && floatState.mode === 'follow' &&
+          trigger !== 'idle') return null;
       var ctx = { trigger: trigger,
         clicks: totalClicks, batt: batt, lastRun: lastRun,
         page: pet.dataset.petPage || opts.page,
-        disabled: disabledBehaviors(petSettings),
+        disabled: disabledBehaviors(petSettings).concat(
+          activeActs().map(function (a) { return a.b.id; })),
         cooldowns: { 'zoom-chase':
           petSettings.chaseCooldownSec * 1000 },
         weights: petSettings.actionWeights,
@@ -1163,17 +1224,28 @@
        its low registry weight (oz dec 18 19:14: no separate
        rare roll, no long cooldown — weighted like
        everything else, could land any roll). */
-    function wanderPlay() {
-      if (!floatState || floatState.mode !== 'wander' ||
-          outAct) return null;
+    var CAT_IDS = BEHAVIORS.filter(function (b) {
+      return b.kind === 'cat'; }).map(function (b) { return b.id; });
+    function outPlay() {
+      if (!floatState || outAct) return null;
       var b = sampleBehavior({ trigger: 'outclick',
         clicks: totalClicks, batt: batt, lastRun: lastRun,
         page: pet.dataset.petPage || opts.page,
         outOfCage: true, exclude: lastActId,
         weights: petSettings.actionWeights,
-        alsoInclude: ['explode-idle'],
-        disabled: ['explode-teleport'] });
-      return b ? startOutAct(b) : null;
+        alsoInclude: ['explode-idle'].concat(CAT_IDS),
+        disabled: ['explode-teleport'].concat(
+          activeActs().map(function (a) { return a.b.id; })) });
+      if (!b) return null;
+      /* cat acts compose in the act stack while out; the
+         out-of-cage trajectory acts keep outAct */
+      return b.kind === 'cat' ? startAct(b, lastMouse, 'sampled')
+        : startOutAct(b);
+    }
+    function wanderPlay() {
+      if (!floatState || floatState.mode !== 'wander')
+        return null;
+      return outPlay();
     }
     function startFloat(b, target, mode) {
       if (typeof document === 'undefined' || still || !canFloat)
@@ -1247,6 +1319,7 @@
       pet.setAttribute('aria-hidden', 'true');
       pet.setAttribute('tabindex', '-1');
       pet.dataset.petFloating = mode;
+      spawnToyOut();
       floatState.raf = requestAnimationFrame(floatFrame);
     }
 
@@ -1697,6 +1770,135 @@
       }
       return b;
     }
+    function spawnToyOut() {
+      if (toyOut || typeof document === 'undefined' ||
+          !document.body || !floatState) return;
+      var el = document.createElement('canvas');
+      el.width = 72; el.height = 72;
+      el.setAttribute('aria-hidden', 'true');
+      el.dataset.petToyOut = '1';
+      el.style.cssText = 'position:fixed;left:0;top:0;' +
+        'width:44px;height:44px;z-index:9998;cursor:grab;' +
+        'touch-action:none;background:transparent';
+      document.body.appendChild(el);
+      toyOut = { el: el, c2: el.getContext('2d'),
+        x: floatState.pos.x + 54, y: floatState.pos.y + 38,
+        vx: 2.5, vy: -1, scale: 0.62, drag: false,
+        carried: 0, chase: false, lastX: 0, lastY: 0,
+        lastT: 0, moved: 0 };
+      pet.dataset.petToy = feat.toy;
+      el.addEventListener('pointerdown', function (ev) {
+        toyOut.drag = true; toyOut.carried = 0;
+        toyOut.chase = false; toyOut.moved = 0;
+        toyOut.vx = 0; toyOut.vy = 0;
+        toyOut.lastX = ev.clientX; toyOut.lastY = ev.clientY;
+        toyOut.lastT = Date.now();
+        el.style.cursor = 'grabbing';
+        if (el.setPointerCapture) {
+          try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+        }
+        ev.preventDefault(); ev.stopPropagation();
+      });
+      el.addEventListener('pointermove', function (ev) {
+        if (!toyOut.drag) return;
+        var now = Date.now();
+        var dt = Math.max(1, now - toyOut.lastT);
+        toyOut.vx = (ev.clientX - toyOut.lastX) / dt * 16;
+        toyOut.vy = (ev.clientY - toyOut.lastY) / dt * 16;
+        toyOut.moved += Math.hypot(ev.clientX - toyOut.x,
+          ev.clientY - toyOut.y);
+        toyOut.x = ev.clientX; toyOut.y = ev.clientY;
+        toyOut.lastX = ev.clientX; toyOut.lastY = ev.clientY;
+        toyOut.lastT = now;
+      });
+      var endToyDrag = function () {
+        if (!toyOut.drag) return;
+        toyOut.drag = false;
+        el.style.cursor = 'grab';
+        toyOut.vx = clamp(toyOut.vx, -22, 22);
+        toyOut.vy = clamp(toyOut.vy, -22, 22);
+        /* thrown: fetch — he chases it (dog streak) */
+        if (Math.hypot(toyOut.vx, toyOut.vy) > 4)
+          toyOut.chase = true;
+      };
+      el.addEventListener('pointerup', endToyDrag);
+      el.addEventListener('pointercancel', endToyDrag);
+    }
+    function removeToyOut() {
+      if (!toyOut) return;
+      if (toyOut.el.parentNode)
+        toyOut.el.parentNode.removeChild(toyOut.el);
+      toyOut = null;
+      pet.dataset.petToyState = '';
+    }
+    function knockToyOut() {
+      if (!toyOut) return;
+      toyOut.carried = 0; toyOut.chase = true;
+      toyOut.vx = (Math.random() < 0.5 ? -1 : 1) *
+        (7 + Math.random() * 7);
+      toyOut.vy = -6 - Math.random() * 5;
+    }
+    /* toy physics + fetch/catch/carry, stepped from
+       floatFrame. returns desired override or null. */
+    function toyOutFrame(dt, view, size) {
+      if (!toyOut || !floatState) return null;
+      var now = Date.now();
+      if (toyOut.carried > now) {
+        toyOut.x = floatState.pos.x + size * 0.34;
+        toyOut.y = floatState.pos.y + size * 0.30 +
+          Math.sin(now / 300) * 3;
+        toyOut.vx = 0; toyOut.vy = 0;
+        pet.dataset.petToyState = 'carried';
+      } else {
+        if (toyOut.carried) { /* drop with a little toss */
+          toyOut.carried = 0;
+          toyOut.vx = floatState.vel.x * 0.5 + 2;
+          toyOut.vy = -2;
+        }
+        if (!toyOut.drag) {
+          toyOut.vy += 0.55 * dt;
+          toyOut.x += toyOut.vx * dt;
+          toyOut.y += toyOut.vy * dt;
+          var m = 24;
+          if (toyOut.x < m || toyOut.x > view.w - m) {
+            toyOut.vx *= -0.72;
+            toyOut.x = clamp(toyOut.x, m, view.w - m);
+          }
+          if (toyOut.y > view.h - m) {
+            toyOut.y = view.h - m;
+            toyOut.vy *= -0.48; toyOut.vx *= 0.9;
+            if (Math.abs(toyOut.vy) < 1.2) toyOut.vy = 0;
+            if (Math.abs(toyOut.vx) < 0.25) toyOut.vx = 0;
+          }
+          if (toyOut.y < m) { toyOut.y = m; toyOut.vy *= -0.6; }
+        }
+        pet.dataset.petToyState = toyOut.drag ? 'drag'
+          : toyOut.chase ? 'fetch' : 'out';
+      }
+      /* render: shrunk while out (44px box, glyph toy) */
+      var c2 = toyOut.c2;
+      c2.clearRect(0, 0, 72, 72);
+      c2.save();
+      c2.translate(36, 36);
+      c2.scale(toyOut.scale, toyOut.scale);
+      c2.translate(-36, -36);
+      drawToyOn(c2, 36, 36, 17, feat.toy);
+      c2.restore();
+      toyOut.el.style.transform = 'translate(' +
+        (toyOut.x - 22) + 'px,' + (toyOut.y - 22) + 'px)';
+      if (toyOut.chase && !toyOut.drag &&
+          !floatState.returning) {
+        var d = Math.hypot(toyOut.x - floatState.pos.x,
+          toyOut.y - floatState.pos.y);
+        if (d < size * 0.52) { /* caught: carry a while */
+          toyOut.chase = false;
+          toyOut.carried = now + 2600;
+          return null;
+        }
+        return { x: toyOut.x, y: toyOut.y };
+      }
+      return null;
+    }
     function returnHome() {
       if (!floatState || floatState.returning) return;
       floatState.returning = true;
@@ -1719,6 +1921,7 @@
         pet.removeAttribute('aria-hidden');
       else pet.setAttribute('aria-hidden', st.origAriaHidden);
       pet.dataset.petFloating = ''; pet.dataset.petWander = '';
+      removeToyOut();
       emission.parts = [];
       clearWobbles();
       if (emission.cv) { emission.cv.remove();
@@ -1846,6 +2049,11 @@
           /* tilt below reads spin via outAct */
         }
       }
+      var toyDesired = exploding ? null
+        : toyOutFrame(dt, view, size);
+      if (toyDesired && !st.returning &&
+          !(st.mode === 'act' && p >= returnFrac))
+        desired = toyDesired;
       var speed = (st.returning || p >= returnFrac)
         ? Math.max(petSettings.chaseSpeed, 95)
         : petSettings.chaseSpeed;
@@ -2034,18 +2242,24 @@
        something of his own accord. checked every 4s, fires
        rarely, battery-weighted. still = no idle motion. */
     if (!still && typeof setInterval !== 'undefined') {
+      /* idle ungated (oz dec 19 14:47): 6s alone is enough,
+         follow/wander included (out pool), stacking allowed;
+         idleActs/idleIntensity settings still govern */
       setInterval(function () {
-        if (document.hidden || act || !petSettings.idleActs ||
-            petSettings.idleIntensity <= 0 ||
-            petSettings.chaseMode === 'follow' ||
-            petSettings.chaseMode === 'wander') return;
+        if (document.hidden || !petSettings.idleActs ||
+            petSettings.idleIntensity <= 0) return;
+        actProgress();
+        if (act && isFloatKind(act.b)) return;
+        if (act && actStack.length >= 2) return;
         var idleMs = Date.now() - lastInteract;
-        if (idleMs < 20000) return;
-        var chance = (0.10 + 0.25 * batt.energy +
-          0.15 * batt.pace) * petSettings.idleIntensity / 100;
-        if (Math.random() < chance)
-          sampleAndStart('idle', lastMouse);
-      }, 4000);
+        if (idleMs < 6000) return;
+        var chance = (0.22 + 0.30 * batt.energy +
+          0.18 * batt.pace) * petSettings.idleIntensity / 100;
+        if (Math.random() >= chance) return;
+        if (floatState && (floatState.mode === 'wander' ||
+            floatState.mode === 'follow')) outPlay();
+        else sampleAndStart('idle', lastMouse);
+      }, 2500);
       /* scroll-follow: sustained scrolling may bring him out
          of his container to float along; scrollIntensity
          scales threshold + chance (0 = never). */
@@ -2282,112 +2496,114 @@
       }
       ctx.restore();
     }
-    function drawToy(cell) {
-      var x = toy.x * W, y = toy.y * H, u = W / 528, r = cell * 1.15;
-      var kind = feat.toy;
-      ctx.save();
-      ctx.lineWidth = Math.max(1.5, 2.5 * u);
-      ctx.strokeStyle = colorFor(0, 0, 0.9, baseCols);
-      ctx.fillStyle = colorFor(3, 3, 0.75, baseCols);
-      ctx.font = 'bold ' + Math.round(cell * 1.1) +
+    function drawToyOn(c2, x, y, r, kind) {
+      var u = r / 14, cell = r / 1.15;
+      c2.save();
+      c2.lineWidth = Math.max(1.5, 2.5 * u);
+      c2.strokeStyle = colorFor(0, 0, 0.9, baseCols);
+      c2.fillStyle = colorFor(3, 3, 0.75, baseCols);
+      c2.font = 'bold ' + Math.round(cell * 1.1) +
         "px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
       function circle(rr, fill) {
-        ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2);
-        if (fill) ctx.fill(); ctx.stroke();
+        c2.beginPath(); c2.arc(x, y, rr, 0, Math.PI * 2);
+        if (fill) c2.fill(); c2.stroke();
       }
       function rect(w, h, fill) {
-        if (fill) ctx.fillRect(x - w / 2, y - h / 2, w, h);
-        ctx.strokeRect(x - w / 2, y - h / 2, w, h);
+        if (fill) c2.fillRect(x - w / 2, y - h / 2, w, h);
+        c2.strokeRect(x - w / 2, y - h / 2, w, h);
       }
       if (kind === 'stray-glyph') {
-        ctx.fillText(FULL[30 + (Math.floor(t / 20) % 50)], x, y);
+        c2.fillText(FULL[30 + (Math.floor(t / 20) % 50)], x, y);
         circle(r * 0.95, false);
       } else if (kind === 'decay-orb' || kind === 'bubble' || kind === 'tiny-dot') {
-        ctx.globalAlpha = kind === 'bubble' ? 0.5 : 0.9;
+        c2.globalAlpha = kind === 'bubble' ? 0.5 : 0.9;
         circle(kind === 'tiny-dot' ? r * 0.45 : r, kind !== 'bubble');
-        ctx.globalAlpha = 1;
-        if (kind === 'bubble') { ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.22, 0, Math.PI * 2); ctx.stroke(); }
+        c2.globalAlpha = 1;
+        if (kind === 'bubble') { c2.beginPath(); c2.arc(x - r * 0.35, y - r * 0.35, r * 0.22, 0, Math.PI * 2); c2.stroke(); }
       } else if (kind === 'cursor-block') { rect(r * 1.1, r * 1.6, true); }
-      else if (kind === 'ansi-box') { rect(r * 1.8, r * 1.8, false); ctx.fillText('#', x, y); }
+      else if (kind === 'ansi-box') { rect(r * 1.8, r * 1.8, false); c2.fillText('#', x, y); }
       else if (kind === 'window') {
         rect(r * 2.1, r * 1.6, true);
-        ctx.beginPath(); ctx.moveTo(x - r * 1.05, y - r * 0.35); ctx.lineTo(x + r * 1.05, y - r * 0.35); ctx.stroke();
-        ctx.fillText('x', x + r * 0.75, y - r * 0.58);
+        c2.beginPath(); c2.moveTo(x - r * 1.05, y - r * 0.35); c2.lineTo(x + r * 1.05, y - r * 0.35); c2.stroke();
+        c2.fillText('x', x + r * 0.75, y - r * 0.58);
       } else if (kind === 'cartridge') {
         rect(r * 1.7, r * 2, true);
-        ctx.beginPath();
-        for (var i = -2; i <= 2; i++) { ctx.moveTo(x + i * r * 0.3, y + r * 0.55); ctx.lineTo(x + i * r * 0.3, y + r); }
-        ctx.stroke(); ctx.fillText('GB', x, y - r * 0.3);
+        c2.beginPath();
+        for (var i = -2; i <= 2; i++) { c2.moveTo(x + i * r * 0.3, y + r * 0.55); c2.lineTo(x + i * r * 0.3, y + r); }
+        c2.stroke(); c2.fillText('GB', x, y - r * 0.3);
       } else if (kind === 'stripes-ball' || kind === 'beach-ball') {
         circle(r, true);
-        ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+        c2.save(); c2.beginPath(); c2.arc(x, y, r, 0, Math.PI * 2); c2.clip();
         for (var s3 = -2; s3 < 3; s3++) {
-          ctx.fillStyle = 'hsla(' + ((s3 * 70 + 360) % 360) + ',95%,60%,.75)';
-          if (kind === 'stripes-ball') ctx.fillRect(x - r, y + s3 * r * 0.42, r * 2, r * 0.24);
-          else ctx.fillRect(x + s3 * r * 0.42, y - r, r * 0.24, r * 2);
+          c2.fillStyle = 'hsla(' + ((s3 * 70 + 360) % 360) + ',95%,60%,.75)';
+          if (kind === 'stripes-ball') c2.fillRect(x - r, y + s3 * r * 0.42, r * 2, r * 0.24);
+          else c2.fillRect(x + s3 * r * 0.42, y - r, r * 0.24, r * 2);
         }
-        ctx.restore();
+        c2.restore();
       } else if (kind === 'tape-reel') {
         circle(r, false); circle(r * 0.3, true);
         for (var h2 = 0; h2 < 3; h2++) {
           var a2 = t / 25 + h2 * Math.PI * 2 / 3;
-          ctx.beginPath(); ctx.arc(x + Math.cos(a2) * r * 0.62, y + Math.sin(a2) * r * 0.62, r * 0.2, 0, Math.PI * 2); ctx.stroke();
+          c2.beginPath(); c2.arc(x + Math.cos(a2) * r * 0.62, y + Math.sin(a2) * r * 0.62, r * 0.2, 0, Math.PI * 2); c2.stroke();
         }
       } else if (kind === 'paper-plane') {
-        ctx.beginPath();
-        ctx.moveTo(x + r * 1.3, y); ctx.lineTo(x - r, y - r * 0.8);
-        ctx.lineTo(x - r * 0.45, y); ctx.lineTo(x - r, y + r * 0.8);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
+        c2.beginPath();
+        c2.moveTo(x + r * 1.3, y); c2.lineTo(x - r, y - r * 0.8);
+        c2.lineTo(x - r * 0.45, y); c2.lineTo(x - r, y + r * 0.8);
+        c2.closePath(); c2.fill(); c2.stroke();
       } else if (kind === 'moon') {
         circle(r, true);
-        ctx.fillStyle = feat.bg;
-        ctx.beginPath(); ctx.arc(x + r * 0.45, y - r * 0.25, r * 0.85, 0, Math.PI * 2); ctx.fill();
+        c2.fillStyle = feat.bg;
+        c2.beginPath(); c2.arc(x + r * 0.45, y - r * 0.25, r * 0.85, 0, Math.PI * 2); c2.fill();
       } else if (kind === 'sun') {
         circle(r * 0.75, true);
-        ctx.beginPath();
+        c2.beginPath();
         for (var ray = 0; ray < 8; ray++) {
           var ra = ray * Math.PI / 4 + t / 90;
-          ctx.moveTo(x + Math.cos(ra) * r * 0.9, y + Math.sin(ra) * r * 0.9);
-          ctx.lineTo(x + Math.cos(ra) * r * 1.3, y + Math.sin(ra) * r * 1.3);
+          c2.moveTo(x + Math.cos(ra) * r * 0.9, y + Math.sin(ra) * r * 0.9);
+          c2.lineTo(x + Math.cos(ra) * r * 1.3, y + Math.sin(ra) * r * 1.3);
         }
-        ctx.stroke();
+        c2.stroke();
       } else if (kind === 'fader') {
-        ctx.beginPath(); ctx.moveTo(x - r * 1.3, y); ctx.lineTo(x + r * 1.3, y); ctx.stroke();
+        c2.beginPath(); c2.moveTo(x - r * 1.3, y); c2.lineTo(x + r * 1.3, y); c2.stroke();
         rect(r * 0.55, r * 1.5, true);
       } else if (kind === 'radar-blip') {
         circle(r * (0.5 + 0.4 * Math.abs(Math.sin(t / 18))), false);
         circle(r * 0.22, true);
       } else if (kind === 'step-block' || kind === 'pattern-block' || kind === 'slab-block' || kind === 'note-block') {
         rect(r * 1.7, r * 1.7, true);
-        ctx.fillStyle = feat.bg;
-        ctx.fillText(kind === 'note-block' ? 'd' : kind === 'step-block' ? 'F' :
+        c2.fillStyle = feat.bg;
+        c2.fillText(kind === 'note-block' ? 'd' : kind === 'step-block' ? 'F' :
           kind === 'pattern-block' ? '0A' : '=', x, y);
       } else if (kind === 'floppy') {
         rect(r * 1.9, r * 1.9, true);
-        ctx.strokeRect(x - r * 0.55, y - r * 0.95, r * 1.1, r * 0.8);
-        ctx.fillText('3.5', x, y + r * 0.55);
+        c2.strokeRect(x - r * 0.55, y - r * 0.95, r * 1.1, r * 0.8);
+        c2.fillText('3.5', x, y + r * 0.55);
       } else if (kind === 'pixel-heart') {
         var px = r / 3.5, heart = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
         for (var hy = 0; hy < heart.length; hy++)
           for (var hx = 0; hx < 7; hx++)
-            if (heart[hy][hx] === '#') ctx.fillRect(x + (hx - 3.5) * px, y + (hy - 3) * px, px, px);
+            if (heart[hy][hx] === '#') c2.fillRect(x + (hx - 3.5) * px, y + (hy - 3) * px, px, px);
       } else if (kind === 'chip') {
         rect(r * 1.6, r * 1.6, true);
-        ctx.beginPath();
+        c2.beginPath();
         for (var pin = -1; pin <= 1; pin++) {
-          ctx.moveTo(x + pin * r * 0.55, y - r * 0.8); ctx.lineTo(x + pin * r * 0.55, y - r * 1.15);
-          ctx.moveTo(x + pin * r * 0.55, y + r * 0.8); ctx.lineTo(x + pin * r * 0.55, y + r * 1.15);
-          ctx.moveTo(x - r * 0.8, y + pin * r * 0.55); ctx.lineTo(x - r * 1.15, y + pin * r * 0.55);
-          ctx.moveTo(x + r * 0.8, y + pin * r * 0.55); ctx.lineTo(x + r * 1.15, y + pin * r * 0.55);
+          c2.moveTo(x + pin * r * 0.55, y - r * 0.8); c2.lineTo(x + pin * r * 0.55, y - r * 1.15);
+          c2.moveTo(x + pin * r * 0.55, y + r * 0.8); c2.lineTo(x + pin * r * 0.55, y + r * 1.15);
+          c2.moveTo(x - r * 0.8, y + pin * r * 0.55); c2.lineTo(x - r * 1.15, y + pin * r * 0.55);
+          c2.moveTo(x + r * 0.8, y + pin * r * 0.55); c2.lineTo(x + r * 1.15, y + pin * r * 0.55);
         }
-        ctx.stroke();
+        c2.stroke();
       } else if (kind === 'dot-planet') {
         circle(r * 0.8, true);
-        ctx.beginPath(); ctx.ellipse(x, y, r * 1.45, r * 0.42, -0.35, 0, Math.PI * 2); ctx.stroke();
+        c2.beginPath(); c2.ellipse(x, y, r * 1.45, r * 0.42, -0.35, 0, Math.PI * 2); c2.stroke();
       }
-      ctx.restore();
+      c2.restore();
     }
 
+    function drawToy(cell) {
+      drawToyOn(ctx, toy.x * W, toy.y * H, cell * 1.15, feat.toy);
+    }
     /* static cell geometry per grid size: position, offset from
        centre, distance, density, hue base — computed once, not
        per frame (was sqrt + trig per cell per frame). */
@@ -2505,19 +2721,82 @@
         feat.motion === 'typein-slow' ? (t % 320) / 320 : 1;
       var cells = cellsFor(cols, cell);
       var fontPx = Math.round(cell * 1.25);
-      /* living act modulation */
+      /* living act modulation, stacked (oz dec 19 14:47):
+         every active act contributes; shape/glyph/echo use
+         the primary act so the silhouette stays readable */
       var actEnv = actEnvelope();
       var actKind = act && actEnv > 0 ? act.b.kind : null;
       if (!actKind && outAct && outP2 > 0 &&
           (outAct.b.kind === 'echo' || outAct.b.kind === 'spin')) {
         actKind = outAct.b.kind; actEnv = Math.sin(outP2 * Math.PI);
       }
-      if (actKind === 'hop') bounce += Math.abs(Math.sin(actEnv * Math.PI * 3)) * cell * 1.1;
-      if (actKind === 'wave') paceX += Math.sin(t / 5) * cell * 0.8 * actEnv;
-      if (actKind === 'nap' || actKind === 'yawn') droopY += cell * 0.9 * actEnv;
-      if (actKind === 'hiccup') bounce += (actEnv > 0.45 && actEnv < 0.6 ? cell * 1.3 : 0);
-      var spinAng = actKind === 'spin' ? actEnv * Math.PI * 2 : 0;
-      var meltK = actKind === 'melt' ? actEnv : 0;
+      var stackActs = activeActs().map(function (a) {
+        var pp = (Date.now() - a.start) / (a.dur || a.b.dur);
+        return { b: a.b, p: pp, env: Math.sin(
+          Math.min(1, Math.max(0, pp)) * Math.PI) };
+      }).filter(function (a) { return a.env > 0.01; });
+      var kindEnv = {};
+      stackActs.forEach(function (a) {
+        kindEnv[a.b.kind] = Math.max(kindEnv[a.b.kind] || 0, a.env);
+      });
+      if (kindEnv.hop) bounce += Math.abs(Math.sin(kindEnv.hop * Math.PI * 3)) * cell * 1.1;
+      if (kindEnv.wave) paceX += Math.sin(t / 5) * cell * 0.8 * kindEnv.wave;
+      if (kindEnv.nap || kindEnv.yawn)
+        droopY += cell * 0.9 * Math.max(kindEnv.nap || 0, kindEnv.yawn || 0);
+      if (kindEnv.hiccup && kindEnv.hiccup > 0.45 && kindEnv.hiccup < 0.6)
+        bounce += cell * 1.3;
+      var spinAng = kindEnv.spin ? kindEnv.spin * Math.PI * 2 : 0;
+      var meltK = kindEnv.melt || 0;
+      /* cat repertoire modulation (oz dec 19 14:46) */
+      var catActs = stackActs.filter(function (a) {
+        return a.b.kind === 'cat'; });
+      var catScaleX = 1, catScaleY = 1, catLean = 0;
+      var cursorDir = gazeX >= 0 ? 1 : -1;
+      catActs.forEach(function (a) {
+        var e = a.env, ph = a.p;
+        if (a.b.cat === 'rub') {
+          catLean += cursorDir * cell * 1.5 * e *
+            Math.sin(ph * Math.PI * 4);
+          droopY += cell * 0.25 * e;
+        } else if (a.b.cat === 'poke') {
+          catLean += cursorDir * cell * 1.1 * e *
+            Math.abs(Math.sin(ph * Math.PI * 3));
+        } else if (a.b.cat === 'inspect') {
+          catLean += cursorDir * cell * 0.9 * e;
+          droopY -= cell * 0.35 * e;
+          catScaleX *= 1 + 0.05 * e;
+        } else if (a.b.cat === 'knead') {
+          droopY += cell * 0.55 * e;
+          catScaleY *= 1 - 0.07 * e *
+            Math.abs(Math.sin(ph * Math.PI * 6));
+          paceX += Math.sin(ph * Math.PI * 6) * cell * 0.35 * e;
+        } else if (a.b.cat === 'loaf') {
+          catScaleX *= 1 + 0.16 * e; catScaleY *= 1 - 0.18 * e;
+          droopY += cell * 0.8 * e;
+          /* slow blink: eyes shut most of the act */
+          blink = Math.sin(ph * Math.PI * 2) > -0.25;
+        } else if (a.b.cat === 'stretch') {
+          catScaleX *= 1 + 0.24 * e; catScaleY *= 1 - 0.10 * e;
+          droopY -= cell * 0.3 * e;
+        } else if (a.b.cat === 'tail') {
+          paceX += Math.sin(ph * Math.PI * 8) * cell * 0.3 * e;
+        } else if (a.b.cat === 'zoomies') {
+          paceX += Math.sin(ph * Math.PI * 10) * cell * 2.4 * e;
+          bounce += Math.abs(Math.sin(ph * Math.PI * 7)) *
+            cell * 1.2 * e;
+          catScaleX *= 1 + 0.10 * e;
+        } else if (a.b.cat === 'stare') {
+          paceX *= 1 - 0.9 * e; blink = false;
+        } else if (a.b.cat === 'knock') {
+          catLean += cursorDir * cell * 0.8 * e *
+            Math.sin(Math.min(1, ph * 2) * Math.PI);
+        } else if (a.b.cat === 'sleep') {
+          catScaleX *= 1 - 0.14 * e; catScaleY *= 1 - 0.14 * e;
+          droopY += cell * 0.9 * e; blink = true;
+          spinAng += e * 0.35 * Math.sin(ph * Math.PI);
+        }
+      });
+      paceX += catLean;
       for (var gy = 0; gy < cols; gy++) {
         for (var gx = 0; gx < cols; gx++) {
           var ci = gy * cols + gx;
@@ -2585,6 +2864,10 @@
           if (meltK) {
             py += meltK * Math.max(0, dy) * 0.35;
             px += (px - W / 2) * meltK * 0.3;
+          }
+          if (catScaleX !== 1 || catScaleY !== 1) {
+            px = W / 2 + (px - W / 2) * catScaleX;
+            py = H / 2 + (py - H / 2) * catScaleY + droopY * 0.2;
           }
           var glyphCh = actKind === 'glyph' && density > 0.45
             ? act.b.glyph
@@ -2658,6 +2941,48 @@
         }
         ctx.globalAlpha = 1;
       }
+      /* cat marks: glyph paw/tail/?/zzz — shape carries it */
+      catActs.forEach(function (a) {
+        ctx.save();
+        ctx.globalAlpha = 0.9 * a.env;
+        ctx.fillStyle = colorFor(6, 6, 0.95, cols);
+        var side = cursorDir;
+        if (a.b.cat === 'poke' || a.b.cat === 'rub' ||
+            a.b.cat === 'knock') {
+          var pawX = W / 2 + side * W * (0.34 +
+            0.10 * Math.abs(Math.sin(a.p * Math.PI * 3)));
+          var pawY = H * 0.62 - Math.abs(
+            Math.sin(a.p * Math.PI * 3)) * cell * 1.4;
+          ctx.fillText('∴', pawX, pawY);
+          ctx.fillText('·', pawX - side * cell, pawY + cell * 0.5);
+        } else if (a.b.cat === 'inspect') {
+          ctx.fillText('?', W / 2 + side * W * 0.38,
+            H * 0.28 - Math.sin(a.p * Math.PI) * cell);
+        } else if (a.b.cat === 'tail') {
+          for (var tg = 0; tg < 6; tg++) {
+            var tAng = -0.6 + tg * 0.28 +
+              Math.sin(a.p * Math.PI * 8 + tg) * 0.35;
+            ctx.fillText(tg % 2 ? '~' : '-',
+              W / 2 - side * (W * 0.36 + tg * cell * 0.9),
+              H * 0.72 + Math.sin(tAng) * cell * (1 + tg * 0.35));
+          }
+        } else if (a.b.cat === 'knead') {
+          ctx.fillText('∴', W * 0.38, H * 0.84 +
+            Math.abs(Math.sin(a.p * Math.PI * 6)) * cell * 0.4);
+          ctx.fillText('∴', W * 0.62, H * 0.84 +
+            Math.abs(Math.cos(a.p * Math.PI * 6)) * cell * 0.4);
+        } else if (a.b.cat === 'stretch') {
+          ctx.fillText('o', W / 2 + side * W * 0.30, H * 0.46);
+        } else if (a.b.cat === 'sleep' || a.b.cat === 'loaf') {
+          ctx.fillText('z', W * 0.70, H * 0.30 - a.env * cell);
+          if (a.b.cat === 'sleep')
+            ctx.fillText('Z', W * 0.78, H * 0.20 - a.env * cell * 1.6);
+        } else if (a.b.cat === 'stare') {
+          ctx.fillText('·', W * 0.415 + eyeX, H * 0.46 + eyeY);
+          ctx.fillText('·', W * 0.575 + eyeX, H * 0.46 + eyeY);
+        }
+        ctx.restore();
+      });
       /* container-bound theme accessory (synthwave horizon
          grid, frames, scanlines, glass…) stays home; the toy
          stays home too. floating = glyph cloud only. */

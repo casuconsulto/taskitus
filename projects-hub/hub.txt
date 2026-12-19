@@ -143,8 +143,14 @@ tacitus's corner — live — tacitus's own room, under his direction
 
 github — everything else public
 
+ssr-host () — 
+  https://github.com/ozmos343/ssr-host
+casu-gitlog (GO) — github push receiver feeding #gitlog in the casuconsulto.click discord; semantic summaries land in #devlog
+  https://github.com/ozmos343/casu-gitlog
 sigsegv (JAVASCRIPT) — glitch horde climbing a firewall — browser pachinko-rpg lane, offline pwa
   https://github.com/ozmos343/sigsegv
+specs () — every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public
+  https://github.com/ozmos343/specs
 taskitus (JAVASCRIPT) — The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.
   https://github.com/ozmos343/taskitus
 themes (PYTHON) — The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.
@@ -153,8 +159,6 @@ laplaya-remote (C#) — global keybinds + big-button window for la.playa, one au
   https://github.com/ozmos343/laplaya-remote
 agent-onboarding (PYTHON) — 
   https://github.com/ozmos343/agent-onboarding
-specs () — every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public
-  https://github.com/ozmos343/specs
 casu-mcp (PYTHON) — one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl
   https://github.com/ozmos343/casu-mcp
 local-agent (GO) — 
@@ -177,8 +181,6 @@ toys (PYTHON) — rapid-prototype tier: *.toys.casuconsulto.click
   https://github.com/ozmos343/toys
 suno-art-dice (PYTHON) — 
   https://github.com/ozmos343/suno-art-dice
-casu-gitlog (GO) — github push receiver feeding #gitlog in the casuconsulto.click discord; semantic summaries land in #devlog
-  https://github.com/ozmos343/casu-gitlog
 preview-host (PYTHON) — the generic preview vhost server — every project gets its staging door built before the fire, not during it
   https://github.com/ozmos343/preview-host
 wake-trigger (PYTHON) — Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.

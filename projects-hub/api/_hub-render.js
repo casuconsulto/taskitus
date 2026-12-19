@@ -1,22 +1,27 @@
 /**
  * Hub renderer — registry data in, hub page regions out.
  *
- * This is the preview renderer for the programmatic hub
- * (see ../PROGRAMMATIC.md): pure functions that turn registry
- * records (today: ../registry-seed.json) into the same markup the
- * hand-edited page carries, so preview output can be diffed against
- * the live page for parity. The markup semantics mirror the page's
- * own client-side builder (badgeFor/linkFor/searchText in
- * index.html) — where the pre-rendered HTML and the JS builder
- * disagree, the pre-rendered HTML wins, because parity with the
- * live page is the bar. One known case: pre-rendered data-search
- * appends "source github" on repo-linked cards; the JS builder
- * does not. We match the live page.
+ * Pure functions that turn registry records into hub markup
+ * (PROGRAMMATIC.md). Since the dec 19 2026 rearchitecture
+ * (REARCHITECTURE.md, oz: showcase not launcher) the page shape
+ * is: featured five big, then seven sections of compact cards,
+ * two visible per section with a pager + show-all, search/filter
+ * bypassing flat. The assignment — featured order, section
+ * order, per-card section + weight tier — is explicit editorial
+ * data in _hub-layout.json, merged over registry records here.
+ * Markup semantics mirror the page's own client-side builder
+ * (badgeFor/linkFor/searchText in index.html); where they
+ * disagree, the pre-rendered HTML wins. One known case:
+ * pre-rendered data-search appends "source github" on repo-linked
+ * cards; the JS builder does not. We match the live page.
  *
- * No I/O in this module. The preview endpoint (hub-preview.js)
- * supplies data, repos, and the page shell template.
+ * No I/O in this module beyond the layout require. Callers
+ * (render-hub.js, api/hub-runtime.js, api/hub-preview.js)
+ * supply data, repos, and the page shell template.
  */
 'use strict';
+
+const LAYOUT = require('./_hub-layout.json');
 
 /** Escape text for HTML content. */
 function escHtml(s) {
@@ -145,6 +150,281 @@ function renderFeatured(data, p) {
   lines.push('        </div>');
   lines.push('      </article>');
   return lines.join('\n');
+}
+
+/**
+ * Merge the layout assignment over registry data
+ * (REARCHITECTURE.md). Returns the featured five (manual order),
+ * the seven sections with their cards in assignment order, and
+ * every project in dom order. Layout extraCards (records the
+ * registry does not carry yet) join the pool. A registry project
+ * with no assignment is never dropped: it lands in
+ * archive/experiments marked unfiled, so a new card is visible
+ * the day it is registered and the layout debt is obvious.
+ * A layout id with no record is skipped here and caught by the
+ * test suite against current data.
+ */
+function mergeLayout(data, layout) {
+  layout = layout || LAYOUT;
+  const byId = {};
+  data.projects.forEach(function (p) { byId[p.id] = p; });
+  (layout.extraCards || []).forEach(function (p) {
+    if (!byId[p.id]) byId[p.id] = p;
+  });
+  const featured = layout.featured
+    .map(function (id) { return byId[id]; })
+    .filter(Boolean)
+    .map(function (p) { return { p: p, weight: 'featured' }; });
+  const featuredIds = {};
+  featured.forEach(function (c) { featuredIds[c.p.id] = true; });
+  const sections = layout.sections.map(function (s) {
+    return { id: s.id, label: s.label, cards: [] };
+  });
+  const sectionById = {};
+  sections.forEach(function (s) { sectionById[s.id] = s; });
+  Object.keys(layout.assignment).forEach(function (id) {
+    const a = layout.assignment[id];
+    const p = byId[id];
+    if (!p || featuredIds[id] || !sectionById[a.section]) return;
+    sectionById[a.section].cards.push({
+      p: p, weight: a.weight || 'standard', sort: a.sort || 0,
+    });
+  });
+  const assigned = {};
+  featured.forEach(function (c) { assigned[c.p.id] = true; });
+  sections.forEach(function (s) {
+    s.cards.sort(function (a, b) { return a.sort - b.sort; });
+    s.cards.forEach(function (c) { assigned[c.p.id] = true; });
+  });
+  const archive = sectionById['archive-experiments'] || sections[sections.length - 1];
+  Object.keys(byId).forEach(function (id) {
+    if (!assigned[id]) {
+      archive.cards.push({ p: byId[id], weight: 'standard', sort: 999, unfiled: true });
+    }
+  });
+  const ordered = featured.map(function (c) { return c.p; });
+  sections.forEach(function (s) {
+    s.cards.forEach(function (c) { ordered.push(c.p); });
+  });
+  return { featured: featured, sections: sections, ordered: ordered };
+}
+
+/** Weight label chip: tier by text + border, never color alone. */
+function weightLabel(weight, indent) {
+  if (weight === 'standard') return '';
+  return indent + '<span class="weight-label">' + escHtml(weight) + '</span>';
+}
+
+/**
+ * One featured-five card: big face, full copy. Keeps .card so
+ * the shell decoration (titlebar, room accent) applies as before.
+ */
+function renderFeaturedCard(data, p, num) {
+  const lines = [];
+  lines.push('        <article class="card featured-card" data-card="" data-weight="featured" data-cat="' +
+    escAttr(p.categories.join(' ')) + '" data-search="' + escAttr(searchText(data, p)) + '">');
+  lines.push('          <div class="card-top">');
+  lines.push(badgeFor(p, '            '));
+  lines.push('            <span class="num">' + ('0' + num).slice(-2) + '</span>');
+  lines.push('          </div>');
+  lines.push(weightLabel('featured', '          '));
+  lines.push('          <h3>' + escHtml(p.title) + '</h3>');
+  lines.push('          <p>' + escHtml(p.summary) + '</p>');
+  lines.push('          <p class="card-meta">filed under ' +
+    escHtml(catLabels(data, p).join(', ')) + '</p>');
+  lines.push('          <div class="detail">');
+  (p.details || []).forEach(function (d) {
+    lines.push('            <p>' + escHtml(d) + '</p>');
+  });
+  cardLinks(p).forEach(function (l) { lines.push(linkFor(l, '            ')); });
+  lines.push(tagsFor(p, '            '));
+  lines.push('          </div>');
+  lines.push('        </article>');
+  return lines.join('\n');
+}
+
+/** The featured five region: heading + big-card grid. */
+function renderFeaturedFive(data, featured) {
+  const lines = [];
+  lines.push('      <section class="hub-section hub-featured" aria-label="Featured projects">');
+  lines.push('        <div class="section-head">');
+  lines.push('          <h2>featured</h2>');
+  lines.push('          <span class="section-count">' + featured.length +
+    ' projects — most proud, most used</span>');
+  lines.push('        </div>');
+  lines.push('        <div class="featured-grid">');
+  featured.forEach(function (c, i) {
+    lines.push(renderFeaturedCard(data, c.p, i + 1));
+  });
+  lines.push('        </div>');
+  lines.push('      </section>');
+  return lines.join('\n');
+}
+
+/**
+ * One compact section card. Details stay in the dom (css hides
+ * them on the compact face, flat search mode reveals them);
+ * search indexes them via data-search either way.
+ */
+function renderCompactCard(data, card, num) {
+  const p = card.p;
+  const cls = 'card compact' + (card.weight === 'archive' ? ' weight-archive' : '');
+  const lines = [];
+  lines.push('          <article class="' + cls + '" data-card="" data-weight="' +
+    escAttr(card.weight) + '"' + (card.unfiled ? ' data-unfiled=""' : '') +
+    ' data-cat="' + escAttr(p.categories.join(' ')) +
+    '" data-search="' + escAttr(searchText(data, p)) + '">');
+  lines.push('            <div class="card-top">');
+  lines.push(badgeFor(p, '              '));
+  lines.push('              <span class="num">' + ('0' + num).slice(-2) + '</span>');
+  lines.push('            </div>');
+  const wl = weightLabel(card.weight, '            ');
+  if (wl) lines.push(wl);
+  lines.push('            <h3>' + escHtml(p.title) + '</h3>');
+  lines.push('            <p>' + escHtml(p.summary) + '</p>');
+  lines.push('            <p class="card-meta">filed under ' +
+    escHtml(catLabels(data, p).join(', ')) + '</p>');
+  lines.push('            <div class="detail compact-detail">');
+  (p.details || []).forEach(function (d) {
+    lines.push('              <p>' + escHtml(d) + '</p>');
+  });
+  lines.push('            </div>');
+  cardLinks(p).forEach(function (l) { lines.push(linkFor(l, '            ')); });
+  lines.push(tagsFor(p, '            '));
+  lines.push('          </article>');
+  return lines.join('\n');
+}
+
+/** Compact cards visible per section before paging (oz dec 19). */
+const SECTION_PAGE_SIZE = 2;
+
+/**
+ * The seven sections: heading + count, compact cards (all in
+ * the dom — no-js shows everything), pager controls. The pager
+ * script is the only thing that hides cards, same contract as
+ * the github pager. Numbering runs across the whole page in
+ * dom order (featured first) so titlebars stay truthful.
+ */
+function renderSections(data, sections, startNum) {
+  let num = startNum;
+  const out = sections.map(function (s) {
+    const lines = [];
+    lines.push('      <section class="hub-section" data-section="' + escAttr(s.id) +
+      '" aria-label="' + escAttr(s.label) + '">');
+    lines.push('        <div class="section-head">');
+    lines.push('          <h2>' + escHtml(s.label) + '</h2>');
+    lines.push('          <span class="section-count">' + s.cards.length + ' projects</span>');
+    lines.push('        </div>');
+    lines.push('        <div class="section-cards">');
+    s.cards.forEach(function (c) {
+      num++;
+      lines.push(renderCompactCard(data, c, num));
+    });
+    lines.push('        </div>');
+    if (s.cards.length > SECTION_PAGE_SIZE) {
+      lines.push('        <div class="section-pager" data-section-pager>');
+      lines.push('          <button type="button" class="chip-btn pager-btn" data-section-prev aria-label="previous ' +
+        escAttr(s.label) + ' projects">&larr; prev</button>');
+      lines.push('          <span class="pager-count" data-section-count aria-live="polite">1–' +
+        SECTION_PAGE_SIZE + ' of ' + s.cards.length + '</span>');
+      lines.push('          <button type="button" class="chip-btn pager-btn" data-section-next aria-label="next ' +
+        escAttr(s.label) + ' projects">next &rarr;</button>');
+      lines.push('          <button type="button" class="chip-btn pager-btn" data-section-all aria-expanded="false" aria-label="show all ' +
+        s.cards.length + ' ' + escAttr(s.label) + ' projects">show all ' + s.cards.length + '</button>');
+      lines.push('        </div>');
+    }
+    lines.push('      </section>');
+    return lines.join('\n');
+  });
+  out.push(sectionPagerScript());
+  return out.join('\n');
+}
+
+/**
+ * Section pager + flat-bypass script. Paging hides cards with
+ * [hidden] + inline display (the github pager lesson: .card
+ * display:flex overrides the UA [hidden] rule). Search or a
+ * category chip suspends the hierarchy — pagers step aside,
+ * every matching card shows flat under the shell filter's own
+ * .hidden-card rule — and clearing restores paging where it was.
+ * The count line is shell-owned while flat; unfiltered, this
+ * script owns it, because "showing all" would lie about a paged
+ * page.
+ */
+function sectionPagerScript() {
+  return [
+    '      <script data-section-pager-script>',
+    '      (function () {',
+    '        var SIZE = ' + SECTION_PAGE_SIZE + ';',
+    '        var sections = Array.prototype.slice.call(document.querySelectorAll("[data-section]"));',
+    '        var search = document.getElementById("search");',
+    '        var countLine = document.getElementById("countLine");',
+    '        var total = document.querySelectorAll("[data-card]").length;',
+    '        var flat = false;',
+    '        var state = sections.map(function (sec) {',
+    '          return {',
+    '            sec: sec, page: 0, expanded: false,',
+    '            cards: Array.prototype.slice.call(sec.querySelectorAll("[data-card]")),',
+    '            prev: sec.querySelector("[data-section-prev]"),',
+    '            next: sec.querySelector("[data-section-next]"),',
+    '            all: sec.querySelector("[data-section-all]"),',
+    '            label: sec.querySelector("[data-section-count]")',
+    '          };',
+    '        });',
+    '        function pages(st) { return Math.max(1, Math.ceil(st.cards.length / SIZE)); }',
+    '        function show(st) {',
+    '          var paged = !flat && !st.expanded && st.cards.length > SIZE;',
+    '          st.cards.forEach(function (c, i) {',
+    '            var off = paged && (i < st.page * SIZE || i >= (st.page + 1) * SIZE);',
+    '            c.hidden = off;',
+    '            c.style.display = off ? "none" : "";',
+    '          });',
+    '          if (!st.label) return;',
+    '          if (st.expanded) {',
+    '            st.label.textContent = "all " + st.cards.length + " shown";',
+    '          } else {',
+    '            var lo = st.page * SIZE + 1;',
+    '            var hi = Math.min(st.cards.length, (st.page + 1) * SIZE);',
+    '            st.label.textContent = lo + "\\u2013" + hi + " of " + st.cards.length;',
+    '          }',
+    '          st.prev.disabled = st.expanded || st.page === 0;',
+    '          st.next.disabled = st.expanded || st.page === pages(st) - 1;',
+    '          st.all.setAttribute("aria-expanded", st.expanded ? "true" : "false");',
+    '          st.all.textContent = st.expanded ? "show fewer" : "show all " + st.cards.length;',
+    '        }',
+    '        function showAll() { state.forEach(show); }',
+    '        state.forEach(function (st) {',
+    '          if (!st.prev) return;',
+    '          st.prev.addEventListener("click", function () { if (st.page > 0) { st.page--; show(st); } });',
+    '          st.next.addEventListener("click", function () { if (st.page < pages(st) - 1) { st.page++; show(st); } });',
+    '          st.all.addEventListener("click", function () { st.expanded = !st.expanded; show(st); });',
+    '        });',
+    '        function isFlat() {',
+    '          if (search && search.value.trim()) return true;',
+    '          var pressed = document.querySelector(".chip-btn[data-filter][aria-pressed=\\"true\\"]");',
+    '          return !!pressed && pressed.getAttribute("data-filter") !== "all";',
+    '        }',
+    '        function syncFlat() {',
+    '          var now = isFlat();',
+    '          if (now !== flat) {',
+    '            flat = now;',
+    '            document.body.classList.toggle("hub-flat", flat);',
+    '            showAll();',
+    '          }',
+    '          if (!flat && countLine) {',
+    '            countLine.textContent = total + " projects \\u2014 featured five up top, the rest in paged sections";',
+    '          }',
+    '        }',
+    '        if (search) search.addEventListener("input", function () { setTimeout(syncFlat, 0); });',
+    '        Array.prototype.forEach.call(document.querySelectorAll(".chip-btn[data-filter]"), function (chip) {',
+    '          chip.addEventListener("click", function () { setTimeout(syncFlat, 0); });',
+    '        });',
+    '        showAll();',
+    '        document.addEventListener("DOMContentLoaded", syncFlat);',
+    '        setTimeout(syncFlat, 0);',
+    '      })();',
+    '      </scr' + 'ipt>',
+  ].join('\n');
 }
 
 /** Stats row; __PROJECTS__ resolves to the computed project count. */
@@ -436,30 +716,39 @@ function extractTemplate(html) {
  * computeGithubRows); the section is always computed, never stored.
  */
 function renderPage(template, data, repos) {
-  const featured = data.projects.find(function (p) { return p.featured; });
-  if (!featured) throw new Error('render: no featured project in registry data');
-  const grid = data.projects
-    .map(function (p, idx) { return p.featured ? null : renderCard(data, p, idx + 1); })
-    .filter(Boolean)
-    .join('\n');
-  const dataJson = JSON.stringify({
+  const layout = mergeLayout(data);
+  if (!layout.featured.length) throw new Error('render: no featured projects resolve from layout');
+  // merged view: every consumer (stats, chips, search, github
+  // exclusion, injected HUB_DATA) sees the same 39-card pool in
+  // dom order — the shell titlebar script maps cards to projects
+  // by position, so order here is load-bearing.
+  const merged = {
     updated: data.updated,
     stats: data.stats,
     categories: data.categories,
-    projects: data.projects,
+    projects: layout.ordered,
     now: data.now,
+    githubOverrides: data.githubOverrides,
+  };
+  const dataJson = JSON.stringify({
+    updated: merged.updated,
+    stats: merged.stats,
+    categories: merged.categories,
+    projects: merged.projects,
+    now: merged.now,
   }).replace(/<\//g, '<\\/');
 
   const fills = {};
-  fills[TOKENS.stats] = renderStats(data);
-  fills[TOKENS.chips] = renderChips(data);
-  fills[TOKENS.countLine] = 'Showing all ' + data.projects.length + ' projects';
-  fills[TOKENS.featured] = renderFeatured(data, featured);
-  fills[TOKENS.grid] = grid;
-  fills[TOKENS.githubRows] = renderGithubRows(computeGithubRows(data, repos));
-  fills[TOKENS.now] = renderNow(data);
-  fills[TOKENS.updated] = escHtml(data.updated);
-  fills[TOKENS.count] = String(data.projects.length);
+  fills[TOKENS.stats] = renderStats(merged);
+  fills[TOKENS.chips] = renderChips(merged);
+  fills[TOKENS.countLine] = merged.projects.length +
+    ' projects — featured five up top, the rest in paged sections';
+  fills[TOKENS.featured] = renderFeaturedFive(merged, layout.featured);
+  fills[TOKENS.grid] = renderSections(merged, layout.sections, layout.featured.length);
+  fills[TOKENS.githubRows] = renderGithubRows(computeGithubRows(merged, repos));
+  fills[TOKENS.now] = renderNow(merged);
+  fills[TOKENS.updated] = escHtml(merged.updated);
+  fills[TOKENS.count] = String(merged.projects.length);
   fills[TOKENS.dataJson] = dataJson;
 
   let out = template;
@@ -472,6 +761,8 @@ function renderPage(template, data, repos) {
 module.exports = {
   escHtml, escAttr, catLabels, searchText, cardLinks, badgeFor, tagsFor, linkFor,
   renderCard, renderFeatured, renderStats, renderChips, renderNow,
+  mergeLayout, renderFeaturedCard, renderFeaturedFive,
+  renderCompactCard, renderSections, sectionPagerScript,
   computeGithubRows, renderGithubRows, extractTemplate, renderPage,
-  GITHUB_EXCLUSIONS, GITHUB_PAGE_SIZE, TOKENS,
+  GITHUB_EXCLUSIONS, GITHUB_PAGE_SIZE, SECTION_PAGE_SIZE, TOKENS, LAYOUT,
 };

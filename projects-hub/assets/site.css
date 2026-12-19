@@ -420,3 +420,42 @@ footer p{margin:0;color:var(--muted);font-size:.84rem;font-family:var(--font-mon
   body::after,.sysmark,.recursion{display:none}
   .toolbar{position:static}
 }
+
+/* ---------- rearchitecture: featured five + paged sections ----------
+   dec 19 2026 (REARCHITECTURE.md): showcase hierarchy. featured
+   five big, seven sections of compact cards, two visible per
+   section behind a pager, search/filter flat. weight and state
+   read by label/border/text, never color alone. theme tokens
+   only, so every theme reskins this like the rest of the page. */
+#gridMount{display:block}
+.hub-section{margin-top:34px}
+.hub-featured{margin-top:16px}
+.section-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;border-bottom:var(--border);padding-bottom:8px;margin-bottom:16px}
+.section-head h2{font-family:var(--font-display);text-transform:uppercase;font-size:1.25rem;font-weight:800;letter-spacing:.02em;margin:0}
+.section-count{font-family:var(--font-mono);font-size:.75rem;color:var(--muted);letter-spacing:.06em}
+.featured-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.featured-card:first-child{grid-column:1/-1}
+.featured-card h3{font-size:1.6rem}
+.featured-card:first-child h3{font-size:1.9rem}
+.weight-label{display:inline-block;font-family:var(--font-mono);font-size:.66rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line-strong);padding:3px 8px;margin:10px 0 2px;color:var(--muted)}
+.section-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.card.compact{padding:16px 18px}
+.card.compact .titlebar{margin:-16px -18px 12px}
+.card.compact h3{font-size:1.05rem;margin:8px 0 6px}
+.card.compact p{font-size:.88rem;margin:0 0 8px}
+.card.compact .card-meta{margin:0 0 4px}
+.card.compact .compact-detail{display:none}
+.card.compact .tags{margin-top:10px}
+.card.compact .proj-link{margin-top:8px}
+.card.weight-archive{border-style:dashed;box-shadow:none}
+.section-pager{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.pager-btn{min-height:44px;padding:0 1.1rem}
+.pager-btn[disabled]{opacity:.45;cursor:default}
+.pager-count{font-family:var(--font-mono);font-size:.8rem;color:var(--muted)}
+/* flat search/filter mode: hierarchy steps aside, details show */
+body.hub-flat .section-pager{display:none}
+body.hub-flat .card.compact .compact-detail{display:block}
+@media (max-width:820px){
+  .featured-grid,.section-cards{grid-template-columns:1fr}
+  .featured-card h3,.featured-card:first-child h3{font-size:1.35rem}
+}

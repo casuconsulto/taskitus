@@ -111,20 +111,33 @@ if (template) {
 }
 
 // --- full page render from seed + synthetic repos ---
+// rearchitecture shape (REARCHITECTURE.md dec 19 2026): featured
+// five big + seven paged sections of compact cards. merged total
+// T = seed projects + layout extraCards the seed lacks (sigsegv).
 if (template) {
   const page = R.renderPage(template, seed, syntheticRepos);
-  eq('rendered card articles', (page.match(/<article class="card"/g) || []).length, N - 1);
-  eq('rendered featured articles', (page.match(/<article class="featured"/g) || []).length, 1);
-  check('count line computed', page.includes('Showing all ' + N + ' projects'));
-  eq('meta count computed x3', (page.match(new RegExp('— ' + N + ' projects and works in progress', 'g')) || []).length, 3);
+  const merged = R.mergeLayout(seed);
+  const T = merged.ordered.length;
+  eq('rendered featured-five articles', (page.match(/<article class="card featured-card"/g) || []).length, 5);
+  eq('rendered compact articles', (page.match(/<article class="card compact/g) || []).length, T - 5);
+  eq('rendered sections', (page.match(/data-section="/g) || []).length, 7);
+  check('section pagers rendered', (page.match(/data-section-pager>/g) || []).length >= 6);
+  check('sigsegv card present from layout extraCards', page.includes('Play sigsegv (preview)'));
+  check('no unfiled cards in seed render', !page.includes('data-unfiled'));
+  check('count line computed', page.includes(T + ' projects — featured five up top'));
+  eq('meta count computed x3', (page.match(new RegExp('— ' + T + ' projects and works in progress', 'g')) || []).length, 3);
   check('updated tag filled', page.includes('updated ' + seed.updated));
   check('now tag filled', page.includes('as of ' + seed.updated));
   check('github rows computed in page', page.includes('>newer-repo</a>') && !page.includes('secret-thing'));
   check('no placeholder tokens left', !page.includes('<!--hub:') && !page.includes('{{hub:'));
   check('HUB_DATA injected as json', page.includes('var HUB_DATA = {"updated"'));
-  // injected JS must parse: extract the HUB_DATA script's first statement
+  // injected JS must parse, in dom order (titlebar script maps by position)
   const m = page.match(/var HUB_DATA = (\{.*?\});\n/s);
-  check('injected HUB_DATA parses', !!m && JSON.parse(m[1]).projects.length === N);
+  const injected = m && JSON.parse(m[1]);
+  check('injected HUB_DATA parses at merged total', !!injected && injected.projects.length === T);
+  eq('injected order starts with featured five',
+    injected && injected.projects.slice(0, 5).map(p => p.id).join(','),
+    'trackist,gigglebitch,kinesys,wordspace,sigsegv');
   // structural balance of the rendered grid region
   const gridStart = page.indexOf('id="gridMount"');
   const gridEnd = page.indexOf('id="emptyState"');
@@ -238,6 +251,35 @@ check('titlebar is not a control',
   indexHtml.includes('bar.setAttribute("aria-hidden", "true")'));
 check('static cards carry card-meta',
   (indexHtml.match(/class="card-meta"/g) || []).length >= N - 1);
+
+// --- rearchitecture layout assignment (REARCHITECTURE.md) ---
+// every current registry card assigned exactly once, weights
+// valid, featured five manual order, nothing dropped silently.
+const snapData = JSON.parse(fs.readFileSync(path.join(here, 'registry-snapshot.json'), 'utf8'));
+const snapMerged = R.mergeLayout({ projects: snapData.projects });
+eq('snapshot merged total = registry + sigsegv', snapMerged.ordered.length, snapData.projects.length + 1);
+eq('featured five manual order', snapMerged.featured.map(c => c.p.id).join(','),
+  'trackist,gigglebitch,kinesys,wordspace,sigsegv');
+check('no unfiled against current registry',
+  snapMerged.sections.every(s => s.cards.every(c => !c.unfiled)));
+eq('seven sections in oz order', snapMerged.sections.map(s => s.id).join(','),
+  'music-audio,image-video-glitch,writing-words,games-toys,systems-infra-agents,daily-recovery-utility,archive-experiments');
+check('weights are featured/standard/archive only',
+  snapMerged.featured.every(c => c.weight === 'featured') &&
+  snapMerged.sections.every(s => s.cards.every(c => c.weight === 'standard' || c.weight === 'archive')));
+check('archive section is archive weight',
+  snapMerged.sections[6].cards.every(c => c.weight === 'archive'));
+check('gigglebitch copy is image compositor only',
+  !/discord|moderation|admin/i.test(JSON.stringify(
+    snapData.projects.find(p => p.id === 'gigglebitch'))));
+// unassigned registry card: visible in archive, marked, not dropped
+const withNew = R.mergeLayout({ projects: snapData.projects.concat([{
+  id: 'brand-new-thing', title: 'Brand New', categories: ['builds'],
+  status: 'Live', tone: 'green', summary: 'new', details: [], tags: [],
+}]) });
+const unfiled = withNew.sections[6].cards.filter(c => c.unfiled);
+eq('unassigned card lands unfiled in archive', unfiled.map(c => c.p.id).join(','), 'brand-new-thing');
+eq('unassigned card still counted', withNew.ordered.length, snapMerged.ordered.length + 1);
 
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

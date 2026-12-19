@@ -9,6 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const RT = require('./api/_hub-runtime');
+const R = require('./api/_hub-render');
 
 const here = __dirname;
 const seed = JSON.parse(fs.readFileSync(path.join(here, 'registry-seed.json'), 'utf8'));
@@ -41,8 +42,10 @@ const deadFetch = async () => { throw new Error('registry down'); };
   check('source is registry', live.source === 'registry', live.source);
   const page = RT.renderRuntime({ shell, bundle: live.bundle, format: 'html' });
   check('changed record renders', page.body.includes('runtime-marker-xyz'));
-  check('count computed', page.body.includes('Showing all ' + seed.projects.length + ' projects'));
-  check('meta count computed', page.body.includes('— ' + seed.projects.length + ' projects and works in progress'));
+  // merged total: seed + layout extraCards (sigsegv, REARCHITECTURE.md)
+  const T = R.mergeLayout(seed).ordered.length;
+  check('count computed', page.body.includes(T + ' projects — featured five up top'));
+  check('meta count computed', page.body.includes('— ' + T + ' projects and works in progress'));
   check('github rows activity order', page.body.indexOf('newer-repo') < page.body.indexOf('older-repo'));
   check('no-js full page: cards + rows in html', page.body.includes('data-github-row') && page.body.includes('data-card'));
   check('html content type', /text\/html/.test(page.contentType));

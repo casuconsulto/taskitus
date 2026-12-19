@@ -248,13 +248,17 @@
     /* audio-reactive (oz dec 19 16:16, desktop parity):
        bobbing/colours from playing sounds. intensity 0 =
        off; audioReactive is the master toggle. */
-    audioReactive: true, audioIntensity: 100 };
+    audioReactive: true, audioIntensity: 100,
+    /* forms (oz dec 19 16:35 desktop parity): cloud base,
+       cat body; auto morphs for cat acts + linger. */
+    formPreference: 'auto', formLingerSecs: 25 };
   var PET_SETTING_RANGES = {
     chaseProbability: [0, 100], chaseSpeed: [25, 200],
     chaseCooldownSec: [0, 120], floatSize: [50, 150],
     scrollIntensity: [0, 200], idleIntensity: [0, 200],
     glyphRotation: [0, 200], glyphEmission: [0, 200],
-    glyphEmissionThreshold: [0, 20], audioIntensity: [0, 200] };
+    glyphEmissionThreshold: [0, 20], audioIntensity: [0, 200],
+    formLingerSecs: [0, 180] };
   /* glyph palettes (density-ordered ramps, space = void),
      gigglebitch-style picker in theme settings. theme is
      absent here: it means the feature table's own ramp. */
@@ -644,6 +648,8 @@
         ns.glyphPalette === 'custom' ||
         GLYPH_PALETTES[ns.glyphPalette])
       out.glyphPalette = ns.glyphPalette;
+    if (['auto','cat','cloud'].indexOf(ns.formPreference) >= 0)
+      out.formPreference = ns.formPreference;
     if (['off', 'bounce', 'full'].indexOf(ns.glyphPhysics) >= 0)
       out.glyphPhysics = ns.glyphPhysics;
     if (typeof ns.glyphPaletteCustom === 'string')
@@ -876,77 +882,77 @@
      element out of its container (placeholder holds layout,
      pointer-events none while out, returns home after). */
   var BEHAVIORS = [
-    { id: 'flinch',    kind: 'flinch', triggers: ['click'], minClicks: 0,  weight: 3, cooldown: 0,     dur: 500,  affinity: {} },
-    { id: 'hop-burst', kind: 'hop',    triggers: ['click','idle','page'], minClicks: 3, weight: 2, cooldown: 20000, dur: 1400, affinity: { hop: 3, energy: 1 } },
-    { id: 'scatter',   kind: 'scatter',triggers: ['click'], minClicks: 5,  weight: 1, cooldown: 45000, dur: 1500, affinity: { agitation: 2, glitch: 2 } },
-    { id: 'glyph-heart', kind: 'glyph', glyph: '♥', triggers: ['click','idle'], minClicks: 8, weight: 1.4, cooldown: 60000, dur: 2600, affinity: { calm: 2, sparkle: 1 } },
-    { id: 'glyph-star',  kind: 'glyph', glyph: '★', triggers: ['click','idle'], minClicks: 8, weight: 1.4, cooldown: 60000, dur: 2600, affinity: { sparkle: 3 } },
-    { id: 'glyph-note',  kind: 'glyph', glyph: '♪', triggers: ['click','idle','page'], minClicks: 13, weight: 1.2, cooldown: 60000, dur: 2600, affinity: { energy: 1, sparkle: 1 } },
-    { id: 'shape-heart', kind: 'shape', shape: 'heart', triggers: ['click','idle'], minClicks: 13, weight: 1.2, cooldown: 90000, dur: 3400, affinity: { calm: 2 } },
-    { id: 'shape-star',  kind: 'shape', shape: 'star', triggers: ['click','idle'], minClicks: 13, weight: 1.2, cooldown: 90000, dur: 3400, affinity: { sparkle: 2, energy: 1 } },
-    { id: 'shape-moon',  kind: 'shape', shape: 'moon', triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 120000, dur: 3800, affinity: { droop: 2, calm: 1 } },
-    { id: 'shape-spiral',kind: 'shape', shape: 'spiral', triggers: ['click','idle'], minClicks: 21, weight: 1, cooldown: 90000, dur: 3400, affinity: { glitch: 2, agitation: 1 } },
-    { id: 'spin',      kind: 'spin',   triggers: ['click','idle'], minClicks: 21, weight: 1, cooldown: 60000, dur: 1800, affinity: { energy: 2, agitation: 1 } },
-    { id: 'toy-fling', kind: 'toy',    triggers: ['idle','click'], minClicks: 34, weight: 1.1, cooldown: 75000, dur: 2200, affinity: { energy: 2, pace: 1 } },
-    { id: 'nap',       kind: 'nap',    triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 180000, dur: 5200, affinity: { droop: 3 } },
-    { id: 'sparkle-burst', kind: 'sparkle', triggers: ['click','idle','page'], minClicks: 3, weight: 1.3, cooldown: 40000, dur: 2000, affinity: { sparkle: 3 } },
-    { id: 'wave',      kind: 'wave',   triggers: ['click','page'], minClicks: 3, weight: 1.4, cooldown: 30000, dur: 1600, affinity: { calm: 1, energy: 1 } },
-    { id: 'zoom-chase',kind: 'chase',  triggers: ['click','tap','idle'], minClicks: 0, weight: 1.6, cooldown: 25000, dur: 4600, affinity: { energy: 2, pace: 2 } },
-    { id: 'scroll-follow', kind: 'scroll', triggers: ['scroll'], minClicks: 0, weight: 1, cooldown: 90000, dur: 9000, affinity: { pace: 1, energy: 1 } },
-    { id: 'glance-page', kind: 'wave', triggers: ['page'], minClicks: 0, weight: 1, cooldown: 45000, dur: 1200, affinity: {} },
+    { id: 'flinch',    kind: 'flinch', triggers: ['click'], minClicks: 0,  weight: 3, cooldown: 0,     dur: 500,  form: 'any', movement: 'stay', affinity: {} },
+    { id: 'hop-burst', kind: 'hop',    triggers: ['click','idle','page'], minClicks: 3, weight: 2, cooldown: 20000, dur: 1400, form: 'any', movement: 'stay', affinity: { hop: 3, energy: 1 } },
+    { id: 'scatter',   kind: 'scatter',triggers: ['click'], minClicks: 5,  weight: 1, cooldown: 45000, dur: 1500, form: 'any', movement: 'stay', affinity: { agitation: 2, glitch: 2 } },
+    { id: 'glyph-heart', kind: 'glyph', glyph: '♥', triggers: ['click','idle'], minClicks: 8, weight: 1.4, cooldown: 60000, dur: 2600, form: 'any', movement: 'stay', affinity: { calm: 2, sparkle: 1 } },
+    { id: 'glyph-star',  kind: 'glyph', glyph: '★', triggers: ['click','idle'], minClicks: 8, weight: 1.4, cooldown: 60000, dur: 2600, form: 'any', movement: 'stay', affinity: { sparkle: 3 } },
+    { id: 'glyph-note',  kind: 'glyph', glyph: '♪', triggers: ['click','idle','page'], minClicks: 13, weight: 1.2, cooldown: 60000, dur: 2600, form: 'any', movement: 'stay', affinity: { energy: 1, sparkle: 1 } },
+    { id: 'shape-heart', kind: 'shape', shape: 'heart', triggers: ['click','idle'], minClicks: 13, weight: 1.2, cooldown: 90000, dur: 3400, form: 'any', movement: 'stay', affinity: { calm: 2 } },
+    { id: 'shape-star',  kind: 'shape', shape: 'star', triggers: ['click','idle'], minClicks: 13, weight: 1.2, cooldown: 90000, dur: 3400, form: 'any', movement: 'stay', affinity: { sparkle: 2, energy: 1 } },
+    { id: 'shape-moon',  kind: 'shape', shape: 'moon', triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 120000, dur: 3800, form: 'any', movement: 'stay', affinity: { droop: 2, calm: 1 } },
+    { id: 'shape-spiral',kind: 'shape', shape: 'spiral', triggers: ['click','idle'], minClicks: 21, weight: 1, cooldown: 90000, dur: 3400, form: 'any', movement: 'stay', affinity: { glitch: 2, agitation: 1 } },
+    { id: 'spin',      kind: 'spin',   triggers: ['click','idle'], minClicks: 21, weight: 1, cooldown: 60000, dur: 1800, form: 'any', movement: 'stay', affinity: { energy: 2, agitation: 1 } },
+    { id: 'toy-fling', kind: 'toy',    triggers: ['idle','click'], minClicks: 34, weight: 1.1, cooldown: 75000, dur: 2200, form: 'any', movement: 'approach-toy', affinity: { energy: 2, pace: 1 } },
+    { id: 'nap',       kind: 'nap',    triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 180000, dur: 5200, form: 'any', movement: 'stay', affinity: { droop: 3 } },
+    { id: 'sparkle-burst', kind: 'sparkle', triggers: ['click','idle','page'], minClicks: 3, weight: 1.3, cooldown: 40000, dur: 2000, form: 'any', movement: 'stay', affinity: { sparkle: 3 } },
+    { id: 'wave',      kind: 'wave',   triggers: ['click','page'], minClicks: 3, weight: 1.4, cooldown: 30000, dur: 1600, form: 'any', movement: 'stay', affinity: { calm: 1, energy: 1 } },
+    { id: 'zoom-chase',kind: 'chase',  triggers: ['click','tap','idle'], minClicks: 0, weight: 1.6, cooldown: 25000, dur: 4600, form: 'any', movement: 'approach-cursor', affinity: { energy: 2, pace: 2 } },
+    { id: 'scroll-follow', kind: 'scroll', triggers: ['scroll'], minClicks: 0, weight: 1, cooldown: 90000, dur: 9000, form: 'any', movement: 'dart', affinity: { pace: 1, energy: 1 } },
+    { id: 'glance-page', kind: 'wave', triggers: ['page'], minClicks: 0, weight: 1, cooldown: 45000, dur: 1200, form: 'any', movement: 'stay', affinity: {} },
     /* tacitus-invented (oz dec 18 13:38: pet was tacitus's
        idea, tacitus gets a say too — tasteful, not noise) */
-    { id: 'echo-ghost', kind: 'echo', invented: 'tacitus', triggers: ['idle','click'], minClicks: 13, weight: 0.9, cooldown: 90000, dur: 3000, affinity: { glitch: 1, calm: 1 } },
-    { id: 'melt-reform', kind: 'melt', invented: 'tacitus', triggers: ['idle','click'], minClicks: 21, weight: 0.9, cooldown: 120000, dur: 3600, affinity: { droop: 2, softness: 1 } },
-    { id: 'constellation', kind: 'constellation', invented: 'tacitus', triggers: ['idle'], minClicks: 0, weight: 0.9, cooldown: 150000, dur: 4200, affinity: { sparkle: 2, calm: 1 } },
-    { id: 'comet', kind: 'comet', invented: 'tacitus', triggers: ['idle','tap'], minClicks: 21, weight: 0.7, cooldown: 120000, dur: 2400, affinity: { energy: 2, sparkle: 1 } },
-    { id: 'yawn', kind: 'yawn', invented: 'tacitus', triggers: ['idle','click'], minClicks: 5, weight: 1, cooldown: 90000, dur: 2200, affinity: { droop: 2 } },
-    { id: 'hiccup', kind: 'hiccup', invented: 'tacitus', triggers: ['click','idle'], minClicks: 8, weight: 0.9, cooldown: 60000, dur: 900, affinity: { agitation: 1, jitter: 1 } },
+    { id: 'echo-ghost', kind: 'echo', invented: 'tacitus', triggers: ['idle','click'], minClicks: 13, weight: 0.9, cooldown: 90000, dur: 3000, form: 'any', movement: 'stay', affinity: { glitch: 1, calm: 1 } },
+    { id: 'melt-reform', kind: 'melt', invented: 'tacitus', triggers: ['idle','click'], minClicks: 21, weight: 0.9, cooldown: 120000, dur: 3600, form: 'any', movement: 'stay', affinity: { droop: 2, softness: 1 } },
+    { id: 'constellation', kind: 'constellation', invented: 'tacitus', triggers: ['idle'], minClicks: 0, weight: 0.9, cooldown: 150000, dur: 4200, form: 'any', movement: 'stay', affinity: { sparkle: 2, calm: 1 } },
+    { id: 'comet', kind: 'comet', invented: 'tacitus', triggers: ['idle','tap'], minClicks: 21, weight: 0.7, cooldown: 120000, dur: 2400, form: 'any', movement: 'dart', affinity: { energy: 2, sparkle: 1 } },
+    { id: 'yawn', kind: 'yawn', invented: 'tacitus', triggers: ['idle','click'], minClicks: 5, weight: 1, cooldown: 90000, dur: 2200, form: 'any', movement: 'stay', affinity: { droop: 2 } },
+    { id: 'hiccup', kind: 'hiccup', invented: 'tacitus', triggers: ['click','idle'], minClicks: 8, weight: 0.9, cooldown: 60000, dur: 900, form: 'any', movement: 'stay', affinity: { agitation: 1, jitter: 1 } },
     /* per-page behaviours/items (oz dec 18 13:39): pages[]
        scopes an entry to hosts declaring data-pet-page.
        no pages = everywhere. */
-    { id: 'dash-checkin-perk', kind: 'hop', pages: ['dashboard'], triggers: ['page','idle'], minClicks: 0, weight: 1.2, cooldown: 90000, dur: 1400, affinity: { energy: 1 } },
-    { id: 'hub-toy-showoff', kind: 'toy', pages: ['hub'], triggers: ['idle'], minClicks: 0, weight: 1.1, cooldown: 90000, dur: 2200, affinity: { energy: 1 } },
-    { id: 'trackist-note', kind: 'glyph', glyph: '♪', pages: ['trackist'], triggers: ['click','idle','page'], minClicks: 0, weight: 1.6, cooldown: 45000, dur: 2600, affinity: { sparkle: 1 } },
-    { id: 'giggle-glitch-burst', kind: 'scatter', pages: ['gigglebitch'], triggers: ['page','click'], minClicks: 0, weight: 1.4, cooldown: 60000, dur: 1500, affinity: { glitch: 2 } },
-    { id: 'kinesys-waveform', kind: 'shape', shape: 'spiral', pages: ['kinesys'], triggers: ['page','idle'], minClicks: 0, weight: 1.4, cooldown: 75000, dur: 3400, affinity: { energy: 1 } },
-    { id: 'builder-think', kind: 'constellation', pages: ['gigglebitch','kinesys'], triggers: ['page'], minClicks: 0, weight: 1.2, cooldown: 60000, dur: 3000, affinity: { sparkle: 1 } },
+    { id: 'dash-checkin-perk', kind: 'hop', pages: ['dashboard'], triggers: ['page','idle'], minClicks: 0, weight: 1.2, cooldown: 90000, dur: 1400, form: 'any', movement: 'stay', affinity: { energy: 1 } },
+    { id: 'hub-toy-showoff', kind: 'toy', pages: ['hub'], triggers: ['idle'], minClicks: 0, weight: 1.1, cooldown: 90000, dur: 2200, form: 'any', movement: 'approach-toy', affinity: { energy: 1 } },
+    { id: 'trackist-note', kind: 'glyph', glyph: '♪', pages: ['trackist'], triggers: ['click','idle','page'], minClicks: 0, weight: 1.6, cooldown: 45000, dur: 2600, form: 'any', movement: 'stay', affinity: { sparkle: 1 } },
+    { id: 'giggle-glitch-burst', kind: 'scatter', pages: ['gigglebitch'], triggers: ['page','click'], minClicks: 0, weight: 1.4, cooldown: 60000, dur: 1500, form: 'any', movement: 'stay', affinity: { glitch: 2 } },
+    { id: 'kinesys-waveform', kind: 'shape', shape: 'spiral', pages: ['kinesys'], triggers: ['page','idle'], minClicks: 0, weight: 1.4, cooldown: 75000, dur: 3400, form: 'any', movement: 'stay', affinity: { energy: 1 } },
+    { id: 'builder-think', kind: 'constellation', pages: ['gigglebitch','kinesys'], triggers: ['page'], minClicks: 0, weight: 1.2, cooldown: 60000, dur: 3000, form: 'any', movement: 'stay', affinity: { sparkle: 1 } },
     /* cat repertoire (oz dec 19 14:46): tacitus is mostly a
        glitch cat with a dog toy/fetch streak. ids mirror the
        desktop pet exactly; editor-weighted like every act,
        battery affinity composes. cat-poke-cursor is visual
        only — a glyph paw, never a real cursor move/click. */
-    { id: 'cat-rub-cursor', kind: 'cat', cat: 'rub', triggers: ['idle','page','click'], minClicks: 3, weight: 1.3, cooldown: 45000, dur: 2800, affinity: { calm: 2, softness: 2 } },
-    { id: 'cat-poke-cursor', kind: 'cat', cat: 'poke', triggers: ['idle','page','click'], minClicks: 3, weight: 1.2, cooldown: 40000, dur: 1800, affinity: { energy: 1, jitter: 1 } },
-    { id: 'cat-curious', kind: 'cat', cat: 'inspect', triggers: ['idle','page','click'], minClicks: 3, weight: 1.3, cooldown: 50000, dur: 3000, affinity: { sparkle: 1, calm: 1 } },
-    { id: 'cat-knead', kind: 'cat', cat: 'knead', triggers: ['idle','click'], minClicks: 5, weight: 1.2, cooldown: 70000, dur: 3600, affinity: { calm: 2, softness: 2 } },
-    { id: 'cat-loaf', kind: 'cat', cat: 'loaf', triggers: ['idle'], minClicks: 0, weight: 1.2, cooldown: 90000, dur: 5200, affinity: { calm: 3, droop: 1 } },
-    { id: 'cat-stretch', kind: 'cat', cat: 'stretch', triggers: ['idle','click'], minClicks: 3, weight: 1.1, cooldown: 70000, dur: 2800, affinity: { droop: 2, energy: 1 } },
-    { id: 'cat-tail-flick', kind: 'cat', cat: 'tail', triggers: ['idle','click'], minClicks: 3, weight: 1.2, cooldown: 35000, dur: 2200, affinity: { agitation: 1, pace: 1 } },
-    { id: 'cat-zoomies', kind: 'cat', cat: 'zoomies', triggers: ['idle','click'], minClicks: 8, weight: 0.9, cooldown: 90000, dur: 2600, affinity: { energy: 3, pace: 2 } },
-    { id: 'cat-stare', kind: 'cat', cat: 'stare', triggers: ['idle','page'], minClicks: 0, weight: 1, cooldown: 80000, dur: 4200, affinity: { calm: 1, glitch: 1 } },
-    { id: 'cat-knock-toy', kind: 'cat', cat: 'knock', triggers: ['idle','click'], minClicks: 5, weight: 1.1, cooldown: 60000, dur: 2000, affinity: { energy: 2, pace: 1 } },
-    { id: 'cat-sleep-curl', kind: 'cat', cat: 'sleep', triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 150000, dur: 6500, affinity: { droop: 3, calm: 2 } },
-    { id: 'toy-catch', kind: 'toy-catch', triggers: ['reactive'], minClicks: 0, weight: 1, cooldown: 0, dur: 1600, affinity: { energy: 1 } },
+    { id: 'cat-rub-cursor', kind: 'cat', cat: 'rub', triggers: ['idle','page','click'], minClicks: 3, weight: 1.3, cooldown: 45000, dur: 2800, form: 'cat', movement: 'arc-cursor', affinity: { calm: 2, softness: 2 } },
+    { id: 'cat-poke-cursor', kind: 'cat', cat: 'poke', triggers: ['idle','page','click'], minClicks: 3, weight: 1.2, cooldown: 40000, dur: 1800, form: 'cat', movement: 'pounce-cursor', affinity: { energy: 1, jitter: 1 } },
+    { id: 'cat-curious', kind: 'cat', cat: 'inspect', triggers: ['idle','page','click'], minClicks: 3, weight: 1.3, cooldown: 50000, dur: 3000, form: 'cat', movement: 'approach-retreat-cursor', affinity: { sparkle: 1, calm: 1 } },
+    { id: 'cat-knead', kind: 'cat', cat: 'knead', triggers: ['idle','click'], minClicks: 5, weight: 1.2, cooldown: 70000, dur: 3600, form: 'cat', movement: 'stay', affinity: { calm: 2, softness: 2 } },
+    { id: 'cat-loaf', kind: 'cat', cat: 'loaf', triggers: ['idle'], minClicks: 0, weight: 1.2, cooldown: 90000, dur: 5200, form: 'cat', movement: 'stay', affinity: { calm: 3, droop: 1 } },
+    { id: 'cat-stretch', kind: 'cat', cat: 'stretch', triggers: ['idle','click'], minClicks: 3, weight: 1.1, cooldown: 70000, dur: 2800, form: 'cat', movement: 'stay', affinity: { droop: 2, energy: 1 } },
+    { id: 'cat-tail-flick', kind: 'cat', cat: 'tail', triggers: ['idle','click'], minClicks: 3, weight: 1.2, cooldown: 35000, dur: 2200, form: 'cat', movement: 'stay', affinity: { agitation: 1, pace: 1 } },
+    { id: 'cat-zoomies', kind: 'cat', cat: 'zoomies', triggers: ['idle','click'], minClicks: 8, weight: 0.9, cooldown: 90000, dur: 2600, form: 'cat', movement: 'dart', affinity: { energy: 3, pace: 2 } },
+    { id: 'cat-stare', kind: 'cat', cat: 'stare', triggers: ['idle','page'], minClicks: 0, weight: 1, cooldown: 80000, dur: 4200, form: 'cat', movement: 'stay', affinity: { calm: 1, glitch: 1 } },
+    { id: 'cat-knock-toy', kind: 'cat', cat: 'knock', triggers: ['idle','click'], minClicks: 5, weight: 1.1, cooldown: 60000, dur: 2000, form: 'cat', movement: 'approach-toy', affinity: { energy: 2, pace: 1 } },
+    { id: 'cat-sleep-curl', kind: 'cat', cat: 'sleep', triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 150000, dur: 6500, form: 'cat', movement: 'stay', affinity: { droop: 3, calm: 2 } },
+    { id: 'toy-catch', kind: 'toy-catch', triggers: ['reactive'], minClicks: 0, weight: 1, cooldown: 0, dur: 1600, form: 'any', movement: 'approach-toy', affinity: { energy: 1 } },
     /* out-of-cage set (oz dec 18 14:44): only while chasing /
        free-floating, clicking him samples these instead of the
        home click set. explode: glyphs burst radially from
        his centre across the page, then converge and
        restructure at another location (oz dec 18 14:50). */
-    { id: 'explode-teleport', kind: 'explode', outOfCage: true, triggers: ['outclick'], minClicks: 0, weight: 1.5, cooldown: 20000, dur: 3400, affinity: { glitch: 2, energy: 1 } },
+    { id: 'explode-teleport', kind: 'explode', outOfCage: true, triggers: ['outclick'], minClicks: 0, weight: 1.5, cooldown: 20000, dur: 3400, form: 'any', movement: 'stay', affinity: { glitch: 2, energy: 1 } },
     /* self-explode (oz dec 18 16:04, retuned 19:14):
        occasionally of his own accord, not just a bunch of
        taps. no long cooldown — low weight in the normal
        pool, so in theory it can land on any roll, just
        rarely. wanderPlay force-includes it in the wander
        pool the same way (no separate rare roll). */
-    { id: 'explode-idle', kind: 'explode', triggers: ['idle'], minClicks: 0, weight: 0.25, cooldown: 0, dur: 3400, affinity: { glitch: 2, energy: 1 } },
-    { id: 'barrel-roll', kind: 'spin', outOfCage: true, triggers: ['outclick'], minClicks: 0, weight: 1.3, cooldown: 8000, dur: 1400, affinity: { energy: 2 } },
-    { id: 'orbit-loop', kind: 'loop', outOfCage: true, triggers: ['outclick'], minClicks: 3, weight: 1.2, cooldown: 12000, dur: 2200, affinity: { pace: 2, energy: 1 } },
-    { id: 'dive-swoop', kind: 'dive', outOfCage: true, triggers: ['outclick'], minClicks: 3, weight: 1.2, cooldown: 12000, dur: 1800, affinity: { energy: 1, agitation: 1 } },
-    { id: 'shrink-peek', kind: 'shrink', outOfCage: true, triggers: ['outclick'], minClicks: 5, weight: 1, cooldown: 15000, dur: 1600, affinity: { calm: 1, jitter: 1 } },
-    { id: 'glyph-rain', kind: 'rain', outOfCage: true, triggers: ['outclick'], minClicks: 8, weight: 1, cooldown: 20000, dur: 2400, affinity: { sparkle: 2 } },
-    { id: 'split-echo', kind: 'echo', outOfCage: true, triggers: ['outclick'], minClicks: 13, weight: 0.9, cooldown: 20000, dur: 2200, affinity: { glitch: 1 } }
+    { id: 'explode-idle', kind: 'explode', triggers: ['idle'], minClicks: 0, weight: 0.25, cooldown: 0, dur: 3400, form: 'any', movement: 'stay', affinity: { glitch: 2, energy: 1 } },
+    { id: 'barrel-roll', kind: 'barrel-roll', outOfCage: true, triggers: ['outclick'], minClicks: 0, weight: 1.3, cooldown: 8000, dur: 1400, form: 'any', movement: 'arc-relative', affinity: { energy: 2 } },
+    { id: 'orbit-loop', kind: 'loop', outOfCage: true, triggers: ['outclick'], minClicks: 3, weight: 1.2, cooldown: 12000, dur: 2200, form: 'any', movement: 'arc-relative', affinity: { pace: 2, energy: 1 } },
+    { id: 'dive-swoop', kind: 'dive', outOfCage: true, triggers: ['outclick'], minClicks: 3, weight: 1.2, cooldown: 12000, dur: 1800, form: 'any', movement: 'stay', affinity: { energy: 1, agitation: 1 } },
+    { id: 'shrink-peek', kind: 'shrink', outOfCage: true, triggers: ['outclick'], minClicks: 5, weight: 1, cooldown: 15000, dur: 1600, form: 'any', movement: 'stay', affinity: { calm: 1, jitter: 1 } },
+    { id: 'glyph-rain', kind: 'rain', outOfCage: true, triggers: ['outclick'], minClicks: 8, weight: 1, cooldown: 20000, dur: 2400, form: 'any', movement: 'stay', affinity: { sparkle: 2 } },
+    { id: 'split-echo', kind: 'echo', outOfCage: true, triggers: ['outclick'], minClicks: 13, weight: 0.9, cooldown: 20000, dur: 2200, form: 'any', movement: 'stay', affinity: { glitch: 1 } }
   ];
   /* click progression ladder: total clicks (persisted per
      browser) unlock deeper behaviours — progressively
@@ -1004,6 +1010,7 @@
       var w = b.weight;
       if (ctx.weights && b.id in ctx.weights)
         w *= Math.max(0, Number(ctx.weights[b.id]) || 0) / 100;
+      w *= formWeight(b, ctx.form || 'cloud');
       if (ctx.batt) for (var k in b.affinity)
         w *= 1 + b.affinity[k] * (ctx.batt[k] || 0);
       return w;
@@ -1016,6 +1023,122 @@
     }
     return pool[pool.length - 1];
   }
+
+  /* forms + movement components (oz dec 19 16:35, desktop
+     la.pet parity): form = glyph density silhouette, eye
+     holes ride cat head. movement declared per act. */
+  var FORM_IDS = ['cloud','cat'];
+  var MOVEMENT_IDS = ['stay','arc-cursor','pounce-cursor',
+    'approach-retreat-cursor','approach-cursor','approach-toy',
+    'approach-home','dart','arc-relative'];
+  function ellipseD(nx,ny,cx,cy,rx,ry){
+    var q=Math.sqrt(Math.pow((nx-cx)/rx,2)+Math.pow((ny-cy)/ry,2));
+    return clamp01((1-q)*3+0.5); }
+  function segD(nx,ny,x1,y1,x2,y2,w){
+    var vx=x2-x1,vy=y2-y1,L=vx*vx+vy*vy||1;
+    var u=clamp(((nx-x1)*vx+(ny-y1)*vy)/L,0,1);
+    var d=Math.hypot(nx-(x1+vx*u),ny-(y1+vy*u));
+    return clamp01((w-d)*7+0.5); }
+  function triD(nx,ny,cx,cy,w,h){
+    if(ny<cy-h||ny>cy+h) return 0;
+    var half=w*(1-Math.abs(ny-cy)/h);
+    return clamp01((half-Math.abs(nx-cx))*8+0.5); }
+  function catPoseFor(b){
+    if(!b) return null;
+    var map={rub:'rub',poke:'poke',inspect:'curious',knead:'knead',
+      loaf:'loaf',stretch:'stretch',tail:'tail-flick',
+      zoomies:'zoomies',stare:'stare',knock:'knock',sleep:'sleep-curl'};
+    if(b.cat) return map[b.cat]||null;
+    if(b.kind==='nap') return 'sleep-curl';
+    return null; }
+  function formDensity(form,nx,ny,pose,phase){
+    phase=phase||0;
+    if(form!=='cat') return clamp01(1-Math.hypot(nx,ny)/1.05);
+    if(pose==='sleep-curl'){
+      var r=Math.hypot(nx,ny+0.05);
+      var ring=clamp01((0.30-Math.abs(r-0.52))*5+0.5);
+      return Math.max(ring,segD(nx,ny,-0.55,0.42,0.45,0.55,0.10),
+        ellipseD(nx,ny,-0.38,-0.28,0.28,0.24)); }
+    var bw=0.68,bh=0.42,by=0.34,hx=-0.08,hy=-0.28,hr=0.38;
+    var earH=0.34,pawY=0.78,tailTip=1;
+    if(pose==='loaf'){bw=0.82;bh=0.34;by=0.42;hy=-0.12;earH=0.20;}
+    if(pose==='stretch'){bw=0.86;bh=0.30;by=0.42;hx=-0.38;hy=-0.20;}
+    if(pose==='zoomies'){bw=0.84;bh=0.30;by=0.30;hx=-0.42;earH=0.18;}
+    if(pose==='rub'){by=0.22;bh=0.46;hx=-0.34;hy=-0.34;}
+    if(pose==='curious'||pose==='stare'){earH=0.44;hy=-0.36;}
+    if(pose==='knead'){by=0.38;}
+    var d=Math.max(ellipseD(nx,ny,0.05,by,bw,bh),
+      ellipseD(nx,ny,hx,hy,hr,hr*0.92));
+    /* triangle ears on head */
+    d=Math.max(d,triD(nx,ny,hx-0.24,hy-hr+0.08,0.20,earH));
+    d=Math.max(d,triD(nx,ny,hx+0.24,hy-hr+0.08,0.20,earH));
+    /* tail rising off right hip; loaf wraps front, flick oscillates */
+    if(pose==='loaf'){
+      d=Math.max(d,segD(nx,ny,0.72,0.55,-0.62,0.72,0.11));
+    } else {
+      var sway=pose==='tail-flick'?Math.sin(phase*Math.PI*8)*0.22:0;
+      d=Math.max(d,segD(nx,ny,0.58,0.48,0.88,-0.05,0.10));
+      d=Math.max(d,segD(nx,ny,0.88,-0.05,0.78+sway,-0.62*tailTip,0.09));
+    }
+    /* front paws; knead alternating lift/press, loaf tucked */
+    if(pose!=='loaf'){
+      var liftL=pose==='knead'?Math.abs(Math.sin(phase*Math.PI*6))*0.20:0;
+      var liftR=pose==='knead'?Math.abs(Math.cos(phase*Math.PI*6))*0.20:0;
+      var ext=pose==='stretch'?-0.28:0;
+      var raise=(pose==='poke'||pose==='knock')?
+        Math.abs(Math.sin(phase*Math.PI*3))*0.34:0;
+      d=Math.max(d,ellipseD(nx,ny,-0.34+ext,pawY-liftL,0.17,0.12));
+      d=Math.max(d,ellipseD(nx,ny,0.02,pawY-liftR-raise,0.17,0.12));
+    }
+    if(pose==='zoomies'){
+      /* speed-line streaks behind sprint body */
+      for(var i=0;i<3;i++)
+        d=Math.max(d,segD(nx,ny,0.55,0.05+i*0.28,1.05,0.05+i*0.28,0.035));
+    }
+    return clamp01(d); }
+  function formWeight(b,form){
+    if(!b||b.form!=='cat') return 1;
+    return form==='cat'?1.6:0.7; }
+  function resolveForm(settings,catActive,lingerUntil,autoUntil,now){
+    var pref=settings&&settings.formPreference||'auto';
+    if(catActive) return 'cat';
+    if(pref==='cat') return 'cat';
+    if(now<(lingerUntil||0)) return 'cat';
+    if(pref==='auto'&&now<(autoUntil||0)) return 'cat';
+    return 'cloud'; }
+  function movementTarget(movement,ctx){
+    ctx=ctx||{}; var p=clamp01(ctx.p||0);
+    var anchor=ctx.anchor||{x:0,y:0}, cursor=ctx.cursor||anchor;
+    var size=ctx.size||100, view=ctx.view||{w:1000,h:800};
+    var dir=ctx.dir||1;
+    function mix(a,b,u){return{x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u};}
+    function clampView(q){return{x:clamp(q.x,size/2+4,Math.max(size/2+4,view.w-size/2-4)),
+      y:clamp(q.y,size/2+4,Math.max(size/2+4,view.h-size/2-4))};}
+    if(movement==='arc-cursor'){
+      var a=p*Math.PI*2;
+      return clampView({x:cursor.x+Math.cos(a)*size*0.72,
+        y:cursor.y+Math.sin(a)*size*0.52}); }
+    if(movement==='pounce-cursor'){
+      var stalk=chaseDesired(cursor,view,size);
+      var beat=Math.pow(Math.abs(Math.sin(p*Math.PI*3)),3);
+      return clampView(mix(stalk,cursor,beat*0.72)); }
+    if(movement==='approach-retreat-cursor'){
+      var near=chaseDesired(cursor,view,size);
+      var u=p<0.4?p/0.4:p<0.7?1:1-(p-0.7)/0.3;
+      return clampView(mix(anchor,near,clamp01(u))); }
+    if(movement==='approach-cursor')
+      return chaseDesired(cursor,view,size);
+    if(movement==='approach-toy')
+      return clampView(ctx.toy||anchor);
+    if(movement==='approach-home')
+      return clampView(ctx.home||anchor);
+    if(movement==='dart')
+      return clampView(ctx.dart||ctx.target||anchor);
+    if(movement==='arc-relative'){
+      /* lateral travel arc, landing back at anchor */
+      return clampView({x:anchor.x+dir*Math.sin(p*Math.PI)*size*1.15,
+        y:anchor.y-Math.sin(p*Math.PI)*size*0.55}); }
+    return anchor; }
   /* cloud shape masks: nx,ny in -1..1 -> density 0..1.
      shape carries the read, never colour alone. */
   function shapeDensity(shape, nx, ny) {
@@ -1203,6 +1326,26 @@
         setInterval(scanAudioMedia, 3000); }
     pet.dataset.petChaseMode = petSettings.chaseMode;
     pet.dataset.petGlyphPalette = petSettings.glyphPalette;
+    /* form state: blend 0 cloud -> 1 cat, ~0.8s morph;
+       cat acts morph first + linger (formLingerSecs);
+       auto occasionally sampled cat stretches. */
+    var formBlend = petSettings.formPreference === 'cat' ? 1 : 0;
+    var formLingerUntil = 0, formAutoUntil = 0;
+    var formNextAuto = Date.now() + 90000;
+    pet.dataset.petForm = formBlend > 0.5 ? 'cat' : 'cloud';
+    function currentFormName() {
+      var catActive = activeActs().some(function (a) {
+        return a.b.form === 'cat'; });
+      return resolveForm(petSettings, catActive,
+        formLingerUntil, formAutoUntil, Date.now()); }
+    function cursorDirSign() { return gazeX >= 0 ? 1 : -1; }
+    function morphForAct(b) {
+      if (b && b.form === 'cat') {
+        var linger = petSettings.formPreference === 'cloud'
+          ? 0 : petSettings.formLingerSecs;
+        formLingerUntil = Date.now() + (b.dur || 0) +
+          linger * 1000;
+      } }
     /* last rendered frame's glyphs (char + canvas pos +
        colour + size): explode-teleport bursts THESE, not
        invented particles (oz dec 18 15:01). */
@@ -1220,6 +1363,7 @@
       petSettings = normalizePetSettings(merged);
       pet.dataset.petChaseMode = petSettings.chaseMode;
       pet.dataset.petGlyphPalette = petSettings.glyphPalette;
+      pet.dataset.petFormPreference = petSettings.formPreference;
       if (still) { draw(); return; }
       if (!canFloat) return;
       if (petSettings.chaseMode === 'follow' ||
@@ -1328,6 +1472,9 @@
       pet.dataset.petActStack = actStack.map(function (a) {
         return a.b.id; }).join(',');
       lastRun[b.id] = act.start; lastActId = b.id;
+      morphForAct(b);
+      entry.anchor = floatState ? { x: floatState.pos.x,
+        y: floatState.pos.y } : null;
       pet.dataset.petAct = b.id;
       if (b.kind === 'scatter') { scatter = 90;
         scars = Math.min(12, scars + 1);
@@ -1343,6 +1490,9 @@
       if (b.cat === 'zoomies' && floatState)
         floatState.vel.x += (Math.random() < 0.5 ? -16 : 16);
       if (isFloatKind(b)) startFloat(b, target, 'act');
+      else if (b.form === 'cat' && b.movement !== 'stay' &&
+          !still && canFloat && !floatState)
+        startFloat(b, target, 'act');
       /* idle self-explode: leaves home, bursts, reassembles
          elsewhere, then floats back as the act expires */
       if (b.kind === 'explode' && floatState) startOutAct(b);
@@ -1362,7 +1512,7 @@
           activeActs().map(function (a) { return a.b.id; })),
         cooldowns: { 'zoom-chase':
           petSettings.chaseCooldownSec * 1000 },
-        weights: petSettings.actionWeights,
+        weights: petSettings.actionWeights, form: currentFormName(),
         exclude: lastActId };
       var b = sampleBehavior(ctx);
       /* chase sampled but probability roll fails: resample
@@ -1426,7 +1576,7 @@
         clicks: totalClicks, batt: batt, lastRun: lastRun,
         page: pet.dataset.petPage || opts.page,
         outOfCage: true, exclude: lastActId,
-        weights: petSettings.actionWeights,
+        weights: petSettings.actionWeights, form: currentFormName(),
         alsoInclude: ['explode-idle'].concat(CAT_IDS),
         disabled: ['explode-teleport'].concat(
           activeActs().map(function (a) { return a.b.id; })) });
@@ -1902,7 +2052,10 @@
     function startOutAct(b) {
       if (!b || !floatState) return null;
       if (petSettings.actionWeights[b.id] === 0) return null;
-      outAct = { b: b, start: Date.now() };
+      outAct = { b: b, start: Date.now(),
+        anchor: { x: floatState.pos.x, y: floatState.pos.y },
+        dir: floatState.vel.x >= 0 ? 1 : -1 };
+      morphForAct(b);
       lastRun[b.id] = outAct.start; lastActId = b.id;
       pet.dataset.petOutAct = b.id;
       if (b.kind === 'explode') {
@@ -2257,10 +2410,46 @@
         } else if (outAct.b.kind === 'shrink') {
           wantScale = floatTargetScale() *
             (1 - 0.72 * Math.sin(outP * Math.PI));
-        } else if (outAct.b.kind === 'spin') {
+        } else if (outAct.b.kind === 'spin' ||
+            outAct.b.kind === 'barrel-roll') {
           /* tilt below reads spin via outAct */
         }
       }
+      /* movement components: active cat/barrel act declares
+         geometry; shell feeds live cursor/toy/home points. */
+      var moveAct = null;
+      if (outAct && outP > 0 && outAct.b.movement &&
+          outAct.b.movement !== 'stay')
+        moveAct = { b: outAct.b, p: outP, anchor: outAct.anchor,
+          dir: outAct.dir };
+      else {
+        var stackMove = activeActs().filter(function (a) {
+          return a.b.movement && a.b.movement !== 'stay' &&
+            a.b.form === 'cat'; })[0];
+        if (stackMove) {
+          if (!stackMove.anchor)
+            stackMove.anchor = { x: st.pos.x, y: st.pos.y };
+          if (stackMove.b.movement === 'dart' &&
+              (!stackMove.dart ||
+               now - (stackMove.dartAt || 0) > 700)) {
+            stackMove.dart = wanderTarget(Math.random(),
+              Math.random(), view, size, st.pos);
+            stackMove.dartAt = now; }
+          moveAct = { b: stackMove.b,
+            p: (now - stackMove.start) /
+              (stackMove.dur || stackMove.b.dur),
+            anchor: stackMove.anchor, dart: stackMove.dart,
+            dir: cursorDirSign() }; } }
+      if (moveAct && !st.returning &&
+          !(st.mode === 'act' && p >= returnFrac) &&
+          !(outAct && outAct.b.kind === 'explode')) {
+        desired = movementTarget(moveAct.b.movement, {
+          p: moveAct.p, anchor: moveAct.anchor,
+          cursor: lastMouse || moveAct.anchor,
+          toy: toyOut ? { x: toyOut.x, y: toyOut.y } : null,
+          home: home, dart: moveAct.dart,
+          target: st.target, view: view, size: size,
+          dir: moveAct.dir || 1 }); }
       var toyDesired = exploding ? null
         : toyOutFrame(dt, view, size);
       if (toyDesired && !st.returning &&
@@ -2286,7 +2475,8 @@
       st.scale += (wantScale - st.scale) *
         (1 - Math.pow(0.90, dt));
       var tilt = clamp(st.vel.x * 0.012, -0.32, 0.32) +
-        (outAct && outAct.b.kind === 'spin'
+        (outAct && (outAct.b.kind === 'spin' ||
+            outAct.b.kind === 'barrel-roll')
           ? outProgress() * Math.PI * 2 : 0) +
         (st.b && st.b.kind === 'comet'
           ? Math.sin(now / 260) * 0.35 : 0);
@@ -2435,7 +2625,7 @@
           startOutAct(sampleBehavior({ trigger: 'outclick',
             clicks: totalClicks, batt: batt, lastRun: lastRun,
             page: pet.dataset.petPage || opts.page,
-            weights: petSettings.actionWeights,
+            weights: petSettings.actionWeights, form: currentFormName(),
             outOfCage: true, exclude: lastActId }));
         }
       } else if (pokes.length >= 5) {
@@ -2960,7 +3150,8 @@
       var actEnv = actEnvelope();
       var actKind = act && actEnv > 0 ? act.b.kind : null;
       if (!actKind && outAct && outP2 > 0 &&
-          (outAct.b.kind === 'echo' || outAct.b.kind === 'spin')) {
+          (outAct.b.kind === 'echo' || outAct.b.kind === 'spin' ||
+          outAct.b.kind === 'barrel-roll')) {
         actKind = outAct.b.kind; actEnv = Math.sin(outP2 * Math.PI);
       }
       var stackActs = activeActs().map(function (a) {
@@ -3030,6 +3221,27 @@
         }
       });
       paceX += catLean;
+      /* form morph: density blend cloud<->cat, no pop.
+         pose from active cat act (readable silhouettes). */
+      var poseAct = catActs[0] || stackActs.filter(function (a) {
+        return a.b.kind === 'nap'; })[0];
+      var pose = poseAct ? catPoseFor(poseAct.b) : null;
+      var posePhase = poseAct ? poseAct.p : 0;
+      var nowMs = Date.now();
+      if (petSettings.formPreference === 'auto' && !still &&
+          nowMs >= formNextAuto && !poseAct) {
+        formAutoUntil = nowMs + 20000;
+        formNextAuto = nowMs + 180000; }
+      var formTarget = resolveForm(petSettings,
+        catActs.length > 0, formLingerUntil, formAutoUntil,
+        nowMs) === 'cat' ? 1 : 0;
+      var morphStep = still ? 1 : units / 48; /* ~0.8s */
+      formBlend += clamp(formTarget - formBlend,
+        -morphStep, morphStep);
+      pet.dataset.petForm = formBlend > 0.5 ? 'cat' : 'cloud';
+      pet.dataset.petFormBlend = formBlend.toFixed(2);
+      if (pose) pet.dataset.petPose = pose;
+      else pet.dataset.petPose = '';
       for (var gy = 0; gy < cols; gy++) {
         for (var gx = 0; gx < cols; gx++) {
           var ci = gy * cols + gx;
@@ -3045,16 +3257,29 @@
                act.b.glyph === '★' ? 'star' : 'spiral'),
               dx / (W * 0.42), (dy) / (H * 0.42));
             if (shapeD < 0.35 - 0.3 * (1 - actEnv)) continue;
+          } else if (formBlend > 0.01) {
+            var catD = formDensity('cat', dx / (W * 0.42),
+              dy / (H * 0.42), pose, posePhase);
+            var cloudD = cells.density[ci];
+            var blendD = cloudD * (1 - formBlend) +
+              catD * formBlend;
+            if (blendD < 0.34 - 0.10 * flung) continue;
+            shapeD = blendD;
           } else if (d + wob >= edge * (1 + meltK * 0.25)) continue;
           if (gx / cols > reveal && hash(gx, gy, 3) > 0.15) continue;
           if (feat.motion === 'dither' && (gx + gy) % 2 === 0 && d > W * 0.22) continue;
-          var density = shapeD != null
+          var density = shapeD != null && formBlend > 0.01 &&
+              actKind !== 'shape' && actKind !== 'glyph'
+            ? shapeD
+            : shapeD != null
             ? cells.density[ci] * (1 - actEnv) + shapeD * actEnv
             : cells.density[ci];
           if (hash(gx, gy, flick) > density + 0.25 - 0.3 * flung - (feat.sparse || 0) - 0.18 * batt.droop + audioFx.density * 0.16) continue;
           if (!blink) {
-            var ex1 = W * 0.415 + eyeX, ex2 = W * 0.575 + eyeX;
-            var ey = H * 0.46 + eyeY - bounce;
+            var headCx = W * (0.495 - 0.029 * formBlend);
+            var ex1 = headCx - W * 0.08 + eyeX;
+            var ex2 = headCx + W * 0.08 + eyeX;
+            var ey = H * (0.46 - 0.078 * formBlend) + eyeY - bounce;
             if ((Math.abs(x - ex1) < cell * 0.85 || Math.abs(x - ex2) < cell * 0.85) &&
                 Math.abs(y - ey) < cell * 1.15) continue;
           }
@@ -3261,6 +3486,10 @@
     BATTERY_DIMS: BATTERY_DIMS, BEHAVIORS: BEHAVIORS,
     sampleBehavior: sampleBehavior, clickTier: clickTier,
     shapeDensity: shapeDensity, seededRng: seededRng,
+    formDensity: formDensity, catPoseFor: catPoseFor,
+    formWeight: formWeight, resolveForm: resolveForm,
+    movementTarget: movementTarget, FORM_IDS: FORM_IDS,
+    MOVEMENT_IDS: MOVEMENT_IDS,
     PET_SETTINGS_DEFAULTS: PET_SETTINGS_DEFAULTS,
     normalizePetSettings: normalizePetSettings,
     readPetSettings: readPetSettings,

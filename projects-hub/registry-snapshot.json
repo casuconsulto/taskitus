@@ -1267,11 +1267,18 @@
   },
   "githubRows": [
     {
+      "name": "sigsegv",
+      "language": "JAVASCRIPT",
+      "description": "glitch horde climbing a firewall — browser pachinko-rpg lane, offline pwa",
+      "url": "https://github.com/ozmos343/sigsegv",
+      "pushedAt": "2026-12-19T01:06:01Z"
+    },
+    {
       "name": "taskitus",
       "language": "JAVASCRIPT",
       "description": "The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.",
       "url": "https://github.com/ozmos343/taskitus",
-      "pushedAt": "2026-12-18T22:24:18Z"
+      "pushedAt": "2026-12-18T22:27:48Z"
     },
     {
       "name": "themes",
@@ -1370,13 +1377,6 @@
       "description": "rapid-prototype tier: *.toys.casuconsulto.click",
       "url": "https://github.com/ozmos343/toys",
       "pushedAt": "2026-12-18T17:47:32Z"
-    },
-    {
-      "name": "sigsegv",
-      "language": "JAVASCRIPT",
-      "description": "glitch horde climbing a firewall — browser pachinko-rpg lane, offline pwa",
-      "url": "https://github.com/ozmos343/sigsegv",
-      "pushedAt": "2026-12-18T14:03:11Z"
     },
     {
       "name": "suno-art-dice",

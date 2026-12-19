@@ -537,6 +537,35 @@
   }
   /* normalize a raw pet settings namespace (pure, tested):
      defaults + legacy migration + enum/range clamping. */
+  /* cat act ids converged to desktop mirror names
+     (dec 19): stored actionWeights under the shipped web
+     names migrate to cat-*; new key wins if both present. */
+  var LEGACY_ACT_IDS = {
+    'rub-against-cursor': 'cat-rub-cursor',
+    'poke-at-cursor': 'cat-poke-cursor',
+    'curious-inspect': 'cat-curious',
+    'knead': 'cat-knead',
+    'loaf-slow-blink': 'cat-loaf',
+    'stretch-yawn': 'cat-stretch',
+    'glyph-tail-flick': 'cat-tail-flick',
+    'zoomies': 'cat-zoomies',
+    'sit-and-stare': 'cat-stare',
+    'knock-toy': 'cat-knock-toy',
+    'sleep-curl': 'cat-sleep-curl' };
+  /* toy-catch reactive (desktop parity): thrown toy he
+     reaches = 70% catch at neutral battery, tilted by
+     energy/calm up, droop/jitter down; editor multiplier
+     scales it (0 = always bonk-miss). pure, tested. */
+  function toyCatchChance(batt, mult) {
+    var b = batt || NEUTRAL_BATTERY;
+    var m = mult == null || !isFinite(mult) ? 100 :
+      clamp(mult, 0, 300);
+    if (m === 0) return 0;
+    var tilt = 0.18 * ((b.energy == null ? 0.45 : b.energy) - 0.45) +
+      0.10 * ((b.calm == null ? 0.3 : b.calm) - 0.3) -
+      0.18 * (b.droop || 0) - 0.12 * (b.jitter || 0);
+    return clamp(0.70 * m / 100 + tilt, 0.05, 0.97);
+  }
   function normalizePetSettings(ns) {
     var out = Object.assign({}, PET_SETTINGS_DEFAULTS);
     ns = ns || {};
@@ -576,11 +605,13 @@
       var known = {};
       BEHAVIORS.forEach(function (b) { known[b.id] = 1; });
       for (var aid in ns.actionWeights) {
-        if (!known[aid]) continue;
+        var mid = LEGACY_ACT_IDS[aid] || aid;
+        if (!known[mid]) continue;
+        if (aid !== mid && mid in ns.actionWeights) continue;
         var mult = Number(ns.actionWeights[aid]);
         if (!isFinite(mult)) continue;
         mult = Math.round(clamp(mult, 0, 300));
-        if (mult !== 100) out.actionWeights[aid] = mult;
+        if (mult !== 100) out.actionWeights[mid] = mult;
       }
     }
     return out;
@@ -829,19 +860,20 @@
     /* cat repertoire (oz dec 19 14:46): tacitus is mostly a
        glitch cat with a dog toy/fetch streak. ids mirror the
        desktop pet exactly; editor-weighted like every act,
-       battery affinity composes. poke-at-cursor is visual
+       battery affinity composes. cat-poke-cursor is visual
        only — a glyph paw, never a real cursor move/click. */
-    { id: 'rub-against-cursor', kind: 'cat', cat: 'rub', triggers: ['idle','page','click'], minClicks: 3, weight: 1.3, cooldown: 45000, dur: 2800, affinity: { calm: 2, softness: 2 } },
-    { id: 'poke-at-cursor', kind: 'cat', cat: 'poke', triggers: ['idle','page','click'], minClicks: 3, weight: 1.2, cooldown: 40000, dur: 1800, affinity: { energy: 1, jitter: 1 } },
-    { id: 'curious-inspect', kind: 'cat', cat: 'inspect', triggers: ['idle','page','click'], minClicks: 3, weight: 1.3, cooldown: 50000, dur: 3000, affinity: { sparkle: 1, calm: 1 } },
-    { id: 'knead', kind: 'cat', cat: 'knead', triggers: ['idle','click'], minClicks: 5, weight: 1.2, cooldown: 70000, dur: 3600, affinity: { calm: 2, softness: 2 } },
-    { id: 'loaf-slow-blink', kind: 'cat', cat: 'loaf', triggers: ['idle'], minClicks: 0, weight: 1.2, cooldown: 90000, dur: 5200, affinity: { calm: 3, droop: 1 } },
-    { id: 'stretch-yawn', kind: 'cat', cat: 'stretch', triggers: ['idle','click'], minClicks: 3, weight: 1.1, cooldown: 70000, dur: 2800, affinity: { droop: 2, energy: 1 } },
-    { id: 'glyph-tail-flick', kind: 'cat', cat: 'tail', triggers: ['idle','click'], minClicks: 3, weight: 1.2, cooldown: 35000, dur: 2200, affinity: { agitation: 1, pace: 1 } },
-    { id: 'zoomies', kind: 'cat', cat: 'zoomies', triggers: ['idle','click'], minClicks: 8, weight: 0.9, cooldown: 90000, dur: 2600, affinity: { energy: 3, pace: 2 } },
-    { id: 'sit-and-stare', kind: 'cat', cat: 'stare', triggers: ['idle','page'], minClicks: 0, weight: 1, cooldown: 80000, dur: 4200, affinity: { calm: 1, glitch: 1 } },
-    { id: 'knock-toy', kind: 'cat', cat: 'knock', triggers: ['idle','click'], minClicks: 5, weight: 1.1, cooldown: 60000, dur: 2000, affinity: { energy: 2, pace: 1 } },
-    { id: 'sleep-curl', kind: 'cat', cat: 'sleep', triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 150000, dur: 6500, affinity: { droop: 3, calm: 2 } },
+    { id: 'cat-rub-cursor', kind: 'cat', cat: 'rub', triggers: ['idle','page','click'], minClicks: 3, weight: 1.3, cooldown: 45000, dur: 2800, affinity: { calm: 2, softness: 2 } },
+    { id: 'cat-poke-cursor', kind: 'cat', cat: 'poke', triggers: ['idle','page','click'], minClicks: 3, weight: 1.2, cooldown: 40000, dur: 1800, affinity: { energy: 1, jitter: 1 } },
+    { id: 'cat-curious', kind: 'cat', cat: 'inspect', triggers: ['idle','page','click'], minClicks: 3, weight: 1.3, cooldown: 50000, dur: 3000, affinity: { sparkle: 1, calm: 1 } },
+    { id: 'cat-knead', kind: 'cat', cat: 'knead', triggers: ['idle','click'], minClicks: 5, weight: 1.2, cooldown: 70000, dur: 3600, affinity: { calm: 2, softness: 2 } },
+    { id: 'cat-loaf', kind: 'cat', cat: 'loaf', triggers: ['idle'], minClicks: 0, weight: 1.2, cooldown: 90000, dur: 5200, affinity: { calm: 3, droop: 1 } },
+    { id: 'cat-stretch', kind: 'cat', cat: 'stretch', triggers: ['idle','click'], minClicks: 3, weight: 1.1, cooldown: 70000, dur: 2800, affinity: { droop: 2, energy: 1 } },
+    { id: 'cat-tail-flick', kind: 'cat', cat: 'tail', triggers: ['idle','click'], minClicks: 3, weight: 1.2, cooldown: 35000, dur: 2200, affinity: { agitation: 1, pace: 1 } },
+    { id: 'cat-zoomies', kind: 'cat', cat: 'zoomies', triggers: ['idle','click'], minClicks: 8, weight: 0.9, cooldown: 90000, dur: 2600, affinity: { energy: 3, pace: 2 } },
+    { id: 'cat-stare', kind: 'cat', cat: 'stare', triggers: ['idle','page'], minClicks: 0, weight: 1, cooldown: 80000, dur: 4200, affinity: { calm: 1, glitch: 1 } },
+    { id: 'cat-knock-toy', kind: 'cat', cat: 'knock', triggers: ['idle','click'], minClicks: 5, weight: 1.1, cooldown: 60000, dur: 2000, affinity: { energy: 2, pace: 1 } },
+    { id: 'cat-sleep-curl', kind: 'cat', cat: 'sleep', triggers: ['idle'], minClicks: 0, weight: 1, cooldown: 150000, dur: 6500, affinity: { droop: 3, calm: 2 } },
+    { id: 'toy-catch', kind: 'toy-catch', triggers: ['reactive'], minClicks: 0, weight: 1, cooldown: 0, dur: 1600, affinity: { energy: 1 } },
     /* out-of-cage set (oz dec 18 14:44): only while chasing /
        free-floating, clicking him samples these instead of the
        home click set. explode: glyphs burst radially from
@@ -1890,9 +1922,27 @@
           !floatState.returning) {
         var d = Math.hypot(toyOut.x - floatState.pos.x,
           toyOut.y - floatState.pos.y);
-        if (d < size * 0.52) { /* caught: carry a while */
+        if (d < size * 0.52) {
           toyOut.chase = false;
-          toyOut.carried = now + 2600;
+          var tc = BEHAVIORS.filter(function (x) {
+            return x.id === 'toy-catch'; })[0];
+          if (Math.random() < toyCatchChance(batt,
+              petSettings.actionWeights['toy-catch'])) {
+            /* caught: carry a while */
+            toyOut.carried = now + 2600;
+            pet.dataset.petToyState = 'caught';
+          } else {
+            /* bonk miss: toy bounces off him, he startles */
+            toyOut.vx = (toyOut.x >= floatState.pos.x ? 1 : -1) *
+              (5 + Math.random() * 4);
+            toyOut.vy = -7 - Math.random() * 3;
+            poke = Math.max(poke, 18);
+            pet.dataset.petToyState = 'bonk';
+          }
+          if (tc && !(act && isFloatKind(act.b)))
+            startAct(tc, null, 'reactive');
+          else if (tc) { lastRun[tc.id] = now;
+            pet.dataset.petLastReactive = tc.id; }
           return null;
         }
         return { x: toyOut.x, y: toyOut.y };
@@ -3032,6 +3082,8 @@
     normalizePetSettings: normalizePetSettings,
     readPetSettings: readPetSettings,
     disabledBehaviors: disabledBehaviors,
+    LEGACY_ACT_IDS: LEGACY_ACT_IDS,
+    toyCatchChance: toyCatchChance,
     chaseDesired: chaseDesired, floatStep: floatStep,
     wanderDecision: wanderDecision, wanderTarget: wanderTarget,
     scrollThreshold: scrollThreshold,

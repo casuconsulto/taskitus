@@ -19,7 +19,7 @@
 // blob's shared.
 //
 // Counts: start dates only, ever (oz dec 18). scrubCounts() strips
-// baked sober/nicotine/chantix count text from any fallback/ingest
+// baked sober/nicotine count text from any fallback/ingest
 // payload so a stale snapshot can never resurrect a baked count; the
 // client computes counts from soberStart/nicotineStart at render.
 'use strict';
@@ -31,7 +31,7 @@ let configShared = [];
 try { configShared = require('./shared.json'); } catch { configShared = []; }
 if (!Array.isArray(configShared)) configShared = [];
 
-const COUNT_TEXT = /(\b\d+\s+days?\s+(sober|nicotine)|\b(sober|nicotine-free|chantix)\s+day\s+\d+)/i;
+const COUNT_TEXT = /(\b\d+\s+days?\s+(sober|nicotine)|\b(sober|nicotine-free)\s+day\s+\d+)/i;
 
 function scrubCounts(data) {
   if (!data || typeof data !== 'object') return data;

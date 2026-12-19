@@ -117,7 +117,7 @@ From the real export (`script` tag id `dash-data`), verbatim:
 | `agenda` | object | `{ "today": [...], "upcoming": [...] }`. Today items `{ "time", "title", "detail" }`; upcoming `{ "date", "title", "detail" }` |
 | `basics` | array | Today-at-a-glance chips: plain strings (6 in the Dec 5 export). No `chips` key exists in the export |
 | `crossword` | object | `{ "grid": ["STAR","TARE","ARES","REST"], "across": [...4 clues...], "down": [...4 clues...] }` — 4 strings of 4 chars, every row and column a real word |
-| `modules` | array | For-you modules. Each `{ "kind", "title", "detail" }`. Kinds in the export: `streak` ("83 days sober") and `weather` ("Austin · 73°F, cloudy"). The artifact's JS recomputes the streak title/detail client-side **only if** the module also carries `soberStart` / `nicotineStart` / `chantixStart` (`YYYY-MM-DD`); the Dec 5 export has none, so the pushed title/detail render verbatim |
+| `modules` | array | For-you modules. Each `{ "kind", "title", "detail" }`. Kinds in the export: `streak` ("83 days sober") and `weather` ("Austin · 73°F, cloudy"). The artifact's JS recomputes the streak title/detail client-side **only if** the module also carries `soberStart` / `nicotineStart` (`YYYY-MM-DD`); the Dec 5 export has none, so the pushed title/detail render verbatim |
 | `shared` | array | Shared with you. Each `{ "title", "detail" }` |
 | `github` | array | Flat list of 32 repos, most recently pushed first. Each `{ "name", "url", "description"?, "language"?, "branch", "commitMessage", "commitHash", "commitUrl", "commitAuthor", "commitDate" }` — short hash, first-line message, date like `"Dec 5, 2026"`. 23 of 32 have no description; the `ozmos343` profile repo has no language. Never invent commits; only what the GitHub API (or `git ls-remote` fallback) returns |
 | `projects` | array | Flat list of 75 projects-in-motion, stalled first. Each `{ "id", "title", "area", "status", "date", "where", "stall"? }` — `stall` present on 8 items, rendered as `Stalled: <stall>`. Every project `id` matches a group item `id`, so a project row opens that item's dialog. Status is one of `needs_you` / `working` / `watching` / `waiting` (22 / 42 / 7 / 4 in the export) |
@@ -307,10 +307,8 @@ self-contained `index.html`; the only `<link>` is a `data:,` favicon).
   `"83 days sober"`, `"73°F"`, `"transaction #3461151"`, `"2026"` —
   **0 hits each**. The shell contains no `http` at all and zero
   external `src=`/`href=` references. One deliberate exception: the
-  word `Chantix` appears once, inside the artifact's own JS template
-  string for the streak recompute branch (`'… · Chantix day …'`) —
   it is code, not a data value, and renders nothing unless the data
-  carries `soberStart`/`nicotineStart`/`chantixStart` fields, which
+  carries `soberStart`/`nicotineStart` fields, which
   the export does not.
 - `data-seed.json` is valid JSON; all 11 top-level keys present and
   non-empty: profile (`Oz`, `Saturday, December 5, 2026`), updatedAt,
@@ -371,7 +369,6 @@ Design notes for when it's built:
   or the fix never reaches the live site.
 - Counts (Dec 7, 2026): sober/nicotine day-numbers are COMPUTED from
   Sep 14 / Nov 3 (day = elapsed + 1) in the build scripts, never
-  hardcoded — including the basics chips and the streak module. Chantix
   is intentionally NOT shown in the counts display (oz, Dec 7, 2026);
   the record lives in GOAL.md / MEMORY.md, not on the dash.
 

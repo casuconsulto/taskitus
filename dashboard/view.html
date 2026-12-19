@@ -5220,7 +5220,7 @@ function renderSoberHero(){
   if(mod.detail){
     var rawParts=String(mod.detail).split('\u00B7');
     var kept=[];
-    for(var j=0;j<rawParts.length;j++){ var p=rawParts[j].trim(); if(p && !/nicotine/i.test(p) && !/chantix/i.test(p)) kept.push(p); }
+    for(var j=0;j<rawParts.length;j++){ var p=rawParts[j].trim(); if(p && !/nicotine/i.test(p)) kept.push(p); }
     sub=kept.join(' \u00B7 ');
   }
   subEl.textContent=sub;

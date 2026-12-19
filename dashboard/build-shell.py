@@ -397,13 +397,6 @@ js = js.replace(
     "the line connects scored points across entries where a dimension wasn\\'t scored, and breaks only where scored points are more than 36 hours apart, instead of pretending an unscored dimension was zero.")
 assert 'connects scored points across entries' in js, 'battery note rewrite missing'
 
-# Dec 18, 2026: hero detail filter also drops chantix mentions
-# (counts_js owns the counts; stored detail text must not leak a
-# medication line into the hero). same dec 19 rebuild regression.
-assert '!/nicotine/i.test(p)' in js, 'hero detail filter shape moved in export js'
-js = js.replace('if(p && !/nicotine/i.test(p))',
-                'if(p && !/nicotine/i.test(p) && !/chantix/i.test(p))')
-assert '!/chantix/i.test(p)' in js, 'chantix filter rewrite missing'
 
 # ---------- export body HTML, with the CAD/PEMS wide-sec added ----------
 m = re.search(r'<body>(.*?)<script[\s>]', export, re.S)

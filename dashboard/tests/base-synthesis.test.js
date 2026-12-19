@@ -70,20 +70,20 @@ const fakeLib = (store, configured = true) => ({ ...KEYS,
   assert.strictEqual(merged.github[0].name, 'x');
   assert.deepStrictEqual(merged.basics, []);
   assert.deepStrictEqual(merged.cadpems, { entries: [] });
-  assert.deepStrictEqual(scrubCounts({ basics: ['Chantix day 48', 'ok'] }).basics, ['ok']);
+  assert.deepStrictEqual(scrubCounts({ basics: ['Sober day 90', 'ok'] }).basics, ['ok']);
 
   // view-data public subset carries start dates, drops the rest
   const pub = publicSubset({ modules: [{ kind: 'streak', title: 'days sober',
     detail: 'd', soberStart: '2026-09-14', nicotineStart: '2026-11-03',
-    chantixStart: '2026-10-19', secret: 'no' }], shared: configShared });
+    extraStart: '2026-10-19', secret: 'no' }], shared: configShared });
   assert.strictEqual(pub.modules[0].soberStart, '2026-09-14');
   assert.strictEqual(pub.modules[0].nicotineStart, '2026-11-03');
-  assert.ok(!('chantixStart' in pub.modules[0]));
+  assert.ok(!('extraStart' in pub.modules[0]));
   assert.ok(!('secret' in pub.modules[0]));
 
-  // seed is shape-only: no baked counts, no dated weather, no chantix
+  // seed is shape-only: no baked counts, no dated weather
   const seed = fs.readFileSync('data-seed.json', 'utf8');
-  assert.ok(!/\d+ days sober|Chantix|73/.test(seed), 'seed scrubbed');
+  assert.ok(!/\d+ days sober|73/.test(seed), 'seed scrubbed');
   assert.ok(seed.includes('"soberStart": "2026-09-14"'));
 
   // routes no longer gate on kv / 404 on missing blob

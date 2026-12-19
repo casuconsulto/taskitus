@@ -1267,32 +1267,88 @@
   },
   "githubRows": [
     {
-      "name": "343-harness",
-      "language": "RUST",
-      "description": "A Rust service that routes all cloud AI inference through one OpenAI-compatible endpoint — providers, failover, and a usage ledger in one place.",
-      "url": "https://github.com/ozmos343/343-harness",
-      "pushedAt": "2026-12-19T06:40:34Z"
+      "name": "taskitus",
+      "language": "JAVASCRIPT",
+      "description": "The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.",
+      "url": "https://github.com/ozmos343/taskitus",
+      "pushedAt": "2026-12-19T20:48:59Z"
     },
     {
-      "name": "gigglebitch-bot",
+      "name": "themes",
       "language": "PYTHON",
-      "description": "The gigglebitch Discord bot — run the glitch engine from chat.",
-      "url": "https://github.com/ozmos343/gigglebitch-bot",
-      "pushedAt": "2026-12-19T06:29:54Z"
+      "description": "The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.",
+      "url": "https://github.com/ozmos343/themes",
+      "pushedAt": "2026-12-19T20:48:56Z"
+    },
+    {
+      "name": "laplaya-remote",
+      "language": "C#",
+      "description": "global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required",
+      "url": "https://github.com/ozmos343/laplaya-remote",
+      "pushedAt": "2026-12-19T20:48:54Z"
+    },
+    {
+      "name": "specs",
+      "language": "",
+      "description": "every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public",
+      "url": "https://github.com/ozmos343/specs",
+      "pushedAt": "2026-12-19T20:33:03Z"
+    },
+    {
+      "name": "bownser",
+      "language": "GO",
+      "description": "Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI",
+      "url": "https://github.com/ozmos343/bownser",
+      "pushedAt": "2026-12-19T19:54:11Z"
     },
     {
       "name": "deploy-budget",
       "language": "PYTHON",
       "description": "a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers",
       "url": "https://github.com/ozmos343/deploy-budget",
-      "pushedAt": "2026-12-19T05:51:03Z"
+      "pushedAt": "2026-12-19T19:52:24Z"
     },
     {
-      "name": "taskitus",
+      "name": "casu",
       "language": "JAVASCRIPT",
-      "description": "The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.",
-      "url": "https://github.com/ozmos343/taskitus",
-      "pushedAt": "2026-12-19T05:41:37Z"
+      "description": "deterministic front gate and librarian for casuconsulto infrastructure",
+      "url": "https://github.com/ozmos343/casu",
+      "pushedAt": "2026-12-19T19:40:45Z"
+    },
+    {
+      "name": "casu-gitlog",
+      "language": "GO",
+      "description": "github push receiver feeding #gitlog in the casuconsulto.click discord; semantic summaries land in #devlog",
+      "url": "https://github.com/ozmos343/casu-gitlog",
+      "pushedAt": "2026-12-19T17:47:07Z"
+    },
+    {
+      "name": "transcript-dl",
+      "language": "PYTHON",
+      "description": "",
+      "url": "https://github.com/ozmos343/transcript-dl",
+      "pushedAt": "2026-12-19T07:58:47Z"
+    },
+    {
+      "name": "casu-discord-admin",
+      "language": "GO",
+      "description": "discord admin bot service for oz's servers — rest-only go service behind casu-mcp, hmac-signed loopback api, hash-chained audit log",
+      "url": "https://github.com/ozmos343/casu-discord-admin",
+      "pushedAt": "2026-12-19T07:25:58Z"
+    },
+    {
+      "name": "gigglebitch-bot",
+      "language": "PYTHON",
+      "description": "The gigglebitch Discord bot — run the glitch engine from chat.",
+      "url": "https://github.com/ozmos343/gigglebitch-bot",
+      "pushedAt": "2026-12-19T07:20:35Z"
+    },
+    {
+      "name": "343-harness",
+      "language": "RUST",
+      "description": "A Rust service that routes all cloud AI inference through one OpenAI-compatible endpoint — providers, failover, and a usage ledger in one place.",
+      "url": "https://github.com/ozmos343/343-harness",
+      "pushedAt": "2026-12-19T06:40:34Z"
     },
     {
       "name": "ssr-host",
@@ -1302,39 +1358,11 @@
       "pushedAt": "2026-12-19T05:40:50Z"
     },
     {
-      "name": "themes",
-      "language": "PYTHON",
-      "description": "The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.",
-      "url": "https://github.com/ozmos343/themes",
-      "pushedAt": "2026-12-19T05:38:52Z"
-    },
-    {
-      "name": "casu-gitlog",
-      "language": "GO",
-      "description": "github push receiver feeding #gitlog in the casuconsulto.click discord; semantic summaries land in #devlog",
-      "url": "https://github.com/ozmos343/casu-gitlog",
-      "pushedAt": "2026-12-19T04:53:05Z"
-    },
-    {
       "name": "sigsegv",
       "language": "JAVASCRIPT",
       "description": "glitch horde climbing a firewall — browser pachinko-rpg lane, offline pwa",
       "url": "https://github.com/ozmos343/sigsegv",
       "pushedAt": "2026-12-19T04:45:10Z"
-    },
-    {
-      "name": "specs",
-      "language": "",
-      "description": "every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public",
-      "url": "https://github.com/ozmos343/specs",
-      "pushedAt": "2026-12-19T01:18:59Z"
-    },
-    {
-      "name": "laplaya-remote",
-      "language": "C#",
-      "description": "global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required",
-      "url": "https://github.com/ozmos343/laplaya-remote",
-      "pushedAt": "2026-12-18T22:06:37Z"
     },
     {
       "name": "agent-onboarding",
@@ -1377,13 +1405,6 @@
       "description": "Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.",
       "url": "https://github.com/ozmos343/tcpbot",
       "pushedAt": "2026-12-18T20:10:23Z"
-    },
-    {
-      "name": "bownser",
-      "language": "GO",
-      "description": "Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI",
-      "url": "https://github.com/ozmos343/bownser",
-      "pushedAt": "2026-12-18T18:03:46Z"
     },
     {
       "name": "la-logos",
@@ -1440,13 +1461,6 @@
       "description": "gibberish dictation: phoneme recognizer + nearest-word lexicon decoder, no language model forcing sense",
       "url": "https://github.com/ozmos343/bacalima",
       "pushedAt": "2026-12-17T06:45:11Z"
-    },
-    {
-      "name": "casu-discord-admin",
-      "language": "GO",
-      "description": "discord admin bot service for oz's servers — rest-only go service behind casu-mcp, hmac-signed loopback api, hash-chained audit log",
-      "url": "https://github.com/ozmos343/casu-discord-admin",
-      "pushedAt": "2026-12-17T00:21:50Z"
     },
     {
       "name": "docs-site",

@@ -431,12 +431,21 @@
     return true;
   }
 
-  /* per-card physics areas (oz dec 18 23:37): innermost
-     card wins. a section wrapping cards is NOT one big
-     area — it is dropped when it contains a smaller
-     candidate, so each card collides + bends on its own.
-     a bare section with no card inside stays an area.
+  /* per-element physics areas (oz dec 18 23:37 cards;
+     dec 19 00:49 everything above main too): innermost
+     element wins. a wrapper is NOT one big area — it is
+     dropped when it contains a smaller candidate, so
+     each card / header / topbar / hero panel collides +
+     bends on its own. a bare header/section with nothing
+     smaller inside stays an area itself.
      candidates {id,x,y,w,h}; contained = >=90% inside. */
+  var PHYSICS_SELECTOR =
+    '[data-pet-physics], header, nav, footer, aside, ' +
+    '[role="banner"], .topbar, .intro, .hero, ' +
+    'header > div, .mirror-panel, .hero-cta, .stats, ' +
+    '.stat, .hero-visual, .recursion, .toolbar, ' +
+    '.sec-head, .card, .wcard, .rcard, .tile, .pane, ' +
+    '.panel, main section, main article, section, article';
   function selectPhysicsRects(candidates, cap) {
     var list = (candidates || []).filter(function (b) {
       return b && b.w > 0 && b.h > 0; });
@@ -1429,17 +1438,15 @@
           !document.querySelectorAll) {
         emission.rects = []; return emission.rects;
       }
-      /* cards first-class (oz dec 18 23:37): dashboard
-         .wcard/.rcard/.tile, hub .card, generic card/pane/
-         panel classes; sections only as fallback areas —
+      /* every page region first-class (oz dec 19 00:49):
+         dashboard .topbar + header.intro above main, hub
+         header.hero panels/stats/recursion, cards below —
          selectPhysicsRects drops any wrapper containing a
-         card, so each card is its own physics area. */
-      var nodes = document.querySelectorAll(
-        '[data-pet-physics], .card, .wcard, .rcard, .tile, ' +
-        '.pane, .panel, main section, main article, ' +
-        'section, article');
+         smaller candidate, so each element is its own
+         physics area, never the whole page/header. */
+      var nodes = document.querySelectorAll(PHYSICS_SELECTOR);
       var out = [], seen = [];
-      for (var i = 0; i < nodes.length && seen.length < 160; i++) {
+      for (var i = 0; i < nodes.length && seen.length < 220; i++) {
         var el = nodes[i];
         if (el === pet || seen.indexOf(el) >= 0) continue;
         seen.push(el);
@@ -1447,7 +1454,9 @@
             el.dataset.casuSelector !== undefined)) continue;
         if (el.contains && el.contains(pet)) continue;
         var r = el.getBoundingClientRect();
-        if (r.width < 80 || r.height < 48) continue;
+        /* topbar/toolbar rows are short: 36px floor so
+           above-main chrome counts, not just tall cards */
+        if (r.width < 72 || r.height < 36) continue;
         if (r.bottom < 0 || r.top > view.h ||
             r.right < 0 || r.left > view.w) continue;
         /* stable per-element id: wobble state must follow
@@ -1457,7 +1466,7 @@
         out.push({ id: el.__casuPhysicsId, el: el,
           x: r.left, y: r.top, w: r.width, h: r.height });
       }
-      emission.rects = selectPhysicsRects(out, 48);
+      emission.rects = selectPhysicsRects(out, 64);
       return emission.rects;
     }
     /* bendy per-card wobble (full physics, oz dec 18
@@ -2707,6 +2716,7 @@
     paletteRamp: paletteRamp, rotatedLevel: rotatedLevel,
     emissionRate: emissionRate, emissionStep: emissionStep,
     selectPhysicsRects: selectPhysicsRects,
+    PHYSICS_SELECTOR: PHYSICS_SELECTOR,
     wobbleState: wobbleState,
     wobbleImpulseState: wobbleImpulseState,
     wobbleStep: wobbleStep, wobbleTransform: wobbleTransform,

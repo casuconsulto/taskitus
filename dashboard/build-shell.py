@@ -372,6 +372,39 @@ js = js.replace("  if(sober==null && mod.title){ var mt=String(mod.title).match(
 js = re.sub(r"  if\(nicotine==null && mod\.detail\)\{.*?\n  \}\n", "", js, flags=re.S)
 assert 'mt=String(mod.title)' not in js, 'baked sober fallback still in shell js'
 
+# Dec 18, 2026 (oz): battery lines connect across unscored entries.
+# positives are scored sparsely, so flushing on every unscored entry
+# left only singleton markers on the positive half, no lines. the
+# >36h rule still breaks genuinely stale stretches. this fix was
+# patched into the shells directly dec 18 and the dec 19 morning
+# rebuild from the stale export silently reverted it live — it
+# lives here now so every rebuild carries it. fail loud if the
+# export shape moves.
+_old_flush = """      /* null (a dimension not scored in this entry) is a gap, never a zero */
+      if (!isFinite(ms) || v === null) { flush(); prevMs = null; return; }"""
+_new_connect = """      /* null (dimension not scored in this entry) is never a zero,
+         but it does not break the line either (oz dec 18 16:04:
+         positives are scored sparsely, so flushing on every
+         unscored entry left only singleton markers, no lines).
+         connect scored points across unscored entries; the >36h
+         rule below still breaks genuinely stale stretches. */
+      if (!isFinite(ms) || v === null) return;"""
+assert _old_flush in js or _new_connect in js, 'battery line flush shape moved in export js'
+js = js.replace(_old_flush, _new_connect)
+assert 'connect scored points across unscored entries' in js, 'battery connect-across rewrite missing'
+js = js.replace(
+    "the line breaks where check-ins are more than 36 hours apart or a dimension wasn\\'t scored, instead of pretending it connects or was zero.",
+    "the line connects scored points across entries where a dimension wasn\\'t scored, and breaks only where scored points are more than 36 hours apart, instead of pretending an unscored dimension was zero.")
+assert 'connects scored points across entries' in js, 'battery note rewrite missing'
+
+# Dec 18, 2026: hero detail filter also drops chantix mentions
+# (counts_js owns the counts; stored detail text must not leak a
+# medication line into the hero). same dec 19 rebuild regression.
+assert '!/nicotine/i.test(p)' in js, 'hero detail filter shape moved in export js'
+js = js.replace('if(p && !/nicotine/i.test(p))',
+                'if(p && !/nicotine/i.test(p) && !/chantix/i.test(p))')
+assert '!/chantix/i.test(p)' in js, 'chantix filter rewrite missing'
+
 # ---------- export body HTML, with the CAD/PEMS wide-sec added ----------
 m = re.search(r'<body>(.*?)<script[\s>]', export, re.S)
 assert m, 'no body in export'

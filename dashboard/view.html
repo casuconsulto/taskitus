@@ -4677,24 +4677,8 @@ body:not(.compact) .row{padding-top:var(--theme-density-row-padding-y);padding-b
 
 /* ---- phone width (oz, dec 18, 2026): only the kanban strip may
    scroll horizontally; page/topbar/cards must fit the viewport ---- */
-/* dec 18 16:03 ios regression: overflow-x:clip alone does not
-   lock horizontal pan on ios safari when fixed/transformed pet
-   layers extend past the viewport. hidden fallback first, then
-   clip; overscroll + touch-action lock the pan itself. only the
-   kanban strip may scroll sideways. */
-html,body{overflow-x:hidden;overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
-body{position:relative;width:100%}
+html,body{overflow-x:clip;max-width:100%}
 .wrap{width:100%;max-width:min(1240px,100%)}
-.layout,.rail,.groups,.board-subgroups,.readout{min-width:0}
-.layout>*,.rail>*,.groups>*,.board-subgroups>*{min-width:0}
-.sheet,.overlay{max-width:100%}
-pre,code{max-width:100%;overflow-wrap:anywhere}
-@media (max-width:640px){
-  html,body{touch-action:pan-y pinch-zoom}
-  .kanban-strip,[data-kanban]{touch-action:pan-x pan-y}
-  .rail,.groups{grid-template-columns:minmax(0,1fr)}
-  .readout{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 img,canvas,video,svg{max-width:100%}
 .pills,.week-strip{flex-wrap:wrap;overflow-x:visible}
 .table-scroll{overflow-x:visible}
@@ -4785,7 +4769,7 @@ img,canvas,video,svg{max-width:100%}
 
   <header class="intro" style="overflow:hidden">
     <figure class="dash-pet" style="float:right;margin:0 0 8px 16px;text-align:center;width:min(132px,30vw)">
-      <canvas id="dash-pet" width="264" height="264" data-casu-pet data-cols="36" data-texture="ascii-rainbow" tabindex="0" role="button" title="tacitus. poke him, drag his toy." aria-label="tacitus, a sentient ascii-rainbow smudge. press enter to poke him" style="width:100%;height:auto;aspect-ratio:1;touch-action:none;cursor:pointer;display:block"></canvas>
+      <canvas id="dash-pet" width="264" height="264" data-casu-pet data-pet-page="dashboard" data-pet-battery data-cols="36" data-texture="ascii-rainbow" tabindex="0" role="button" title="tacitus. poke him, drag his toy." aria-label="tacitus, a sentient ascii-rainbow smudge. press enter to poke him" style="width:100%;height:auto;aspect-ratio:1;touch-action:none;cursor:pointer;display:block"></canvas>
       <figcaption data-pet-caption style="font-size:11px;color:var(--muted)">tacitus. he changes with the theme.</figcaption>
     </figure>
 <script src="/assets/pet.js" defer></script>
@@ -6106,14 +6090,14 @@ function applyDerivedCounts(){
     if(mod.kind !== 'streak') return;
     mod.soberStart = SOBER_START; mod.nicotineStart = NICOTINE_START;
     mod.title = sober + (sober === 1 ? ' day sober' : ' days sober');
-    mod.detail = nic + ' days nicotine-free \u00B7 the daily log is live';
+    mod.detail = nic + ' days nicotine-free · the daily log is live';
   });
   DATA.basics = ['Sober day ' + sober, 'Nicotine-free day ' + nic].concat(
     (DATA.basics || []).filter(function(b){ return !/sober|nicotine/i.test(b); }));
   (DATA.groups || []).forEach(function(g){
     (g.items || []).forEach(function(it){
       if(it.id === 'sober-glance'){
-        it.summary = 'One place for both counts \u2014 ' + sober + ' days sober, nicotine-free day ' + nic + '.';
+        it.summary = 'One place for both counts — ' + sober + ' days sober, nicotine-free day ' + nic + '.';
         it.details = sober + ' days sober since Sep 14, 2026 (day 1 Sep 14); nicotine-free day ' + nic + ' since Nov 3, 2026 (day 1 Nov 3).';
       } else if(it.id === 'quit'){
         it.summary = 'Day ' + nic + ' nicotine-free.';
@@ -6121,13 +6105,14 @@ function applyDerivedCounts(){
     });
   });
   (DATA.projects || []).forEach(function(pr){
-    if(pr.id === 'sober-glance') pr.where = 'One place for both counts \u2014 ' + sober + ' days sober, nicotine-free day ' + nic + '.';
+    if(pr.id === 'sober-glance') pr.where = 'One place for both counts — ' + sober + ' days sober, nicotine-free day ' + nic + '.';
   });
 }
 (function(){
   var origRenderAll = renderAll;
   renderAll = function(){ applyDerivedCounts(); origRenderAll(); };
 })();
+
 /* refresh (oz, dec 13, 2026): hardchats parity — a real reload for
    the home-screen web app, which has no browser chrome. revalidate
    the shell first (cache:'reload' bypasses a stale http cache; no

@@ -410,23 +410,121 @@
       var left = p.x - (b.x - r), right = (b.x + b.w + r) - p.x;
       var top = p.y - (b.y - r), bottom = (b.y + b.h + r) - p.y;
       var m = Math.min(left, right, top, bottom);
-      var impact;
+      var impact, nx = 0, ny = 0;
+      var inVx = p.vx, inVy = p.vy;
       if (m === top) { p.y = b.y - r; impact = Math.abs(p.vy);
-        p.vy = -Math.abs(p.vy) * 0.52; p.vx *= 0.92; }
+        ny = -1; p.vy = -Math.abs(p.vy) * 0.52; p.vx *= 0.92; }
       else if (m === bottom) { p.y = b.y + b.h + r;
-        impact = Math.abs(p.vy);
+        impact = Math.abs(p.vy); ny = 1;
         p.vy = Math.abs(p.vy) * 0.52; p.vx *= 0.92; }
       else if (m === left) { p.x = b.x - r;
-        impact = Math.abs(p.vx);
+        impact = Math.abs(p.vx); nx = -1;
         p.vx = -Math.abs(p.vx) * 0.55; p.vy *= 0.94; }
       else { p.x = b.x + b.w + r; impact = Math.abs(p.vx);
-        p.vx = Math.abs(p.vx) * 0.55; p.vy *= 0.94; }
+        nx = 1; p.vx = Math.abs(p.vx) * 0.55; p.vy *= 0.94; }
       p.spin *= -0.6;
       p.hit = { id: b.id, impact: impact,
-        vx: p.vx, vy: p.vy };
+        vx: p.vx, vy: p.vy, inVx: inVx, inVy: inVy,
+        nx: nx, ny: ny, x: p.x, y: p.y };
       break;
     }
     return true;
+  }
+
+  /* per-card physics areas (oz dec 18 23:37): innermost
+     card wins. a section wrapping cards is NOT one big
+     area — it is dropped when it contains a smaller
+     candidate, so each card collides + bends on its own.
+     a bare section with no card inside stays an area.
+     candidates {id,x,y,w,h}; contained = >=90% inside. */
+  function selectPhysicsRects(candidates, cap) {
+    var list = (candidates || []).filter(function (b) {
+      return b && b.w > 0 && b.h > 0; });
+    var kept = list.filter(function (b) {
+      return !list.some(function (o) {
+        if (o === b || o.w * o.h >= b.w * b.h * 0.92)
+          return false;
+        var ix = Math.max(0, Math.min(b.x + b.w, o.x + o.w) -
+          Math.max(b.x, o.x));
+        var iy = Math.max(0, Math.min(b.y + b.h, o.y + o.h) -
+          Math.max(b.y, o.y));
+        return ix * iy >= o.w * o.h * 0.9;
+      });
+    });
+    /* smallest first so the cap keeps cards, not wrappers */
+    kept.sort(function (a, b) { return a.w * a.h - b.w * b.h; });
+    return kept.slice(0, cap || 48);
+  }
+  /* bendy wobble (oz dec 18 23:37): deformation, not shake.
+     modes sx/sy scale deviation, kx/ky skew deg, rot deg,
+     tx/ty px — each an underdamped spring (omega ~9.5,
+     zeta ~0.16) so a hit bends the card and it elastically
+     overshoots back, rooted. pure + tested. */
+  var WOBBLE_CAPS = { sx: 0.028, sy: 0.028, kx: 2.4,
+    ky: 2.4, rot: 0.9, tx: 1.6, ty: 1.6 };
+  function wobbleState() {
+    return { sx: 0, sy: 0, kx: 0, ky: 0, rot: 0, tx: 0,
+      ty: 0, vsx: 0, vsy: 0, vkx: 0, vky: 0, vrot: 0,
+      vtx: 0, vty: 0, ox: 50, oy: 50 };
+  }
+  /* hit {impact,nx,ny,inVx,inVy,x,y} + rect -> impulse.
+     compression along the hit normal, skew/torque from
+     where along the edge it landed; origin = impact point
+     so the card bends around the dent. */
+  function wobbleImpulseState(w, hit, rect) {
+    var s = clamp((hit.impact - 110) / 650, 0, 1);
+    if (s <= 0) return w;
+    var relX = rect && rect.w ?
+      clamp((hit.x - rect.x) / rect.w, 0, 1) : 0.5;
+    var relY = rect && rect.h ?
+      clamp((hit.y - rect.y) / rect.h, 0, 1) : 0.5;
+    var offX = relX * 2 - 1, offY = relY * 2 - 1;
+    /* origin eases toward the dent; a fresh card snaps */
+    var fresh = Math.abs(w.sx) + Math.abs(w.sy) +
+      Math.abs(w.kx) + Math.abs(w.ky) < 0.001;
+    var blend = fresh ? 1 : 0.45;
+    w.ox += (relX * 100 - w.ox) * blend;
+    w.oy += (relY * 100 - w.oy) * blend;
+    if (hit.ny) { /* top/bottom edge: squash vertically,
+                     bend sideways by landing offset */
+      w.vsy -= s * 0.30; w.vsx += s * 0.13;
+      w.vkx += offX * s * 26;
+      w.vrot += offX * s * 7 * -hit.ny;
+      w.vty += clamp(hit.inVy || 0, -500, 500) * s * 0.012;
+    }
+    if (hit.nx) { /* side edge: squash horizontally */
+      w.vsx -= s * 0.30; w.vsy += s * 0.13;
+      w.vky += offY * s * 26;
+      w.vrot += offY * s * 7 * hit.nx;
+      w.vtx += clamp(hit.inVx || 0, -500, 500) * s * 0.012;
+    }
+    return w;
+  }
+  function wobbleStep(w, dt) {
+    dt = clamp(dt || 0.016, 0.001, 0.05);
+    var omega = 9.5, k = omega * omega;
+    var c = 2 * 0.16 * omega;
+    ['sx', 'sy', 'kx', 'ky', 'rot', 'tx', 'ty'].forEach(
+      function (m) {
+        var v = 'v' + m;
+        w[v] += (-k * w[m] - c * w[v]) * dt;
+        w[m] = clamp(w[m] + w[v] * dt,
+          -WOBBLE_CAPS[m], WOBBLE_CAPS[m]);
+      });
+    var energy = Math.abs(w.sx) + Math.abs(w.sy) +
+      (Math.abs(w.kx) + Math.abs(w.ky)) * 0.01 +
+      Math.abs(w.rot) * 0.01 +
+      (Math.abs(w.tx) + Math.abs(w.ty)) * 0.01 +
+      Math.abs(w.vsx) + Math.abs(w.vsy);
+    return energy;
+  }
+  function wobbleTransform(w) {
+    return 'translate(' + w.tx.toFixed(2) + 'px,' +
+      w.ty.toFixed(2) + 'px) rotate(' + w.rot.toFixed(3) +
+      'deg) skewX(' + w.kx.toFixed(3) + 'deg) skewY(' +
+      w.ky.toFixed(3) + 'deg) scale(' +
+      (1 + w.sx).toFixed(4) + ',' + (1 + w.sy).toFixed(4) +
+      ')';
   }
   /* normalize a raw pet settings namespace (pure, tested):
      defaults + legacy migration + enum/range clamping. */
@@ -1317,7 +1415,7 @@
        stepped from floatFrame; canvas exists only while
        particles live. */
     var emission = { parts: [], acc: 0, cv: null, c2: null,
-      rects: [], rectsAt: 0, wobbles: {} };
+      rects: [], rectsAt: 0, wobbles: {}, nextRectId: 0 };
     /* pane collision rects (oz dec 18 15:19): sampled
        throttled (600ms), capped (scan 120, keep 32), only
        while physics on + particles/pet out. perf guard:
@@ -1331,89 +1429,85 @@
           !document.querySelectorAll) {
         emission.rects = []; return emission.rects;
       }
+      /* cards first-class (oz dec 18 23:37): dashboard
+         .wcard/.rcard/.tile, hub .card, generic card/pane/
+         panel classes; sections only as fallback areas —
+         selectPhysicsRects drops any wrapper containing a
+         card, so each card is its own physics area. */
       var nodes = document.querySelectorAll(
-        '[data-pet-physics], main section, main article, ' +
-        '.card, .pane, .panel, section, article');
+        '[data-pet-physics], .card, .wcard, .rcard, .tile, ' +
+        '.pane, .panel, main section, main article, ' +
+        'section, article');
       var out = [], seen = [];
-      for (var i = 0; i < nodes.length && seen.length < 120; i++) {
+      for (var i = 0; i < nodes.length && seen.length < 160; i++) {
         var el = nodes[i];
         if (el === pet || seen.indexOf(el) >= 0) continue;
         seen.push(el);
         if (el.dataset && (el.dataset.petPlaceholder ||
             el.dataset.casuSelector !== undefined)) continue;
+        if (el.contains && el.contains(pet)) continue;
         var r = el.getBoundingClientRect();
         if (r.width < 80 || r.height < 48) continue;
         if (r.bottom < 0 || r.top > view.h ||
             r.right < 0 || r.left > view.w) continue;
-        out.push({ id: i, el: el, x: r.left, y: r.top,
-          w: r.width, h: r.height });
+        /* stable per-element id: wobble state must follow
+           the card across resamples, not the scan index */
+        if (!el.__casuPhysicsId)
+          el.__casuPhysicsId = ++emission.nextRectId;
+        out.push({ id: el.__casuPhysicsId, el: el,
+          x: r.left, y: r.top, w: r.width, h: r.height });
       }
-      /* outermost panes win: drop rects mostly contained
-         in a bigger kept rect (nested cards in a section
-         would double-collide) */
-      out.sort(function (a, b) { return b.w * b.h - a.w * a.h; });
-      var kept = [];
-      out.forEach(function (b) {
-        var contained = kept.some(function (k) {
-          return b.x >= k.x - 4 && b.y >= k.y - 4 &&
-            b.x + b.w <= k.x + k.w + 4 &&
-            b.y + b.h <= k.y + k.h + 4;
-        });
-        if (!contained && kept.length < 32) kept.push(b);
-      });
-      emission.rects = kept;
-      return kept;
+      emission.rects = selectPhysicsRects(out, 48);
+      return emission.rects;
     }
-    /* rooted wobble (full physics): hard pane hits impart
-       a capped spring impulse — translate ≤2.5px, rotate
-       ≤0.45deg, origin centre, original transform restored.
-       elements with their own transform are left alone.
-       max 8 wobbling at once. */
+    /* bendy per-card wobble (full physics, oz dec 18
+       23:37): each card its own state + spring; a hard hit
+       bends that card around the impact point (skew/scale/
+       rotate, elastic overshoot) instead of shaking the
+       page. rooted, capped, original transform/origin
+       restored; own-transform elements skipped; max 16. */
     function wobbleImpulse(hit) {
       if (petSettings.glyphPhysics !== 'full' ||
-          !hit || hit.impact < 180) return;
+          !hit || hit.impact < 140) return;
       var rect = emission.rects.filter(function (b) {
         return b.id === hit.id; })[0];
       if (!rect || !rect.el) return;
       var w = emission.wobbles[hit.id];
       if (!w) {
-        if (Object.keys(emission.wobbles).length >= 8) return;
+        if (Object.keys(emission.wobbles).length >= 16) return;
         var cs = null;
         try { cs = window.getComputedStyle(rect.el); } catch (e) {}
         if (cs && cs.transform && cs.transform !== 'none') return;
         w = emission.wobbles[hit.id] = { el: rect.el,
           orig: rect.el.style.transform || '',
           origOrigin: rect.el.style.transformOrigin || '',
-          x: 0, y: 0, rot: 0, vx: 0, vy: 0, vr: 0, raf: 0 };
-        rect.el.style.transformOrigin = 'center';
+          st: wobbleState(), raf: 0, last: 0 };
       }
-      w.vx += clamp(-hit.vx * 0.004, -1.2, 1.2);
-      w.vy += clamp(-hit.vy * 0.004, -1.2, 1.2);
-      w.vr += clamp((Math.random() - 0.5) * hit.impact *
-        0.00004, -0.12, 0.12);
-      if (!w.raf) w.raf = requestAnimationFrame(function () {
-        wobbleTick(hit.id); });
+      wobbleImpulseState(w.st, hit, rect);
+      w.el.style.transformOrigin =
+        w.st.ox.toFixed(1) + '% ' + w.st.oy.toFixed(1) + '%';
+      if (!w.raf) {
+        w.last = performance.now();
+        w.raf = requestAnimationFrame(function () {
+          wobbleTick(hit.id); });
+      }
     }
     function wobbleTick(id) {
       var w = emission.wobbles[id];
       if (!w) return;
       w.raf = 0;
-      w.vx = (w.vx - w.x * 0.09) * 0.86;
-      w.vy = (w.vy - w.y * 0.09) * 0.86;
-      w.vr = (w.vr - w.rot * 0.09) * 0.86;
-      w.x += w.vx; w.y += w.vy; w.rot += w.vr;
-      var energy = Math.abs(w.x) + Math.abs(w.y) +
-        Math.abs(w.rot) * 4 + Math.abs(w.vx) + Math.abs(w.vy);
-      if (energy < 0.02) {
+      var now = performance.now();
+      var energy = wobbleStep(w.st, (now - w.last) / 1000);
+      w.last = now;
+      if (energy < 0.004) {
         w.el.style.transform = w.orig;
         w.el.style.transformOrigin = w.origOrigin;
         delete emission.wobbles[id];
         return;
       }
-      w.el.style.transform = 'translate(' +
-        clamp(w.x, -2.5, 2.5).toFixed(2) + 'px,' +
-        clamp(w.y, -2.5, 2.5).toFixed(2) + 'px) rotate(' +
-        clamp(w.rot, -0.45, 0.45).toFixed(3) + 'deg)';
+      w.el.style.transformOrigin =
+        w.st.ox.toFixed(1) + '% ' + w.st.oy.toFixed(1) + '%';
+      w.el.style.transform = wobbleTransform(w.st);
       w.raf = requestAnimationFrame(function () {
         wobbleTick(id); });
     }
@@ -2612,6 +2706,10 @@
     sanitizeGlyphRamp: sanitizeGlyphRamp,
     paletteRamp: paletteRamp, rotatedLevel: rotatedLevel,
     emissionRate: emissionRate, emissionStep: emissionStep,
+    selectPhysicsRects: selectPhysicsRects,
+    wobbleState: wobbleState,
+    wobbleImpulseState: wobbleImpulseState,
+    wobbleStep: wobbleStep, wobbleTransform: wobbleTransform,
     blockDensity: blockDensity, drawGlyph: drawGlyph,
     EMISSION_CAP: EMISSION_CAP,
     component: { id: 'pet', version: 1,

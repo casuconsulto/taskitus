@@ -244,13 +244,17 @@
        weight multipliers, percent. {} = registry weights
        as authored; 0 disables an act, 300 triples it.
        only non-default entries persist. */
-    actionWeights: {} };
+    actionWeights: {},
+    /* audio-reactive (oz dec 19 16:16, desktop parity):
+       bobbing/colours from playing sounds. intensity 0 =
+       off; audioReactive is the master toggle. */
+    audioReactive: true, audioIntensity: 100 };
   var PET_SETTING_RANGES = {
     chaseProbability: [0, 100], chaseSpeed: [25, 200],
     chaseCooldownSec: [0, 120], floatSize: [50, 150],
     scrollIntensity: [0, 200], idleIntensity: [0, 200],
     glyphRotation: [0, 200], glyphEmission: [0, 200],
-    glyphEmissionThreshold: [0, 20] };
+    glyphEmissionThreshold: [0, 20], audioIntensity: [0, 200] };
   /* glyph palettes (density-ordered ramps, space = void),
      gigglebitch-style picker in theme settings. theme is
      absent here: it means the feature table's own ramp. */
@@ -566,6 +570,55 @@
       0.18 * (b.droop || 0) - 0.12 * (b.jitter || 0);
     return clamp(0.70 * m / 100 + tilt, 0.05, 0.97);
   }
+  /* audio-reactive shared params (oz dec 19 16:16):
+     beat/bass/mid/high (0..1) -> bob amplitude, glyph
+     density/churn, hue shift, brightness, sparkle.
+     battery mood composes: droop dampens, energy and
+     sparkle (inspiration) amplify, glitch adds churn.
+     reduced motion / intensity 0 = all zero. pure. */
+  var NEUTRAL_AUDIO = { beat: 0, bass: 0, mid: 0, high: 0,
+    bob: 0, density: 0, churn: 0, hueShift: 0,
+    brightness: 0, sparkle: 0, active: false };
+  function audioBands(data, sampleRate) {
+    if (!data || !data.length) return { bass: 0, mid: 0, high: 0 };
+    var sr = sampleRate > 0 ? sampleRate : 48000;
+    var nyq = sr / 2, bands = [[20, 250], [250, 4000], [4000, 16000]];
+    var out = bands.map(function (range) {
+      var lo = Math.max(0, Math.floor(range[0] / nyq * data.length));
+      var hi = Math.min(data.length,
+        Math.max(lo + 1, Math.ceil(range[1] / nyq * data.length)));
+      var sum = 0;
+      for (var i = lo; i < hi; i++) { var v = data[i] / 255; sum += v * v; }
+      return clamp01(Math.sqrt(sum / (hi - lo)) * 1.6);
+    });
+    return { bass: out[0], mid: out[1], high: out[2] };
+  }
+  function audioReactiveParams(bands, prev, batt, intensity, still) {
+    bands = bands || {}; prev = prev || {}; batt = batt || NEUTRAL_BATTERY;
+    var k = still ? 0 : clamp(intensity == null ? 100 : intensity, 0, 200) / 100;
+    if (!k) return Object.assign({}, NEUTRAL_AUDIO);
+    var bass = clamp01(bands.bass || 0), mid = clamp01(bands.mid || 0),
+      high = clamp01(bands.high || 0);
+    var beat = clamp01(Math.max(0, bass - clamp01(prev.bass || 0)) * 3.5 +
+      Math.max(0, (bass + mid) / 2 -
+        (clamp01(prev.bass || 0) + clamp01(prev.mid || 0)) / 2) * 1.5);
+    var mood = clamp(0.55 + 0.65 * (batt.energy == null ? 0.45 : batt.energy) -
+      0.55 * (batt.droop || 0), 0.2, 1.25);
+    var level = clamp01(bass * 0.5 + mid * 0.35 + high * 0.15);
+    return {
+      beat: beat, bass: bass, mid: mid, high: high,
+      bob: clamp01((beat * 0.85 + bass * 0.45) * k * mood),
+      density: clamp01((bass * 0.55 + mid * 0.3) * k * mood),
+      churn: clamp01((mid * 0.45 + high * 0.35 + beat * 0.3 +
+        (batt.glitch || 0) * 0.25) * k * mood),
+      hueShift: (mid * 55 + high * 85 + beat * 35) * k *
+        (0.6 + 0.7 * (batt.sparkle || 0)),
+      brightness: clamp01((level * 0.5 + beat * 0.35) * k *
+        (0.7 + 0.5 * (batt.brightness == null ? 1 : batt.brightness - 0.55))),
+      sparkle: clamp01((high * 0.65 + beat * 0.35) * k *
+        (0.35 + 0.9 * (batt.sparkle || 0)) * mood),
+      active: level > 0.03 || beat > 0.03 };
+  }
   function normalizePetSettings(ns) {
     var out = Object.assign({}, PET_SETTINGS_DEFAULTS);
     ns = ns || {};
@@ -586,6 +639,7 @@
     }
     if ('scrollFollow' in ns) out.scrollFollow = !!ns.scrollFollow;
     if ('idleActs' in ns) out.idleActs = !!ns.idleActs;
+    if ('audioReactive' in ns) out.audioReactive = !!ns.audioReactive;
     if (ns.glyphPalette === 'theme' ||
         ns.glyphPalette === 'custom' ||
         GLYPH_PALETTES[ns.glyphPalette])
@@ -1006,6 +1060,107 @@
     return colorCache[k] || (colorCache[k] =
       'hsl(' + h + ',' + sat + '%,' + light + '%)');
   }
+  /* shared audio source registry: every pet on the page
+     reads the same analysers. sources, in order: host
+     analyser (window.CasuPetAudioAnalyser or
+     casu:audio-analyser event), host levels
+     (casu:audio-levels {bass,mid,high} — the named
+     fallback for cross-origin player/stream audio the
+     page cannot analyse itself), same-page media via
+     captureStream (playback untouched), then
+     MediaElementSource for same-origin/CORS media only
+     (never hijack cross-origin media: rerouting it
+     through webaudio can silence it). no safe source =
+     neutral pet, never fake levels. */
+  var audioShared = global.__casuPetAudio ||
+    (global.__casuPetAudio = { ctx: null, analysers: [],
+      attempted: typeof WeakSet !== 'undefined' ? new WeakSet() : null,
+      levels: null, levelsAt: 0, source: 'none' });
+  function audioCtx() {
+    if (audioShared.ctx) return audioShared.ctx;
+    var AC = global.AudioContext || global.webkitAudioContext;
+    if (!AC) return null;
+    try { audioShared.ctx = new AC(); } catch (e) { return null; }
+    return audioShared.ctx;
+  }
+  function addAnalyser(an, source) {
+    if (!an || audioShared.analysers.indexOf(an) >= 0) return;
+    audioShared.analysers.push(an);
+    audioShared.source = source;
+  }
+  function mediaSafe(el) {
+    var src = el.currentSrc || el.src || '';
+    if (!src || /^(blob:|data:)/.test(src)) return true;
+    if (el.crossOrigin) return true;
+    try { return new URL(src, global.location.href).origin ===
+      global.location.origin; } catch (e) { return false; }
+  }
+  function attachMedia(el) {
+    if (!el || el.dataset && el.dataset.petAudio === 'off') return;
+    if (audioShared.attempted && audioShared.attempted.has(el)) return;
+    if (audioShared.attempted) audioShared.attempted.add(el);
+    if (!mediaSafe(el)) return; /* fallback: host levels */
+    var ctx = audioCtx(); if (!ctx) return;
+    if (ctx.resume) ctx.resume().catch(function () {});
+    try {
+      var stream = el.captureStream && el.captureStream();
+      if (stream && stream.getAudioTracks &&
+          stream.getAudioTracks().length) {
+        var an1 = ctx.createAnalyser(); an1.fftSize = 2048;
+        ctx.createMediaStreamSource(stream).connect(an1);
+        addAnalyser(an1, 'capture'); return;
+      }
+    } catch (e) {}
+    try {
+      var an2 = ctx.createAnalyser(); an2.fftSize = 2048;
+      var srcNode = ctx.createMediaElementSource(el);
+      srcNode.connect(an2); an2.connect(ctx.destination);
+      addAnalyser(an2, 'element');
+    } catch (e) {}
+  }
+  function scanAudioMedia() {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    if (global.CasuPetAudioAnalyser)
+      addAnalyser(global.CasuPetAudioAnalyser, 'host');
+    var els = document.querySelectorAll('audio,video');
+    for (var i = 0; i < els.length; i++)
+      if (!els[i].paused && !els[i].muted) attachMedia(els[i]);
+  }
+  if (typeof document !== 'undefined' && document.addEventListener &&
+      !audioShared.wired) {
+    audioShared.wired = true;
+    document.addEventListener('play', function (ev) {
+      if (ev.target && /^(AUDIO|VIDEO)$/.test(ev.target.tagName || ''))
+        attachMedia(ev.target);
+    }, true);
+    document.addEventListener('casu:audio-analyser', function (ev) {
+      addAnalyser(ev.detail && ev.detail.analyser, 'host');
+    });
+    document.addEventListener('casu:audio-levels', function (ev) {
+      var d = ev.detail || {};
+      audioShared.levels = { bass: clamp01(d.bass || 0),
+        mid: clamp01(d.mid || 0), high: clamp01(d.high || 0) };
+      audioShared.levelsAt = Date.now();
+      if (!audioShared.analysers.length) audioShared.source = 'levels';
+    });
+  }
+  function readAudioBands() {
+    var best = null;
+    audioShared.analysers.forEach(function (an) {
+      try {
+        var data = new Uint8Array(an.frequencyBinCount);
+        an.getByteFrequencyData(data);
+        var b = audioBands(data,
+          an.context && an.context.sampleRate);
+        if (!best || b.bass + b.mid + b.high >
+            best.bass + best.mid + best.high) best = b;
+      } catch (e) {}
+    });
+    if (best && best.bass + best.mid + best.high > 0.01) return best;
+    if (audioShared.levels && Date.now() - audioShared.levelsAt < 1500)
+      return audioShared.levels;
+    return best || { bass: 0, mid: 0, high: 0 };
+  }
   function mount(pet, opts) {
     opts = opts || {};
     if (!pet || !pet.getContext) return null;
@@ -1039,6 +1194,13 @@
     var totalClicks = 0, lastInteract = Date.now();
     try { totalClicks = parseInt(localStorage.getItem('tacitus-pet-clicks') || '0', 10) || 0; } catch (e) {}
     var petSettings = readPetSettings();
+    var audioFx = Object.assign({}, NEUTRAL_AUDIO);
+    var audioPrev = { bass: 0, mid: 0, high: 0 };
+    var audioSmooth = { bass: 0, mid: 0, high: 0 };
+    pet.dataset.petAudio = audioShared.source;
+    if (!still) { scanAudioMedia();
+      if (typeof setInterval !== 'undefined')
+        setInterval(scanAudioMedia, 3000); }
     pet.dataset.petChaseMode = petSettings.chaseMode;
     pet.dataset.petGlyphPalette = petSettings.glyphPalette;
     /* last rendered frame's glyphs (char + canvas pos +
@@ -2132,7 +2294,7 @@
          the reassembled frame lands exactly where the
          glyphs put him (no bob jump at handoff) */
       st.bobT = (st.bobT || 0) + (exploding ? 0 : dt * 16.667);
-      var bob = st.returning ? 0 : Math.sin(st.bobT / 430) * 4;
+      var bob = st.returning ? 0 : Math.sin(st.bobT / 430) * (4 + audioFx.bob * 9);
       st.lastBob = bob; st.lastTilt = tilt;
       pet.style.transform = 'translate(' +
         (st.pos.x - st.homeW / 2) + 'px,' +
@@ -2421,14 +2583,14 @@
       }
     });
     function colorFor(gx, gy, density, cols) {
-      var dim = feat.dim || 1;
+      var dim = (feat.dim || 1) * (1 + audioFx.brightness * 0.45);
       if (feat.color === 'rainbow' || feat.color === 'pastel') {
-        var hue = (gx / cols * 300 + gy / cols * 140 + t * 0.7) % 360;
+        var hue = (gx / cols * 300 + gy / cols * 140 + t * 0.7 + audioFx.hueShift) % 360;
         return hsl(hue, (feat.color === 'pastel' ? 70 : 100) * batt.saturation,
           (feat.color === 'pastel' ? 72 : 52 + density * 22) * dim * batt.brightness);
       }
       if (feat.color === 'bands') {
-        var bh = (Math.floor(gy / 6) * 47 + t * 0.4) % 360;
+        var bh = (Math.floor(gy / 6) * 47 + t * 0.4 + audioFx.hueShift) % 360;
         return hsl(bh, 90 * batt.saturation, (55 + density * 20) * batt.brightness);
       }
       if (feat.color === 'shades') {
@@ -2439,12 +2601,12 @@
       }
       if (feat.color === 'ink') return 'rgba(43,36,28,' + (Math.round((0.55 + density * 0.45) * 10) / 10) + ')';
       if (feat.color === 'duo') {
-        var h = density > 0.62 ? feat.hue : feat.hue2;
+        var h = (density > 0.62 ? feat.hue : feat.hue2) + audioFx.hueShift;
         var l = feat.bg === '#f2f2ee' || feat.bg === '#fdf3d8' || feat.bg === '#c0c0c0'
           ? 32 + density * 18 : 52 + density * 22;
         return hsl(h, 85 * batt.saturation, l * dim * batt.brightness);
       }
-      return hsl(feat.hue, 95 * batt.saturation, (48 + density * 30) * dim * batt.brightness);
+      return hsl(feat.hue + audioFx.hueShift, 95 * batt.saturation, (48 + density * 30) * dim * batt.brightness);
     }
     function accessory(cell) {
       var a = feat.accessory, u = W / 528;
@@ -2683,6 +2845,23 @@
       units = units == null ? 1 : units;
       if (!still) units *= batt.speed;
       t += units;
+      if (!still && petSettings.audioReactive &&
+          petSettings.audioIntensity > 0) {
+        var rawBands = readAudioBands();
+        ['bass', 'mid', 'high'].forEach(function (band) {
+          var target = rawBands[band] || 0;
+          var rate = target > audioSmooth[band] ? 0.55 : 0.16;
+          audioSmooth[band] += (target - audioSmooth[band]) * rate;
+        });
+        audioFx = audioReactiveParams(audioSmooth, audioPrev, batt,
+          petSettings.audioIntensity, still);
+        audioPrev = Object.assign({}, audioSmooth);
+        pet.dataset.petAudio = audioFx.active
+          ? audioShared.source : 'none';
+      } else if (audioFx.active) {
+        audioFx = Object.assign({}, NEUTRAL_AUDIO);
+        pet.dataset.petAudio = 'none';
+      }
       if (poke > 0) poke = Math.max(0, poke - units);
       if (scatter > 0) scatter = Math.max(0, scatter - units);
       var cols = Math.max(16, Math.round(baseCols * (feat.colsFactor || 1)));
@@ -2760,6 +2939,10 @@
         feat.motion === 'step8' ? Math.floor(t / 12) : t;
       var flick = Math.floor(stepT / (guideState === 'thinking' ? 3 : 7));
       if (guideState === 'speaking') bounce += Math.abs(Math.sin(t / 6)) * cell * 0.35;
+      if (audioFx.active) {
+        bounce += Math.abs(Math.sin(t / 7)) * audioFx.bob * cell * 1.6;
+        amp += audioFx.churn * cell * 0.8;
+      }
       if (!still && batt.hop > 0)
         bounce += Math.pow(Math.max(0, Math.sin(t / 28)), 3) * batt.hop * cell * 0.9;
       var paceX = still ? 0 : Math.sin(t / 30) * batt.pace * cell * 1.5;
@@ -2854,7 +3037,7 @@
           var dx = cells.dx[ci], dy = cells.dy[ci] - bounce;
           var d = cells.d[ci];
           var wob = Math.sin(stepT / 14 + d / (cell * 2)) * amp;
-          var edge = W * (0.36 + 0.22 * flung + pulse - 0.045 * batt.droop);
+          var edge = W * (0.36 + 0.22 * flung + pulse - 0.045 * batt.droop + audioFx.density * 0.045);
           var shapeD = null;
           if (actKind === 'shape' || actKind === 'glyph') {
             shapeD = shapeDensity(act.b.shape ||
@@ -2868,7 +3051,7 @@
           var density = shapeD != null
             ? cells.density[ci] * (1 - actEnv) + shapeD * actEnv
             : cells.density[ci];
-          if (hash(gx, gy, flick) > density + 0.25 - 0.3 * flung - (feat.sparse || 0) - 0.18 * batt.droop) continue;
+          if (hash(gx, gy, flick) > density + 0.25 - 0.3 * flung - (feat.sparse || 0) - 0.18 * batt.droop + audioFx.density * 0.16) continue;
           if (!blink) {
             var ex1 = W * 0.415 + eyeX, ex2 = W * 0.575 + eyeX;
             var ey = H * 0.46 + eyeY - bounce;
@@ -2936,8 +3119,8 @@
         }
       }
       ctx.shadowBlur = 0;
-      if (batt.sparkle > 0.02) {
-        var sparks = Math.round(batt.sparkle * 14);
+      if (batt.sparkle + audioFx.sparkle > 0.02) {
+        var sparks = Math.round((batt.sparkle + audioFx.sparkle) * 14);
         for (var sp = 0; sp < sparks; sp++) {
           var sAng = hash(sp, 7, 3) * Math.PI * 2;
           var sRad = W * (0.30 + 0.16 * hash(sp, 11, 5));
@@ -3098,6 +3281,9 @@
     wobbleImpulseState: wobbleImpulseState,
     wobbleStep: wobbleStep, wobbleTransform: wobbleTransform,
     blockDensity: blockDensity, drawGlyph: drawGlyph,
+    audioBands: audioBands,
+    audioReactiveParams: audioReactiveParams,
+    NEUTRAL_AUDIO: NEUTRAL_AUDIO,
     EMISSION_CAP: EMISSION_CAP,
     component: { id: 'pet', version: 1,
       settings: Object.keys(PET_SETTINGS_DEFAULTS) } };

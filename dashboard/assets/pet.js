@@ -239,7 +239,12 @@
        edges (old), bounce = viewport sides + page panes
        are physical, full = bounce + panes wobble rooted
        when hit hard enough. */
-    glyphPhysics: 'bounce' };
+    glyphPhysics: 'bounce',
+    /* action probabilities (oz dec 18 19:14): per-act
+       weight multipliers, percent. {} = registry weights
+       as authored; 0 disables an act, 300 triples it.
+       only non-default entries persist. */
+    actionWeights: {} };
   var PET_SETTING_RANGES = {
     chaseProbability: [0, 100], chaseSpeed: [25, 200],
     chaseCooldownSec: [0, 120], floatSize: [50, 150],
@@ -454,6 +459,23 @@
     if (typeof ns.glyphPaletteCustom === 'string')
       out.glyphPaletteCustom =
         Array.from(ns.glyphPaletteCustom).slice(0, 64).join('');
+    /* action weight multipliers: known act ids only,
+       clamped 0-300, default 100 pruned so the persisted
+       object only carries what oz actually changed. */
+    out.actionWeights = {};
+    if (ns.actionWeights &&
+        typeof ns.actionWeights === 'object' &&
+        typeof BEHAVIORS !== 'undefined' && BEHAVIORS) {
+      var known = {};
+      BEHAVIORS.forEach(function (b) { known[b.id] = 1; });
+      for (var aid in ns.actionWeights) {
+        if (!known[aid]) continue;
+        var mult = Number(ns.actionWeights[aid]);
+        if (!isFinite(mult)) continue;
+        mult = Math.round(clamp(mult, 0, 300));
+        if (mult !== 100) out.actionWeights[aid] = mult;
+      }
+    }
     return out;
   }
   function readPetSettings() {
@@ -703,10 +725,13 @@
        his centre across the page, then converge and
        restructure at another location (oz dec 18 14:50). */
     { id: 'explode-teleport', kind: 'explode', outOfCage: true, triggers: ['outclick'], minClicks: 0, weight: 1.5, cooldown: 20000, dur: 3400, affinity: { glitch: 2, energy: 1 } },
-    /* self-explode (oz dec 18 16:04): occasionally of his own
-       accord, not just a bunch of taps. low weight, long
-       cooldown; wander gets its own rare roll in wanderPlay. */
-    { id: 'explode-idle', kind: 'explode', triggers: ['idle'], minClicks: 0, weight: 0.25, cooldown: 240000, dur: 3400, affinity: { glitch: 2, energy: 1 } },
+    /* self-explode (oz dec 18 16:04, retuned 19:14):
+       occasionally of his own accord, not just a bunch of
+       taps. no long cooldown — low weight in the normal
+       pool, so in theory it can land on any roll, just
+       rarely. wanderPlay force-includes it in the wander
+       pool the same way (no separate rare roll). */
+    { id: 'explode-idle', kind: 'explode', triggers: ['idle'], minClicks: 0, weight: 0.25, cooldown: 0, dur: 3400, affinity: { glitch: 2, energy: 1 } },
     { id: 'barrel-roll', kind: 'spin', outOfCage: true, triggers: ['outclick'], minClicks: 0, weight: 1.3, cooldown: 8000, dur: 1400, affinity: { energy: 2 } },
     { id: 'orbit-loop', kind: 'loop', outOfCage: true, triggers: ['outclick'], minClicks: 3, weight: 1.2, cooldown: 12000, dur: 2200, affinity: { pace: 2, energy: 1 } },
     { id: 'dive-swoop', kind: 'dive', outOfCage: true, triggers: ['outclick'], minClicks: 3, weight: 1.2, cooldown: 12000, dur: 1800, affinity: { energy: 1, agitation: 1 } },
@@ -733,19 +758,32 @@
     };
   }
   /* weighted sample from the registry. ctx: {trigger, clicks,
-     batt, lastRun:{id:ms}, now, exclude}. deterministic given
-     a seeded rng. battery affinity multiplies weight:
-     w * (1 + sum(affinity[k] * batt[k])). */
+     batt, lastRun:{id:ms}, now, exclude, weights:{id:pct},
+     alsoInclude:[id]}. deterministic given a seeded rng.
+     battery affinity multiplies weight:
+     w * (1 + sum(affinity[k] * batt[k])). ctx.weights is
+     oz's per-act probability editor (dec 18 19:14):
+     multiplier percent on the registry weight, 0 disables.
+     alsoInclude force-admits acts past trigger/outOfCage
+     scoping (wander pool includes explode-idle) — every
+     other gate (clicks, pages, cooldown, exclude, disabled,
+     zero weight) still applies. */
   function sampleBehavior(ctx, rng) {
     ctx = ctx || {}; rng = rng || Math.random;
     var now = ctx.now || Date.now();
     var pool = BEHAVIORS.filter(function (b) {
-      if (b.triggers.indexOf(ctx.trigger) < 0) return false;
+      var forced = ctx.alsoInclude &&
+        ctx.alsoInclude.indexOf(b.id) >= 0;
+      if (!forced) {
+        if (b.triggers.indexOf(ctx.trigger) < 0) return false;
+        if (!!b.outOfCage !== !!ctx.outOfCage) return false;
+      }
       if ((ctx.clicks || 0) < b.minClicks) return false;
       if (b.pages && b.pages.indexOf(ctx.page) < 0) return false;
-      if (!!b.outOfCage !== !!ctx.outOfCage) return false;
       if (ctx.exclude && b.id === ctx.exclude) return false;
       if (ctx.disabled && ctx.disabled.indexOf(b.id) >= 0) return false;
+      if (ctx.weights && b.id in ctx.weights &&
+          !(Number(ctx.weights[b.id]) > 0)) return false;
       var last = ctx.lastRun && ctx.lastRun[b.id];
       var cooldown = ctx.cooldowns && b.id in ctx.cooldowns
         ? ctx.cooldowns[b.id] : b.cooldown;
@@ -755,6 +793,8 @@
     if (!pool.length) return null;
     var weights = pool.map(function (b) {
       var w = b.weight;
+      if (ctx.weights && b.id in ctx.weights)
+        w *= Math.max(0, Number(ctx.weights[b.id]) || 0) / 100;
       if (ctx.batt) for (var k in b.affinity)
         w *= 1 + b.affinity[k] * (ctx.batt[k] || 0);
       return w;
@@ -916,6 +956,10 @@
     }
     function startAct(b, target, trigger) {
       if (!b) return null;
+      /* action editor zero = disabled, guaranteed paths too;
+         explicit manual api call still wins */
+      if (trigger !== 'manual' &&
+          petSettings.actionWeights[b.id] === 0) return null;
       if (disabledBehaviors(petSettings).indexOf(b.id) >= 0)
         return null;
       if (isFloatKind(b) && (still || !canFloat)) return null;
@@ -956,6 +1000,7 @@
         disabled: disabledBehaviors(petSettings),
         cooldowns: { 'zoom-chase':
           petSettings.chaseCooldownSec * 1000 },
+        weights: petSettings.actionWeights,
         exclude: lastActId };
       var b = sampleBehavior(ctx);
       /* chase sampled but probability roll fails: resample
@@ -1007,21 +1052,19 @@
     }
     /* wander play (oz dec 18 15:15): sample an out-of-cage
        act while roaming — he plays with the page/cursor
-       when he chooses. explode mostly poke-only, but rarely
-       of his own accord (oz dec 18 16:04). */
+       when he chooses. explode-idle rides the same pool at
+       its low registry weight (oz dec 18 19:14: no separate
+       rare roll, no long cooldown — weighted like
+       everything else, could land any roll). */
     function wanderPlay() {
       if (!floatState || floatState.mode !== 'wander' ||
           outAct) return null;
-      var boom = BEHAVIORS.filter(function (b) {
-        return b.id === 'explode-idle'; })[0];
-      if (boom && Math.random() < 0.04 &&
-          (!lastRun[boom.id] ||
-           Date.now() - lastRun[boom.id] >= boom.cooldown))
-        return startOutAct(boom);
       var b = sampleBehavior({ trigger: 'outclick',
         clicks: totalClicks, batt: batt, lastRun: lastRun,
         page: pet.dataset.petPage || opts.page,
         outOfCage: true, exclude: lastActId,
+        weights: petSettings.actionWeights,
+        alsoInclude: ['explode-idle'],
         disabled: ['explode-teleport'] });
       return b ? startOutAct(b) : null;
     }
@@ -1488,6 +1531,7 @@
     }
     function startOutAct(b) {
       if (!b || !floatState) return null;
+      if (petSettings.actionWeights[b.id] === 0) return null;
       outAct = { b: b, start: Date.now() };
       lastRun[b.id] = outAct.start; lastActId = b.id;
       pet.dataset.petOutAct = b.id;
@@ -1868,6 +1912,7 @@
           startOutAct(sampleBehavior({ trigger: 'outclick',
             clicks: totalClicks, batt: batt, lastRun: lastRun,
             page: pet.dataset.petPage || opts.page,
+            weights: petSettings.actionWeights,
             outOfCage: true, exclude: lastActId }));
         }
       } else if (pokes.length >= 5) {

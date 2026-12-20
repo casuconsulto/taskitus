@@ -1,0 +1,30 @@
+{
+  "name": "daily · the battery + lifelog · oz",
+  "short_name": "daily",
+  "description": "daily is the home for the things i do every day — the battery and the lifelog, merged by day. 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent and their positive inverses 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment, each 0–10, plus physical, emotional, mental, spiritual.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "background_color": "#060606",
+  "theme_color": "#060606",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

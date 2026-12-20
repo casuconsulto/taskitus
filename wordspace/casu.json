@@ -1,0 +1,21 @@
+{
+  "embed": {
+    "web": true,
+    "entry": "index.html",
+    "rendered_entry": "embed.html",
+    "image_asset": "og-image.png",
+    "favicon_asset": "apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "etymology explorer",
+      "description": "Start at a modern word, work back to its roots, and explore laterally - PIE roots, families and descendants, and the word pieces they are made of.",
+      "canonical_url": "https://wordspace.casuconsulto.click/",
+      "image": "https://wordspace.casuconsulto.click/og-image.png",
+      "image_alt": "wordspace - a branching etymology tree on parchment",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#f7f3ea",
+      "favicon": "/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

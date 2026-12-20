@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "your muse dash",
+      "description": "your muse dash — oz's personal dashboard. passcode-gated.",
+      "canonical_url": "https://dashboard.casuconsulto.click/",
+      "image": "https://dashboard.casuconsulto.click/assets/og-image.png",
+      "image_alt": "your muse dash",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#f3f4f1",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

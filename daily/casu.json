@@ -1,0 +1,20 @@
+{
+  "embed": {
+    "web": true,
+    "entry": "index-static.html",
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "daily · the battery + lifelog · oz",
+      "description": "daily is the home for the things i do every day — the battery and the lifelog, merged by day. 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent and their positive inverses 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment, each 0–10, plus physical, emotional, mental, spiritual.",
+      "canonical_url": "https://daily.casuconsulto.click/",
+      "image": "https://daily.casuconsulto.click/assets/og-image.png",
+      "image_alt": "daily — the battery tracker and lifelog, glitch broadcast style",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#060606",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "trackist — a renoise-style tracker in the browser",
+      "description": "a renoise-style tracker in the browser — pattern editor, sampler, mixer and synth lab, loading .xrns, .mod, .xm, .s3m and .it modules, with a built-in chiptune library.",
+      "canonical_url": "https://trackist.casuconsulto.click/",
+      "image": "https://trackist.casuconsulto.click/assets/og-image.png",
+      "image_alt": "trackist — a tracker pattern grid in neon green, pink and cyan on black",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#101010",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

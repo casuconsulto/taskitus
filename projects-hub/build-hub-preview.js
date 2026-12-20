@@ -31,7 +31,7 @@ console.log('wrote api/_hub-seed.json (identical to registry-seed.json)');
 // --- public repo snapshot via gh (authenticated; the unauthenticated
 // API is rate-limited to 0 on this egress) ---
 const raw = execFileSync('gh', [
-  'repo', 'list', 'ozmos343', '--limit', '100',
+  'repo', 'list', 'casuconsulto', '--limit', '100',
   '--json', 'name,description,primaryLanguage,url,pushedAt,visibility',
 ], { encoding: 'utf8' });
 const repos = JSON.parse(raw)
@@ -47,7 +47,7 @@ const repos = JSON.parse(raw)
 const snapDst = path.join(here, 'api', '_hub-repos-snapshot.json');
 fs.writeFileSync(snapDst, JSON.stringify({
   _meta: {
-    source: 'gh repo list ozmos343 (public only)',
+    source: 'gh repo list casuconsulto (public only)',
     extracted: new Date().toISOString().slice(0, 10),
     note: 'fallback for api/hub-preview.js when the live GitHub API fetch fails; regenerate with build-hub-preview.js',
   },

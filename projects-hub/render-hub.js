@@ -64,7 +64,7 @@ async function fetchRegistry() {
 function fetchRepos() {
   try {
     const raw = execFileSync('gh', [
-      'repo', 'list', 'ozmos343', '--limit', '100',
+      'repo', 'list', 'casuconsulto', '--limit', '100',
       '--json', 'name,description,primaryLanguage,url,pushedAt,visibility',
     ], { encoding: 'utf8' });
     return JSON.parse(raw)
@@ -106,7 +106,20 @@ async function main() {
       pushedAt: r.pushedAt || '',
       visibility: 'PUBLIC',
     }));
-    fs.writeFileSync(SNAPSHOT_PATH, JSON.stringify(bundle, null, 2) + '\n');
+    if (!repos.length) {
+      // registry bundle rows empty since org move (dec 20 2026):
+      // fall back to live gh casuconsulto list rather than render
+      // a hub with the github section silently deleted.
+      const live = fetchRepos();
+      if (live && live.length) {
+        repos = live;
+        source += ' + gh casuconsulto (bundle githubRows empty)';
+      }
+    }
+    // never poison the last-good snapshot with an empty-rows bundle
+    if ((bundle.githubRows || []).length) {
+      fs.writeFileSync(SNAPSHOT_PATH, JSON.stringify(bundle, null, 2) + '\n');
+    }
   } else if (fs.existsSync(SNAPSHOT_PATH)) {
     source = 'registry-snapshot.json (last good)';
     const snap = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, 'utf8'));
@@ -128,7 +141,7 @@ async function main() {
       repos = live;
       fs.writeFileSync(path.join(here, 'api', '_hub-repos-snapshot.json'), JSON.stringify({
         _meta: {
-          source: 'gh repo list ozmos343 (public only)',
+          source: 'gh repo list casuconsulto (public only)',
           extracted: new Date().toISOString().slice(0, 10),
           note: 'fallback for api/hub-preview.js when the live GitHub API fetch fails; regenerate with build-hub-preview.js or render-hub.js',
         },

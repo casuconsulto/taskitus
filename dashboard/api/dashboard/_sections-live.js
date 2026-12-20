@@ -11,7 +11,8 @@
 //     prompt), crossword (deterministic daily word-square rotation)
 //   fetched: weather module + weather basics chip (NWS api.weather.gov,
 //     Austin point; no key), github repos (public GitHub API,
-//     ozmos343; latest-commit fields from the public events feed),
+//     casuconsulto org + ozmos343 profile repo since the Dec 19, 2026
+//     transfer; latest-commit fields from the public events feeds),
 //     digest (api.casuconsulto.click/digest/latest.json — editions
 //     ingested there by digest-api's publish.py from the digest
 //     space; public read, no token server-side or otherwise)
@@ -166,10 +167,21 @@ async function fetchWeather(fetchImpl) {
 // from the public events feed (commit fields absent when no recent push
 // event — snapshot merge fills those per repo in withLiveSections).
 async function fetchGithub(fetchImpl) {
-  const [repos, events] = await Promise.all([
-    fetchJson('https://api.github.com/users/ozmos343/repos?per_page=100&sort=pushed&type=owner', fetchImpl),
+  // Dec 19, 2026: 87 repos transferred ozmos343 -> casuconsulto org;
+  // only the ozmos343 profile repo remains under the user. Fetch both
+  // or the live list collapses to that one profile repo.
+  const [orgRepos, userRepos, orgEvents, userEvents] = await Promise.all([
+    fetchJson('https://api.github.com/orgs/casuconsulto/repos?per_page=100&sort=pushed&type=public', fetchImpl),
+    fetchJson('https://api.github.com/users/ozmos343/repos?per_page=100&sort=pushed&type=owner', fetchImpl).catch(() => []),
+    fetchJson('https://api.github.com/orgs/casuconsulto/events?per_page=100', fetchImpl).catch(() => []),
     fetchJson('https://api.github.com/users/ozmos343/events/public?per_page=100', fetchImpl).catch(() => []),
   ]);
+  const repos = [...(Array.isArray(orgRepos) ? orgRepos : []),
+    ...(Array.isArray(userRepos) ? userRepos : [])]
+    .filter((r) => !r.private)
+    .sort((a, b) => String(b.pushed_at || '').localeCompare(String(a.pushed_at || '')));
+  const events = [...(Array.isArray(orgEvents) ? orgEvents : []),
+    ...(Array.isArray(userEvents) ? userEvents : [])];
   const commitByRepo = {};
   for (const ev of Array.isArray(events) ? events : []) {
     if (ev.type !== 'PushEvent' || commitByRepo[ev.repo.name]) continue;

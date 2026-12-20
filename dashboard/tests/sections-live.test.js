@@ -45,19 +45,23 @@ const failFetch = async () => { throw new Error('down'); };
     if (url.includes('/points/')) return { properties: { forecastHourly: 'https://x/h', forecast: 'https://x/f' } };
     if (url === 'https://x/h') return { properties: { periods: [{ temperature: 61, shortForecast: 'Sunny', windSpeed: '5 mph' }] } };
     if (url === 'https://x/f') return { properties: { periods: [{ name: 'Today', shortForecast: 'Sunny', temperature: 70 }] } };
-    if (url.includes('/repos')) return [{ name: 'a', full_name: 'ozmos343/a', html_url: 'https://github.com/ozmos343/a', description: 'd', language: 'JS', default_branch: 'main', fork: false }];
+    if (url.includes('/orgs/casuconsulto/repos')) return [{ name: 'a', full_name: 'casuconsulto/a', html_url: 'https://github.com/casuconsulto/a', description: 'd', language: 'JS', default_branch: 'main', fork: false, private: false, pushed_at: '2026-12-12T17:00:00Z' }];
+    if (url.includes('/users/ozmos343/repos')) return [{ name: 'ozmos343', full_name: 'ozmos343/ozmos343', html_url: 'https://github.com/ozmos343/ozmos343', description: null, language: null, default_branch: 'main', fork: false, private: false, pushed_at: '2026-12-11T17:00:00Z' }];
     if (url.includes('/digest/latest.json')) return {
       edition: { date: '2026-12-12', overview: 'o', generatedAt: '2026-12-12T12:28:31Z',
         stories: [{ rank: 1, title: 't' }], projects: [] },
       previousEdition: { date: '2026-12-11', stories: [], projects: [] },
       archive: [{ date: '2026-12-12', overview: 'o', storyCount: 1, projectCount: 0 }] };
-    if (url.includes('/events')) return [{ type: 'PushEvent', repo: { name: 'ozmos343/a' }, created_at: '2026-12-12T17:00:00Z', payload: { commits: [{ message: 'feat: x', sha: '1234567890', author: { name: 'oz' } }] } }];
+    if (url.includes('/orgs/casuconsulto/events')) return [{ type: 'PushEvent', repo: { name: 'casuconsulto/a' }, created_at: '2026-12-12T17:00:00Z', payload: { commits: [{ message: 'feat: x', sha: '1234567890', author: { name: 'oz' } }] } }];
+    if (url.includes('/events')) return [];
     throw new Error(url);
   } });
   const live = await withLiveSections(snap, { now: SAT, fetchImpl: okFetch });
   assert.strictEqual(live.live.weather, true);
   assert.strictEqual(live.live.github, true);
   assert.ok(live.data.modules[1].title.includes('61°F'));
+  assert.strictEqual(live.data.github.length, 2); // org repo + ozmos343 profile
+  assert.strictEqual(live.data.github[0].url, 'https://github.com/casuconsulto/a');
   assert.strictEqual(live.data.github[0].commitMessage, 'feat: x');
   assert.strictEqual(live.data.github[0].commitHash, '1234567');
   assert.strictEqual(live.live.digest, true);

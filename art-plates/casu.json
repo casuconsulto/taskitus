@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "Art Plates",
+      "description": "30 hand-drawn art plates — ink, marker and pastel drawings on notebook paper, each with a full visual analysis — plus a group shot of plates 29–31.",
+      "canonical_url": "https://plates.casuconsulto.click/",
+      "image": "https://plates.casuconsulto.click/assets/og-image.png",
+      "image_alt": "Art Plates — hand-drawn ink and marker biomechanical totem on ruled notebook paper",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#000000",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "ipa playground",
+      "description": "Play with how English sounds — pattern search, rhyme, slant, assonance.",
+      "canonical_url": "https://ipa.casuconsulto.click/",
+      "image": "https://ipa.casuconsulto.click/assets/og-image.png",
+      "image_alt": "IPA Playground — play with how English sounds",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#020503",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

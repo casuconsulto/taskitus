@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "essays & compendiums",
+      "description": "Long-form essays and compendiums, mostly Google Docs. Nearly all of them carry their own AI transparency rider — each one is kept exactly as written, at the end of the piece where it belongs.",
+      "canonical_url": "https://essays.casuconsulto.click/",
+      "image": "https://essays.casuconsulto.click/assets/og-image.png",
+      "image_alt": "essays and compendiums — long-form essays, kept exactly as written",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#090c0a",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

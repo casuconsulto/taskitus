@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "barback",
+      "description": "write it. hear how it lands. rhyme by sound, not spelling.",
+      "canonical_url": "https://barback.casuconsulto.click/",
+      "image": "https://barback.casuconsulto.click/assets/og-image.png",
+      "image_alt": "barback — write it. hear how it lands. rhyme by sound, not spelling.",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#08080a",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

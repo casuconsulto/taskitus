@@ -1,0 +1,30 @@
+{
+  "name": "Suno Explorer — ozmos, the full Suno catalog",
+  "short_name": "Suno Explorer",
+  "description": "Every track in ozmos's Suno library — 2,881 tracks, published and unpublished — cross-linked to the lyric sheets he wrote in Drive and the videos he posted to YouTube.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "background_color": "#0f0f0d",
+  "theme_color": "#0f0f0d",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "playground/assets/og-image.png",
+    "favicon_asset": "apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "kinesys — upload a track, get a lyric video",
+      "description": "upload a track and its lyric sheet, compose the motion in the playground, render the video.",
+      "canonical_url": "https://kinesys.casuconsulto.click/",
+      "image": "https://kinesys.casuconsulto.click/playground/assets/og-image.png",
+      "image_alt": "kinesys — kinetic typography in neon green, pink and cyan on black",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#0f0f0f",
+      "favicon": "/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

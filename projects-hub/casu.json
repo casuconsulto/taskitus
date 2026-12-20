@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "hi, i'm oz.",
+      "description": "Everything I'm building, in one place. Music, writing, and software directed by oz — 39 projects and works in progress.",
+      "canonical_url": "https://casuconsulto.click/",
+      "image": "https://casuconsulto.click/assets/og-image.png",
+      "image_alt": "hi, i'm oz. — Everything I'm building, in one place.",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#060606",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

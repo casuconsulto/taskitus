@@ -1,0 +1,30 @@
+{
+  "name": "essays & compendiums",
+  "short_name": "essays reader",
+  "description": "Long-form essays and compendiums, mostly Google Docs. Nearly all of them carry their own AI transparency rider — each one is kept exactly as written, at the end of the piece where it belongs.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "background_color": "#090c0a",
+  "theme_color": "#090c0a",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

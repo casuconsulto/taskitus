@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "icons/icon-192.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "CYBERGNOSIS — Rogue Simulation Roguelite",
+      "description": "CYBERGNOSIS is a rogue simulation roguelite.",
+      "canonical_url": "https://cybergnosis.casuconsulto.click/",
+      "image": "https://cybergnosis.casuconsulto.click/assets/og-image.png",
+      "image_alt": "CYBERGNOSIS — Rogue Simulation Roguelite",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#070b10",
+      "favicon": "/icons/icon-192.png",
+      "manifest": "manifest.webmanifest"
+    }
+  }
+}

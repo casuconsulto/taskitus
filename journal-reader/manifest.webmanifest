@@ -1,0 +1,30 @@
+{
+  "name": "journal",
+  "short_name": "journal reader",
+  "description": "Handwritten recovery journal, October 26 – November 25, 2026 — meeting notes, process group, and the words of the day, transcribed in full.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "background_color": "#040505",
+  "theme_color": "#040505",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

@@ -206,7 +206,6 @@ l.href="/assets/fonts/"+f;document.head.appendChild(l);});})();
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
-<link rel="icon" href="data:," />
 <title>orchestration</title>
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <meta name="description" content="how work moves from oz's message to done — who touches it, in what order, and where it can stall." />
@@ -496,6 +495,11 @@ html[data-font] body{font-family:var(--casu-font)}
 .count .v{color:var(--ink)}
 .elabel{fill:var(--faint)}
 </style>
+<!-- casu embed identity (casu.json embed.identity) -->
+<link rel="canonical" href="https://orchestration.casuconsulto.click/" />
+<meta name="theme-color" content="#090909" />
+<link rel="icon" type="image/png" href="/assets/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
 </head>
 <body>
 <canvas id="glyphField" aria-hidden="true"></canvas>
@@ -753,7 +757,7 @@ var TOKEN_STEPS=[
  {title:"seneca routes", nodes:["seneca","queue"],
   text:"12:52, seneca routes the item to eitri."},
  {title:"markus claims, interrupted four times", nodes:["markus","eitri","seneca"],
-  text:"12:57 markus picks it up. across the afternoon the attempt is interrupted four times (13:02, 17:54, 18:06, 18:21 \u2014 reason_code error, rc 124) and seneca retries the item to eitri after each one (17:44, 17:56, 18:11, 18:35). markus keeps claiming it and working."},
+  text:"12:57 markus picks it up. across the afternoon the attempt is interrupted four times (13:02, 17:54, 18:06, 18:21 — reason_code error, rc 124) and seneca retries the item to eitri after each one (17:44, 17:56, 18:11, 18:35). markus keeps claiming it and working."},
  {title:"the build lands", nodes:["markus","janus","hermes"],
   text:"18:42, markus reports steps 1\u20134 done: the janus.py counting layer (--output-format json, usage logged to the ledger), ledger.py (sqlite store, durable copy synced to drive), sqlite_reader.py (pure-python protobuf decoder, read-only, conversation_id reconciliation), and the voice card resolved (short form operative). all 12 tests pass in agent-projects/agy-router/test/ (13 total including eitri)."},
  {title:"stalled, honestly", nodes:["markus","queue"],

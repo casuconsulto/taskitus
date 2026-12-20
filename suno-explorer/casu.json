@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "Suno Explorer — ozmos, the full Suno catalog",
+      "description": "Every track in ozmos's Suno library — 2,881 tracks, published and unpublished — cross-linked to the lyric sheets he wrote in Drive and the videos he posted to YouTube.",
+      "canonical_url": "https://suno.casuconsulto.click/",
+      "image": "https://suno.casuconsulto.click/assets/og-image.png",
+      "image_alt": "Suno Explorer — 2,881 tracks, published and unpublished, in a black and neon glitch banner",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#0f0f0d",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

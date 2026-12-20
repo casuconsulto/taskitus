@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "Recomp Vault — Native Decomp & Static Recomp Catalog",
+      "description": "Curated catalog of native game decompilations and static recompilations for PC. Direct downloads, asset requirements, and Recomp Launcher integration.",
+      "canonical_url": "https://recomp.casuconsulto.click/",
+      "image": "https://recomp.casuconsulto.click/assets/og-image.png",
+      "image_alt": "Recomp Vault — native decomp and static recomp catalog",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#050505",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

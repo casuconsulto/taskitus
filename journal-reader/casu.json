@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "journal",
+      "description": "Handwritten recovery journal, October 26 – November 25, 2026 — meeting notes, process group, and the words of the day, transcribed in full.",
+      "canonical_url": "https://journal.casuconsulto.click/",
+      "image": "https://journal.casuconsulto.click/assets/og-image.png",
+      "image_alt": "journal — a handwritten recovery journal, October 26 to November 25, 2026",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#040505",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

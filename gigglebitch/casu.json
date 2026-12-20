@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "gigglebitch — glitch layer composer",
+      "description": "A layer composer over the gigglebitch engine: renders run through the Python API — the same 21 effects, 20 blend modes and .glitch format as the pipeline.",
+      "canonical_url": "https://glitch.casuconsulto.click/",
+      "image": "https://glitch.casuconsulto.click/assets/og-image.png",
+      "image_alt": "gigglebitch — glitch layer composer",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#140f10",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

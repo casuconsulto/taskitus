@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "music — every track oz actually made",
+      "description": "music — every track oz actually made, one at a time. 626 tracks across 28 SoundCloud accounts, with a player and a place for his own notes.",
+      "canonical_url": "https://music.casuconsulto.click/",
+      "image": "https://music.casuconsulto.click/assets/og-image.png",
+      "image_alt": "music — every track oz actually made, 626 tracks across 28 accounts",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#060606",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

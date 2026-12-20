@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "lyrics database",
+      "description": "oz's own words, searchable. retrieve, juxtapose, finish — never written by a machine.",
+      "canonical_url": "https://lyrics.casuconsulto.click/",
+      "image": "https://lyrics.casuconsulto.click/assets/og-image.png",
+      "image_alt": "lyrics database — scattered lyric fragments in neon green, pink and cyan on black",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#060707",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

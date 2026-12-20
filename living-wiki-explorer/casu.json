@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "living wiki explorer",
+      "description": "The living wiki, browsable — explore oz's wiki by branch and entry, and read the full text of every entry.",
+      "canonical_url": "https://wiki.casuconsulto.click/",
+      "image": "https://wiki.casuconsulto.click/assets/og-image.png",
+      "image_alt": "living wiki explorer — a branching tree of connected nodes in cyan, pink and green on black",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#050505",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

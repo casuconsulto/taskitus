@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "orchestration",
+      "description": "how work moves from oz's message to done — who touches it, in what order, and where it can stall.",
+      "canonical_url": "https://orchestration.casuconsulto.click/",
+      "image": "https://orchestration.casuconsulto.click/assets/og-image.png",
+      "image_alt": "orchestration — how work moves from oz's message to done",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#090909",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

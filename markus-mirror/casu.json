@@ -1,0 +1,19 @@
+{
+  "embed": {
+    "web": true,
+    "image_asset": "assets/og-image.png",
+    "favicon_asset": "assets/apple-touch-icon.png",
+    "manifest_asset": "manifest.webmanifest",
+    "identity": {
+      "title": "markus — a mirror of oz",
+      "description": "a generative mirror of oz, built from his self-assessment dossier: the claims he makes about himself, checked against the writing and lyrics he actually produced.",
+      "canonical_url": "https://markus.casuconsulto.click/",
+      "image": "https://markus.casuconsulto.click/assets/og-image.png",
+      "image_alt": "markus — a fractured mirror dissolving into neon glyphs on black",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#040303",
+      "favicon": "/assets/apple-touch-icon.png",
+      "manifest": "/manifest.webmanifest"
+    }
+  }
+}

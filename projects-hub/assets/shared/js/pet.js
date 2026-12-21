@@ -786,6 +786,22 @@
     if (!intensity || intensity <= 0) return Infinity;
     return Math.max(4, Math.round(14 * 100 / intensity));
   }
+  /* return-home plan (pure, tested; oz dec 21: "it should
+     not stay at the same size it is in the hero"). scaling
+     toward 1 is landing continuity, only worth it when the
+     home slot is reachable inside the viewport. scrolled
+     past the hero, home is off-screen and pos clamps to the
+     viewport edge, so wantScale 1 just grows him to full
+     home size (~440px on the hub) and hangs him huge until
+     the return timeout. unreachable home: stay at float
+     scale, finish the moment the act ends. */
+  function returnPlan(home, view, size, floatScale) {
+    var m = size / 2 + 2;
+    var canLand = home.x >= m && home.x <= view.w - m &&
+      home.y >= m && home.y <= view.h - m;
+    return { canLand: canLand,
+      wantScale: canLand ? 1 : floatScale };
+  }
   /* explode-teleport plan (pure, tested; oz dec 18 14:50
      radial explosion, 15:01 actual glyphs): the particles
      ARE the glyphs he is currently made of — captured from
@@ -2314,11 +2330,15 @@
          invisible body relocates to the destination */
       if (!exploding &&
           (st.returning || (st.mode === 'act' && p >= returnFrac))) {
-        desired = home; wantScale = 1;
+        desired = home;
+        var plan = returnPlan(home, view, size,
+          floatTargetScale());
+        wantScale = plan.wantScale;
         var distHome = Math.hypot(st.pos.x - home.x,
           st.pos.y - home.y);
         if ((distHome < 7 && st.scale > 0.96 &&
              (st.returning || p >= 1)) ||
+            (!plan.canLand && (st.returning || p >= 1)) ||
             (st.returning && now - st.returnStart > 2600) ||
             (st.mode === 'act' && p > 1.7)) {
           finishFloat();
@@ -3497,6 +3517,7 @@
     LEGACY_ACT_IDS: LEGACY_ACT_IDS,
     toyCatchChance: toyCatchChance,
     chaseDesired: chaseDesired, floatStep: floatStep,
+    returnPlan: returnPlan,
     wanderDecision: wanderDecision, wanderTarget: wanderTarget,
     scrollThreshold: scrollThreshold,
     explodePlan: explodePlan, explodeStep: explodeStep,

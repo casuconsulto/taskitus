@@ -31,6 +31,10 @@ export class Song {
     this._sequenceDirty = false;
     this.rawXmlDoc = null;
     this.extraZipFiles = {}; // Any unparsed files in the zip archive
+    // Recoverable load problems (missing/corrupt sample, padded
+    // instruments, clamped values): song loaded, these parts
+    // were skipped. Surfaced to the user after load.
+    this.loadWarnings = [];
   }
 
   getSequencePattern(seqIdx) {

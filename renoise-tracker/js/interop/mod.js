@@ -39,7 +39,10 @@ export function isModFormat(buf) {
 }
 
 export function parseMod(uint8Array) {
-  const buf = uint8Array;
+  const buf = uint8Array instanceof Uint8Array ? uint8Array : new Uint8Array(uint8Array || []);
+  if (buf.length < 1084) {
+    throw new Error(`invalid MOD file: truncated header (${buf.length} bytes)`);
+  }
   const decoder = new TextDecoder('ascii');
 
   const songName = decoder.decode(buf.subarray(0, 20)).replace(/\0/g, '').trim();
@@ -87,7 +90,7 @@ export function parseMod(uint8Array) {
   }
 
   // Song length and order table
-  const songLength = buf[950];
+  const songLength = Math.min(128, buf[950] || 0);
   const orderTable = [];
   let maxPatternIndex = 0;
   for (let i = 0; i < songLength; i++) {
@@ -173,6 +176,10 @@ export function parseMod(uint8Array) {
     samp.finetune = meta.finetune * 8; // scale to Renoise finetune
     samp.sampleRate = 8287; // Amiga PAL middle C
 
+    if (meta.length > 0 && sampleDataOffset + meta.length > buf.length) {
+      samp.loadError = 'sample data truncated';
+      song.loadWarnings.push(`sample "${meta.name}" is truncated; skipped`);
+    }
     if (meta.length > 0 && sampleDataOffset + meta.length <= buf.length) {
       const rawPcm = new Int8Array(buf.buffer, buf.byteOffset + sampleDataOffset, meta.length);
       samp.data = pcm8ToWav(rawPcm, 8287);
@@ -182,8 +189,8 @@ export function parseMod(uint8Array) {
         samp.loopStart = meta.loopStart;
         samp.loopEnd = meta.loopStart + meta.loopLength;
       }
-      sampleDataOffset += meta.length;
     }
+    sampleDataOffset += meta.length;
 
     inst.addSample(samp);
     song.instruments.push(inst);

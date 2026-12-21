@@ -1776,7 +1776,10 @@ async function loadQueueItem(item, { autoplay = false, pushHistory = true } = {}
   playedKeys.add(itemKey(item));
   const ok = await a.loadVfsItem(item);
   if (!ok) { notice(`could not load ${item.title || item.name || 'song'}`); return false; }
-  notice('');
+  const warnings = (a.song && a.song.loadWarnings) || [];
+  notice(warnings.length
+    ? `loaded with warnings: ${warnings[0]}${warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ''}`
+    : '');
   if (autoplay) { try { await a.audio.play(); } catch (e) {} }
   updateSongInfo(); buildMixer(); updateTitle();
   return true;
@@ -2214,6 +2217,12 @@ function init() {
   applyEmptyTracks();
   // loading a library/demo song anywhere updates the permanent
   // url in whichever mode you are in; local/user loads clear it
+  window.addEventListener('trackist:load-warnings', (e) => {
+    const warnings = (e.detail && e.detail.warnings) || [];
+    if (warnings.length) {
+      notice(`loaded with warnings: ${warnings[0]}${warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ''}`);
+    }
+  });
   window.addEventListener('trackist:song-loaded', (e) => {
     currentSongId = (e.detail && e.detail.permanentId) || null;
     if (currentSongId) playedKeys.add(currentSongId);

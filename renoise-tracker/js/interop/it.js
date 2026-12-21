@@ -10,7 +10,10 @@ export function isItFormat(buf) {
 }
 
 export function parseIt(uint8Array) {
-  const buf = uint8Array;
+  const buf = uint8Array instanceof Uint8Array ? uint8Array : new Uint8Array(uint8Array || []);
+  if (buf.length < 0xC0) {
+    throw new Error(`invalid IT file: truncated header (${buf.length} bytes)`);
+  }
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
 
   if (!isItFormat(buf)) {
@@ -26,10 +29,10 @@ export function parseIt(uint8Array) {
   }
   songName = songName.trim();
 
-  const ordNum = view.getUint16(0x20, true);
-  const insNum = view.getUint16(0x22, true);
-  const smpNum = view.getUint16(0x24, true);
-  const patNum = view.getUint16(0x26, true);
+  const ordNum = Math.min(256, view.getUint16(0x20, true));
+  const insNum = Math.min(256, view.getUint16(0x22, true));
+  const smpNum = Math.min(256, view.getUint16(0x24, true));
+  const patNum = Math.min(256, view.getUint16(0x26, true));
   const cwtv = view.getUint16(0x28, true);
   const flags = view.getUint16(0x2C, true);
   const initialSpeed = buf[0x32] || 6;
@@ -61,26 +64,29 @@ export function parseIt(uint8Array) {
   const ptrBase = 0xC0 + ordNum;
   const insOffsets = [];
   for (let i = 0; i < insNum; i++) {
-    insOffsets.push(view.getUint32(ptrBase + i * 4, true));
+    const at = ptrBase + i * 4;
+    insOffsets.push(at + 4 <= buf.length ? view.getUint32(at, true) : 0);
   }
 
   const smpBase = ptrBase + insNum * 4;
   const smpOffsets = [];
   for (let i = 0; i < smpNum; i++) {
-    smpOffsets.push(view.getUint32(smpBase + i * 4, true));
+    const at = smpBase + i * 4;
+    smpOffsets.push(at + 4 <= buf.length ? view.getUint32(at, true) : 0);
   }
 
   const patBase = smpBase + smpNum * 4;
   const patOffsets = [];
   for (let i = 0; i < patNum; i++) {
-    patOffsets.push(view.getUint32(patBase + i * 4, true));
+    const at = patBase + i * 4;
+    patOffsets.push(at + 4 <= buf.length ? view.getUint32(at, true) : 0);
   }
 
   // 4. Samples parsing
   const loadedSamples = []; // Array of Sample objects (0-indexed)
   for (let s = 0; s < smpNum; s++) {
     const sOffset = smpOffsets[s];
-    if (!sOffset || sOffset >= buf.length - 0x48) {
+    if (!sOffset || sOffset + 0x4C > buf.length) {
       loadedSamples.push(new Sample(`Sample ${String(s + 1).padStart(2, '0')}`, 48));
       continue;
     }
@@ -102,7 +108,8 @@ export function parseIt(uint8Array) {
     const sFlags = buf[sOffset + 0x12];
     const defaultVol = buf[sOffset + 0x13] / 64.0;
     const sCvt = buf[sOffset + 0x2E];
-    const smpLen = view.getUint32(sOffset + 0x30, true);
+    const smpLen = Math.min(view.getUint32(sOffset + 0x30, true),
+      Math.max(0, buf.length)); // allocation guard; reads clamp below
     const loopStart = view.getUint32(sOffset + 0x34, true);
     const loopEnd = view.getUint32(sOffset + 0x38, true);
     const c5Speed = view.getUint32(sOffset + 0x3C, true) || 8363;
@@ -259,7 +266,7 @@ export function parseIt(uint8Array) {
     }
 
     const packLen = view.getUint16(pOffset, true);
-    const numRows = view.getUint16(pOffset + 2, true) || 64;
+    const numRows = Math.min(1024, view.getUint16(pOffset + 2, true) || 64);
     let pos = pOffset + 8;
     const patEnd = Math.min(buf.length, pOffset + 8 + packLen);
 

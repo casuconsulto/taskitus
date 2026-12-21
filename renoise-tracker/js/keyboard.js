@@ -137,7 +137,8 @@ const KEYPAD = {
 // (so backquote still types in search/name fields);
 // everything else routes through here. input:
 //   { code, key, repeat, editMode, colType,
-//     scaleId, scale, root, octave, player }
+//     scaleId, scale, root, octave, player,
+//     ctrlKey, metaKey, altKey, shiftKey }
 // returns an action or null (fall through, unhandled):
 //   { type: 'note', midi, write }  audition; write only rec+note
 //   { type: 'off', write }         note OFF; write only rec+note
@@ -150,25 +151,29 @@ export function classifyKey(input) {
   const inNote = colType === 'note';
   const scaleMode = isScaleMode(input.scaleId);
 
+  // any leader/modifier chord belongs to the browser/os, never
+  // to note input (oz, dec 21 2026: ctrl+f and ctrl+r played
+  // notes, alt chords too). fall through untouched — app.js
+  // must not preventDefault these. shift alone is not a leader:
+  // shift+note and shift+esc panic keep working.
+  if (input.ctrlKey || input.metaKey || input.altKey) return null;
+
   if (player) {
-    // player is listening-only: note-lane audition, never
-    // writes. backquote cycles repeat, handled in player.js
-    // capture before app.js sees it; ignore here so it can
-    // never cycle the tracker loop mode underneath repeat.
-    // mapped/keypad/off keys outside the lane are swallowed.
+    // player is listening-only (oz, dec 21 2026): typing keys
+    // never audition, write, or shift octave/root here — note
+    // entry is editor-only. backquote cycles repeat, handled
+    // in player.js capture before app.js sees it; ignore here
+    // so it can never cycle the tracker loop underneath.
+    // mapped/keypad/off/hex keys are swallowed, not played.
     if (code === 'Backquote') return { type: 'ignore' };
-    if (!inNote) {
-      return isMappedKey(code, input.scaleId) || KEYPAD[code] ||
-        code === 'Backslash' || code === 'Numpad0'
-        ? { type: 'ignore' } : null;
+    if (isMappedKey(code, input.scaleId) || KEYPAD[code] ||
+        code === 'Backslash' || code === 'Numpad0') {
+      return { type: 'ignore' };
     }
-    const midi = noteForKey(code, input);
-    if (midi !== null) {
-      return repeat ? { type: 'ignore' } : { type: 'note', midi, write: false };
+    if (!inNote && /^[0-9a-zA-Z]$/.test(key || '')) {
+      return { type: 'ignore' }; // would-be hex entry
     }
-    return isMappedKey(code, input.scaleId) || KEYPAD[code] ||
-      code === 'Backslash' || code === 'Numpad0'
-      ? { type: 'ignore' } : null;
+    return null;
   }
 
   // backquote cycles loop from any lane (oz, dec 13 ~16:38;

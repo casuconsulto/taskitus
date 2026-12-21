@@ -1455,6 +1455,11 @@ export function setMode(next, opts = {}) {
 
   // editing surfaces close and stay closed in player mode
   if (toPlayer) {
+    // a typing-key audition held across the switch must not
+    // stick sounding in player mode (oz, dec 21 2026)
+    if (a && typeof a.stopAllAuditions === 'function') {
+      a.stopAllAuditions();
+    }
     const piano = el('piano-sheet'); if (piano) piano.hidden = true;
     const field = el('field-sheet'); if (field) field.hidden = true;
     if (window.TrackistChrome) window.TrackistChrome.closeMenu();
@@ -2330,8 +2335,8 @@ function init() {
       }
     }
   });
-  // keyboard: player mode is listening only. space (play/pause)
-  // passes through to app.js; backquote cycles repeat (the
+  // keyboard: player mode is listening only. space/navigation
+  // pass through to app.js; backquote cycles repeat (the
   // loop key, same as tracker — repeat replaces tracker LOOP
   // here, oz dec 13 ~16:38); editing keys are swallowed in
   // capture phase. typing in explorer search works, backquote
@@ -2348,7 +2353,14 @@ function init() {
       if (!e.repeat) cycleRepeat();
       return;
     }
-    if (['Space', 'Tab'].includes(e.code) ||
+    // transport + navigation pass through to app.js (space
+    // play/pause, arrows/page/home/end move the read cursor,
+    // escape closes sheets/drawer, shift+esc panics); note
+    // entry keys are swallowed here and gated again in
+    // classifyKey, so player can never audition or write.
+    if (['Space', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown',
+         'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown',
+         'Home', 'End'].includes(e.code) ||
         /^F\d+$/.test(e.code)) return;
     e.preventDefault();
     e.stopPropagation();

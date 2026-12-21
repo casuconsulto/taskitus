@@ -147,16 +147,35 @@ function check(name, cond, extra) {
     act('KeyA').type === 'note' && act('Digit1').type === 'note');
   check('classify: out-of-range mapped key is ignore, not a clamped note',
     act('Equal', { octave: 8 }).type === 'ignore');
-  check('classify: player auditions note field only, never writes; backquote/l never tracker-loop',
+  check('classify: player never auditions/writes/octave-shifts from note keys (oz dec 21)',
     (() => {
       const p = { player: true, editMode: true };
-      return act('KeyZ', p).type === 'note' && act('KeyZ', p).write === false &&
-        act('KeyZ', { ...p, colType: 'vol' }).type === 'ignore' &&
+      return act('KeyZ', p).type === 'ignore' &&
+        act('KeyZ', { ...p, colType: 'vol', key: 'z' }).type === 'ignore' &&
         act('Numpad8', p).type === 'ignore' &&
+        act('Numpad6', p).type === 'ignore' &&
         act('Backslash', p).type === 'ignore' &&
-        act('KeyL', p).type === 'note' &&
+        act('Numpad0', p).type === 'ignore' &&
+        act('KeyL', p).type === 'ignore' &&
+        act('KeyE', { ...p, colType: 'vol', key: 'e' }).type === 'ignore' &&
         act('Backquote', { ...p, key: '`' }).type === 'ignore';
     })());
+  check('classify: ctrl/meta/alt chords fall through everywhere, never notes (oz dec 21: ctrl+f, ctrl+r)',
+    (() => {
+      for (const mod of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+        for (const player of [false, true]) {
+          if (act('KeyF', { ...mod, player, editMode: true }) !== null) return false;
+          if (act('KeyR', { ...mod, player }) !== null) return false;
+          if (act('Numpad8', { ...mod, player }) !== null) return false;
+          if (act('Backquote', { ...mod, player, key: '`' }) !== null) return false;
+          if (act('KeyE', { ...mod, player, colType: 'vol', key: 'e' }) !== null) return false;
+        }
+      }
+      return true;
+    })());
+  check('classify: shift-only still plays (shift+esc panic is app-side, shift+note unchanged)',
+    act('KeyZ', { shiftKey: true }).type === 'note' &&
+    act('KeyZ', { shiftKey: true, player: true }).type === 'ignore');
   check('classify: unmapped keys fall through (null)',
     act('F1', { colType: 'vol' }) === null && act('Tab') === null);
   check('no badge/arm surface left in keyboard.js',

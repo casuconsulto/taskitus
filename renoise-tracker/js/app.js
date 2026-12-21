@@ -6,7 +6,7 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=panic-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=player-keys-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -2773,13 +2773,17 @@ class WebTrackerApp {
   // the work (oz, dec 13 ~16:38): no armed state — the note
   // lane always plays (l included, writes only with rec on),
   // everywhere else is typing/hex, backquote cycles loop.
-  // player mode auditions from the note field only, writes
-  // nothing, and backquote cycles repeat (player.js).
+  // player mode never auditions/writes from typing keys (oz,
+  // dec 21 2026) and backquote cycles repeat (player.js).
+  // ctrl/meta/alt chords are browser/os shortcuts, never note
+  // input, in either mode (oz, dec 21: ctrl+f/ctrl+r/alt+key
+  // all played notes). shift alone still plays/panics.
   handleKeyDown(e) {
     // panic first, even from a text field: shift+esc silences
     // everything + stops transport (oz, dec 13). plain esc
     // keeps its jobs below (close modal/sheet, toggle REC).
-    if (e.code === 'Escape' && e.shiftKey) {
+    if (e.code === 'Escape' && e.shiftKey &&
+        !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       this.panic();
       return;
@@ -2796,6 +2800,13 @@ class WebTrackerApp {
       if (!this.isPlayerMode()) this.toggleEditMode();
       return;
     }
+
+    // leader/modifier chords fall through to the browser/os
+    // untouched: no note, no write, no preventDefault. keyup
+    // cleanup stays unconditional (handleKeyUp), so a key
+    // pressed plain then released with a modifier added — or
+    // the reverse — still releases its audition voice.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     // typing in a text field: never hijack keys (backquote
     // must type in search/name fields)
@@ -2902,6 +2913,8 @@ class WebTrackerApp {
       root: scaleState.root,
       octave: this.currentOctave,
       player: this.isPlayerMode(),
+      ctrlKey: e.ctrlKey, metaKey: e.metaKey,
+      altKey: e.altKey, shiftKey: e.shiftKey,
     });
     if (!action) return;
 
@@ -3272,6 +3285,9 @@ class WebTrackerApp {
   }
 
   handleKeyUp(e) {
+    // unconditional by code, any mode/modifier state: a voice
+    // started plain must release even if ctrl/alt joined or
+    // left mid-hold, or the mode switched under the held key.
     if (this.auditionVoices && this.auditionVoices.has(e.code)) {
       this.stopAudition(e.code);
     }

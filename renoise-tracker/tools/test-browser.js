@@ -456,6 +456,99 @@ async function main() {
       panicCheck && panicCheck.gatedSounding && panicCheck.gatedGone &&
       panicCheck.shiftEscCleared, JSON.stringify(panicCheck));
 
+    // modifier chords + player gating (oz, dec 21 2026:
+    // ctrl+f / ctrl+r / alt+key played notes; player typing
+    // keys auditioned as if editor)
+    const keyGate = await evalJs(`(() => {
+      const app = window.trackerApp;
+      let auditions = 0;
+      const origStart = app.startAudition.bind(app);
+      app.startAudition = (...a) => { auditions++; return origStart(...a); };
+      const key = (code, k, mods = {}) => {
+        const ev = new KeyboardEvent('keydown',
+          { code, key: k || '', bubbles: true, cancelable: true, ...mods });
+        window.dispatchEvent(ev);
+        return ev.defaultPrevented;
+      };
+      const noteAt = (i) => {
+        const l = app.song.patterns[app.currentPatIdx].tracks[0].lines[i];
+        return l && l.noteColumns[0] ? l.noteColumns[0].note : null;
+      };
+      // editor, REC on: each leader chord separately falls
+      // through un-prevented, no write, no audition, no move
+      if (!app.editMode) document.getElementById('btn-edit').click();
+      app.cursor = { trackIdx: 0, lineIdx: 30, colType: 'note', colIndex: 0, subCol: 0 };
+      const before30 = noteAt(30);
+      const prevented = [
+        key('KeyF', 'f', { ctrlKey: true }),
+        key('KeyR', 'r', { metaKey: true }),
+        key('KeyZ', 'z', { altKey: true }),
+        key('Numpad8', '8', { ctrlKey: true }),
+      ];
+      const editorChords = { prevented, auditions,
+        line: app.cursor.lineIdx, note: noteAt(30), before30,
+        octave: app.currentOctave };
+      // shift-only still writes in editor
+      const shiftPrevented = key('KeyZ', 'z', { shiftKey: true });
+      const shiftNote = noteAt(30);
+      const shiftWrote = shiftNote !== null &&
+        shiftNote !== before30 && auditions === 1;
+      // player: plain note/keypad/off keys silent, no write,
+      // no octave shift; arrows still navigate
+      window.TrackistPlayer.setMode('player', { push: false });
+      app.cursor = { trackIdx: 0, lineIdx: 40, colType: 'note', colIndex: 0, subCol: 0 };
+      const before40 = noteAt(40);
+      const octBefore = app.currentOctave;
+      auditions = 0;
+      key('KeyZ', 'z'); key('KeyF', 'f', { ctrlKey: true });
+      key('KeyR', 'r', { altKey: true }); key('Numpad8', '8');
+      key('Backslash', String.fromCharCode(92));
+      const playerKeys = { auditions, note: noteAt(40), before40,
+        octaveSame: app.currentOctave === octBefore,
+        line: app.cursor.lineIdx, editMode: app.editMode };
+      key('ArrowDown', 'ArrowDown');
+      const arrowMoved = app.cursor.lineIdx === 41;
+      // held-key lifecycle: fake voice released by keyup even
+      // with a modifier joined, in player mode
+      app.auditionVoices.set('KeyQ', { gain: { gain: {
+        value: 0.5, cancelScheduledValues() {}, setValueAtTime() {},
+        linearRampToValueAtTime() {} } }, src: { stop() {} } });
+      window.dispatchEvent(new KeyboardEvent('keyup',
+        { code: 'KeyQ', key: 'q', ctrlKey: true, bubbles: true }));
+      const keyupReleased = !app.auditionVoices.has('KeyQ');
+      // editor -> player switch stops held auditions
+      window.TrackistPlayer.setMode('tracker', { push: false });
+      let stopAllCalls = 0;
+      const origStopAll = app.stopAllAuditions.bind(app);
+      app.stopAllAuditions = (...a) => { stopAllCalls++; return origStopAll(...a); };
+      window.TrackistPlayer.setMode('player', { push: false });
+      const switchStopped = stopAllCalls > 0;
+      window.TrackistPlayer.setMode('tracker', { push: false });
+      app.stopAllAuditions = origStopAll;
+      app.startAudition = origStart;
+      if (app.editMode) document.getElementById('btn-edit').click();
+      return { editorChords, shiftWrote, shiftNote, shiftPrevented,
+        playerKeys, arrowMoved,
+        keyupReleased, switchStopped };
+    })()`);
+    check('key gate: ctrl/meta/alt chords in editor fall through un-prevented, no note/write/octave',
+      keyGate && keyGate.editorChords.prevented.every((p) => p === false) &&
+      keyGate.editorChords.auditions === 0 &&
+      keyGate.editorChords.line === 30 &&
+      keyGate.editorChords.note === keyGate.editorChords.before30,
+      JSON.stringify(keyGate));
+    check('key gate: shift-only note still writes in editor',
+      keyGate && keyGate.shiftWrote === true, JSON.stringify(keyGate));
+    check('key gate: player typing keys silent, no write/octave, REC off; arrows navigate',
+      keyGate && keyGate.playerKeys.auditions === 0 &&
+      keyGate.playerKeys.note === keyGate.playerKeys.before40 &&
+      keyGate.playerKeys.octaveSame && keyGate.playerKeys.line === 40 &&
+      keyGate.playerKeys.editMode === false && keyGate.arrowMoved === true,
+      JSON.stringify(keyGate));
+    check('key gate: keyup with modifier releases voice; editor->player stops held auditions',
+      keyGate && keyGate.keyupReleased === true &&
+      keyGate.switchStopped === true, JSON.stringify(keyGate));
+
     // nano drag in the real browser: opening NANO scopes to the
     // cursor, so put the cursor on line 16 to land in group 2
     const nanoDrag = await evalJs(`(() => {

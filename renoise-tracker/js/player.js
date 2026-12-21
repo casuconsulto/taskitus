@@ -478,6 +478,71 @@ export function computeTrackFields(song, patIdx) {
 }
 let lastTrackFieldContent = {};
 let lastShownTrackFields = {};
+// pattern-display cache (oz dec 21 2026 freeze): AUTO empty
+// tracks/columns/fields per song+pattern, reused across
+// pattern revisits while playing (player is read-only, so
+// content cannot change under it; cleared on mode switch and
+// song load, never used paused where edits may have landed).
+let patternDisplayCache = new WeakMap();
+function cachedPatternDisplay(a) {
+  const compute = () => {
+    const { empty, visible } =
+      computeEmptyTracks(a.song, a.currentPatIdx);
+    return { empty, visible,
+      cols: computeColumnDisplay(a.song, a.currentPatIdx),
+      fields: computeTrackFields(a.song, a.currentPatIdx).tracks };
+  };
+  if (!a.audio || !a.audio.isPlaying) return compute();
+  let byPat = patternDisplayCache.get(a.song);
+  if (!byPat) {
+    byPat = new Map();
+    patternDisplayCache.set(a.song, byPat);
+  }
+  const key = `${a.currentPatIdx}|${showEmptyTracks}`;
+  if (!byPat.has(key)) byPat.set(key, compute());
+  return byPat.get(key);
+}
+// cached DOM node lists: pattern DOM is reused across pattern
+// changes (app.js), so querySelectorAll over ~21k nodes per
+// AUTO apply was pure waste. validate by identity/count and
+// re-query only when structure actually changed.
+let patternNodeCache = null;
+function patternNodes() {
+  const grid = el('pattern-grid');
+  const headers = el('track-headers');
+  const mixer = el('player-mixer');
+  const c = patternNodeCache;
+  if (c && grid && c.gridRows === grid.childElementCount &&
+      c.firstRow && c.firstRow.isConnected &&
+      c.headerCount === (headers ? headers.childElementCount : 0) &&
+      (!c.firstHeader || c.firstHeader.isConnected) &&
+      c.stripCount === (mixer ? mixer.childElementCount : 0) &&
+      (!c.firstStrip || c.firstStrip.isConnected)) {
+    return c;
+  }
+  const colNodes = [...document.querySelectorAll(
+    '[data-col-kind][data-track-index]')];
+  const trackNodes = [...document.querySelectorAll(
+    '.track-header[data-track-index], .track-cell[data-track-index]')];
+  const fxTokens = [...document.querySelectorAll('.cell-token.fxVal')];
+  const strips = [...document.querySelectorAll(
+    '.player-chan[data-track-index]')];
+  patternNodeCache = {
+    colNodes, trackNodes, fxTokens, strips,
+    gridRows: grid ? grid.childElementCount : 0,
+    firstRow: grid ? grid.firstElementChild : null,
+    headerCount: headers ? headers.childElementCount : 0,
+    firstHeader: headers ? headers.firstElementChild : null,
+    stripCount: mixer ? mixer.childElementCount : 0,
+    firstStrip: mixer ? mixer.firstElementChild : null,
+  };
+  return patternNodeCache;
+}
+function toggleClassIf(node, cls, on) {
+  if (node.classList.contains(cls) !== !!on) {
+    node.classList.toggle(cls, !!on);
+  }
+}
 // effective columns to display per track: EMPTY on = all;
 // otherwise content columns only, with a first-note-column
 // fallback so an all-empty track/pattern never renders blank
@@ -502,10 +567,10 @@ function computeColumnDisplay(song, patIdx) {
   }
   return { display, emptyColumns, visibleColumns };
 }
-function visibleTrackIndices() {
+function visibleTrackIndices(display) {
   const a = app();
   if (!a || !a.song) return null;
-  const { empty, visible } = computeEmptyTracks(a.song, a.currentPatIdx);
+  const { empty, visible } = display || cachedPatternDisplay(a);
   // hide-empty on + something to show: budget by visible only
   if (!showEmptyTracks && visible.length) return visible;
   return [...visible, ...empty].sort((x, y) => x - y);
@@ -520,7 +585,8 @@ function applyEmptyTracks() {
   document.documentElement.dataset.playerShowEmpty =
     showEmptyTracks ? 'true' : 'false';
   if (!a || !a.song) { lastColumnDisplay = {}; applyPlayerFields(); return; }
-  const { empty, visible } = computeEmptyTracks(a.song, a.currentPatIdx);
+  const display = cachedPatternDisplay(a);
+  const { empty, visible } = display;
   const allEmpty = visible.length === 0 && empty.length > 0;
   document.documentElement.dataset.playerAllEmpty =
     allEmpty ? 'true' : 'false';
@@ -529,7 +595,7 @@ function applyEmptyTracks() {
   document.documentElement.dataset.playerVisibleTracks =
     String(showEmptyTracks || allEmpty ? empty.length + visible.length
       : visible.length);
-  const cols = computeColumnDisplay(a.song, a.currentPatIdx);
+  const cols = display.cols;
   lastColumnDisplay = cols.display;
   document.documentElement.dataset.playerEmptyColumns =
     String(cols.emptyColumns);
@@ -548,32 +614,29 @@ function applyEmptyTracks() {
   }
   // tag every column node (cells + subheaders): content
   // columns stay, empty columns leave unless EMPTY is on
-  document.querySelectorAll('[data-col-kind][data-track-index]')
-    .forEach((node) => {
-      const d = lastColumnDisplay[node.dataset.trackIndex];
-      const shown = d && d[node.dataset.colKind] &&
-        d[node.dataset.colKind].includes(Number(node.dataset.colIndex));
-      node.classList.toggle('player-col-empty', !shown);
-    });
+  const nodes = patternNodes();
+  for (const node of nodes.colNodes) {
+    const d = lastColumnDisplay[node.dataset.trackIndex];
+    const shown = d && d[node.dataset.colKind] &&
+      d[node.dataset.colKind].includes(Number(node.dataset.colIndex));
+    toggleClassIf(node, 'player-col-empty', !shown);
+  }
   const emptySet = new Set(empty);
-  document.querySelectorAll(
-    '.track-header[data-track-index], .track-cell[data-track-index]')
-    .forEach((node) => {
-      node.classList.toggle('player-track-empty',
-        emptySet.has(Number(node.dataset.trackIndex)));
-    });
-  document.querySelectorAll('.player-chan[data-track-index]')
-    .forEach((strip) => {
-      const i = Number(strip.dataset.trackIndex);
-      // mute/solo active: strip stays reachable (see above)
-      const stateful = a.audio &&
-        (a.audio.mutedTracks.has(i) || a.audio.soloTracks.has(i));
-      strip.classList.toggle('player-track-empty',
-        emptySet.has(i) && !stateful);
-    });
+  for (const node of nodes.trackNodes) {
+    toggleClassIf(node, 'player-track-empty',
+      emptySet.has(Number(node.dataset.trackIndex)));
+  }
+  for (const strip of nodes.strips) {
+    const i = Number(strip.dataset.trackIndex);
+    // mute/solo active: strip stays reachable (see above)
+    const stateful = a.audio &&
+      (a.audio.mutedTracks.has(i) || a.audio.soloTracks.has(i));
+    toggleClassIf(strip, 'player-track-empty',
+      emptySet.has(i) && !stateful);
+  }
   lastEmptyPatIdx = a.currentPatIdx;
   lastEmptySongRef = a.song;
-  applyPlayerFields(); // visible count feeds the field budget
+  applyPlayerFields(display); // visible count feeds the budget
 }
 function setShowEmptyTracks(on) {
   showEmptyTracks = !!on;
@@ -1022,7 +1085,7 @@ function formatFxTokens() {
   const digits = mode() === 'player' ? playerFxDigits
     : ((a && a.fxDigitsMode === 4) ? 4 : 2);
   const pat = a && a.song ? a.song.patterns[a.currentPatIdx] : null;
-  document.querySelectorAll('.cell-token.fxVal').forEach((tok) => {
+  for (const tok of patternNodes().fxTokens) {
     const m = /^token-(\d+)-(\d+)-fxVal-(\d+)$/.exec(tok.id || '');
     let value = tok.textContent;
     if (m && pat && pat.tracks[Number(m[1])]) {
@@ -1032,9 +1095,10 @@ function formatFxTokens() {
       const ec = line && (line.effectColumns || [])[Number(m[3])];
       if (ec) value = ec.value || '00';
     }
-    tok.textContent = String(value || '00')
+    const formatted = String(value || '00')
       .padStart(digits, '0').slice(-digits);
-  });
+    if (tok.textContent !== formatted) tok.textContent = formatted;
+  }
 }
 function applyPlayerFxDigits() {
   document.documentElement.dataset.playerFxDigits =
@@ -1211,7 +1275,7 @@ export function computeManualFields(manual, { width, trackCount,
     budget: fit.budget, minWidth: fit.minWidths[0] };
 }
 
-function playerPatternMetrics() {
+function playerPatternMetrics(display) {
   const a = app();
   let trackCount = 0;
   const perTrack = [];
@@ -1221,11 +1285,12 @@ function playerPatternMetrics() {
     // tracks/columns while hide-empty is on (all-empty falls
     // back). a 12-note-column track with one content column
     // budgets as one column, not twelve.
-    const vis = visibleTrackIndices();
+    const vis = visibleTrackIndices(display);
     const visSet = vis ? new Set(vis) : null;
     trackCount = vis ? vis.length : sequencerTracks(a).length;
-    lastTrackFieldContent =
-      computeTrackFields(a.song, a.currentPatIdx).tracks;
+    lastTrackFieldContent = display
+      ? display.fields
+      : computeTrackFields(a.song, a.currentPatIdx).tracks;
     for (const { track: t, index } of sequencerTracks(a)) {
       if (visSet && !visSet.has(index)) continue;
       const d = lastColumnDisplay[index];
@@ -1247,8 +1312,8 @@ function playerPatternMetrics() {
     fxDigits: playerFxDigits, lineWidth };
 }
 
-function applyPlayerFields() {
-  const m = playerPatternMetrics();
+function applyPlayerFields(display) {
+  const m = playerPatternMetrics(display);
   const fit = computeFieldFit({ width: m.width,
     lineWidth: m.lineWidth, fxDigits: m.fxDigits,
     tracks: m.perTrack, desired: playerFieldsManual,
@@ -1262,15 +1327,14 @@ function applyPlayerFields() {
   // per-track gating classes: eligible-but-unused fields
   // leave that track's cells + subheaders (global hide-*
   // below covers ineligible fields on every track)
-  document.querySelectorAll(
-    '.track-header[data-track-index], .track-cell[data-track-index]')
-    .forEach((node) => {
-      const shown = lastShownTrackFields[node.dataset.trackIndex];
-      for (const f of FIELD_GROUPS) {
-        node.classList.toggle('player-hide-' + f,
-          !!playerFields[f] && !(shown && shown[f]));
-      }
-    });
+  const nodes = patternNodes();
+  for (const node of nodes.trackNodes) {
+    const shown = lastShownTrackFields[node.dataset.trackIndex];
+    for (const f of FIELD_GROUPS) {
+      toggleClassIf(node, 'player-hide-' + f,
+        !!playerFields[f] && !(shown && shown[f]));
+    }
+  }
   formatFxTokens();
   const hidden = FIELD_GROUPS.filter((f) => !playerFields[f])
     .map((f) => 'hide-' + f).join(' ');
@@ -1336,13 +1400,14 @@ function applyPlayerFields() {
     Math.max(40, fit.budget)));
   document.documentElement.style.setProperty(
     '--player-track-width', fallbackW + 'px');
-  document.querySelectorAll(
-    '.track-header[data-track-index], .track-cell[data-track-index]')
-    .forEach((node) => {
-      const w = widths[node.dataset.trackIndex];
-      if (w) node.style.setProperty('--player-track-width', w + 'px');
+  for (const node of nodes.trackNodes) {
+    const w = widths[node.dataset.trackIndex];
+    const want = w ? w + 'px' : '';
+    if (node.style.getPropertyValue('--player-track-width') !== want) {
+      if (w) node.style.setProperty('--player-track-width', want);
       else node.style.removeProperty('--player-track-width');
-    });
+    }
+  }
   syncPlayerHeaderScroll();
   return playerFields;
 }
@@ -1376,6 +1441,8 @@ window.addEventListener('resize', () => {
 });
 
 export function setMode(next, opts = {}) {
+  patternDisplayCache = new WeakMap();
+  patternNodeCache = null;
   const toPlayer = next === 'player';
   const a = app();
   document.documentElement.dataset.mode = toPlayer ? 'player' : 'tracker';
@@ -2201,12 +2268,17 @@ function init() {
   // pattern re-renders (pattern change, song load) recreate
   // header/cell nodes: re-tag empty tracks on the new nodes
   let emptyRaf = null;
-  const emptyObserver = new MutationObserver(() => {
+  const scheduleApplyEmpty = () => {
     if (mode() !== 'player' || emptyRaf) return;
     emptyRaf = requestAnimationFrame(() => {
       emptyRaf = null; applyEmptyTracks();
     });
-  });
+  };
+  const emptyObserver = new MutationObserver(scheduleApplyEmpty);
+  // reused pattern DOM fires no childList mutation on pattern
+  // change; app.js announces renders explicitly instead
+  window.addEventListener('trackist:pattern-rendered',
+    scheduleApplyEmpty);
   for (const id of ['pattern-grid', 'track-headers']) {
     const node = el(id);
     if (node) emptyObserver.observe(node, { childList: true });
@@ -2215,6 +2287,8 @@ function init() {
   // loading a library/demo song anywhere updates the permanent
   // url in whichever mode you are in; local/user loads clear it
   window.addEventListener('trackist:song-loaded', (e) => {
+    patternDisplayCache = new WeakMap();
+    patternNodeCache = null;
     currentSongId = (e.detail && e.detail.permanentId) || null;
     if (currentSongId) playedKeys.add(currentSongId);
     // restored-from-autosave identity canonicalizes in place

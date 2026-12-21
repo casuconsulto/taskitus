@@ -2507,115 +2507,192 @@ class WebTrackerApp {
     });
   }
 
-  renderPattern() {
-    this.dom.patternGrid.innerHTML = '';
-    if (!this.song) return;
+  // pattern DOM reuse (oz dec 21 2026: solnedgang freezes on
+  // pattern changes, dead feelings audio stalls): rebuilding
+  // the grid per pattern change created ~21k nodes + a click
+  // listener per token at 32ch and blocked the main thread
+  // past the audio schedule-ahead. same structure (lines,
+  // tracks, columns, lpb, fx digits) now updates token text
+  // in place; only a structure change rebuilds, into a
+  // fragment, with one delegated click handler on the grid.
+  // player AUTO classes/widths on cells survive the update
+  // until player.js re-tags them for the new pattern.
+  patternDomSignature(pat) {
+    const tracks = this.song.tracks.map((t) =>
+      `${t.type || 'SequencerTrack'}:${t.visibleNoteColumns || 1}:` +
+      `${t.visibleEffectColumns || 1}:${this.getTrackWidth(t)}`)
+      .join(',');
+    return `${pat.numberOfLines}|${this.song.global.lpb || 4}|` +
+      `${this.fxDigitsMode}|${tracks}`;
+  }
 
+  ensurePatternGridDelegation() {
+    const grid = this.dom.patternGrid;
+    if (!grid || grid.dataset.delegated) return;
+    grid.dataset.delegated = '1';
+    grid.addEventListener('click', (e) => {
+      const token = e.target.closest
+        ? e.target.closest('.cell-token') : null;
+      if (token) {
+        const m = /^token-(\d+)-(\d+)-([A-Za-z]+)-(\d+)$/
+          .exec(token.id || '');
+        if (!m) return;
+        this.cursor.trackIdx = Number(m[1]);
+        this.cursor.lineIdx = Number(m[2]);
+        this.cursor.colType = m[3];
+        this.cursor.colIndex = Number(m[4]);
+        this.cursor.subCol = 0;
+        this.updateCursorVisual();
+        if (!this.audio.isPlaying) {
+          this.audio.currentLineIndex = this.cursor.lineIdx;
+          this.audio.currentSeqIndex = this.currentSeqIdx;
+          this.highlightPlayingLine(this.cursor.lineIdx);
+          this.updatePosIndicator(this.currentSeqIdx,
+            this.currentPatIdx, this.cursor.lineIdx);
+        }
+        return;
+      }
+      const row = e.target.closest
+        ? e.target.closest('.pattern-row') : null;
+      if (!row) return;
+      const l = Number((row.id || '').replace('pattern-row-', ''));
+      if (!Number.isFinite(l)) return;
+      this.cursor.lineIdx = l;
+      this.cursor.subCol = 0;
+      this.updateCursorVisual();
+      if (!this.audio.isPlaying) {
+        this.audio.currentLineIndex = l;
+        this.audio.currentSeqIndex = this.currentSeqIdx;
+        this.highlightPlayingLine(l);
+        this.updatePosIndicator(this.currentSeqIdx,
+          this.currentPatIdx, l);
+      }
+    });
+  }
+
+  renderPattern() {
+    if (!this.song) {
+      this.dom.patternGrid.innerHTML = '';
+      this._patternDom = null;
+      return;
+    }
     const pat = this.song.patterns[this.currentPatIdx];
     if (!pat) return;
+    this.ensurePatternGridDelegation();
 
-    const lpb = this.song.global.lpb || 4;
-    const barInterval = lpb * 4;
-
+    // flat token values in DOM order, either path
+    const values = [];
     for (let l = 0; l < pat.numberOfLines; l++) {
-      const row = document.createElement('div');
-      row.className = 'pattern-row' + (l % barInterval === 0 ? ' bar-line' : (l % lpb === 0 ? ' beat-line' : ''));
-      row.id = `pattern-row-${l}`;
-
-      const numCell = document.createElement('div');
-      numCell.className = 'line-number-cell';
-      numCell.textContent = String(l).padStart(2, '0');
-      numCell.style.cursor = 'pointer';
-      numCell.title = `Jump to line ${l}`;
-      numCell.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.cursor.lineIdx = l;
-        this.cursor.subCol = 0;
-        this.updateCursorVisual();
-        if (!this.audio.isPlaying) {
-          this.audio.currentLineIndex = l;
-          this.audio.currentSeqIndex = this.currentSeqIdx;
-          this.highlightPlayingLine(l);
-          this.updatePosIndicator(this.currentSeqIdx, this.currentPatIdx, l);
-        }
-      });
-      row.appendChild(numCell);
-
-      row.addEventListener('click', () => {
-        this.cursor.lineIdx = l;
-        this.cursor.subCol = 0;
-        this.updateCursorVisual();
-        if (!this.audio.isPlaying) {
-          this.audio.currentLineIndex = l;
-          this.audio.currentSeqIndex = this.currentSeqIdx;
-          this.highlightPlayingLine(l);
-          this.updatePosIndicator(this.currentSeqIdx, this.currentPatIdx, l);
-        }
-      });
-
       this.song.tracks.forEach((track, tIdx) => {
         const pTrack = pat.tracks[tIdx];
         const line = pTrack ? pTrack.lines[l] : null;
-
-        const trackCell = document.createElement('div');
-        trackCell.className = 'track-cell';
-        trackCell.dataset.trackType = track.type || 'SequencerTrack';
-        trackCell.dataset.trackIndex = String(tIdx);
-        const widthPx = this.getTrackWidth(track) + 'px';
-        trackCell.style.width = widthPx;
-        trackCell.style.minWidth = widthPx;
-        trackCell.style.flexShrink = '0';
-
         const numNoteCols = track.visibleNoteColumns || 1;
         for (let ncIdx = 0; ncIdx < numNoteCols; ncIdx++) {
-          const nc = line && line.noteColumns && line.noteColumns[ncIdx] ? line.noteColumns[ncIdx] : null;
-
-          const colEl = document.createElement('div');
-          colEl.className = 'note-col';
-          colEl.dataset.trackIndex = String(tIdx);
-          colEl.dataset.colKind = 'note';
-          colEl.dataset.colIndex = String(ncIdx);
-
-          colEl.appendChild(this.createCellToken(tIdx, l, 'note', ncIdx, nc ? nc.note : '---'));
-          colEl.appendChild(this.createCellToken(tIdx, l, 'inst', ncIdx, nc ? nc.instrument : '..'));
-          colEl.appendChild(this.createCellToken(tIdx, l, 'vol', ncIdx, nc ? nc.volume : '..'));
-          colEl.appendChild(this.createCellToken(tIdx, l, 'pan', ncIdx, nc ? nc.panning : '..'));
-          colEl.appendChild(this.createCellToken(tIdx, l, 'del', ncIdx, nc ? nc.delay : '..'));
-
-          trackCell.appendChild(colEl);
+          const nc = line && line.noteColumns &&
+            line.noteColumns[ncIdx] ? line.noteColumns[ncIdx] : null;
+          values.push(nc ? nc.note : '---', nc ? nc.instrument : '..',
+            nc ? nc.volume : '..', nc ? nc.panning : '..',
+            nc ? nc.delay : '..');
         }
-
         const numFxCols = track.visibleEffectColumns || 1;
         for (let ecIdx = 0; ecIdx < numFxCols; ecIdx++) {
-          const ec = line && line.effectColumns && line.effectColumns[ecIdx] ? line.effectColumns[ecIdx] : null;
-
-          const colEl = document.createElement('div');
-          colEl.className = 'effect-col';
-          colEl.dataset.trackIndex = String(tIdx);
-          colEl.dataset.colKind = 'fx';
-          colEl.dataset.colIndex = String(ecIdx);
-
-          colEl.appendChild(this.createCellToken(tIdx, l, 'fxNum', ecIdx, ec ? ec.number : '00'));
+          const ec = line && line.effectColumns &&
+            line.effectColumns[ecIdx] ? line.effectColumns[ecIdx] : null;
           let valStr = ec ? (ec.value || '00') : '00';
-          if (this.fxDigitsMode === 4) {
-            valStr = valStr.padStart(4, '0').slice(-4);
-          } else {
-            valStr = valStr.slice(-2).padStart(2, '0');
-          }
-          colEl.appendChild(this.createCellToken(tIdx, l, 'fxVal', ecIdx, valStr));
-
-          trackCell.appendChild(colEl);
+          valStr = this.fxDigitsMode === 4
+            ? valStr.padStart(4, '0').slice(-4)
+            : valStr.slice(-2).padStart(2, '0');
+          values.push(ec ? ec.number : '00', valStr);
         }
-
-        row.appendChild(trackCell);
       });
-
-      this.dom.patternGrid.appendChild(row);
     }
+
+    const sig = this.patternDomSignature(pat);
+    const cached = this._patternDom;
+    if (cached && cached.sig === sig &&
+        cached.tokens.length === values.length &&
+        cached.tokens[0] && cached.tokens[0].isConnected) {
+      for (let i = 0; i < values.length; i++) {
+        if (cached.tokens[i].textContent !== values[i]) {
+          cached.tokens[i].textContent = values[i];
+        }
+      }
+    } else {
+      const lpb = this.song.global.lpb || 4;
+      const barInterval = lpb * 4;
+      const frag = document.createDocumentFragment();
+      const tokens = [];
+      let vi = 0;
+      for (let l = 0; l < pat.numberOfLines; l++) {
+        const row = document.createElement('div');
+        row.className = 'pattern-row' +
+          (l % barInterval === 0 ? ' bar-line'
+            : (l % lpb === 0 ? ' beat-line' : ''));
+        row.id = `pattern-row-${l}`;
+        const numCell = document.createElement('div');
+        numCell.className = 'line-number-cell';
+        numCell.textContent = String(l).padStart(2, '0');
+        numCell.style.cursor = 'pointer';
+        numCell.title = `Jump to line ${l}`;
+        row.appendChild(numCell);
+        this.song.tracks.forEach((track, tIdx) => {
+          const trackCell = document.createElement('div');
+          trackCell.className = 'track-cell';
+          trackCell.dataset.trackType = track.type || 'SequencerTrack';
+          trackCell.dataset.trackIndex = String(tIdx);
+          const widthPx = this.getTrackWidth(track) + 'px';
+          trackCell.style.width = widthPx;
+          trackCell.style.minWidth = widthPx;
+          trackCell.style.flexShrink = '0';
+          const numNoteCols = track.visibleNoteColumns || 1;
+          for (let ncIdx = 0; ncIdx < numNoteCols; ncIdx++) {
+            const colEl = document.createElement('div');
+            colEl.className = 'note-col';
+            colEl.dataset.trackIndex = String(tIdx);
+            colEl.dataset.colKind = 'note';
+            colEl.dataset.colIndex = String(ncIdx);
+            for (const colType of
+              ['note', 'inst', 'vol', 'pan', 'del']) {
+              const tok = this.createCellToken(
+                tIdx, l, colType, ncIdx, values[vi++]);
+              tokens.push(tok);
+              colEl.appendChild(tok);
+            }
+            trackCell.appendChild(colEl);
+          }
+          const numFxCols = track.visibleEffectColumns || 1;
+          for (let ecIdx = 0; ecIdx < numFxCols; ecIdx++) {
+            const colEl = document.createElement('div');
+            colEl.className = 'effect-col';
+            colEl.dataset.trackIndex = String(tIdx);
+            colEl.dataset.colKind = 'fx';
+            colEl.dataset.colIndex = String(ecIdx);
+            for (const colType of ['fxNum', 'fxVal']) {
+              const tok = this.createCellToken(
+                tIdx, l, colType, ecIdx, values[vi++]);
+              tokens.push(tok);
+              colEl.appendChild(tok);
+            }
+            trackCell.appendChild(colEl);
+          }
+          row.appendChild(trackCell);
+        });
+        frag.appendChild(row);
+      }
+      this.dom.patternGrid.innerHTML = '';
+      this.dom.patternGrid.appendChild(frag);
+      this._patternDom = { sig, tokens };
+    }
+    this.dom.patternGrid.dataset.patternIndex =
+      String(this.currentPatIdx);
+    window.dispatchEvent(new CustomEvent(
+      'trackist:pattern-rendered',
+      { detail: { patternIndex: this.currentPatIdx } }));
 
     if (!this.audio.isPlaying) {
       this.highlightPlayingLine(this.cursor.lineIdx);
-      this.updatePosIndicator(this.currentSeqIdx, this.currentPatIdx, this.cursor.lineIdx);
+      this.updatePosIndicator(this.currentSeqIdx,
+        this.currentPatIdx, this.cursor.lineIdx);
     }
   }
 
@@ -2624,23 +2701,6 @@ class WebTrackerApp {
     span.className = `cell-token ${colType}`;
     span.textContent = text;
     span.id = `token-${trackIdx}-${lineIdx}-${colType}-${colIndex}`;
-
-    span.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.cursor.trackIdx = trackIdx;
-      this.cursor.lineIdx = lineIdx;
-      this.cursor.colType = colType;
-      this.cursor.colIndex = colIndex;
-      this.cursor.subCol = 0;
-      this.updateCursorVisual();
-      if (!this.audio.isPlaying) {
-        this.audio.currentLineIndex = lineIdx;
-        this.audio.currentSeqIndex = this.currentSeqIdx;
-        this.highlightPlayingLine(lineIdx);
-        this.updatePosIndicator(this.currentSeqIdx, this.currentPatIdx, lineIdx);
-      }
-    });
-
     return span;
   }
 

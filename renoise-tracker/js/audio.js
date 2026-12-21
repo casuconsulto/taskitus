@@ -16,7 +16,7 @@
 // analyser -> ctx.destination, never both (no double audio).
 // the scheduler is the other half: background timers throttle
 // to ~1s (or worse), so when the document hides, schedule-ahead
-// grows from 0.1s to 2.5s and a scheduling pass runs at once.
+// grows from 0.2s to 2.5s and a scheduling pass runs at once.
 
 import { stringToMidiNote } from './model.js';
 import { wavToPcm } from './interop/wav-helper.js';
@@ -70,7 +70,7 @@ export class AudioEngine {
     this.nextNoteTime = 0;
     this.timerId = null;
     this.lookahead = 25.0; // ms
-    this.scheduleAheadTime = 0.1; // seconds
+    this.scheduleAheadTime = 0.2; // seconds (dec 21: 0.1 starved on pattern-change render)
 
     // Callbacks
     this.onPositionChange = null;
@@ -823,7 +823,7 @@ export class AudioEngine {
     // be far worse on silent pages; an audible media element is
     // exempt in Chrome and keeps iOS audio session alive). when
     // hidden, schedule 2.5s ahead so a throttled wake-up still
-    // lands before the buffer runs dry. visible stays 0.1s so
+    // lands before the buffer runs dry. visible stays 0.2s so
     // live edits/audition feel immediate; lines already scheduled
     // when returning to foreground play out (<=2.5s of lag once).
     const ahead = (typeof document !== 'undefined' && document.hidden)

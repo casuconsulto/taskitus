@@ -457,6 +457,7 @@ gate_html = """
       <button type="submit" id="gateBtn">unlock</button>
     </form>
     <button type="button" id="passkeyBtn" class="hidden">unlock with passkey</button>
+    <p class="gate-passkey-note hidden" id="passkeyNote">passkeys here are casuconsulto.click-wide and resident (discoverable/synced). if this phone offers none, the desktop credential may be platform-bound and non-synced (windows hello, or a browser profile that does not sync here) &mdash; unlock with the passcode, then enroll once on this phone with a synced provider (icloud, google, or your password manager).</p>
   </div>
 </div>
 
@@ -753,9 +754,17 @@ document.getElementById('gateForm').addEventListener('submit', async function (e
 
 /* passkey (dec 17, 2026): webauthn alongside the passcode gate;
    passcode stays as fallback. rp casuconsulto.click. enrollment only
-   from a signed-in dash (topbar button); sign-in from the gate. */
+   from a signed-in dash (topbar button); sign-in from the gate.
+   shared cross-device shape (oz dec 20, 2026): residentKey required,
+   transports [internal, hybrid] preserved end-to-end so desktop
+   offers the cross-device qr path; a platform-bound non-synced
+   desktop credential not appearing on the phone is explained in
+   the gate note + failure copy, never a silent fail. */
 function b64uToBuf(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var bin=atob(s),b=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return b.buffer;}
 function bufToB64u(buf){var b=new Uint8Array(buf),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s).replace(/\\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function passkeyTransports(reported){var out=['internal','hybrid'];(reported||[]).forEach(function(t){if(typeof t==='string'&&out.indexOf(t)===-1)out.push(t);});return out;}
+function passkeyDescriptors(list){(list||[]).forEach(function(c){c.id=b64uToBuf(c.id);c.transports=passkeyTransports(c.transports);});return list;}
+var PASSKEY_NOT_SYNCED='no passkey was offered on this device. a passkey enrolled on desktop in a platform-bound, non-synced provider (windows hello, or a browser profile that does not sync to this phone) cannot appear here. unlock with the passcode, then enroll once on this phone with a synced provider (icloud, google, or your password manager) \u2014 that resident credential is casuconsulto.click-wide and syncs from there.';
 async function passkeyCall(payload){
   var res=await fetch('/api/dashboard/passkey',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   var j={};try{j=await res.json();}catch(e){}
@@ -764,14 +773,17 @@ async function passkeyCall(payload){
 }
 (function(){
   if(!window.PublicKeyCredential||!navigator.credentials)return;
+  var note=document.getElementById('passkeyNote');if(note)note.classList.remove('hidden');
   var btn=document.getElementById('passkeyBtn');
   if(btn){btn.classList.remove('hidden');btn.addEventListener('click',async function(){
     gateError('');btn.disabled=true;
     try{
       var o=await passkeyCall({action:'login-options'});
       var opts=o.options;opts.challenge=b64uToBuf(opts.challenge);
-      (opts.allowCredentials||[]).forEach(function(c){c.id=b64uToBuf(c.id);});
-      var cred=await navigator.credentials.get({publicKey:opts});
+      opts.allowCredentials=passkeyDescriptors(opts.allowCredentials||[]);
+      var cred;
+      try{cred=await navigator.credentials.get({publicKey:opts});}
+      catch(e){if(e&&(e.name==='NotAllowedError'||e.name==='AbortError'))throw new Error(PASSKEY_NOT_SYNCED);throw e;}
       await passkeyCall({action:'login',token:o.token,credential:{id:cred.id,response:{clientDataJSON:bufToB64u(cred.response.clientDataJSON),authenticatorData:bufToB64u(cred.response.authenticatorData),signature:bufToB64u(cred.response.signature)}}});
       await loadData(true);
     }catch(e){gateError('passkey sign-in failed — '+errText(e)+'. passcode still works.');}
@@ -783,10 +795,21 @@ async function passkeyCall(payload){
     try{
       var o=await passkeyCall({action:'register-options'});
       var opts=o.options;opts.challenge=b64uToBuf(opts.challenge);opts.user.id=b64uToBuf(opts.user.id);
-      (opts.excludeCredentials||[]).forEach(function(c){c.id=b64uToBuf(c.id);});
-      var cred=await navigator.credentials.create({publicKey:opts});
-      var r=await passkeyCall({action:'register',token:o.token,label:navigator.platform||'',credential:{id:cred.id,response:{clientDataJSON:bufToB64u(cred.response.clientDataJSON),attestationObject:bufToB64u(cred.response.attestationObject)}}});
+      opts.excludeCredentials=passkeyDescriptors(opts.excludeCredentials||[]);
+      opts.authenticatorSelection=opts.authenticatorSelection||{};
+      opts.authenticatorSelection.residentKey='required';
+      opts.authenticatorSelection.requireResidentKey=true;
+      var cred;
+      try{cred=await navigator.credentials.create({publicKey:opts});}
+      catch(e){
+        if(e&&e.name==='InvalidStateError')throw new Error('this authenticator already holds a casuconsulto.click passkey \u2014 try unlock with passkey; if the phone offers nothing, enroll here with a synced provider (icloud, google, or your password manager)');
+        if(e&&(e.name==='NotAllowedError'||e.name==='AbortError'))throw new Error('enrollment cancelled, or no resident (discoverable, synced) credential could be created here \u2014 pick a synced provider (icloud, google, or your password manager) when asked where to save it');
+        throw e;
+      }
+      var transports=[];try{if(cred.response.getTransports)transports=cred.response.getTransports();}catch(e){}
+      var r=await passkeyCall({action:'register',token:o.token,label:navigator.platform||'',transports:passkeyTransports(transports),credential:{id:cred.id,response:{clientDataJSON:bufToB64u(cred.response.clientDataJSON),attestationObject:bufToB64u(cred.response.attestationObject)}}});
       enroll.textContent=r.already?'passkey already enrolled':'passkey enrolled ✓';
+      enroll.title='resident casuconsulto.click passkey; it syncs only if the provider you saved it in syncs (icloud, google, password manager) \u2014 a platform-bound desktop credential will not appear on the phone';
     }catch(e){enroll.textContent='passkey enroll failed: '+errText(e);}
     finally{enroll.disabled=false;}
   });}

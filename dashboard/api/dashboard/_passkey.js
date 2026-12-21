@@ -14,10 +14,16 @@
 //   remove            (session required) -> drop one credential
 //
 // storage: kv key dashboard:passkeys, a json array of
-// { id, spki, alg, counter, created, label } — public keys only, never
-// anything secret. rp id is casuconsulto.click so one enrolled passkey
-// can later serve every subdomain property (passkey-everywhere), while
-// origins stay allowlisted per property. challenges are stateless:
+// { id, spki, alg, counter, created, label, transports } — public keys
+// only, never anything secret. rp id is casuconsulto.click so one
+// enrolled passkey can later serve every subdomain property
+// (passkey-everywhere), while origins stay allowlisted per property.
+// shared cross-device shape (oz dec 20, 2026): residentKey required
+// (discoverable/synced credential, never a per-device non-resident
+// one) and transports [internal, hybrid] preserved end-to-end —
+// stored at enrollment, unioned into every allow/exclude descriptor
+// so a desktop browser offers the cross-device (qr/hybrid) path to a
+// phone instead of only looking locally. challenges are stateless:
 // an hmac-signed token carrying purpose + expiry + nonce, 5 minutes.
 'use strict';
 
@@ -35,6 +41,21 @@ const ORIGINS = new Set([
 ]);
 // COSE alg -> node verify params. -7 ES256, -8 EdDSA, -257 RS256.
 const ALGS = [-7, -8, -257];
+// cross-device transports every descriptor carries, unioned with
+// whatever the authenticator reported at enrollment.
+const CROSS_DEVICE_TRANSPORTS = ['internal', 'hybrid'];
+function unionTransports(reported) {
+  const out = [...CROSS_DEVICE_TRANSPORTS];
+  if (Array.isArray(reported)) {
+    for (const t of reported) {
+      if (typeof t === 'string' && t.length <= 32 && !out.includes(t)) out.push(t);
+    }
+  }
+  return out.slice(0, 8);
+}
+function credentialDescriptor(c) {
+  return { type: 'public-key', id: c.id, transports: unionTransports(c.transports) };
+}
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 const unb64u = (s) => Buffer.from(String(s || ''), 'base64url');
@@ -183,7 +204,7 @@ module.exports = async (req, res) => {
       const { challenge, token } = challengeToken('login');
       let allow = [];
       try {
-        allow = (await loadCreds()).map((c) => ({ type: 'public-key', id: c.id }));
+        allow = (await loadCreds()).map(credentialDescriptor);
       } catch { /* kv down: discoverable-credential flow still works */ }
       return lib.sendJson(res, 200, {
         ok: true, token,
@@ -244,9 +265,10 @@ module.exports = async (req, res) => {
           timeout: 60000,
           attestation: 'none',
           authenticatorSelection: {
-            residentKey: 'preferred', userVerification: 'preferred',
+            residentKey: 'required', requireResidentKey: true,
+            userVerification: 'preferred',
           },
-          excludeCredentials: creds.map((c) => ({ type: 'public-key', id: c.id })),
+          excludeCredentials: creds.map(credentialDescriptor),
         },
       });
     }
@@ -264,10 +286,18 @@ module.exports = async (req, res) => {
       if (!ALGS.includes(alg)) throw new Error('unsupported alg');
       const id = b64u(auth.credId);
       const creds = await loadCreds();
-      if (creds.some((c) => c.id === id))
+      const transports = unionTransports(
+        body.transports || (cred.response && cred.response.transports));
+      const existing = creds.find((c) => c.id === id);
+      if (existing) {
+        // backfill transports on a pre-shape credential re-presented
+        existing.transports = unionTransports(
+          [...(existing.transports || []), ...transports]);
+        await saveCreds(creds);
         return lib.sendJson(res, 200, { ok: true, id, already: true });
+      }
       creds.push({
-        id, spki, alg, counter: auth.counter,
+        id, spki, alg, counter: auth.counter, transports,
         created: new Date().toISOString(),
         label: String(body.label || '').slice(0, 80),
       });
@@ -282,6 +312,7 @@ module.exports = async (req, res) => {
         credentials: creds.map((c) => ({
           id: c.id, alg: c.alg, created: c.created,
           label: c.label || '', lastUsed: c.lastUsed || null,
+          transports: unionTransports(c.transports),
         })),
       });
     }
@@ -301,5 +332,5 @@ module.exports = async (req, res) => {
 
 module.exports._test = {
   cborRead, parseAuthData, coseToSpki, challengeToken,
-  verifyChallengeToken, RP_ID, KV_KEY,
+  verifyChallengeToken, RP_ID, KV_KEY, unionTransports, credentialDescriptor,
 };

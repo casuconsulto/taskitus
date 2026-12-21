@@ -90,6 +90,9 @@ test('register then login issues dashboard_session', async () => {
   const opts = await call({ action: 'register-options' }, sessionCookie());
   assert.strictEqual(opts.res.statusCode, 200);
   assert.strictEqual(opts.json.options.rp.id, 'casuconsulto.click');
+  // shared cross-device shape (oz dec 20, 2026)
+  assert.strictEqual(opts.json.options.authenticatorSelection.residentKey, 'required');
+  assert.strictEqual(opts.json.options.authenticatorSelection.requireResidentKey, true);
   const att = cborMap([
     [cborText('fmt'), cborText('none')],
     [cborText('attStmt'), cborMap([])],
@@ -97,6 +100,7 @@ test('register then login issues dashboard_session', async () => {
   ]);
   const reg = await call({
     action: 'register', token: opts.json.token, label: 'test',
+    transports: ['internal'],
     credential: {
       id: credId.toString('base64url'),
       response: {
@@ -110,9 +114,14 @@ test('register then login issues dashboard_session', async () => {
   const stored = JSON.parse(store.get('dashboard:passkeys'));
   assert.strictEqual(stored.length, 1);
   assert.ok(stored[0].spki && !JSON.stringify(stored).includes('private'));
+  // reported transports stored unioned with [internal, hybrid]
+  assert.deepStrictEqual(stored[0].transports, ['internal', 'hybrid']);
 
   const lo = await call({ action: 'login-options' });
   assert.strictEqual(lo.json.options.allowCredentials.length, 1);
+  assert.strictEqual(lo.json.options.rpId, 'casuconsulto.click');
+  assert.deepStrictEqual(lo.json.options.allowCredentials[0].transports,
+    ['internal', 'hybrid'], 'allowCredentials carry cross-device transports');
   const cd = clientData('webauthn.get', lo.json.options.challenge);
   const ad = authData(1, false);
   const sig = crypto.sign('sha256', Buffer.concat(
@@ -179,4 +188,12 @@ test('shell carries passkey gate button + enrollment, passcode stays', () => {
   const build = fs.readFileSync(path.join(ROOT, 'build-shell.py'), 'utf8');
   assert.ok(build.includes('passkeyBtn') && build.includes('passkeyEnrollBtn'),
     'build-shell carries it durably');
+  // cross-device shape + honest non-synced copy, shell and source
+  for (const src of [html, build]) {
+    assert.ok(src.includes("'internal','hybrid'"), 'client unions transports');
+    assert.ok(src.includes('getTransports'), 'client reports transports at enroll');
+    assert.ok(src.includes("residentKey='required'"), 'client forces residentKey required');
+    assert.ok(src.includes('platform-bound'), 'non-synced desktop credential explained');
+    assert.ok(src.includes('synced provider'), 'one phone enroll with synced provider named');
+  }
 });

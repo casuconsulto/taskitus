@@ -1,4 +1,4 @@
-import { importModule, exportModule, validateSongForExport, getExportCompatibilityMatrix } from './interop/index.js';
+import { importModule, exportModule, validateSongForExport, getExportCompatibilityMatrix, formatLoadError } from './interop/index.js';
 import { writeXrns } from './writer.js';
 import { AudioEngine } from './audio.js';
 import { Song, Track, Instrument, Sample, NoteColumn, EffectColumn, SequenceEntry, Pattern, PatternTrack, stringToMidiNote, midiNoteToString } from './model.js';
@@ -2091,13 +2091,26 @@ class WebTrackerApp {
       this.cursor.lineIdx = 0;
       this.cursor.trackIdx = 0;
 
-      await this.audio.loadSong(this.song);
+      try {
+        await this.audio.loadSong(this.song);
+      } catch (audioErr) {
+        // Sample decode problems skip samples (loadWarnings);
+        // an audio-engine failure must not fail the whole load.
+        console.warn(`audio setup for "${fileName}" failed:`, audioErr);
+        this.song.loadWarnings.push(`audio setup failed: ${audioErr.message}`);
+      }
 
       this.renderAll();
       this.saveToStorage();
+      const warnings = this.song.loadWarnings || [];
+      if (warnings.length) {
+        console.warn(`loaded "${fileName}" with warnings:`, warnings);
+        window.dispatchEvent(new CustomEvent('trackist:load-warnings',
+          { detail: { fileName, warnings } }));
+      }
       return true;
     } catch (err) {
-      alert(`Error loading .xrns file: ${err.message}`);
+      alert(formatLoadError(err, fileName));
       console.error(err);
       return false;
     }
@@ -3814,7 +3827,7 @@ class WebTrackerApp {
       }
       return !!ok;
     } catch (err) {
-      alert(`Error loading module: ${err.message}`);
+      alert(formatLoadError(err, this.selectedVfsItem?.name || 'module'));
       console.error('loadSelectedVfsItem error:', err);
       return false;
     } finally {

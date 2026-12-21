@@ -11,20 +11,40 @@ export function isXmFormat(buf) {
 }
 
 export function parseXm(uint8Array) {
-  const buf = uint8Array;
+  const buf = uint8Array instanceof Uint8Array ? uint8Array : new Uint8Array(uint8Array || []);
+  // Every offset/length below is validated: truncated or
+  // corrupt XM yields a named error or a partial load with
+  // loadWarnings, never a raw DataView RangeError. (64 library
+  // files declare more instruments than they write, ending in
+  // 2 trailing bytes — that was oz's next-track crash.)
+  if (buf.length < 80) {
+    throw new Error(`invalid XM file: truncated header (${buf.length} bytes)`);
+  }
+  if (!isXmFormat(buf)) {
+    throw new Error('invalid XM file: missing "Extended Module:" magic');
+  }
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const decoder = new TextDecoder('ascii');
 
   const songName = decoder.decode(buf.subarray(17, 37)).replace(/\0/g, '').trim();
   const headerSize = view.getUint32(60, true);
-  const songLength = view.getUint16(64, true);
+  if (headerSize < 20 || 60 + headerSize > buf.length) {
+    throw new Error(`invalid XM file: header size ${headerSize} runs past end of file (${buf.length} bytes)`);
+  }
+  const songLength = Math.min(256, view.getUint16(64, true));
   const restartPos = view.getUint16(66, true);
   const numChannels = view.getUint16(68, true);
   const numPatterns = view.getUint16(70, true);
   const numInstruments = view.getUint16(72, true);
   const flags = view.getUint16(74, true);
-  const defaultSpeed = view.getUint16(76, true) || 6;
-  const defaultBpm = view.getUint16(78, true) || 125;
+  const defaultSpeed = Math.min(31, view.getUint16(76, true) || 6);
+  const defaultBpm = Math.min(512, view.getUint16(78, true) || 125);
+  if (numChannels < 1 || numChannels > 64) {
+    throw new Error(`invalid XM file: implausible channel count ${numChannels}`);
+  }
+  if (numPatterns > 1024 || numInstruments > 256) {
+    throw new Error(`invalid XM file: implausible pattern/instrument counts (${numPatterns}/${numInstruments})`);
+  }
 
   const song = new Song();
   song.global.songName = songName || 'XM Module';
@@ -38,10 +58,17 @@ export function parseXm(uint8Array) {
 
   // Pattern order table
   const orderTable = [];
-  for (let i = 0; i < songLength; i++) {
-    orderTable.push(buf[80 + i]);
+  const orderAvail = Math.max(0, Math.min(songLength, 60 + headerSize - 80));
+  for (let i = 0; i < orderAvail; i++) {
+    const patIdx = buf[80 + i];
+    if (numPatterns > 0 && patIdx >= numPatterns) {
+      song.loadWarnings.push(`order entry ${i} points at missing pattern ${patIdx}; using pattern 0`);
+      orderTable.push(0);
+    } else {
+      orderTable.push(patIdx);
+    }
   }
-  song.sequence = orderTable;
+  song.sequence = orderTable.length ? orderTable : [0];
 
   // Create sequencer tracks + master track
   for (let c = 0; c < numChannels; c++) {
@@ -55,8 +82,19 @@ export function parseXm(uint8Array) {
 
   // Read Patterns
   for (let p = 0; p < numPatterns; p++) {
-    const patHeaderLen = view.getUint32(curOffset, true);
-    const numRows = view.getUint16(curOffset + 5, true);
+    if (curOffset + 9 > buf.length) {
+      song.loadWarnings.push(`pattern ${p} is truncated (missing header); loaded as empty`);
+      const pat = new Pattern(64, p);
+      song.tracks.forEach((trk, tIdx) => {
+        pat.tracks.push(new PatternTrack(tIdx,
+          trk.type === 'SequencerMasterTrack' ? 'PatternMasterTrack' : 'PatternTrack'));
+      });
+      song.patterns.push(pat);
+      curOffset = buf.length;
+      continue;
+    }
+    const patHeaderLen = Math.max(9, view.getUint32(curOffset, true));
+    const numRows = Math.min(1024, Math.max(1, view.getUint16(curOffset + 5, true) || 64));
     const packedSize = view.getUint16(curOffset + 7, true);
 
     const pat = new Pattern(numRows, p);
@@ -66,7 +104,10 @@ export function parseXm(uint8Array) {
     });
 
     let dataPos = curOffset + patHeaderLen;
-    const dataEnd = dataPos + packedSize;
+    const dataEnd = Math.min(buf.length, dataPos + packedSize);
+    if (dataPos > buf.length || dataPos + packedSize > buf.length) {
+      song.loadWarnings.push(`pattern ${p} data is truncated; loaded what is present`);
+    }
 
     if (packedSize > 0) {
       for (let row = 0; row < numRows; row++) {
@@ -79,21 +120,22 @@ export function parseXm(uint8Array) {
           let fxType = 0;
           let fxParam = 0;
 
-          const firstByte = buf[dataPos++];
+          const nextByte = () => (dataPos < dataEnd ? buf[dataPos++] : 0);
+          const firstByte = nextByte();
           if (firstByte & 0x80) {
             // Compressed
-            if (firstByte & 0x01) noteByte = buf[dataPos++];
-            if (firstByte & 0x02) instByte = buf[dataPos++];
-            if (firstByte & 0x04) volByte = buf[dataPos++];
-            if (firstByte & 0x08) fxType = buf[dataPos++];
-            if (firstByte & 0x10) fxParam = buf[dataPos++];
+            if (firstByte & 0x01) noteByte = nextByte();
+            if (firstByte & 0x02) instByte = nextByte();
+            if (firstByte & 0x04) volByte = nextByte();
+            if (firstByte & 0x08) fxType = nextByte();
+            if (firstByte & 0x10) fxParam = nextByte();
           } else {
             // Uncompressed
             noteByte = firstByte;
-            instByte = buf[dataPos++];
-            volByte = buf[dataPos++];
-            fxType = buf[dataPos++];
-            fxParam = buf[dataPos++];
+            instByte = nextByte();
+            volByte = nextByte();
+            fxType = nextByte();
+            fxParam = nextByte();
           }
 
           let noteStr = '---';
@@ -143,23 +185,39 @@ export function parseXm(uint8Array) {
     curOffset += patHeaderLen + packedSize;
   }
 
-  // Read Instruments
+  // Read Instruments. Declared count can exceed what's
+  // written (some trackers pad it; file ends with a couple of
+  // trailing bytes): pad the rest as empty instruments so
+  // pattern instrument indices still line up, and warn.
+  let missingInstruments = 0;
   for (let i = 0; i < numInstruments; i++) {
-    if (curOffset >= buf.length) break;
+    if (curOffset + 29 > buf.length) {
+      missingInstruments = numInstruments - i;
+      for (; i < numInstruments; i++) {
+        song.instruments.push(new Instrument(`Instrument ${String(i + 1).padStart(2, '0')}`, i));
+      }
+      break;
+    }
 
     const instHeaderSize = view.getUint32(curOffset, true);
     const instName = decoder.decode(buf.subarray(curOffset + 4, curOffset + 26)).replace(/\0/g, '').trim();
-    const numSamples = view.getUint16(curOffset + 27, true);
+    const numSamples = Math.min(32, view.getUint16(curOffset + 27, true));
+    if (instHeaderSize < 29) {
+      song.loadWarnings.push(`instrument ${i + 1} has a corrupt header size ${instHeaderSize}; skipped`);
+      song.instruments.push(new Instrument(instName || `Instrument ${String(i + 1).padStart(2, '0')}`, i));
+      curOffset = buf.length;
+      continue;
+    }
 
     const instrument = new Instrument(instName || `Instrument ${String(i + 1).padStart(2, '0')}`, i);
 
-    if (numSamples > 0) {
-      const sampleHeaderSize = view.getUint32(curOffset + 29, true);
+    if (numSamples > 0 && curOffset + 33 <= buf.length) {
+      const sampleHeaderSize = Math.max(40, view.getUint32(curOffset + 29, true));
 
       // Read keymap (96 bytes from curOffset + 33)
       const keymap = [];
       for (let k = 0; k < 96; k++) {
-        keymap.push(buf[curOffset + 33 + k]);
+        keymap.push(buf[curOffset + 33 + k] || 0);
       }
 
       // Sample headers start at curOffset + instHeaderSize
@@ -167,6 +225,15 @@ export function parseXm(uint8Array) {
       const sampleMetas = [];
 
       for (let s = 0; s < numSamples; s++) {
+        if (sampHeaderOffset + 40 > buf.length) {
+          song.loadWarnings.push(
+            `instrument ${i + 1} sample ${s + 1} header is truncated; sample skipped`);
+          sampleMetas.push({ index: s, name: `Sample ${s}`, length: 0, loopStart: 0,
+            loopLength: 0, volume: 64, finetune: 0, panning: 128, relativeNote: 0,
+            is16Bit: false, loopMode: 'Off', truncated: true });
+          sampHeaderOffset += sampleHeaderSize;
+          continue;
+        }
         const sLen = view.getUint32(sampHeaderOffset, true);
         const sLoopStart = view.getUint32(sampHeaderOffset + 4, true);
         const sLoopLen = view.getUint32(sampHeaderOffset + 8, true);
@@ -209,7 +276,13 @@ export function parseXm(uint8Array) {
         samp.loopMode = meta.loopMode;
         samp.sampleRate = 8363;
 
-        if (meta.length > 0 && sampDataOffset + meta.length <= buf.length) {
+        const avail = Math.max(0, Math.min(meta.length, buf.length - sampDataOffset));
+        if (meta.length > 0 && avail < meta.length) {
+          samp.loadError = 'sample data truncated';
+          song.loadWarnings.push(
+            `instrument ${i + 1} sample "${meta.name}" is truncated (${avail} of ${meta.length} bytes); skipped`);
+        }
+        if (avail > 0 && avail === meta.length) {
           if (meta.is16Bit) {
             const numWords = Math.floor(meta.length / 2);
             const pcm16 = new Int16Array(numWords);
@@ -222,7 +295,6 @@ export function parseXm(uint8Array) {
             samp.data = pcm16ToWav(pcm16, 8363);
             samp.loopStart = meta.loopStart / 2;
             samp.loopEnd = (meta.loopStart + meta.loopLength) / 2;
-            sampDataOffset += meta.length;
           } else {
             const pcm8 = new Int8Array(meta.length);
             let val = 0;
@@ -234,16 +306,18 @@ export function parseXm(uint8Array) {
             samp.data = pcm8ToWav(pcm8, 8363);
             samp.loopStart = meta.loopStart;
             samp.loopEnd = meta.loopStart + meta.loopLength;
-            sampDataOffset += meta.length;
           }
         }
+        // Always advance by the declared length so following
+        // instruments stay aligned even if this sample is bad.
+        sampDataOffset += meta.length;
 
         instrument.addSample(samp);
       }
 
       // Build split map from keymap
       for (let k = 0; k < 96; k++) {
-        const sampIdx = keymap[k];
+        const sampIdx = Math.min(keymap[k] || 0, Math.max(0, instrument.samples.length - 1));
         instrument.splitMap.push({
           sampleIndex: sampIdx,
           noteStart: k,
@@ -256,10 +330,18 @@ export function parseXm(uint8Array) {
 
       curOffset = sampDataOffset;
     } else {
+      if (numSamples > 0) {
+        song.loadWarnings.push(`instrument ${i + 1} header is truncated; samples skipped`);
+      }
       curOffset += instHeaderSize;
     }
 
     song.instruments.push(instrument);
+  }
+  if (missingInstruments > 0) {
+    song.loadWarnings.push(
+      `file declares ${numInstruments} instruments but ends after ${numInstruments - missingInstruments}; ` +
+      `${missingInstruments} empty instrument(s) padded`);
   }
 
   return song;

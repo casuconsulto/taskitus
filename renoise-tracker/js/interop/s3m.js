@@ -11,14 +11,17 @@ export function isS3mFormat(buf) {
 }
 
 export function parseS3m(uint8Array) {
-  const buf = uint8Array;
+  const buf = uint8Array instanceof Uint8Array ? uint8Array : new Uint8Array(uint8Array || []);
+  if (buf.length < 96) {
+    throw new Error(`invalid S3M file: truncated header (${buf.length} bytes)`);
+  }
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const decoder = new TextDecoder('ascii');
 
   const songName = decoder.decode(buf.subarray(0, 28)).replace(/\0/g, '').trim();
-  const songLength = view.getUint16(32, true);
-  const numInstruments = view.getUint16(34, true);
-  const numPatterns = view.getUint16(36, true);
+  const songLength = Math.min(256, view.getUint16(32, true));
+  const numInstruments = Math.min(256, view.getUint16(34, true));
+  const numPatterns = Math.min(256, view.getUint16(36, true));
   const initialSpeed = buf[49] || 6;
   const initialTempo = buf[50] || 125;
 
@@ -58,12 +61,12 @@ export function parseS3m(uint8Array) {
   let ptrOffset = 96 + songLength;
   const instParaptrs = [];
   for (let i = 0; i < numInstruments; i++) {
-    instParaptrs.push(view.getUint16(ptrOffset, true));
+    instParaptrs.push(ptrOffset + 2 <= buf.length ? view.getUint16(ptrOffset, true) : 0);
     ptrOffset += 2;
   }
   const patParaptrs = [];
   for (let i = 0; i < numPatterns; i++) {
-    patParaptrs.push(view.getUint16(ptrOffset, true));
+    patParaptrs.push(ptrOffset + 2 <= buf.length ? view.getUint16(ptrOffset, true) : 0);
     ptrOffset += 2;
   }
 
@@ -98,6 +101,10 @@ export function parseS3m(uint8Array) {
         samp.loopEnd = loopEnd;
       }
 
+      if (length > 0 && dataOffset + length > buf.length) {
+        samp.loadError = 'sample data truncated';
+        song.loadWarnings.push(`sample "${samp.name}" is truncated; skipped`);
+      }
       if (length > 0 && dataOffset + length <= buf.length) {
         // S3M 8-bit unsigned PCM
         const rawBytes = buf.subarray(dataOffset, dataOffset + length);
@@ -122,15 +129,16 @@ export function parseS3m(uint8Array) {
       pat.tracks.push(new PatternTrack(tIdx, type));
     });
 
-    if (paraptr > 0) {
+    if (paraptr > 0 && paraptr * 16 + 2 <= buf.length) {
       let offset = paraptr * 16;
       const patLen = view.getUint16(offset, true);
       offset += 2;
-      const patEnd = offset + patLen;
+      const patEnd = Math.min(buf.length, offset + patLen);
 
       let row = 0;
       while (row < 64 && offset < patEnd && offset < buf.length) {
-        const b = buf[offset++];
+        const nextByte = () => (offset < patEnd ? buf[offset++] : 0);
+        const b = nextByte();
         if (b === 0) {
           row++;
           continue;
@@ -146,8 +154,8 @@ export function parseS3m(uint8Array) {
         let valHex = '00';
 
         if (b & 32) {
-          const noteByte = buf[offset++];
-          const instByte = buf[offset++];
+          const noteByte = nextByte();
+          const instByte = nextByte();
           if (noteByte === 254) {
             noteStr = 'OFF';
           } else if (noteByte < 254) {
@@ -163,13 +171,13 @@ export function parseS3m(uint8Array) {
         }
 
         if (b & 64) {
-          const v = Math.min(64, buf[offset++]);
+          const v = Math.min(64, nextByte());
           volStr = Math.round((v / 64) * 0x80).toString(16).toUpperCase().padStart(2, '0');
         }
 
         if (b & 128) {
-          const cmd = buf[offset++];
-          const val = buf[offset++];
+          const cmd = nextByte();
+          const val = nextByte();
           const trans = translateImportEffect('s3m', cmd, val);
           fxHex = trans.number;
           valHex = trans.value;

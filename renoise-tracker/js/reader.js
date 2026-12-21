@@ -2,25 +2,46 @@ import { readZip } from './zip.js';
 import { parseXml } from './xml.js';
 import { Song, Track, Instrument, Sample, Pattern, PatternTrack, PatternLine, NoteColumn, EffectColumn, SequenceEntry } from './model.js';
 import { parseSynthExtension } from './synth.js';
+import { detectAudioFormat, wavToPcm } from './interop/wav-helper.js';
+
+// Finite-number helpers: corrupt Song.xml values must fall back
+// or clamp, never propagate NaN/huge counts into render/audio.
+const num = (v, def) => { const n = parseFloat(v); return Number.isFinite(n) ? n : def; };
+const int = (v, def) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : def; };
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
 export async function readXrns(zipBuffer) {
-  const files = await readZip(zipBuffer);
+  // Sample entries are recoverable: a corrupt/missing sample
+  // skips that sample with a warning, the song still loads.
+  // Song.xml/container corruption is fatal (named error).
+  const { files, errors: zipErrors } = await readZip(zipBuffer, {
+    collectErrors: true,
+    recoverable: (name) => name.startsWith('SampleData/'),
+  });
   if (!files['Song.xml']) {
-    throw new Error('Invalid .xrns file: Song.xml not found in archive');
+    throw new Error('invalid .xrns file: Song.xml not found in archive');
   }
 
   const decoder = new TextDecoder('utf-8');
   const xmlStr = decoder.decode(files['Song.xml']);
+  if (!xmlStr.trim()) {
+    throw new Error('invalid .xrns file: Song.xml is empty');
+  }
   const doc = parseXml(xmlStr);
-  const root = doc.documentElement || doc.querySelector('RenoiseSong') || doc.childNodes.find(c => c.tagName === 'RenoiseSong');
+  const root = doc.documentElement || doc.querySelector('RenoiseSong') ||
+    Array.from(doc.childNodes || []).find(c => c.tagName === 'RenoiseSong');
 
   if (!root || root.tagName !== 'RenoiseSong') {
-    throw new Error('Invalid .xrns file: missing RenoiseSong root element in Song.xml');
+    const seen = root ? `<${root.tagName}>` : 'no root element';
+    throw new Error(`invalid .xrns file: Song.xml is corrupt (expected <RenoiseSong>, found ${seen})`);
   }
 
   const song = new Song();
   song.rawXmlDoc = doc;
-  song.docVersion = parseInt(root.getAttribute('doc_version') || '37', 10);
+  song.docVersion = int(root.getAttribute('doc_version') || '37', 37);
+  for (const e of zipErrors) {
+    song.loadWarnings.push(`skipped corrupt sample entry ${e.message}`);
+  }
 
   // Parse GlobalSongData
   const globalNode = root.querySelector('GlobalSongData');
@@ -31,13 +52,13 @@ export async function readXrns(zipBuffer) {
     };
     song.global.songName = getText('SongName', 'Untitled');
     song.global.artist = getText('Artist', 'Unknown');
-    song.global.bpm = parseFloat(getText('BeatsPerMin', '120'));
-    song.global.lpb = parseInt(getText('LinesPerBeat', '4'), 10);
-    song.global.tpl = parseInt(getText('TicksPerLine', '12'), 10);
-    song.global.octave = parseInt(getText('Octave', '4'), 10);
-    song.global.signatureNumerator = parseInt(getText('SignatureNumerator', '4'), 10);
-    song.global.signatureDenominator = parseInt(getText('SignatureDenominator', '4'), 10);
-    song.global.playbackEngineVersion = parseInt(getText('PlaybackEngineVersion', '5'), 10);
+    song.global.bpm = clamp(num(getText('BeatsPerMin', '120'), 120), 20, 999);
+    song.global.lpb = clamp(int(getText('LinesPerBeat', '4'), 4), 1, 32);
+    song.global.tpl = clamp(int(getText('TicksPerLine', '12'), 12), 1, 16);
+    song.global.octave = clamp(int(getText('Octave', '4'), 4), 0, 9);
+    song.global.signatureNumerator = clamp(int(getText('SignatureNumerator', '4'), 4), 1, 32);
+    song.global.signatureDenominator = clamp(int(getText('SignatureDenominator', '4'), 4), 1, 32);
+    song.global.playbackEngineVersion = int(getText('PlaybackEngineVersion', '5'), 5);
   }
 
   // Parse Tracks
@@ -58,32 +79,26 @@ export async function readXrns(zipBuffer) {
 
       const noteStates = trackEl.querySelector('NoteColumnStates');
       if (noteStates) {
-        track.visibleNoteColumns = noteStates.querySelectorAll('NoteColumnState').length;
+        track.visibleNoteColumns = clamp(noteStates.querySelectorAll('NoteColumnState').length, 1, 12);
       }
       const effectStates = trackEl.querySelector('EffectColumnStates');
       if (effectStates) {
-        track.visibleEffectColumns = effectStates.querySelectorAll('EffectColumnState').length;
+        track.visibleEffectColumns = clamp(effectStates.querySelectorAll('EffectColumnState').length, 1, 8);
       }
 
       song.tracks.push(track);
     }
   }
 
-  // Helper to find sample file in ZIP files
+  // Helper to find sample file in ZIP files. Indices are
+  // parsed exactly (Instrument01 must not match Instrument010).
   const findSampleData = (instIdx, sampIdx) => {
-    const instPrefix = `Instrument${String(instIdx).padStart(2, '0')}`;
-    const sampPrefix = `Sample${String(sampIdx).padStart(2, '0')}`;
     for (const [path, data] of Object.entries(files)) {
-      if (path.startsWith('SampleData/')) {
-        const parts = path.split('/');
-        if (parts.length >= 3) {
-          const instFolder = parts[1];
-          const sampFile = parts[2];
-          if (instFolder.startsWith(instPrefix) && sampFile.startsWith(sampPrefix)) {
-            return { path, data };
-          }
-        }
-      }
+      const m = path.match(/^SampleData\/Instrument(\d+)(?:\s|\(|\/)/);
+      if (!m || parseInt(m[1], 10) !== instIdx) continue;
+      const parts = path.split('/');
+      const sm = parts[2] && parts[2].match(/^Sample(\d+)(?:\s|\(|\.)/);
+      if (sm && parseInt(sm[1], 10) === sampIdx) return { path, data };
     }
     return null;
   };
@@ -119,21 +134,46 @@ export async function readXrns(zipBuffer) {
           const sample = new Sample(sName, sampIdx);
           sample.rawNode = sampleEl;
           sample.fileName = getText(sampleEl, 'FileName', '');
-          sample.volume = parseFloat(getText(sampleEl, 'Volume', '1.0'));
-          sample.panning = parseFloat(getText(sampleEl, 'Panning', '0.5'));
-          sample.baseNote = parseInt(getText(sampleEl, 'BaseNote', '48'), 10);
-          sample.transpose = parseInt(getText(sampleEl, 'Transpose', '0'), 10);
-          sample.finetune = parseInt(getText(sampleEl, 'Finetune', '0'), 10);
+          sample.volume = clamp(num(getText(sampleEl, 'Volume', '1.0'), 1.0), 0, 4);
+          sample.panning = clamp(num(getText(sampleEl, 'Panning', '0.5'), 0.5), 0, 1);
+          sample.baseNote = clamp(int(getText(sampleEl, 'BaseNote', '48'), 48), 0, 119);
+          sample.transpose = clamp(int(getText(sampleEl, 'Transpose', '0'), 0), -120, 120);
+          sample.finetune = clamp(int(getText(sampleEl, 'Finetune', '0'), 0), -128, 128);
           sample.loopMode = getText(sampleEl, 'LoopMode', 'Off');
-          sample.loopStart = parseInt(getText(sampleEl, 'LoopStart', '0'), 10);
-          sample.loopEnd = parseInt(getText(sampleEl, 'LoopEnd', '0'), 10);
+          sample.loopStart = Math.max(0, int(getText(sampleEl, 'LoopStart', '0'), 0));
+          sample.loopEnd = Math.max(0, int(getText(sampleEl, 'LoopEnd', '0'), 0));
           sample.beatSyncIsActive = getText(sampleEl, 'BeatSyncIsActive', 'false') === 'true';
-          sample.beatSyncLines = parseInt(getText(sampleEl, 'BeatSyncLines', '16'), 10);
+          sample.beatSyncLines = clamp(int(getText(sampleEl, 'BeatSyncLines', '16'), 16), 1, 512);
 
           const found = findSampleData(instIdx, sampIdx);
           if (found) {
             sample.filePathInZip = found.path;
             sample.data = found.data;
+            // Validate WAV headers now (FLAC/OGG/MP3 decode at
+            // audio time); a corrupt sample is skipped with a
+            // warning, the song still loads.
+            const fmt = detectAudioFormat(found.data);
+            if (fmt === 'wav') {
+              const probe = wavToPcm(found.data);
+              if (probe.error || probe.pcm16.length === 0) {
+                sample.loadError = probe.error || 'WAV sample has no audio frames';
+                song.loadWarnings.push(
+                  `skipped sample "${sName}" (instrument ${instIdx}): ${sample.loadError}`);
+              } else if (probe.warning) {
+                song.loadWarnings.push(`sample "${sName}" (instrument ${instIdx}): ${probe.warning}`);
+              }
+            } else if (fmt === 'unknown' && found.data.length > 0) {
+              sample.loadError = 'unrecognized sample format';
+              song.loadWarnings.push(
+                `skipped sample "${sName}" (instrument ${instIdx}): unrecognized sample format in ${found.path}`);
+            }
+          } else if (sample.fileName || (sName && !/^Sample \d+$/.test(sName))) {
+            // A named sample with no entry in the archive is a
+            // real loss; empty placeholder samples (demo.xrns
+            // instruments 1-7) stay quiet.
+            sample.loadError = 'sample data missing from archive';
+            song.loadWarnings.push(
+              `skipped sample "${sName}" (instrument ${instIdx}): sample data missing from archive`);
           }
 
           instrument.addSample(sample);
@@ -146,12 +186,12 @@ export async function readXrns(zipBuffer) {
         const noteOnMappings = splitMapNode.querySelectorAll('NoteOnMapping');
         for (const mappingEl of noteOnMappings) {
           instrument.splitMap.push({
-            sampleIndex: parseInt(getText(mappingEl, 'SampleIndex', '0'), 10),
-            baseNote: parseInt(getText(mappingEl, 'BaseNote', '48'), 10),
-            noteStart: parseInt(getText(mappingEl, 'NoteStart', '0'), 10),
-            noteEnd: parseInt(getText(mappingEl, 'NoteEnd', '119'), 10),
-            velocityStart: parseInt(getText(mappingEl, 'VelocityStart', '0'), 10),
-            velocityEnd: parseInt(getText(mappingEl, 'VelocityEnd', '127'), 10),
+            sampleIndex: clamp(int(getText(mappingEl, 'SampleIndex', '0'), 0), 0, 255),
+            baseNote: clamp(int(getText(mappingEl, 'BaseNote', '48'), 48), 0, 119),
+            noteStart: clamp(int(getText(mappingEl, 'NoteStart', '0'), 0), 0, 119),
+            noteEnd: clamp(int(getText(mappingEl, 'NoteEnd', '119'), 119), 0, 119),
+            velocityStart: clamp(int(getText(mappingEl, 'VelocityStart', '0'), 0), 0, 127),
+            velocityEnd: clamp(int(getText(mappingEl, 'VelocityEnd', '127'), 127), 0, 127),
             useEnvelopes: getText(mappingEl, 'UseEnvelopes', 'true') === 'true'
           });
         }
@@ -171,7 +211,7 @@ export async function readXrns(zipBuffer) {
         const patternEl = entryEl.querySelector('Pattern');
         const isSectionStartEl = entryEl.querySelector('IsSectionStart');
         const sectionNameEl = entryEl.querySelector('SectionName');
-        const patIdx = patternEl ? parseInt(patternEl.textContent.trim(), 10) : 0;
+        const patIdx = patternEl ? Math.max(0, int(patternEl.textContent.trim(), 0)) : 0;
         const isSectionStart = isSectionStartEl ? isSectionStartEl.textContent.trim() === 'true' : false;
         const sectionName = sectionNameEl ? sectionNameEl.textContent.trim() : 'Untitled Section';
 
@@ -190,7 +230,7 @@ export async function readXrns(zipBuffer) {
       const patEls = patternsNode.querySelectorAll('Pattern');
       patEls.forEach((patEl, patIdx) => {
         const numLinesEl = patEl.querySelector('NumberOfLines');
-        const numLines = numLinesEl ? parseInt(numLinesEl.textContent.trim(), 10) : 64;
+        const numLines = clamp(numLinesEl ? int(numLinesEl.textContent.trim(), 64) : 64, 1, 1024);
         const nameEl = patEl.querySelector('Name');
         const pat = new Pattern(numLines, patIdx);
         pat.name = nameEl ? nameEl.textContent.trim() : '';
@@ -204,14 +244,15 @@ export async function readXrns(zipBuffer) {
 
             const aliasEl = pTrackEl.querySelector('AliasPatternIndex');
             if (aliasEl) {
-              pTrack.aliasPatternIndex = parseInt(aliasEl.textContent.trim(), 10);
+              pTrack.aliasPatternIndex = int(aliasEl.textContent.trim(), -1);
             }
 
             const linesNode = pTrackEl.querySelector('Lines');
             if (linesNode) {
               const lineEls = linesNode.querySelectorAll('Line');
               for (const lineEl of lineEls) {
-                const lineIndex = parseInt(lineEl.getAttribute('index') || '0', 10);
+                const lineIndex = int(lineEl.getAttribute('index') || '0', -1);
+                if (lineIndex < 0 || lineIndex >= numLines) continue;
                 const line = pTrack.getOrCreateLine(lineIndex);
 
                 const noteColsNode = lineEl.querySelector('NoteColumns');
@@ -271,6 +312,18 @@ export async function readXrns(zipBuffer) {
 
         song.patterns.push(pat);
       });
+    }
+  }
+
+  // Sequence entries pointing past the pattern pool would
+  // crash playback/render; clamp them to pattern 0 + warn.
+  if (song.patterns.length > 0) {
+    for (const entry of song.sequence) {
+      if (entry.pattern >= song.patterns.length) {
+        song.loadWarnings.push(
+          `sequence entry points at missing pattern ${entry.pattern}; using pattern 0`);
+        entry.pattern = 0;
+      }
     }
   }
 

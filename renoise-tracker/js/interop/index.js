@@ -55,47 +55,47 @@ export async function exportModule(song, format = 'xrns') {
   }
 }
 
+// User-facing load error: always names the file, never leaks
+// a raw engine exception ("Offset is outside the bounds of
+// the DataView" told oz nothing — not even which song, and
+// the old alert mislabeled every format as .xrns).
+export function formatLoadError(err, fileName = '') {
+  const name = fileName || 'song file';
+  const msg = (err && err.message) || String(err || 'unknown error');
+  if (/DataView|outside the bounds|out of bounds|Invalid typed array|byte length/i.test(msg)) {
+    return `could not load "${name}": the file appears corrupt or truncated (a parser ran past its end)`;
+  }
+  return msg.includes(name) ? msg : `could not load "${name}": ${msg}`;
+}
+
 export async function importModule(uint8Array, fileName = '') {
-  const buf = uint8Array;
-
-  // 1. Check Renoise XRNS (ZIP archive containing Song.xml)
-  if (buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4B && buf[2] === 0x03 && buf[3] === 0x04) {
-    return await readXrns(buf);
-  }
-
-  // 2. Check FastTracker II XM
-  if (isXmFormat(buf) || fileName.toLowerCase().endsWith('.xm')) {
-    return parseXm(buf);
-  }
-
-  // 3. Check Scream Tracker 3 S3M
-  if (isS3mFormat(buf) || fileName.toLowerCase().endsWith('.s3m')) {
-    return parseS3m(buf);
-  }
-
-  // 4. Check Impulse Tracker IT
-  if (isItFormat(buf) || fileName.toLowerCase().endsWith('.it')) {
-    return parseIt(buf);
-  }
-
-  // 5. Check ProTracker MOD
-  if (isModFormat(buf) || fileName.toLowerCase().endsWith('.mod')) {
-    return parseMod(buf);
-  }
-
-  // 6. Check Super Nintendo SPC
-  if (isSpcFormat(buf) || fileName.toLowerCase().endsWith('.spc')) {
-    return parseSpc(buf);
-  }
-
-  // Fallback: try Renoise reader, then XM, then MOD
+  const buf = uint8Array instanceof Uint8Array ? uint8Array : new Uint8Array(uint8Array || []);
+  const lower = (fileName || '').toLowerCase();
   try {
-    return await readXrns(buf);
-  } catch (e1) {
-    try {
-      return parseXm(buf);
-    } catch (e2) {
-      return parseMod(buf);
+    if (buf.length === 0) throw new Error('file is empty');
+
+    // Magic bytes win over the extension; a known extension
+    // with the wrong magic is a corrupt/mislabeled file, not
+    // a reason to try every parser and report garbage.
+    const isZip = buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4B &&
+      ((buf[2] === 0x03 && buf[3] === 0x04) || (buf[2] === 0x05 && buf[3] === 0x06));
+    if (isZip) return await readXrns(buf);
+    if (isXmFormat(buf)) return parseXm(buf);
+    if (isS3mFormat(buf)) return parseS3m(buf);
+    if (isItFormat(buf)) return parseIt(buf);
+    if (isModFormat(buf)) return parseMod(buf);
+    if (isSpcFormat(buf)) return parseSpc(buf);
+
+    if (lower.endsWith('.xrns')) {
+      throw new Error('not a valid .xrns file (missing ZIP archive header; corrupt or truncated)');
     }
+    if (lower.endsWith('.xm')) return parseXm(buf); // throws named magic/truncation error
+    if (lower.endsWith('.s3m')) return parseS3m(buf);
+    if (lower.endsWith('.it')) return parseIt(buf);
+    if (lower.endsWith('.mod')) return parseMod(buf);
+    if (lower.endsWith('.spc')) return parseSpc(buf);
+    throw new Error('unrecognized module format (expected .xrns, .xm, .s3m, .it, .mod or .spc)');
+  } catch (err) {
+    throw new Error(formatLoadError(err, fileName));
   }
 }

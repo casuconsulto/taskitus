@@ -19,7 +19,7 @@
 // grows from 0.2s to 2.5s and a scheduling pass runs at once.
 
 import { stringToMidiNote } from './model.js';
-import { wavToPcm } from './interop/wav-helper.js';
+import { decodeSampleToBuffer } from './interop/wav-helper.js';
 import {
   isSynthInstrument, createSynthVoice, decodeParamCommand,
   isParamCommand, paramById, denormalizeValue,
@@ -682,27 +682,22 @@ export class AudioEngine {
       for (const sample of inst.samples) {
         if (sample.data && !sample.audioBuffer) {
           try {
-            // Direct PCM buffer extraction: preserves bit-exact chiptune loop lengths and rates without resampler jitter
-            const { pcm16, sampleRate, channels } = wavToPcm(sample.data);
-            if (pcm16 && pcm16.length > 0 && sampleRate >= 3000 && sampleRate <= 384000) {
-              const audioBuf = this.ctx.createBuffer(Math.max(1, channels || 1), pcm16.length, sampleRate);
-              const chData = audioBuf.getChannelData(0);
-              for (let i = 0; i < pcm16.length; i++) {
-                chData[i] = pcm16[i] / 32768.0;
-              }
-              sample.audioBuffer = audioBuf;
-              sample.sampleRate = sampleRate;
-            } else {
-              const copyBuf = sample.data.buffer.slice(sample.data.byteOffset, sample.data.byteOffset + sample.data.byteLength);
-              sample.audioBuffer = await this.ctx.decodeAudioData(copyBuf);
-            }
+            // WAV: direct PCM (bit-exact loop lengths/rates).
+            // FLAC/OGG/MP3 (.xrns samples, e.g. demo pad):
+            // decodeAudioData. A bad sample is skipped with a
+            // named warning; the song stays loaded.
+            const { buffer, sampleRate } = await decodeSampleToBuffer(sample, this.ctx);
+            sample.audioBuffer = buffer;
+            sample.sampleRate = sampleRate;
+            if (sample.loadError) delete sample.loadError;
           } catch (e) {
-            try {
-              const copyBuf = sample.data.buffer.slice(sample.data.byteOffset, sample.data.byteOffset + sample.data.byteLength);
-              sample.audioBuffer = await this.ctx.decodeAudioData(copyBuf);
-            } catch (err2) {
-              console.warn(`Could not decode audio for sample "${sample.name}":`, e);
+            if (!sample.loadError) {
+              sample.loadError = e.message;
+              if (Array.isArray(this.song.loadWarnings)) {
+                this.song.loadWarnings.push(`skipped ${e.message}`);
+              }
             }
+            console.warn(e.message);
           }
         }
       }

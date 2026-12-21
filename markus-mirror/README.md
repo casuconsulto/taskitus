@@ -2,9 +2,9 @@
 
 a static chat page plus one python serverless function, transliterated from
 `~/workspace/markus-web/app.py` (the hugging face gradio app). same gemini
-mirror engine, same system spec (`MARKUS_SYSTEM_SPEC.md` v3.2), same model
-order and generation config. the gradio ui is gone; the page is plain
-html/css/js with no build step.
+mirror engine, same system spec (`MARKUS_SYSTEM_SPEC.md` v3.2), same
+negotiated model selection and generation config. the gradio ui is gone;
+the page is plain html/css/js with no build step.
 
 ## files
 - `index.html` — the chat page (message list, input, the 12 calibration
@@ -20,8 +20,16 @@ html/css/js with no build step.
 - `GEMINI_API_KEY` (production, required) — the gemini api key. without it
   the chat answers "the mirror is offline". set it in the vercel dashboard
   (project settings → environment variables) and redeploy.
-- `GEMINI_MODEL` (optional) — defaults to `gemini-4-hydrogen`; falls back
-  to `gemini-3.5-flash-lite` on failure either way.
+- `GEMINI_MODEL` (optional) — explicit operator pin; always tried first.
+  unset (the default), no model name is hardcoded: the endpoint queries
+  the provider's models list (`GET /v1beta/models`) with the key, filters
+  to advertised gemini chat models that clear the capability floor, and
+  ranks them cheapest tier first (flash-lite < flash < other < pro, then
+  smallest sufficient input limit) — the list endpoint advertises no
+  pricing, so tier is the deterministic cheapest proxy. a failing model
+  falls through to the next cheapest; if negotiation itself fails with
+  no pin set, the mirror errors loudly rather than guessing a name.
+  the negotiated list is cached for an hour in warm instances.
 
 ## deploy
 from this directory:

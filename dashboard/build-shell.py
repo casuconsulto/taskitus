@@ -32,6 +32,32 @@ SHELL = WS + 'vercel-apps/dashboard/index.html'
 VIEW_SHELL = WS + 'vercel-apps/dashboard/view.html'
 
 export = open(EXPORT, encoding='utf-8').read()
+# Dec 21, 2026 (casu embed gate regression): the dec 20 shell sync
+# regenerated index.html without the embed identity block, doctor
+# embed-invalid. identity lives in casu.json embed.identity; the
+# generator renders it into both shells so a rebuild cannot drop it.
+import html as _html, json as _json
+_ident = _json.load(open(WS + 'vercel-apps/dashboard/casu.json', encoding='utf-8'))['embed']['identity']
+def _esc(v): return _html.escape(str(v), quote=True)
+EMBED_HEAD = """<!-- casu embed identity (casu.json embed.identity, rendered by build-shell.py) -->
+<link rel="canonical" href="{canonical_url}" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="{canonical_url}" />
+<meta property="og:title" content="{title}" />
+<meta property="og:description" content="{description}" />
+<meta property="og:image" content="{image}" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="{image_alt}" />
+<meta name="twitter:card" content="{twitter_card}" />
+<meta name="twitter:title" content="{title}" />
+<meta name="twitter:description" content="{description}" />
+<meta name="twitter:image" content="{image}" />
+<meta name="theme-color" content="{theme_color}" />
+<link rel="icon" type="image/png" href="{favicon}" />
+<link rel="manifest" href="{manifest}" />
+""".format(**{k: _esc(v) for k, v in _ident.items()})
+
 
 # ---------- export CSS + JS (verbatim) ----------
 m = re.search(r'<style>(.*?)</style>', export, re.S)
@@ -828,13 +854,12 @@ html = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta name="robots" content="noindex, nofollow" />
-<meta name="description" content="your muse dash \\u2014 oz's personal dashboard. passcode-gated." />
-<link rel="icon" href="data:," />
+<meta name="description" content="your muse dash — oz's personal dashboard. passcode-gated." />
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <title>your muse dash</title>
 """ + head_theme_script + """<style>
 """ + export_css + extra_vars + gate_css + cad_css + refresh_css + """</style>
-</head>
+""" + EMBED_HEAD + """</head>
 <body>
 """ + gate_html + body + """<script>
 "use strict";
@@ -857,6 +882,7 @@ assert head_theme_script in html, 'gated shell lost the boot snippet / selector 
 assert html.index('casu themes — pre-paint boot snippet') < html.index('<style>') < html.index('<body>'), 'gated boot snippet is not in <head> before first paint'
 assert 'data-theme="helm"' in html and 'data-theme="playa"' in html and 'CasuThemes.mount' in html, 'gated shell missing theme CSS or selector mount'
 assert 'id="themeBtn"' in html, 'gated shell missing Theme button'
+assert 'og:title' in html and 'rel="canonical"' in html and 'href="data:,"' not in html, 'gated shell lost casu embed identity (casu.json)'
 # login hardening (dec 11, 2026): trim on submit, error banner above the
 # form, loadData never silent.
 assert ".value.trim()" in html, 'gated shell lost passcode trim'
@@ -962,13 +988,12 @@ view_html = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta name="robots" content="noindex, nofollow" />
-<meta name="description" content="your muse dash \\u2014 read-only view." />
-<link rel="icon" href="data:," />
+<meta name="description" content="your muse dash — read-only view." />
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <title>your muse dash (read-only)</title>
 """ + head_theme_script + """<style>
 """ + export_css + extra_vars + view_css + cad_css + refresh_css + """</style>
-</head>
+""" + EMBED_HEAD + """</head>
 <body>
 """ + view_err_html + view_body + """<script>
 "use strict";
@@ -1003,5 +1028,6 @@ assert view_html.index('casu themes — pre-paint boot snippet') < view_html.ind
 assert 'data-theme="helm"' in view_html and 'data-theme="playa"' in view_html and 'CasuThemes.mount' in view_html, 'view shell missing theme CSS or selector mount'
 assert 'id="themeBtn"' in view_html.split('<script>\n"use strict";')[0], 'view shell body lost the Theme button (strip regex caught it?)'
 assert 'id="themeBtn"' in view_body, 'Theme button missing from view body after strips'
+assert 'og:title' in view_html and 'rel="canonical"' in view_html and 'href="data:,"' not in view_html, 'view shell lost casu embed identity (casu.json)'
 open(VIEW_SHELL, 'w', encoding='utf-8').write(view_html)
 print('wrote', VIEW_SHELL, len(view_html), 'chars')

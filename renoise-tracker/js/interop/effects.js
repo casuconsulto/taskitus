@@ -667,10 +667,96 @@ export function translateImportEffect(format, cmd, param) {
     return { number: charCode.padStart(2, '0'), value: valHex };
   }
 
+  if (fmt === 'it') {
+    // IT cmd byte 1=A .. 26=Z, parameter byte is hex as written.
+    // returns null for commands with no engine equivalent: the
+    // caller drops them. never invent 00 (arpeggio) for an
+    // unknown letter — that turned K/M rows into pitch garbage.
+    const cmdNum = typeof cmd === 'number' ? cmd : parseInt(cmd, 10);
+    const val = typeof param === 'number' ? param : parseInt(valHex, 16);
+    const hex = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+    switch (cmdNum) {
+      case 1:  return { number: '0F', value: valHex }; // A set speed (<32)
+      case 2:  return { number: '0B', value: valHex }; // B jump to order
+      case 3: { // C pattern break: IT row is hex, engine 0D is BCD
+        if (val > 99) return null; // engine BCD row caps at 99
+        return { number: '0D', value: String(val).padStart(2, '0') };
+      }
+      case 4:  return { number: '0A', value: valHex }; // D volume slide
+      case 5:  return { number: '02', value: valHex }; // E porta down
+      case 6:  return { number: '01', value: valHex }; // F porta up
+      case 7:  return { number: '03', value: valHex }; // G tone porta
+      case 8:  return { number: '04', value: valHex }; // H vibrato
+      case 9:  return { number: '1D', value: valHex }; // I tremor (preserved, engine ignores)
+      case 10: return { number: '00', value: valHex }; // J arpeggio (the only 00)
+      case 11: return { number: '06', value: valHex }; // K vibrato + vol slide
+      case 12: return { number: '05', value: valHex }; // L tone porta + vol slide
+      case 13: return { number: '0C', value: valHex }; // M channel volume 00-40
+      case 14: return { number: '0A', value: valHex }; // N channel vol slide ~ vol slide
+      case 15: return { number: '09', value: valHex }; // O sample offset
+      case 16: return { number: '19', value: valHex }; // P panning slide (preserved)
+      case 17: return { number: '0R', value: valHex }; // Q retrigger (x vol mod, y interval)
+      case 18: return { number: '07', value: valHex }; // R tremolo
+      case 19: { // S special
+        const sub = (val >> 4) & 0x0F, x = val & 0x0F;
+        if (sub === 0x8) return { number: '08', value: hex(x * 17) }; // S8x coarse pan
+        if (sub === 0xB) return { number: 'ZL', value: hex(x) }; // SBx pattern loop
+        if (sub === 0xC) return { number: '0E', value: valHex }; // SCx note cut
+        if (sub === 0xD) return { number: '0E', value: valHex }; // SDx note delay
+        if (sub === 0xE) return { number: 'ZE', value: hex(x) }; // SEx pattern delay
+        return null; // glissando/finetune/waveform/envelope/midi etc
+      }
+      case 20: // T tempo: Txx>=20 sets bpm, T0x/T1x are tempo slides
+        return val >= 0x20 ? { number: '0F', value: valHex } : null;
+      case 21: return { number: '04', value: valHex }; // U fine vibrato ~ vibrato
+      case 22: return { number: '10', value: valHex }; // V global volume (preserved)
+      case 24: return { number: '08', value: valHex }; // X set panning 00-FF
+      default: return null; // W global vol slide (11 collides in engine),
+                            // Y panbrello, Z midi macro, cmd > 26
+    }
+  }
+
   return {
     number: (typeof cmd === 'string' ? cmd : String(cmd)).toUpperCase().padStart(2, '0'),
     value: valHex
   };
+}
+
+/**
+ * Translates one IT volume-column byte. 0-64 is volume (scaled
+ * to the model hex/128 column), 128-192 is panning, the rest
+ * are effect ranges with a 0-9 digit. returns
+ * { volume?, panning?, effect? } with hex strings / an effect
+ * {number, value}; {} for unused ranges (125-127, 213+).
+ * lastVibSpeed is the channel's remembered H/U speed nibble,
+ * used by h (vibrato depth) which carries no speed of its own.
+ */
+export function translateItVolumeColumn(vol, lastVibSpeed = 0) {
+  const hex = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+  if (vol <= 64) {
+    return { volume: hex(Math.round((vol / 64) * 128)) };
+  }
+  if (vol >= 128 && vol <= 192) {
+    return { panning: hex(Math.round(((vol - 128) / 64) * 127)) };
+  }
+  const ranges = [
+    // [lo, hi, make(digit)] — digit 0 recalls memory in IT;
+    // engine memory for 0A/03 covers the slide/porta cases.
+    [65, 74, (d) => ({ number: 'EA', value: hex(d) })],        // a fine vol up
+    [75, 84, (d) => ({ number: 'EB', value: hex(d) })],        // b fine vol down
+    [85, 94, (d) => ({ number: '0A', value: hex(d << 4) })],   // c vol slide up
+    [95, 104, (d) => ({ number: '0A', value: hex(d) })],       // d vol slide down
+    [105, 114, (d) => ({ number: '02', value: hex(d * 4) })],  // e pitch down
+    [115, 124, (d) => ({ number: '01', value: hex(d * 4) })],  // f pitch up
+    [193, 202, (d) => ({ number: '03',              // g tone porta table
+      value: hex([0, 1, 4, 8, 16, 32, 64, 96, 128, 255][d]) })],
+    [203, 212, (d) => ({ number: '04',              // h vibrato depth
+      value: hex(((lastVibSpeed & 0x0F) << 4) | d) })],
+  ];
+  for (const [lo, hi, make] of ranges) {
+    if (vol >= lo && vol <= hi) return { effect: make(vol - lo) };
+  }
+  return {};
 }
 
 /**

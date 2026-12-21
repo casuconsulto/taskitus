@@ -13,6 +13,7 @@ import {
   resolveEffect,
   isEffectSupportedByFormat,
   translateImportEffect,
+  translateItVolumeColumn,
   validateSongForExport,
   getExportCompatibilityMatrix
 } from './effects.js';
@@ -30,6 +31,7 @@ export {
   resolveEffect,
   isEffectSupportedByFormat,
   translateImportEffect,
+  translateItVolumeColumn,
   validateSongForExport,
   getExportCompatibilityMatrix
 };

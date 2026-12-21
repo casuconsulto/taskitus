@@ -25,6 +25,23 @@ import {
   isParamCommand, paramById, denormalizeValue,
 } from './synth.js';
 
+// Arpeggio semitone for tick t of a row. FT2 (XM) reads its arp
+// LUT back-to-front (countdown), so the second parameter sounds
+// first: at speed 3 the order is 0, +y, +x — composers wrote
+// against that. libxmp ft2_arpeggio: i = speed - (frame % speed),
+// val[i % 3], i==16 -> base, i>16 -> +y. other formats: 0,+x,+y.
+export function arpSemitone(arpFx, t, ticksPerLine, sourceFormat) {
+  if (sourceFormat === 'xm') {
+    const i = ticksPerLine - (t % ticksPerLine);
+    if (i === 16) return 0;
+    if (i > 16) return arpFx.y;
+    const idx = i % 3;
+    return idx === 0 ? 0 : (idx === 1 ? arpFx.x : arpFx.y);
+  }
+  const mod = t % 3;
+  return mod === 0 ? 0 : (mod === 1 ? arpFx.x : arpFx.y);
+}
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -811,6 +828,12 @@ export class AudioEngine {
     // when returning to foreground play out (<=2.5s of lag once).
     const ahead = (typeof document !== 'undefined' && document.hidden)
       ? 2.5 : this.scheduleAheadTime;
+    // main-thread stall longer than the lookahead: lines would
+    // schedule in the past and bunch into a flam. resync the
+    // grid to now instead — a brief gap beats offbeat bunching.
+    if (this.nextNoteTime < this.ctx.currentTime - 0.02) {
+      this.nextNoteTime = this.ctx.currentTime + 0.05;
+    }
     try {
       while (!this._songEnded && this.nextNoteTime < this.ctx.currentTime + ahead) {
         this.scheduleCurrentLine(this.nextNoteTime);
@@ -924,13 +947,13 @@ export class AudioEngine {
           }
         } else if (fx.num === '0F' || fx.num === 'F') {
           // Set Speed / Tempo
-          if (fx.val <= 32 && fx.val > 0) {
+          if (fx.val < 32 && fx.val > 0) {
             this.song.global.speed = fx.val;
             this.song.global.tpl = fx.val;
             this.song.global.isTrackerTiming = true;
             this.song.global.lpb = Math.max(1, Math.round(24 / fx.val));
             if (this.onTempoChange) this.onTempoChange(this.song.global.bpm, this.song.global.lpb);
-          } else if (fx.val > 32) {
+          } else if (fx.val >= 32) {
             this.song.global.bpm = fx.val;
             if (this.onTempoChange) this.onTempoChange(fx.val, this.song.global.lpb);
           }
@@ -1203,8 +1226,7 @@ export class AudioEngine {
             if (arpFx) {
               const tickLen = secondsPerLine / ticksPerLine;
               for (let t = 0; t < ticksPerLine; t++) {
-                const mod = t % 3;
-                const semi = mod === 0 ? 0 : (mod === 1 ? arpFx.x : arpFx.y);
+                const semi = arpSemitone(arpFx, t, ticksPerLine, this.song.global.sourceFormat);
                 const tickTime = startTime + t * tickLen;
                 src.playbackRate.setValueAtTime(targetRate * Math.pow(2, semi / 12.0), tickTime);
               }
@@ -1225,7 +1247,7 @@ export class AudioEngine {
               // 04xy Vibrato
               const vibFx = effects.find(f => f.num === '04' || f.num === '4');
               if (vibFx && (vibFx.x > 0 || vibFx.y > 0)) {
-                const vibSpeed = Math.max(1, vibFx.x * 2.0);
+                const vibSpeed = Math.max(0.1, (ticksPerLine / secondsPerLine) * vibFx.x / 64.0);
                 const vibDepth = (vibFx.y / 15.0) * 0.04 * targetRate;
                 const lfo = this.ctx.createOscillator();
                 lfo.frequency.setValueAtTime(vibSpeed, startTime);
@@ -1287,7 +1309,7 @@ export class AudioEngine {
             // 07xy Tremolo
             const tremFx = effects.find(f => f.num === '07' || f.num === '7');
             if (tremFx && (tremFx.x > 0 || tremFx.y > 0)) {
-              const tremSpeed = Math.max(1, tremFx.x * 2.0);
+              const tremSpeed = Math.max(0.1, (ticksPerLine / secondsPerLine) * tremFx.x / 64.0);
               const tremDepth = (tremFx.y / 15.0) * 0.3 * vol;
               const lfo = this.ctx.createOscillator();
               lfo.frequency.setValueAtTime(tremSpeed, startTime);
@@ -1447,8 +1469,7 @@ export class AudioEngine {
             const tickLen = secondsPerLine / ticksPerLine;
             const baseRate = activeVoice.baseRate || activeVoice.rate;
             for (let t = 0; t < ticksPerLine; t++) {
-              const mod = t % 3;
-              const semi = mod === 0 ? 0 : (mod === 1 ? arpFx.x : arpFx.y);
+              const semi = arpSemitone(arpFx, t, ticksPerLine, this.song.global.sourceFormat);
               const tickTime = time + t * tickLen;
               activeVoice.src.playbackRate.setValueAtTime(baseRate * Math.pow(2, semi / 12.0), tickTime);
             }

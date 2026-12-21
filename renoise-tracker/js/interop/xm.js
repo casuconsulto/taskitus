@@ -34,6 +34,7 @@ export function parseXm(uint8Array) {
   song.global.tpl = defaultSpeed || 6;
   song.global.lpb = Math.max(1, Math.round(24 / (defaultSpeed || 6)));
   song.global.isTrackerTiming = true;
+  song.global.sourceFormat = 'xm'; // FT2 quirks (arp order) key on this
 
   // Pattern order table
   const orderTable = [];

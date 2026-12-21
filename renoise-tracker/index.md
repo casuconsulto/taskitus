@@ -1,5 +1,7 @@
 # renoise-tracker — index
 
+what it is: a renoise-style tracker in the browser — pattern editor, sampler, mixer and synth lab, loading .xrns, .mod, .xm, .s3m and .it modules, with a built-in chiptune library.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 readme heading: Trackist

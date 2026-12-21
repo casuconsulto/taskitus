@@ -102,6 +102,7 @@ export class AudioEngine {
     this.patternDelayRemaining = 0;
     this.lastTonePortaSpeed = new Map();
     this.lastVolSlide = new Map();
+    this.lastVibrato = new Map(); // track -> {x speed, y depth}
     // live synth per-instrument parameter runtime state:
     // instIdx -> {paramId: value}. performance state only —
     // playback never mutates song data; reset on stop/load.
@@ -738,6 +739,7 @@ export class AudioEngine {
     this.patternDelayRemaining = 0;
     this.lastTonePortaSpeed.clear();
     this.lastVolSlide.clear();
+    this.lastVibrato.clear();
     this.currentLineIndex = 0;
     if (this.onPositionChange) {
       this.onPositionChange({
@@ -794,6 +796,7 @@ export class AudioEngine {
     this.patternDelayRemaining = 0;
     this.lastTonePortaSpeed.clear();
     this.lastVolSlide.clear();
+    this.lastVibrato.clear();
     this.currentLineIndex = 0;
     if (this.onPositionChange) {
       this.onPositionChange({
@@ -1037,7 +1040,7 @@ export class AudioEngine {
             if (setPanFx) panVal = Math.max(-1, Math.min(1, (setPanFx.val - 128) / 128.0));
 
             // tone portamento: glide ringing synth voice, no retrigger
-            const tonePortaFx = effects.find(f => f.num === '03' || f.num === '3');
+            const tonePortaFx = effects.find(f => f.num === '03' || f.num === '3' || f.num === '05' || f.num === '5');
             const prevSynth = tonePortaFx
               ? this.synthVoices(tIdx, instIdx).filter((v) => !v.released).pop()
               : null;
@@ -1106,7 +1109,7 @@ export class AudioEngine {
             const startTime = time + lineDelay;
 
             // Tone portamento check: if 03xx, slide from previous note pitch rather than cutting
-            const tonePortaFx = effects.find(f => f.num === '03' || f.num === '3');
+            const tonePortaFx = effects.find(f => f.num === '03' || f.num === '3' || f.num === '05' || f.num === '5');
             const arpFx = effects.find(f => (f.num === '00' || f.num === '0' || f.num === '0J' || f.num === 'J') && (f.x > 0 || f.y > 0));
             const candidateVoice = tonePortaFx ? this.getLastActiveVoice(tIdx) : null;
             const isAlive = candidateVoice && !candidateVoice.isStopped && (candidateVoice.vol === undefined || candidateVoice.vol > 0.001) && (!candidateVoice.stopTime || candidateVoice.stopTime > startTime + 0.005);
@@ -1239,11 +1242,28 @@ export class AudioEngine {
                 src.playbackRate.linearRampToValueAtTime(targetRate * Math.max(0.05, 1 - portaDown.val * 0.005), startTime + secondsPerLine);
               }
 
-              // 04xy Vibrato
-              const vibFx = effects.find(f => f.num === '04' || f.num === '4');
-              if (vibFx && (vibFx.x > 0 || vibFx.y > 0)) {
-                const vibSpeed = Math.max(0.1, (ticksPerLine / secondsPerLine) * vibFx.x / 64.0);
-                const vibDepth = (vibFx.y / 15.0) * 0.04 * targetRate;
+              // 04xy Vibrato; 06xy (IT K) is vibrato + volume
+              // slide, vibrato parameters from memory. a zero
+              // nibble in 04 recalls that nibble (IT Hxy memory).
+              const vibFx = effects.find(f => f.num === '04' || f.num === '4'
+                || f.num === '06' || f.num === '6');
+              let vibX = 0, vibY = 0;
+              if (vibFx) {
+                const last = this.lastVibrato.get(tIdx) || { x: 0, y: 0 };
+                if (vibFx.num === '04' || vibFx.num === '4') {
+                  vibX = vibFx.x || last.x;
+                  vibY = vibFx.y || last.y;
+                  if (vibX > 0 || vibY > 0) {
+                    this.lastVibrato.set(tIdx, { x: vibX, y: vibY });
+                  }
+                } else {
+                  vibX = last.x;
+                  vibY = last.y;
+                }
+              }
+              if (vibFx && vibY > 0) {
+                const vibSpeed = Math.max(0.1, (ticksPerLine / secondsPerLine) * vibX / 64.0);
+                const vibDepth = (vibY / 15.0) * 0.04 * targetRate;
                 const lfo = this.ctx.createOscillator();
                 lfo.frequency.setValueAtTime(vibSpeed, startTime);
                 const lfoGain = this.ctx.createGain();
@@ -1261,6 +1281,18 @@ export class AudioEngine {
               const dur = sample.audioBuffer.duration;
               src.loopStart = Math.max(0, Math.min(dur - 0.0001, sample.loopStart / origRate));
               src.loopEnd = Math.max(src.loopStart + 0.0001, Math.min(dur, sample.loopEnd / origRate));
+            }
+
+            // EA/EB fine volume slide on the note row (IT
+            // volume-column a/b): one step, like ongoing rows.
+            const fineVol = effects.find(f => f.num === 'EA' || f.num === 'EB'
+              || f.num === '0EA' || f.num === '0EB'
+              || (f.num === '0E' && (f.x === 0xA || f.x === 0xB)));
+            if (fineVol) {
+              const up = fineVol.num === 'EA' || fineVol.num === '0EA'
+                || (fineVol.num === '0E' && fineVol.x === 0xA);
+              vol = Math.max(0.0, Math.min(1.0,
+                vol + ((up ? fineVol.y : -fineVol.y) / 64.0)));
             }
 
             const voiceGain = this.ctx.createGain();
@@ -1445,7 +1477,7 @@ export class AudioEngine {
                 activeVoice.panner.pan.setValueAtTime(
                   Math.max(-1, Math.min(1, (fx.val - 128) / 128.0)), time);
               }
-            } else if (fx.num === '0A' || fx.num === 'A') {
+            } else if (fx.num === '0A' || fx.num === 'A' || fx.num === '05' || fx.num === '5' || fx.num === '06' || fx.num === '6') {
               const delta = ((fx.x > 0 ? fx.x : -fx.y) * 11) / 64.0;
               const target = Math.max(0.0001, Math.min(1, (activeVoice.vol ?? 1) + delta));
               activeVoice.gain.gain.setValueAtTime(Math.max(0.0001, activeVoice.vol ?? 1), time);
@@ -1476,7 +1508,15 @@ export class AudioEngine {
           }
 
           for (const fx of effects) {
-            if (fx.num === '01' || fx.num === '1') {
+            if (fx.num === '04' || fx.num === '4') {
+              // vibrato on an ongoing voice keeps its note-row
+              // lfo; just remember parameters for later 06 rows
+              const last = this.lastVibrato.get(tIdx) || { x: 0, y: 0 };
+              const vibX = fx.x || last.x, vibY = fx.y || last.y;
+              if (vibX > 0 || vibY > 0) {
+                this.lastVibrato.set(tIdx, { x: vibX, y: vibY });
+              }
+            } else if (fx.num === '01' || fx.num === '1') {
               // Portamento up continuous
               const currentRate = activeVoice.baseRate || activeVoice.rate;
               const newRate = currentRate * (1 + fx.val * 0.005);

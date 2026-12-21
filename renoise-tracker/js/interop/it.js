@@ -3,6 +3,16 @@
 
 import { Song, Track, Instrument, Sample, Pattern, PatternTrack, NoteColumn, EffectColumn, midiNoteToString } from '../model.js';
 import { pcm8ToWav, pcm16ToWav } from './wav-helper.js';
+import { translateImportEffect, translateItVolumeColumn } from './effects.js';
+
+// IT note 60 is C-5 and C5Speed is the rate at that note, so
+// every IT sample's base note is 60 (model default 48 played
+// everything an octave sharp).
+function itSample(name) {
+  const sample = new Sample(name);
+  sample.baseNote = 60;
+  return sample;
+}
 
 export function isItFormat(buf) {
   if (buf.length < 4) return false;
@@ -47,6 +57,7 @@ export function parseIt(uint8Array) {
   song.global.tpl = initialSpeed;
   song.global.lpb = Math.max(1, Math.round(24 / initialSpeed));
   song.global.isTrackerTiming = true;
+  song.global.sourceFormat = 'it';
 
   // 2. Orders list
   let orderOffset = 0xC0;
@@ -87,13 +98,13 @@ export function parseIt(uint8Array) {
   for (let s = 0; s < smpNum; s++) {
     const sOffset = smpOffsets[s];
     if (!sOffset || sOffset + 0x4C > buf.length) {
-      loadedSamples.push(new Sample(`Sample ${String(s + 1).padStart(2, '0')}`, 48));
+      loadedSamples.push(itSample(`Sample ${String(s + 1).padStart(2, '0')}`));
       continue;
     }
 
     const sMagic = String.fromCharCode(buf[sOffset], buf[sOffset + 1], buf[sOffset + 2], buf[sOffset + 3]);
     if (sMagic !== 'IMPS') {
-      loadedSamples.push(new Sample(`Sample ${String(s + 1).padStart(2, '0')}`, 48));
+      loadedSamples.push(itSample(`Sample ${String(s + 1).padStart(2, '0')}`));
       continue;
     }
 
@@ -105,9 +116,11 @@ export function parseIt(uint8Array) {
     }
     smpName = smpName.trim() || `Sample ${String(s + 1).padStart(2, '0')}`;
 
+    const sGlobalVol = Math.min(64, buf[sOffset + 0x11]) / 64.0;
     const sFlags = buf[sOffset + 0x12];
-    const defaultVol = buf[sOffset + 0x13] / 64.0;
+    const defaultVol = Math.min(64, buf[sOffset + 0x13]) / 64.0;
     const sCvt = buf[sOffset + 0x2E];
+    const sDefaultPan = buf[sOffset + 0x2F];
     const smpLen = Math.min(view.getUint32(sOffset + 0x30, true),
       Math.max(0, buf.length)); // allocation guard; reads clamp below
     const loopStart = view.getUint32(sOffset + 0x34, true);
@@ -121,9 +134,15 @@ export function parseIt(uint8Array) {
     const loopOn = (sFlags & 16) !== 0;
     const pingPong = (sFlags & 64) !== 0;
 
-    const sample = new Sample(smpName, 48);
-    sample.volume = Math.max(0, Math.min(1, defaultVol));
+    const sample = itSample(smpName);
+    sample.volume = Math.max(0, Math.min(1, defaultVol * sGlobalVol));
     sample.sampleRate = c5Speed;
+    // sample default pan: bit 7 set = use bits 0-6 (0-64).
+    // (instrument DfP is the opposite sense; not applied —
+    // a shared sample can't carry per-instrument pan.)
+    if (sDefaultPan & 0x80) {
+      sample.panning = Math.min(64, sDefaultPan & 0x7F) / 64.0;
+    }
 
     if (loopOn && loopEnd > loopStart) {
       sample.loopMode = pingPong ? 'PingPong' : 'Forward';
@@ -137,9 +156,14 @@ export function parseIt(uint8Array) {
       try {
         let pcmData;
         if (isCompressed) {
+          // IT215 double-delta is marked per sample by convert
+          // flag bit 0x04, not by cwtv: a 2.17-written file
+          // (spooky cavern) still holds IT214 single-delta
+          // samples with cvt=1.
+          const doubleDelta = (sCvt & 4) !== 0;
           pcmData = is16Bit
-            ? decompress16(buf, dataPtr, smpLen, cwtv)
-            : decompress8(buf, dataPtr, smpLen, cwtv);
+            ? decompress16(buf, dataPtr, smpLen, doubleDelta)
+            : decompress8(buf, dataPtr, smpLen, doubleDelta);
         } else {
           // Uncompressed sample data
           const isDelta = (sCvt & 4) !== 0;
@@ -195,7 +219,7 @@ export function parseIt(uint8Array) {
       const iOffset = insOffsets[i];
       if (!iOffset || iOffset >= buf.length - 0x40) {
         const inst = new Instrument(`Instrument ${String(i + 1).padStart(2, '0')}`);
-        inst.addSample(new Sample(`Sample ${String(i + 1).padStart(2, '0')}`, 48));
+        inst.addSample(itSample(`Sample ${String(i + 1).padStart(2, '0')}`));
         song.instruments.push(inst);
         continue;
       }
@@ -209,31 +233,50 @@ export function parseIt(uint8Array) {
       instName = instName.trim() || `Instrument ${String(i + 1).padStart(2, '0')}`;
       const inst = new Instrument(instName);
 
-      // Note-sample keyboard map: find primary sample
+      // Note-sample keyboard map at +0x40: 120 (note, sample)
+      // pairs. only the primary sample is carried (multi-sample
+      // splits deferred); a transposed mapping at C-5 folds
+      // into baseNote so pitch stays right for that sample.
       let targetSampleIdx = 0;
-      if (cwtv >= 0x200 && iOffset + 0x30 + 120 * 2 <= buf.length) {
-        // C-5 is note 60
-        targetSampleIdx = buf[iOffset + 0x30 + 60 * 2 + 1];
-        if (targetSampleIdx === 0) {
-          // Check any non-zero mapping
+      let baseNote = 60;
+      if (iOffset + 0x40 + 120 * 2 <= buf.length) {
+        const mapAt = (key) => ({
+          note: buf[iOffset + 0x40 + key * 2],
+          smpId: buf[iOffset + 0x40 + key * 2 + 1],
+        });
+        let key = 60;
+        let entry = mapAt(key);
+        if (!(entry.smpId > 0 && entry.smpId <= loadedSamples.length)) {
+          entry = null;
           for (let n = 0; n < 120; n++) {
-            const smpId = buf[iOffset + 0x30 + n * 2 + 1];
-            if (smpId > 0 && smpId <= loadedSamples.length) {
-              targetSampleIdx = smpId;
+            const e = mapAt(n);
+            if (e.smpId > 0 && e.smpId <= loadedSamples.length) {
+              key = n;
+              entry = e;
               break;
             }
           }
         }
+        if (entry) {
+          targetSampleIdx = entry.smpId;
+          if (entry.note <= 119) baseNote = key - entry.note + 60;
+        }
       }
 
       if (targetSampleIdx > 0 && targetSampleIdx <= loadedSamples.length) {
-        inst.addSample(loadedSamples[targetSampleIdx - 1]);
+        let samp = loadedSamples[targetSampleIdx - 1];
+        if (samp.baseNote !== baseNote) {
+          // don't mutate a sample another instrument may share
+          samp = Object.assign(Object.create(Object.getPrototypeOf(samp)), samp);
+          samp.baseNote = baseNote;
+        }
+        inst.addSample(samp);
       } else if (loadedSamples.length > i) {
         inst.addSample(loadedSamples[i]);
       } else if (loadedSamples.length > 0) {
         inst.addSample(loadedSamples[0]);
       } else {
-        inst.addSample(new Sample('Empty', 48));
+        inst.addSample(itSample('Empty'));
       }
 
       song.instruments.push(inst);
@@ -242,7 +285,7 @@ export function parseIt(uint8Array) {
     // Classic 1:1 instrument-to-sample mode
     if (loadedSamples.length === 0) {
       const inst = new Instrument('Default');
-      inst.addSample(new Sample('Default', 48));
+      inst.addSample(itSample('Default'));
       song.instruments.push(inst);
     } else {
       loadedSamples.forEach((samp, idx) => {
@@ -315,16 +358,24 @@ export function parseIt(uint8Array) {
   const numTracks = Math.min(64, maxChannelUsed + 1);
   for (let c = 0; c < numTracks; c++) {
     const trk = new Track(`Channel ${String(c + 1).padStart(2, '0')}`, 'SequencerTrack');
-    // Set default IT panning
+    // initial channel panning (0x40, 0-64; 100=surround,
+    // 128+=disabled) and volume (0x80, 0-64)
     const chPan = buf[0x40 + c];
     if (chPan !== undefined && chPan <= 64) {
       trk.panning = chPan / 64.0;
+    }
+    const chVol = buf[0x80 + c];
+    if (chVol !== undefined && chVol <= 64) {
+      trk.volume = chVol / 64.0;
     }
     song.tracks.push(trk);
   }
   song.tracks.push(new Track('Master', 'SequencerMasterTrack'));
 
-  // Build pattern model instances
+  // Build pattern model instances. lastVibSpeed tracks each
+  // channel's H/U speed nibble in pattern order for volume-
+  // column h (vibrato depth, no speed of its own).
+  const lastVibSpeed = new Uint8Array(64);
   song.patterns = [];
   decodedPatterns.forEach((pData, pIdx) => {
     const pat = new Pattern(pData.rows);
@@ -339,12 +390,12 @@ export function parseIt(uint8Array) {
             const line = { noteColumns: [], effectColumns: [] };
             const nc = new NoteColumn();
 
-            // IT Note: 0..119 (C-0 = 0, C-5 = 60). Renoise: C-4 = 48, C-5 = 60.
+            // IT Note: 0..119 (C-0 = 0, C-5 = 60), 253 fade,
+            // 254 cut, 255 off. fade has no envelope to release
+            // here, so it cuts like 254.
             if (ev.note !== null && ev.note !== undefined) {
-              if (ev.note === 255) {
+              if (ev.note >= 253) {
                 nc.note = 'OFF';
-              } else if (ev.note === 254) {
-                nc.note = 'OFF'; // Note cut
               } else if (ev.note <= 119) {
                 nc.note = midiNoteToString(ev.note);
               }
@@ -354,41 +405,31 @@ export function parseIt(uint8Array) {
               nc.instrument = String(ev.inst - 1).padStart(2, '0');
             }
 
-            // Volume column
-            if (ev.vol !== null && ev.vol !== undefined) {
-              if (ev.vol <= 64) {
-                nc.volume = ev.vol.toString(16).toUpperCase().padStart(2, '0');
-              } else if (ev.vol >= 128 && ev.vol <= 192) {
-                nc.panning = Math.round(((ev.vol - 128) / 64) * 127).toString(16).toUpperCase().padStart(2, '0');
+            line.noteColumns.push(nc);
+
+            // Effect column first (H/U speed feeds vol-column h);
+            // unimplemented commands drop, never become 00 arp.
+            if (ev.cmd !== null && ev.cmd !== undefined && ev.cmd > 0) {
+              const param = ev.val || 0;
+              if ((ev.cmd === 8 || ev.cmd === 21) && (param >> 4) !== 0) {
+                lastVibSpeed[ch] = param >> 4;
+              }
+              const trans = translateImportEffect('it', ev.cmd, param);
+              if (trans) {
+                line.effectColumns.push(new EffectColumn(trans.number, trans.value));
               }
             }
 
-            line.noteColumns.push(nc);
-
-            // Effect column
-            if (ev.cmd !== null && ev.cmd !== undefined && ev.cmd > 0) {
-              const ec = new EffectColumn();
-              const itCmdChar = String.fromCharCode(64 + ev.cmd); // 1 = A, 2 = B...
-              const param = ev.val || 0;
-              const hexVal = param.toString(16).toUpperCase().padStart(2, '0');
-
-              switch (itCmdChar) {
-                case 'A': ec.number = '0A'; ec.value = hexVal; break; // Set speed
-                case 'B': ec.number = '0B'; ec.value = hexVal; break; // Jump to order
-                case 'C': ec.number = '0D'; ec.value = hexVal; break; // Pattern break
-                case 'D': ec.number = '0A'; ec.value = hexVal; break; // Volume slide
-                case 'E': ec.number = '02'; ec.value = hexVal; break; // Portamento down
-                case 'F': ec.number = '01'; ec.value = hexVal; break; // Portamento up
-                case 'G': ec.number = '03'; ec.value = hexVal; break; // Tone portamento
-                case 'H': ec.number = '04'; ec.value = hexVal; break; // Vibrato
-                case 'J': ec.number = '00'; ec.value = hexVal; break; // Arpeggio
-                case 'O': ec.number = '09'; ec.value = hexVal; break; // Sample offset
-                case 'Q': ec.number = '0E'; ec.value = `9${(param & 0xF).toString(16).toUpperCase()}`; break; // Retrigger
-                case 'T': ec.number = '0F'; ec.value = hexVal; break; // Set tempo
-                case 'X': ec.number = '08'; ec.value = hexVal; break; // Set panning
-                default:  ec.number = '00'; ec.value = hexVal; break;
+            // Volume column: volume/pan land on the note column,
+            // specials become a second effect column.
+            if (ev.vol !== null && ev.vol !== undefined) {
+              const vc = translateItVolumeColumn(ev.vol, lastVibSpeed[ch]);
+              if (vc.volume) nc.volume = vc.volume;
+              if (vc.panning) nc.panning = vc.panning;
+              if (vc.effect) {
+                line.effectColumns.push(
+                  new EffectColumn(vc.effect.number, vc.effect.value));
               }
-              line.effectColumns.push(ec);
             }
 
             pTrack.lines[r] = line;
@@ -403,83 +444,26 @@ export function parseIt(uint8Array) {
   return song;
 }
 
-// IT 2.14 / 2.15 8-bit decompressor
-function decompress8(buf, dataPtr, destLen, cwtv) {
-  const dest = new Int8Array(destLen);
-  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  let srcPos = dataPtr;
-  let destPos = 0;
-
-  while (destPos < destLen && srcPos < buf.length - 2) {
-    const blockCompressedSize = view.getUint16(srcPos, true);
-    srcPos += 2;
-    const blockEnd = Math.min(buf.length, srcPos + blockCompressedSize);
-
-    let bitBuf = 0;
-    let bitCount = 0;
-    function readBits(n) {
-      while (bitCount < n && srcPos < blockEnd) {
-        bitBuf |= (buf[srcPos++] << bitCount);
-        bitCount += 8;
-      }
-      const val = bitBuf & ((1 << n) - 1);
-      bitBuf >>>= n;
-      bitCount -= n;
-      return val;
-    }
-
-    let bitwidth = 9;
-    let v1 = 0, v2 = 0;
-    const blkSamples = Math.min(0x8000, destLen - destPos);
-    let sCount = 0;
-
-    while (sCount < blkSamples && destPos < destLen && (srcPos < blockEnd || bitCount > 0)) {
-      const v = readBits(bitwidth);
-      let isWidth = false;
-
-      if (bitwidth <= 6) {
-        if (v === (1 << (bitwidth - 1))) {
-          const w = readBits(3) + 1;
-          bitwidth = (w < bitwidth) ? w : w + 1;
-          isWidth = true;
-        }
-      } else if (bitwidth < 9) {
-        const border = (0xFF >> (9 - bitwidth)) - 4;
-        if (v > border) {
-          const w = (v - border);
-          bitwidth = (w < bitwidth) ? w : w + 1;
-          isWidth = true;
-        }
-      } else if (bitwidth === 9) {
-        if (v & 0x100) {
-          bitwidth = (v & 0xFF) + 1;
-          isWidth = true;
-        }
-      } else {
-        const border = (1 << bitwidth) - (1 << (bitwidth - 9)) - 1;
-        if (v >= border) {
-          bitwidth = (v - border) + 1;
-          isWidth = true;
-        }
-      }
-
-      if (isWidth) continue;
-
-      const shift = 32 - bitwidth;
-      const sample = (v << shift) >> shift;
-      v1 = (v1 + sample) | 0;
-      v2 = (v2 + v1) | 0;
-      dest[destPos++] = (cwtv < 0x215) ? v1 : v2;
-      sCount++;
-    }
-    srcPos = blockEnd;
-  }
-  return dest;
-}
-
-// IT 2.14 / 2.15 16-bit decompressor
-function decompress16(buf, dataPtr, destLen, cwtv) {
-  const dest = new Int16Array(destLen);
+// IT compressed sample decompressor (IT214 single-delta /
+// IT215 double-delta, selected per sample by convert flag
+// bit 0x04 at the call site). blocks of at most 0x8000
+// (8-bit) / 0x4000 (16-bit) samples, each starting at width
+// 9 / 17 with running values reset. a token is either a
+// width change or a signed delta:
+//   width 1-6:        v == top bit alone, then 3 (8-bit) /
+//                     4 (16-bit) selector bits
+//   width 7..start-1: v in top-4..top+3 (8-bit) or
+//                     top-8..top+7 (16-bit) ONLY — values
+//                     above that range are negative deltas,
+//                     not width changes (unbounded, they
+//                     decoded as nyquist garbage)
+//   width == start:   top bit set, new width = low bits + 1
+// selector widths skip the current width (never stay).
+function decompressIt(buf, dataPtr, destLen, doubleDelta, is16Bit) {
+  const startWidth = is16Bit ? 17 : 9;
+  const selectorBits = is16Bit ? 4 : 3;
+  const borderSpan = is16Bit ? 16 : 8;
+  const dest = is16Bit ? new Int16Array(destLen) : new Int8Array(destLen);
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   let srcPos = dataPtr;
   let destPos = 0;
@@ -502,9 +486,9 @@ function decompress16(buf, dataPtr, destLen, cwtv) {
       return val;
     }
 
-    let bitwidth = 17;
+    let bitwidth = startWidth;
     let v1 = 0, v2 = 0;
-    const blkSamples = Math.min(0x4000, destLen - destPos);
+    const blkSamples = Math.min(is16Bit ? 0x4000 : 0x8000, destLen - destPos);
     let sCount = 0;
 
     while (sCount < blkSamples && destPos < destLen && (srcPos < blockEnd || bitCount > 0)) {
@@ -513,28 +497,23 @@ function decompress16(buf, dataPtr, destLen, cwtv) {
 
       if (bitwidth <= 6) {
         if (v === (1 << (bitwidth - 1))) {
-          const w = readBits(4) + 1;
+          const w = readBits(selectorBits) + 1;
           bitwidth = (w < bitwidth) ? w : w + 1;
           isWidth = true;
         }
-      } else if (bitwidth < 17) {
-        const border = (0xFFFF >> (17 - bitwidth)) - 8;
-        if (v > border) {
-          const w = (v - border);
+      } else if (bitwidth < startWidth) {
+        const border = ((is16Bit ? 0xFFFF : 0xFF) >> (startWidth - bitwidth))
+          - borderSpan / 2;
+        if (v > border && v <= border + borderSpan) {
+          const w = v - border;
           bitwidth = (w < bitwidth) ? w : w + 1;
           isWidth = true;
         }
-      } else if (bitwidth === 17) {
-        if (v & 0x10000) {
-          bitwidth = (v & 0xFFFF) + 1;
-          isWidth = true;
-        }
-      } else {
-        const border = (1 << bitwidth) - (1 << (bitwidth - 17)) - 1;
-        if (v >= border) {
-          bitwidth = (v - border) + 1;
-          isWidth = true;
-        }
+      } else if (v & (1 << (startWidth - 1))) {
+        const w = (v & ((1 << (startWidth - 1)) - 1)) + 1;
+        if (w > startWidth) break; // damaged block
+        bitwidth = w;
+        isWidth = true;
       }
 
       if (isWidth) continue;
@@ -543,10 +522,18 @@ function decompress16(buf, dataPtr, destLen, cwtv) {
       const sample = (v << shift) >> shift;
       v1 = (v1 + sample) | 0;
       v2 = (v2 + v1) | 0;
-      dest[destPos++] = (cwtv < 0x215) ? v1 : v2;
+      dest[destPos++] = doubleDelta ? v2 : v1;
       sCount++;
     }
     srcPos = blockEnd;
   }
   return dest;
+}
+
+function decompress8(buf, dataPtr, destLen, doubleDelta) {
+  return decompressIt(buf, dataPtr, destLen, doubleDelta, false);
+}
+
+function decompress16(buf, dataPtr, destLen, doubleDelta) {
+  return decompressIt(buf, dataPtr, destLen, doubleDelta, true);
 }

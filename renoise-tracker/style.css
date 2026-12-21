@@ -619,6 +619,11 @@ button.loop-range {
   align-items: center;
   font-size: 11px;
   letter-spacing: 0.5px;
+  /* offscreen rows skip layout/paint (dec 21 lenovo freeze:
+     64 rows x 33 tracks restyled/repainted per transition);
+     intrinsic size keeps scrollbar geometry honest */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 20px;
 }
 
 .pattern-row.beat-line {

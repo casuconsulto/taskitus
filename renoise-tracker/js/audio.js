@@ -570,9 +570,12 @@ export class AudioEngine {
     return { rms: Math.sqrt(sum / buf.length), peak };
   }
 
-  getChannelLevels() {
-    return this.trackNodes.map((tn) =>
-      this._levelFromAnalyser(tn.analyser, tn, '_buf'));
+  getChannelLevels(indices = null) {
+    const wanted = indices ? new Set(indices) : null;
+    return this.trackNodes.map((tn, i) =>
+      wanted && !wanted.has(i)
+        ? { rms: 0, peak: 0 }
+        : this._levelFromAnalyser(tn.analyser, tn, '_buf'));
   }
 
   // stereo taps for the mixer rolling-amplitude display (oz,

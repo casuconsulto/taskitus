@@ -8,13 +8,19 @@
 // scheduler starved and audio gapped at every pattern change.
 //
 // checks, real headless chromium, solnedgang (xm-278, 32ch)
-// playing in player mode across >=2 pattern transitions:
-//  - position callback (pattern render) stays under budget
+// in player mode. oz dec 21 15:42 (lenovo): still freezes on
+// pattern changes after the first fix — the old version of
+// this test sampled 2 transitions, callback only, unthrottled,
+// and missed AUTO raf + layout + per-frame viz/mixer work.
+// now: EVERY sequence transition driven through the real
+// position callback at 4x cpu throttle (lenovo-ish), timing
+// callback + AUTO raf + forced layout together, then real
+// playback across >=2 transitions for scheduler lag:
+//  - every transition under 100ms throttled (schedule-ahead
+//    is 0.2s; a transition must not eat half of it)
 //  - token DOM nodes are reused across pattern changes
-//    (same structure => update text, never rebuild)
-//  - AUTO display still updates per pattern (empty-track
-//    count changes / dataset stamped, no stale display)
-//  - playback position keeps advancing, no page errors
+//  - AUTO display still updates per pattern
+//  - playback keeps advancing, scheduler not starved
 // usage: node tools/test-pattern-perf.js
 const fs = require('fs');
 const path = require('path');
@@ -108,6 +114,7 @@ async function main() {
     };
     await send('Page.enable');
     await send('Runtime.enable');
+    await send('Emulation.setCPUThrottlingRate', { rate: 4 });
     for (let i = 0; i < 40; i++) {
       await sleep(500);
       const s = await evalJs(
@@ -115,10 +122,50 @@ async function main() {
       if (s === 'xm-278') break;
       if (i === 39) throw new Error(`solnedgang not loaded: ${s}`);
     }
+    await sleep(1000);
+    // every sequence transition through the real callback:
+    // render + cursor/highlight/scroll + AUTO raf + layout
+    const sweep = await evalJs(`(async () => {
+      const a = window.trackerApp, e = a.audio;
+      const seq = a.song.sequence.map((x) =>
+        typeof x === 'number' ? x : x.pattern);
+      const token0 = document.getElementById('token-0-0-note-0');
+      const rows = [];
+      const raf = () => new Promise((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(r)));
+      for (let i = 0; i < seq.length; i++) {
+        const t0 = performance.now();
+        e.onPositionChange({ sequenceIndex: i,
+          patternIndex: seq[i], lineIndex: 0 });
+        const cb = performance.now() - t0;
+        await raf(); // AUTO apply lands here
+        const t1 = performance.now();
+        void document.getElementById('pattern-grid').offsetHeight;
+        const layout = performance.now() - t1;
+        rows.push({ seq: i, pat: seq[i],
+          cb: Math.round(cb), total: Math.round(cb + layout),
+          empty: document.documentElement.dataset.playerEmptyTracks,
+          sameToken: token0 ===
+            document.getElementById('token-0-0-note-0') });
+      }
+      return { rows, nodes:
+        document.querySelectorAll('#pattern-grid *').length };
+    })()`);
+    console.log('sweep', JSON.stringify(sweep));
+    check('every solnedgang transition <100ms at 4x throttle (callback+layout)',
+      sweep && sweep.rows.length >= 28 &&
+        sweep.rows.every((r) => r.total < 100),
+      JSON.stringify(sweep && sweep.rows.filter((r) => r.total >= 100)));
+    check('token DOM reused across all pattern changes',
+      sweep && sweep.rows.every((r) => r.sameToken),
+      JSON.stringify(sweep && sweep.rows.filter((r) => !r.sameToken)));
+    check('AUTO empty-track display updates across patterns',
+      sweep && new Set(sweep.rows.map((r) => r.empty)).size > 1,
+      JSON.stringify(sweep && sweep.rows.map((r) => r.empty)));
+
     await evalJs(`(() => {
       const a = window.trackerApp, e = a.audio;
-      window.__perf = { posCb: [], renders: [], token: null,
-        emptyCounts: [] };
+      window.__perf = { posCb: [], renders: [], token: null };
       const origRender = a.renderPattern.bind(a);
       a.renderPattern = () => {
         const t0 = performance.now();
@@ -141,16 +188,15 @@ async function main() {
       };
       return true;
     })()`);
-    await evalJs(`window.trackerApp.audio.play()`);
-    // 64 lines * speed 4 @132bpm = ~4.85s per pattern; wait
-    // for two transitions (seq >= 2) with a hard cap.
+    await evalJs(`window.trackerApp.audio.jumpTo(0, 0);
+      window.trackerApp.audio.play()`);
     let seq = 0;
-    for (let i = 0; i < 40 && seq < 2; i++) {
+    for (let i = 0; i < 60 && seq < 2; i++) {
       await sleep(500);
       seq = await evalJs(
         `window.trackerApp.audio.currentSeqIndex`) || 0;
     }
-    await sleep(600); // let AUTO raf land after last transition
+    await sleep(600);
     const out = await evalJs(`(() => {
       const p = window.__perf;
       const transitions = p.posCb.filter((x) => x.lineIndex === 0 &&
@@ -172,16 +218,12 @@ async function main() {
       };
     })()`);
     console.log(JSON.stringify(out));
-    check('solnedgang advanced >=2 patterns playing',
+    check('solnedgang advanced >=2 patterns playing (throttled)',
       out.seq >= 2 && out.playing, JSON.stringify(out));
-    check('pattern-change callback under 100ms budget',
+    check('playing pattern-change callback under 100ms budget',
       out.transitions.length >= 2 &&
         out.transitions.every((t) => t.dur < 100),
       JSON.stringify(out.transitions));
-    check('token DOM reused across pattern changes',
-      out.renders.length >= 2 &&
-        out.renders.slice(1).every((r) => r.sameToken),
-      JSON.stringify(out.renders));
     check('AUTO display stamped for current pattern',
       out.emptyTracks !== undefined &&
         Number(out.visibleTracks) > 0,

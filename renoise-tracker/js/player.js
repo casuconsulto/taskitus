@@ -360,6 +360,8 @@ try {
   showEmptyTracks = localStorage.getItem(SHOW_EMPTY_KEY) === 'true';
 } catch (e) {}
 let lastEmptyPatIdx = -1;
+let lastApplySig = null;
+let lastApplySong = null;
 let lastEmptySongRef = null;
 
 function noteColumnEmpty(nc) {
@@ -502,6 +504,45 @@ function cachedPatternDisplay(a) {
   if (!byPat.has(key)) byPat.set(key, compute());
   return byPat.get(key);
 }
+// precompute every pattern's display plan in idle chunks on
+// song load (dec 21 freeze): first visit to a pattern while
+// playing otherwise pays three full pattern scans inside the
+// transition. plans are read-only in player, cache-shared.
+let precomputeToken = 0;
+function precomputePatternDisplays(a) {
+  if (!a || !a.song || mode() !== 'player') return;
+  const token = ++precomputeToken;
+  const song = a.song;
+  let byPat = patternDisplayCache.get(song);
+  if (!byPat) {
+    byPat = new Map();
+    patternDisplayCache.set(song, byPat);
+  }
+  const queue = song.patterns.map((_, i) => i);
+  const step = () => {
+    if (token !== precomputeToken || app()?.song !== song) return;
+    const t0 = performance.now();
+    while (queue.length && performance.now() - t0 < 8) {
+      const patIdx = queue.shift();
+      const key = `${patIdx}|${showEmptyTracks}`;
+      if (!byPat.has(key)) {
+        const { empty, visible } =
+          computeEmptyTracks(song, patIdx);
+        byPat.set(key, { empty, visible,
+          cols: computeColumnDisplay(song, patIdx),
+          fields: computeTrackFields(song, patIdx).tracks });
+      }
+    }
+    if (queue.length) {
+      if (window.requestIdleCallback) {
+        requestIdleCallback(step, { timeout: 500 });
+      } else setTimeout(step, 50);
+    }
+  };
+  if (window.requestIdleCallback) {
+    requestIdleCallback(step, { timeout: 500 });
+  } else setTimeout(step, 50);
+}
 // cached DOM node lists: pattern DOM is reused across pattern
 // changes (app.js), so querySelectorAll over ~21k nodes per
 // AUTO apply was pure waste. validate by identity/count and
@@ -542,6 +583,32 @@ function toggleClassIf(node, cls, on) {
   if (node.classList.contains(cls) !== !!on) {
     node.classList.toggle(cls, !!on);
   }
+}
+// generated plan stylesheet (oz dec 21 15:42 lenovo freeze,
+// second round): AUTO empty-track/column hiding, per-track
+// field gating, and per-track widths used to be class/style
+// writes on ~8k per-row nodes per pattern transition. the
+// plan is per-track/per-column, so it compiles to ~100 css
+// rules in one <style> swap instead; the browser restyles
+// without 8k js mutations. empty-plan and field/width-plan
+// halves are kept separately so resize/manual field changes
+// (applyPlayerFields alone) retain the empty half.
+let planStyleEl = null;
+let lastPlanCss = null;
+let emptyPlanCss = '';
+function setPlanCss(css) {
+  if (css === lastPlanCss) return;
+  lastPlanCss = css;
+  if (!planStyleEl) {
+    planStyleEl = document.createElement('style');
+    planStyleEl.id = 'player-plan-style';
+    document.head.appendChild(planStyleEl);
+  }
+  planStyleEl.textContent = css;
+}
+function clearPlanCss() {
+  emptyPlanCss = '';
+  setPlanCss('');
 }
 // effective columns to display per track: EMPTY on = all;
 // otherwise content columns only, with a first-note-column
@@ -585,6 +652,20 @@ function applyEmptyTracks() {
   document.documentElement.dataset.playerShowEmpty =
     showEmptyTracks ? 'true' : 'false';
   if (!a || !a.song) { lastColumnDisplay = {}; applyPlayerFields(); return; }
+  // dedupe (dec 21 freeze): pattern-rendered raf and the
+  // meter loop both applied AUTO per transition. same song +
+  // pattern + empty/mute/solo state = already applied.
+  const applySig = [a.currentPatIdx, showEmptyTracks,
+    a.audio ? [...a.audio.mutedTracks].join(',') : '',
+    a.audio ? [...a.audio.soloTracks].join(',') : '',
+    playerFieldsManual ? JSON.stringify(playerFieldsManual) : 'auto',
+    document.documentElement.clientWidth].join('|');
+  if (a.audio && a.audio.isPlaying &&
+      lastApplySig === applySig && lastApplySong === a.song) {
+    return;
+  }
+  lastApplySig = applySig;
+  lastApplySong = a.song;
   const display = cachedPatternDisplay(a);
   const { empty, visible } = display;
   const allEmpty = visible.length === 0 && empty.length > 0;
@@ -612,28 +693,38 @@ function applyEmptyTracks() {
         `${showEmptyTracks ? 'shown' : 'hidden'}`
       : 'No empty tracks or columns in this pattern';
   }
-  // tag every column node (cells + subheaders): content
-  // columns stay, empty columns leave unless EMPTY is on
-  const nodes = patternNodes();
-  for (const node of nodes.colNodes) {
-    const d = lastColumnDisplay[node.dataset.trackIndex];
-    const shown = d && d[node.dataset.colKind] &&
-      d[node.dataset.colKind].includes(Number(node.dataset.colIndex));
-    toggleClassIf(node, 'player-col-empty', !shown);
+  // compile the empty plan to css rules (see setPlanCss):
+  // content columns stay, empty columns/tracks leave unless
+  // EMPTY is on; mute/solo strips stay reachable.
+  const rules = [];
+  if (!showEmptyTracks) {
+    for (const [i, d] of Object.entries(lastColumnDisplay)) {
+      for (let c = 0; c < (d.noteCount || 0); c++) {
+        if (!d.note.includes(c)) rules.push(
+          `.note-col[data-track-index="${i}"][data-col-index="${c}"],` +
+          `.col-labels[data-track-index="${i}"][data-col-kind="note"]` +
+          `[data-col-index="${c}"]{display:none!important}`);
+      }
+      for (let c = 0; c < (d.fxCount || 0); c++) {
+        if (!d.fx.includes(c)) rules.push(
+          `.effect-col[data-track-index="${i}"][data-col-index="${c}"],` +
+          `.col-labels[data-track-index="${i}"][data-col-kind="fx"]` +
+          `[data-col-index="${c}"]{display:none!important}`);
+      }
+    }
+    if (!allEmpty) {
+      for (const i of empty) {
+        const stateful = a.audio &&
+          (a.audio.mutedTracks.has(i) || a.audio.soloTracks.has(i));
+        rules.push(
+          `.track-header[data-track-index="${i}"],` +
+          `.track-cell[data-track-index="${i}"]` +
+          (stateful ? '' : `,.player-chan[data-track-index="${i}"]`) +
+          `{display:none!important}`);
+      }
+    }
   }
-  const emptySet = new Set(empty);
-  for (const node of nodes.trackNodes) {
-    toggleClassIf(node, 'player-track-empty',
-      emptySet.has(Number(node.dataset.trackIndex)));
-  }
-  for (const strip of nodes.strips) {
-    const i = Number(strip.dataset.trackIndex);
-    // mute/solo active: strip stays reachable (see above)
-    const stateful = a.audio &&
-      (a.audio.mutedTracks.has(i) || a.audio.soloTracks.has(i));
-    toggleClassIf(strip, 'player-track-empty',
-      emptySet.has(i) && !stateful);
-  }
+  emptyPlanCss = rules.join('\n');
   lastEmptyPatIdx = a.currentPatIdx;
   lastEmptySongRef = a.song;
   applyPlayerFields(display); // visible count feeds the budget
@@ -645,10 +736,23 @@ function setShowEmptyTracks(on) {
   applyEmptyTracks();
 }
 
+let tokenColorCache = {};
+let tokenColorKey = '';
 function tokenColor(name, fallback) {
-  const v = getComputedStyle(document.documentElement)
-    .getPropertyValue(name).trim();
-  return v || fallback;
+  // getComputedStyle per meter frame forced style work at
+  // 60fps; colours only change with theme/palette/font
+  const d = document.documentElement.dataset;
+  const key = `${d.theme}|${d.palette}|${d.font}|${d.mode}`;
+  if (key !== tokenColorKey) {
+    tokenColorKey = key;
+    tokenColorCache = {};
+  }
+  if (!(name in tokenColorCache)) {
+    tokenColorCache[name] = getComputedStyle(
+      document.documentElement).getPropertyValue(name).trim() ||
+      fallback;
+  }
+  return tokenColorCache[name];
 }
 
 // visualizer modes (oz, Dec 11 ~18:22): waveform / spectrogram
@@ -883,12 +987,18 @@ function drawViz() {
 }
 
 const chanWaveBuf = new Float32Array(256);
-function stripOnScreen(strip, wrap) {
-  if (getComputedStyle(strip).display === 'none') return false;
+function stripOnScreen(strip, wrapRect) {
+  // offsetParent is null for display:none strips (plan css)
+  // without a getComputedStyle per strip per frame; wrap rect
+  // is read once by the caller, not once per strip.
+  if (!strip.offsetParent && strip.style.display !== 'flex') {
+    // fixed/absolute strips also have null offsetParent; the
+    // mixer strips are static, so null means hidden here
+    if (getComputedStyle(strip).display === 'none') return false;
+  }
   const r = strip.getBoundingClientRect();
-  const wr = wrap.getBoundingClientRect();
-  return r.right > wr.left && r.left < wr.right &&
-    r.bottom > wr.top && r.top < wr.bottom;
+  return r.right > wrapRect.left && r.left < wrapRect.right &&
+    r.bottom > wrapRect.top && r.top < wrapRect.bottom;
 }
 function drawMeters() {
   const a = app();
@@ -908,11 +1018,12 @@ function drawMeters() {
   // only strips on screen compute (64ch: the visible handful,
   // not every analyser every frame); off-screen history pauses
   // and resumes when scrolled back into view.
+  const wrapRect = wrap.getBoundingClientRect();
   const visible = [...wrap.children]
-    .filter((strip) => stripOnScreen(strip, wrap));
+    .filter((strip) => stripOnScreen(strip, wrapRect));
   const visibleIdx = visible.map((strip) =>
     Number(strip.dataset.trackIndex));
-  const levels = a.audio.getChannelLevels();
+  const levels = a.audio.getChannelLevels(visibleIdx);
   const stereo = a.audio.getChannelStereoLevels
     ? a.audio.getChannelStereoLevels(visibleIdx) : [];
   const accent = tokenColor('--accent-amber', '#ea0');
@@ -979,6 +1090,7 @@ function stopLoop() {
   rafId = null; pollId = null;
 }
 
+let lastVizDraw = 0;
 function loop() {
   stopLoop();
   if (mode() !== 'player') return;
@@ -987,8 +1099,16 @@ function loop() {
     pollId = setTimeout(loop, 500);
     return;
   }
-  drawViz();
-  drawMeters();
+  // viz + meters capped at ~30fps (dec 21 lenovo freeze):
+  // analyser reads + canvas draws for every visible strip at
+  // 60fps starved the scheduler on slower machines; 30fps
+  // meters still read as live.
+  const now = performance.now();
+  if (now - lastVizDraw >= 33) {
+    lastVizDraw = now;
+    drawViz();
+    drawMeters();
+  }
   if (a && a.audio && a.audio.isPlaying) {
     rafId = requestAnimationFrame(loop);
   } else {
@@ -1085,6 +1205,13 @@ function formatFxTokens() {
   const digits = mode() === 'player' ? playerFxDigits
     : ((a && a.fxDigitsMode === 4) ? 4 : 2);
   const pat = a && a.song ? a.song.patterns[a.currentPatIdx] : null;
+  // renderPattern already wrote the player digits (app.js
+  // stamps the grid); only a pref toggle / mode switch with
+  // stale tokens needs the ~2k-token rewrite.
+  const grid = el('pattern-grid');
+  if (grid && grid.dataset.fxDigitsRendered === String(digits)) {
+    return;
+  }
   for (const tok of patternNodes().fxTokens) {
     const m = /^token-(\d+)-(\d+)-fxVal-(\d+)$/.exec(tok.id || '');
     let value = tok.textContent;
@@ -1099,6 +1226,7 @@ function formatFxTokens() {
       .padStart(digits, '0').slice(-digits);
     if (tok.textContent !== formatted) tok.textContent = formatted;
   }
+  if (grid) grid.dataset.fxDigitsRendered = String(digits);
 }
 function applyPlayerFxDigits() {
   document.documentElement.dataset.playerFxDigits =
@@ -1324,15 +1452,21 @@ function applyPlayerFields(display) {
   m.perTrack.forEach((t, i) => {
     lastShownTrackFields[t.index] = fit.shown[i];
   });
-  // per-track gating classes: eligible-but-unused fields
-  // leave that track's cells + subheaders (global hide-*
-  // below covers ineligible fields on every track)
-  const nodes = patternNodes();
-  for (const node of nodes.trackNodes) {
-    const shown = lastShownTrackFields[node.dataset.trackIndex];
+  // per-track gating compiled to plan css (see setPlanCss):
+  // eligible-but-unused fields leave that track's cells +
+  // subheaders (global hide-* covers ineligible fields)
+  const fieldRules = [];
+  for (const [i, shown] of Object.entries(lastShownTrackFields)) {
     for (const f of FIELD_GROUPS) {
-      toggleClassIf(node, 'player-hide-' + f,
-        !!playerFields[f] && !(shown && shown[f]));
+      if (!playerFields[f] || (shown && shown[f])) continue;
+      if (f === 'fx') fieldRules.push(
+        `.track-cell[data-track-index="${i}"] .effect-col,` +
+        `.track-header[data-track-index="${i}"] .fx-labels` +
+        `{display:none!important}`);
+      else fieldRules.push(
+        `.track-cell[data-track-index="${i}"] .cell-token.${f},` +
+        `.track-header[data-track-index="${i}"] .lbl-${f}` +
+        `{display:none!important}`);
     }
   }
   formatFxTokens();
@@ -1400,13 +1534,13 @@ function applyPlayerFields(display) {
     Math.max(40, fit.budget)));
   document.documentElement.style.setProperty(
     '--player-track-width', fallbackW + 'px');
-  for (const node of nodes.trackNodes) {
-    const w = widths[node.dataset.trackIndex];
-    const want = w ? w + 'px' : '';
-    if (node.style.getPropertyValue('--player-track-width') !== want) {
-      if (w) node.style.setProperty('--player-track-width', want);
-      else node.style.removeProperty('--player-track-width');
-    }
+  const widthRules = Object.entries(widths).map(([i, w]) =>
+    `.track-cell[data-track-index="${i}"],` +
+    `.track-header[data-track-index="${i}"]` +
+    `{--player-track-width:${w}px}`);
+  if (mode() === 'player') {
+    setPlanCss([emptyPlanCss, ...fieldRules, ...widthRules]
+      .filter(Boolean).join('\n'));
   }
   syncPlayerHeaderScroll();
   return playerFields;
@@ -1469,9 +1603,11 @@ export function setMode(next, opts = {}) {
     if (a && typeof a.loadVfsTree === 'function') a.loadVfsTree(false);
     buildMixer();
     updateSongInfo();
+    precomputePatternDisplays(a);
     loop();
   } else {
     stopLoop();
+    clearPlanCss(); // editor shows every track/column/field
   }
 
   const btn = el('btn-mode-toggle');
@@ -2315,6 +2451,7 @@ function init() {
     }
     shareStatus('');
     updateSongInfo(); updateTitle(); buildMixer(); applyEmptyTracks();
+    precomputePatternDisplays(app());
     // repeat state must reach the audio engine on every song
     // load, not only on mode toggle / repeat tap (see init).
     applyRepeatToAudio();

@@ -6,7 +6,7 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=player-keys-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=soln-perf-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -674,6 +674,9 @@ class WebTrackerApp {
     // a held key/pointer whose release happens off-window must
     // not sustain forever (oz, dec 13: stuck notes)
     window.addEventListener('blur', () => this.stopAllAuditions());
+    window.addEventListener('resize', () => {
+      this._rowMetrics = null;
+    });
     // Audio unlock on user gesture
     const unlockAudio = async () => {
       await this.audio.init();
@@ -2594,6 +2597,10 @@ class WebTrackerApp {
     this.ensurePatternGridDelegation();
 
     // flat token values in DOM order, either path
+    const fxDigits = this.isPlayerMode()
+      ? (document.documentElement.dataset.playerFxDigits === '4'
+        ? 4 : 2)
+      : this.fxDigitsMode;
     const values = [];
     for (let l = 0; l < pat.numberOfLines; l++) {
       this.song.tracks.forEach((track, tIdx) => {
@@ -2612,7 +2619,10 @@ class WebTrackerApp {
           const ec = line && line.effectColumns &&
             line.effectColumns[ecIdx] ? line.effectColumns[ecIdx] : null;
           let valStr = ec ? (ec.value || '00') : '00';
-          valStr = this.fxDigitsMode === 4
+          // player renders its own XY/XXYY pref directly so
+          // player.js formatFxTokens need not rewrite ~2k
+          // tokens per pattern change (dec 21 freeze)
+          valStr = fxDigits === 4
             ? valStr.padStart(4, '0').slice(-4)
             : valStr.slice(-2).padStart(2, '0');
           values.push(ec ? ec.number : '00', valStr);
@@ -2625,11 +2635,15 @@ class WebTrackerApp {
     if (cached && cached.sig === sig &&
         cached.tokens.length === values.length &&
         cached.tokens[0] && cached.tokens[0].isConnected) {
+      // compare against cached values, not DOM textContent
+      // reads (15k reads/transition at 32ch, dec 21 freeze)
+      const prev = cached.values || [];
       for (let i = 0; i < values.length; i++) {
-        if (cached.tokens[i].textContent !== values[i]) {
+        if (prev[i] !== values[i]) {
           cached.tokens[i].textContent = values[i];
         }
       }
+      cached.values = values;
     } else {
       const lpb = this.song.global.lpb || 4;
       const barInterval = lpb * 4;
@@ -2694,8 +2708,10 @@ class WebTrackerApp {
       }
       this.dom.patternGrid.innerHTML = '';
       this.dom.patternGrid.appendChild(frag);
-      this._patternDom = { sig, tokens };
+      this._patternDom = { sig, tokens, values };
+      this._rowMetrics = null; // structure changed: re-measure
     }
+    this.dom.patternGrid.dataset.fxDigitsRendered = String(fxDigits);
     this.dom.patternGrid.dataset.patternIndex =
       String(this.currentPatIdx);
     window.dispatchEvent(new CustomEvent(
@@ -2718,9 +2734,12 @@ class WebTrackerApp {
   }
 
   updateCursorVisual() {
-    document.querySelectorAll('.cell-token.cursor-active').forEach(el => el.classList.remove('cursor-active'));
+    if (this._cursorToken && this._cursorToken.isConnected) {
+      this._cursorToken.classList.remove('cursor-active');
+    }
     const id = `token-${this.cursor.trackIdx}-${this.cursor.lineIdx}-${this.cursor.colType}-${this.cursor.colIndex}`;
     const token = document.getElementById(id);
+    this._cursorToken = token;
     if (token) {
       token.classList.add('cursor-active');
     }
@@ -2737,29 +2756,66 @@ class WebTrackerApp {
     this.dom.statusPos.textContent = `TRACK: ${track ? track.name : '00'} | LINE: ${String(this.cursor.lineIdx).padStart(2, '0')} | COL: ${this.cursor.colType}${subStr} | STEP: ${this.editStep}`;
   }
 
+  // cached highlight/scroll refs (oz dec 21 15:42 lenovo
+  // freeze, second round): querySelectorAll over ~21k pattern
+  // nodes + offsetTop forced layout ran on EVERY line, and
+  // the pattern-change callback measured 108-154ms at 4x cpu
+  // throttle while renderPattern itself was ~29ms. rows are
+  // reused across patterns (renderPattern), so refs stay
+  // valid; isConnected guards structure rebuilds.
   highlightPlayingLine(lineIndex) {
-    document.querySelectorAll('.pattern-row.playing-line').forEach(el => el.classList.remove('playing-line'));
-    if (lineIndex >= 0) {
-      const row = document.getElementById(`pattern-row-${lineIndex}`);
-      if (row) {
-        row.classList.add('playing-line');
-      }
+    if (this._playingRow && this._playingRow.isConnected) {
+      this._playingRow.classList.remove('playing-line');
+    }
+    this._playingRow = lineIndex >= 0
+      ? document.getElementById(`pattern-row-${lineIndex}`) : null;
+    if (this._playingRow) {
+      this._playingRow.classList.add('playing-line');
     }
   }
 
   highlightPlayingMatrix(seqIndex) {
-    document.querySelectorAll('.matrix-row.active').forEach(el => el.classList.remove('active'));
-    const row = document.getElementById(`matrix-row-${seqIndex}`);
-    if (row) row.classList.add('active');
+    if (this._matrixRow && this._matrixRow.isConnected) {
+      this._matrixRow.classList.remove('active');
+    }
+    this._matrixRow =
+      document.getElementById(`matrix-row-${seqIndex}`);
+    if (this._matrixRow) this._matrixRow.classList.add('active');
   }
 
   scrollToLine(lineIndex) {
-    const row = document.getElementById(`pattern-row-${lineIndex}`);
-    if (row) {
-      const containerHeight = this.dom.patternScroll.clientHeight;
-      const targetScroll = row.offsetTop - (containerHeight / 2) + 10;
-      this.dom.patternScroll.scrollTop = Math.max(0, targetScroll);
+    // coalesce into one raf: scrollTop writes force layout
+    // of the 21k-node grid synchronously (60-170ms at 4x
+    // throttle, dec 21 breakdown) and must not sit inside
+    // the audio position callback. latest line wins.
+    this._scrollLine = lineIndex;
+    if (this._scrollRaf) return;
+    this._scrollRaf = requestAnimationFrame(() => {
+      this._scrollRaf = null;
+      this._scrollToLineNow(this._scrollLine);
+    });
+  }
+
+  _scrollToLineNow(lineIndex) {
+    const scroller = this.dom.patternScroll;
+    if (!scroller) return;
+    // row height + container height cached, re-measured only
+    // when the grid structure/mode changed (renderPattern
+    // clears _rowMetrics); arithmetic scroll, no layout read
+    // per line. rows are fixed-height per theme/mode (css).
+    if (!this._rowMetrics) {
+      const row = document.getElementById('pattern-row-0');
+      if (!row) return;
+      this._rowMetrics = {
+        rowH: row.offsetHeight || 20,
+        containerH: scroller.clientHeight || 0,
+        top: row.offsetTop || 0,
+      };
     }
+    const m = this._rowMetrics;
+    const target = m.top + lineIndex * m.rowH -
+      (m.containerH / 2) + 10;
+    scroller.scrollTop = Math.max(0, target);
   }
 
   updatePosIndicator(seq, pat, line) {

@@ -340,7 +340,7 @@ check('keys hint: footer describes scale rows, backquote loop, keypad (lowercase
   indexHtml.includes('kp2/kp8 octave') && indexHtml.includes('kp4/kp6 transpose') &&
   !indexHtml.includes('audio keys'));
 check('keyboard.js: app imports classifier, backquote loop + text-field bypass present',
-  read('js/app.js').includes("from './keyboard.js?v=player-keys-1'") &&
+  read('js/app.js').includes("from './keyboard.js?v=soln-perf-1'") &&
   read('js/keyboard.js').includes("'Backquote'") &&
   read('js/app.js').includes('isContentEditable') &&
   read('js/player.js').includes("'Backquote'"));
@@ -1881,7 +1881,8 @@ setTimeout(() => {
   check('column intelligence: AUTO hides empty columns, EMPTY restores, app tags columns',
     read('js/player.js').includes('export function computeEmptyColumns') &&
     read('js/player.js').includes('computeColumnDisplay') &&
-    read('js/player.js').includes('player-col-empty') &&
+    read('js/player.js').includes('player-plan-style') &&
+    read('js/player.js').includes('emptyPlanCss') &&
     read('js/player.js').includes('intelligent automatic display') &&
     indexHtml.includes('AUTO: intelligent automatic display') &&
     read('js/app.js').includes("dataset.colKind = 'note'") &&
@@ -1902,7 +1903,7 @@ setTimeout(() => {
     read('js/player.js').includes('export function computeFieldFit') &&
     read('js/player.js').includes('trackistPlayerFxDigits') &&
     read('js/player.js').includes('let playerFxDigits = 2') &&
-    read('js/player.js').includes('player-hide-') &&
+    read('js/player.js').includes('fieldRules') &&
     read('js/player.js').includes('shown only where') &&
     styleCss.includes('.track-cell.player-hide-fx .effect-col') &&
     styleCss.includes('[data-player-fx-digits="2"]') &&

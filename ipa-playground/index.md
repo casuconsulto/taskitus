@@ -1,5 +1,7 @@
 # ipa-playground — index
 
+what it is: Play with how English sounds — pattern search, rhyme, slant, assonance.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

@@ -1,5 +1,7 @@
 # living-wiki-explorer — index
 
+what it is: The living wiki, browsable — explore oz's wiki by branch and entry, and read the full text of every entry.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

@@ -1,5 +1,7 @@
 # essays-reader — index
 
+what it is: Long-form essays and compendiums, mostly Google Docs. Nearly all of them carry their own AI transparency rider — each one is kept exactly as written, at the end of the piece where it belongs.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

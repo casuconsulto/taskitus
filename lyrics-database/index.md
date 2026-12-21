@@ -1,5 +1,7 @@
 # lyrics-database — index
 
+what it is: oz's own words, searchable. retrieve, juxtapose, finish — never written by a machine.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

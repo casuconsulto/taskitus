@@ -1,5 +1,7 @@
 # music — index
 
+what it is: music — every track oz actually made, one at a time. 626 tracks across 28 SoundCloud accounts, with a player and a place for his own notes.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

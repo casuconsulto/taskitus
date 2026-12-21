@@ -1,5 +1,7 @@
 # projects-hub — index
 
+what it is: Everything I'm building, in one place. Music, writing, and software directed by oz — 39 projects and works in progress.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

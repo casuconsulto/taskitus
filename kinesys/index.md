@@ -1,5 +1,7 @@
 # kinesys — index
 
+what it is: upload a track and its lyric sheet, compose the motion in the playground, render the video.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 readme heading: kinesys — kinetic typography lyric-video system (Vercel project)

@@ -1,5 +1,7 @@
 # journal-reader — index
 
+what it is: Handwritten recovery journal, October 26 – November 25, 2026 — meeting notes, process group, and the words of the day, transcribed in full.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

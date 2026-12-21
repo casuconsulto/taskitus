@@ -1,5 +1,7 @@
 # suno-explorer — index
 
+what it is: Every track in ozmos's Suno library — 2,881 tracks, published and unpublished — cross-linked to the lyric sheets he wrote in Drive and the videos he posted to YouTube.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

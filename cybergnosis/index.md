@@ -1,5 +1,7 @@
 # cybergnosis — index
 
+what it is: CYBERGNOSIS is a rogue simulation roguelite.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

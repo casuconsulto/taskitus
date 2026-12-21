@@ -1,5 +1,7 @@
 # wordspace — index
 
+what it is: Start at a modern word, work back to its roots, and explore laterally - PIE roots, families and descendants, and the word pieces they are made of.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

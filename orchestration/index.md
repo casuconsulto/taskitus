@@ -1,5 +1,7 @@
 # orchestration — index
 
+what it is: how work moves from oz's message to done — who touches it, in what order, and where it can stall.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

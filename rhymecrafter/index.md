@@ -1,5 +1,7 @@
 # rhymecrafter — index
 
+what it is: write it. hear how it lands. rhyme by sound, not spelling.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

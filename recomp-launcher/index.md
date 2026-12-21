@@ -1,5 +1,7 @@
 # recomp-launcher — index
 
+what it is: Curated catalog of native game decompilations and static recompilations for PC. Direct downloads, asset requirements, and Recomp Launcher integration.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

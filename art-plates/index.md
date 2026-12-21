@@ -1,5 +1,7 @@
 # art-plates — index
 
+what it is: 30 hand-drawn art plates — ink, marker and pastel drawings on notebook paper, each with a full visual analysis — plus a group shot of plates 29–31.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 registry projects served from this directory:

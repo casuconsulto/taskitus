@@ -1,5 +1,7 @@
 # markus-mirror — index
 
+what it is: a generative mirror of oz, built from his self-assessment dossier: the claims he makes about himself, checked against the writing and lyrics he actually produced.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 readme heading: markus mirror — vercel port

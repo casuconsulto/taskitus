@@ -476,9 +476,9 @@ async function main() {
       };
       // editor, REC on: each leader chord separately falls
       // through un-prevented, no write, no audition, no move
-      if (!app.editMode) document.getElementById('btn-edit').click();
-      app.cursor = { trackIdx: 0, lineIdx: 30, colType: 'note', colIndex: 0, subCol: 0 };
-      const before30 = noteAt(30);
+      if (!app.editMode) app.toggleEditMode();
+      app.cursor = { trackIdx: 0, lineIdx: 10, colType: 'note', colIndex: 0, subCol: 0 };
+      const before30 = noteAt(10);
       const prevented = [
         key('KeyF', 'f', { ctrlKey: true }),
         key('KeyR', 'r', { metaKey: true }),
@@ -486,28 +486,28 @@ async function main() {
         key('Numpad8', '8', { ctrlKey: true }),
       ];
       const editorChords = { prevented, auditions,
-        line: app.cursor.lineIdx, note: noteAt(30), before30,
+        line: app.cursor.lineIdx, note: noteAt(10), before30, editMode: app.editMode,
         octave: app.currentOctave };
       // shift-only still writes in editor
       const shiftPrevented = key('KeyZ', 'z', { shiftKey: true });
-      const shiftNote = noteAt(30);
+      const shiftNote = noteAt(10);
       const shiftWrote = shiftNote !== null &&
         shiftNote !== before30 && auditions === 1;
       // player: plain note/keypad/off keys silent, no write,
       // no octave shift; arrows still navigate
       window.TrackistPlayer.setMode('player', { push: false });
-      app.cursor = { trackIdx: 0, lineIdx: 40, colType: 'note', colIndex: 0, subCol: 0 };
-      const before40 = noteAt(40);
+      app.cursor = { trackIdx: 0, lineIdx: 5, colType: 'note', colIndex: 0, subCol: 0 };
+      const before40 = noteAt(5);
       const octBefore = app.currentOctave;
       auditions = 0;
       key('KeyZ', 'z'); key('KeyF', 'f', { ctrlKey: true });
       key('KeyR', 'r', { altKey: true }); key('Numpad8', '8');
       key('Backslash', String.fromCharCode(92));
-      const playerKeys = { auditions, note: noteAt(40), before40,
+      const playerKeys = { auditions, note: noteAt(5), before40,
         octaveSame: app.currentOctave === octBefore,
         line: app.cursor.lineIdx, editMode: app.editMode };
       key('ArrowDown', 'ArrowDown');
-      const arrowMoved = app.cursor.lineIdx === 41;
+      const arrowMoved = app.cursor.lineIdx === 6;
       // held-key lifecycle: fake voice released by keyup even
       // with a modifier joined, in player mode
       app.auditionVoices.set('KeyQ', { gain: { gain: {
@@ -534,7 +534,7 @@ async function main() {
     check('key gate: ctrl/meta/alt chords in editor fall through un-prevented, no note/write/octave',
       keyGate && keyGate.editorChords.prevented.every((p) => p === false) &&
       keyGate.editorChords.auditions === 0 &&
-      keyGate.editorChords.line === 30 &&
+      keyGate.editorChords.line === 10 &&
       keyGate.editorChords.note === keyGate.editorChords.before30,
       JSON.stringify(keyGate));
     check('key gate: shift-only note still writes in editor',
@@ -542,7 +542,7 @@ async function main() {
     check('key gate: player typing keys silent, no write/octave, REC off; arrows navigate',
       keyGate && keyGate.playerKeys.auditions === 0 &&
       keyGate.playerKeys.note === keyGate.playerKeys.before40 &&
-      keyGate.playerKeys.octaveSame && keyGate.playerKeys.line === 40 &&
+      keyGate.playerKeys.octaveSame && keyGate.playerKeys.line === 5 &&
       keyGate.playerKeys.editMode === false && keyGate.arrowMoved === true,
       JSON.stringify(keyGate));
     check('key gate: keyup with modifier releases voice; editor->player stops held auditions',

@@ -43,7 +43,7 @@ test.before(async () => {
 test.after(() => server.close());
 
 const ORIGIN = 'https://music.casuconsulto.click';
-const RP = 'music.casuconsulto.click';
+const RP = 'casuconsulto.click'; // apex rp (oz dec 20, 2026)
 
 async function call(method, p, body, headers) {
   const r = await fetch(base + p, {
@@ -168,6 +168,11 @@ async function enroll(auth, gate, fmt) {
   const opts = await call('POST', '/api/music/auth/passkey/enroll/options', gate);
   assert.equal(opts.status, 200, JSON.stringify(opts.json));
   assert.equal(opts.json.rp.id, RP);
+  assert.equal(opts.json.authenticator_selection.resident_key, 'required');
+  assert.equal(opts.json.authenticator_selection.require_resident_key, true);
+  for (const c of opts.json.exclude_credentials) {
+    assert.deepEqual(c.transports.slice(0, 2), ['internal', 'hybrid']);
+  }
   return call('POST', '/api/music/auth/passkey/enroll', { ...gate, ...auth.create(opts.json.challenge, fmt || 'none') });
 }
 
@@ -177,7 +182,7 @@ async function login(auth, getOpts) {
   return { opts, res: await call('POST', '/api/music/auth/passkey', auth.get(opts.json.challenge, getOpts)) };
 }
 
-test('options shape, rp from origin and by default', async () => {
+test('options shape, apex rp from origin and by default', async () => {
   const r = await call('POST', '/api/music/auth/passkey/options', {});
   assert.equal(r.status, 200);
   assert.equal(r.json.rp_id, RP);
@@ -192,6 +197,17 @@ test('options shape, rp from origin and by default', async () => {
   // a foreign origin may not use these passkeys
   const evil = await call('POST', '/api/music/auth/passkey/options', {}, { Origin: 'https://evil.example' });
   assert.equal(evil.status, 403);
+  assert.equal(r.json.legacy_rp_credentials, 0);
+  // rp resolution: every casuconsulto.click surface -> apex;
+  // localhost/custom keep their hostname
+  const { _internals } = require('../api/music/_passkey');
+  assert.equal(_internals.rpIdForHostname('music.casuconsulto.click'), RP);
+  assert.equal(_internals.rpIdForHostname('music.preview.casuconsulto.click'), RP);
+  assert.equal(_internals.rpIdForHostname('casuconsulto.click'), RP);
+  assert.equal(_internals.rpIdForHostname('localhost'), 'localhost');
+  assert.deepEqual(_internals.unionTransports(['internal']), ['internal', 'hybrid']);
+  assert.deepEqual(_internals.unionTransports(['usb', 'hybrid']), ['internal', 'hybrid', 'usb']);
+  assert.deepEqual(_internals.unionTransports(undefined), ['internal', 'hybrid']);
 });
 
 test('enrollment is gated by passcode or session', async () => {
@@ -212,7 +228,10 @@ test('ES256 none-attestation enroll + login mints the session cookie', async () 
   assert.equal((await enroll(auth, { passcode: 'test-pass' })).status, 409);
 
   const { opts, res } = await login(auth);
-  assert.ok(opts.json.allow_credentials.some((c) => c.id === auth.credId.toString('base64url')));
+  const desc = opts.json.allow_credentials.find((c) => c.id === auth.credId.toString('base64url'));
+  assert.ok(desc);
+  // enrolled reporting only ['internal']; descriptor unions hybrid
+  assert.deepEqual(desc.transports, ['internal', 'hybrid']);
   assert.equal(res.status, 200, JSON.stringify(res.json));
   assert.ok(res.cookie && res.cookie.startsWith('music_session='));
   assert.ok(res.json.exp);
@@ -286,4 +305,20 @@ test('router pathname fallback reaches auth/counts/notes handlers', async () => 
   assert.ok(counts.json.total >= 626);
   const unknown = await call('GET', '/api/music/nope');
   assert.equal(unknown.status, 404);
+});
+
+test('client carries cross-device shape + honest non-synced copy', () => {
+  const client = fs.readFileSync(path.join(__dirname, '..', 'assets/passkey.js'), 'utf8');
+  assert.ok(client.includes("'internal', 'hybrid'"), 'client unions transports');
+  assert.ok(client.includes('getTransports'), 'client reports transports at enroll');
+  assert.ok(client.includes('requireResidentKey'), 'client preserves requireResidentKey');
+  assert.ok(client.includes('platform-bound'), 'non-synced desktop credential explained');
+  assert.ok(client.includes('synced provider'), 'one phone enroll with synced provider named');
+  assert.ok(client.includes('legacy_rp_credentials'), 'old-rp re-enroll named, not silent');
+  const build = fs.readFileSync(path.join(__dirname, '..', 'build.py'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  for (const src of [build, html]) {
+    assert.ok(src.includes('platform-bound'), 'shell explains non-synced credential');
+    assert.ok(src.includes('casuconsulto.click-wide'), 'shell names shared rp');
+  }
 });

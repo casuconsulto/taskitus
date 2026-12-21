@@ -414,6 +414,7 @@ AUTH_HTML = """<style>.authbox{margin:16px 0;max-width:640px;border:1px dashed v
 <button type="button" id="auth-logout" class="ghost" style="display:none">log out</button>
 </form>
 <p class="auth-status" id="auth-status" aria-live="polite"></p>
+<p class="auth-status">passkeys are casuconsulto.click-wide and resident (discoverable/synced). if this phone offers none, the desktop credential may be platform-bound and non-synced (windows hello, or a browser profile that does not sync here) &mdash; log in with the passcode, then enroll once on this phone with a synced provider (icloud, google, or your password manager).</p>
 </div>
 """
 AUTH_JS = """
@@ -444,7 +445,7 @@ AUTH_JS = """
   });
   var pk=document.getElementById('auth-passkey');
   if(pk) pk.addEventListener('click',function(){
-    say('waiting for passkey…');
+    say('waiting for passkey — if this device offers none, the desktop credential may not sync here; passcode + one enroll on this device with a synced provider fixes it.');
     window.__musicPasskey.login().then(function(){
       say('logged in as oz (passkey).'); if(logoutBtn) logoutBtn.style.display='';
     }).catch(function(e){ say(e.message||'passkey login failed — the passcode still works.'); });
@@ -454,7 +455,7 @@ AUTH_JS = """
     var pc=document.getElementById('auth-passcode').value;
     say('waiting for passkey enrollment…');
     window.__musicPasskey.enroll(pc?{passcode:pc}:{}).then(function(){
-      say('passkey enrolled — logged in as oz.'); if(logoutBtn) logoutBtn.style.display='';
+      say('passkey enrolled — resident, casuconsulto.click-wide; it syncs only if the provider you saved it in syncs (icloud, google, password manager). logged in as oz.'); if(logoutBtn) logoutBtn.style.display='';
     }).catch(function(e){ say(e.message||'passkey enrollment failed.'); });
   });
   if(logoutBtn) logoutBtn.addEventListener('click',function(){

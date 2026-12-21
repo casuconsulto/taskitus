@@ -17,9 +17,21 @@
 //   POST /api/music/auth/passkey/enroll/options   { passcode } | session
 //   POST /api/music/auth/passkey/enroll           { passcode } | session
 //
-// rp_id is music.casuconsulto.click (preview/localhost origins get
-// their own rp from the allowlist; MUSIC_PASSKEY_ORIGINS replaces
-// it). storage is the store the music api already uses (lib.kv):
+// rp_id is the apex casuconsulto.click (oz dec 20, 2026: one
+// credential everywhere — residentKey required, transports
+// [internal, hybrid] preserved end-to-end, no per-device copy).
+// preview origins (music.preview.casuconsulto.click) share the apex
+// rp; localhost/custom origins keep their own hostname rp, and
+// MUSIC_PASSKEY_ORIGINS replaces the origin allowlist. credentials
+// enrolled under the old music.casuconsulto.click rp are bound to
+// that rp and cannot assert under the apex: login-options counts
+// them as legacy_rp_credentials so the ui can say re-enroll once
+// honestly instead of failing silently, and enroll-options does
+// not exclude them, so the same authenticator can mint the apex
+// credential. (live check dec 20: 0 credentials offered under the
+// old rp, so no enrolled credential is stranded by the move.)
+// storage is the store the music api already uses (lib.kv — file
+// store on the shim box when no kv env, see _lib.js):
 //   music:passkey:credentials, music:passkey:challenge:<sha256>
 'use strict';
 
@@ -29,6 +41,20 @@ const lib = require('./_lib');
 const TIMEOUT_MS = 120000;
 const CHALLENGE_TTL_SECONDS = 300;
 const DEFAULT_ORIGIN = 'https://music.casuconsulto.click';
+const APEX_RP_ID = 'casuconsulto.click';
+// cross-device transports every descriptor carries, unioned with
+// whatever the authenticator reported at enrollment, so desktop
+// offers the hybrid (qr) path to a phone instead of local-only.
+const CROSS_DEVICE_TRANSPORTS = ['internal', 'hybrid'];
+function unionTransports(reported) {
+  const out = [...CROSS_DEVICE_TRANSPORTS];
+  if (Array.isArray(reported)) {
+    for (const t of reported) {
+      if (typeof t === 'string' && t.length <= 32 && !out.includes(t)) out.push(t);
+    }
+  }
+  return out.slice(0, 8);
+}
 const DEFAULT_ORIGINS = [
   'https://music.casuconsulto.click',
   'https://music.preview.casuconsulto.click',
@@ -63,16 +89,24 @@ function allowedOrigins() {
 
 // -> { origin, rp_id } or null when the Origin header names a site
 // that may not use these passkeys.
+function rpIdForHostname(hostname) {
+  // any casuconsulto.click surface uses the apex rp, so one resident
+  // credential serves every subdomain; anything else (localhost,
+  // custom allowlisted origin) keeps its own hostname.
+  if (hostname === APEX_RP_ID || hostname.endsWith('.' + APEX_RP_ID)) return APEX_RP_ID;
+  return hostname;
+}
+
 function resolveOrigin(req) {
   const header = req.headers && (req.headers.origin || req.headers.Origin);
-  if (!header) return { origin: DEFAULT_ORIGIN, rp_id: new URL(DEFAULT_ORIGIN).hostname };
+  if (!header) return { origin: DEFAULT_ORIGIN, rp_id: APEX_RP_ID };
   let url;
   try { url = new URL(String(header)); } catch (e) { return null; }
   const origin = url.origin;
   const isLocal = url.protocol === 'http:'
     && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
   if (!isLocal && !allowedOrigins().includes(origin)) return null;
-  return { origin, rp_id: url.hostname };
+  return { origin, rp_id: rpIdForHostname(url.hostname) };
 }
 
 // ---- minimal cbor decoder -------------------------------------------
@@ -308,9 +342,10 @@ async function bootstrapAuthed(req, body) {
 }
 
 function credentialDescriptor(cred) {
-  const out = { id: cred.credential_id, type: 'public-key' };
-  if (Array.isArray(cred.transports) && cred.transports.length) out.transports = cred.transports;
-  return out;
+  return {
+    id: cred.credential_id, type: 'public-key',
+    transports: unionTransports(cred.transports),
+  };
 }
 
 // ---- handlers --------------------------------------------------------
@@ -318,14 +353,19 @@ function credentialDescriptor(cred) {
 async function loginOptions(req, res) {
   const resolved = resolveOrigin(req);
   if (!resolved) return lib.sendError(res, 403, 'passkey: origin not allowed');
-  const credentials = (await loadCredentials())
-    .filter((c) => !c.rp_id || c.rp_id === resolved.rp_id);
+  const all = await loadCredentials();
+  const credentials = all.filter((c) => !c.rp_id || c.rp_id === resolved.rp_id);
+  // enrolled under a pre-apex rp: bound there, unusable here; the
+  // count lets the ui name the one-time re-enroll instead of a
+  // silent "no passkey found".
+  const legacy = all.length - credentials.length;
   const challenge = await issueChallenge('login', resolved.origin, resolved.rp_id);
   return lib.sendJson(res, 200, {
     ok: true,
     challenge,
     rp_id: resolved.rp_id,
     allow_credentials: credentials.map(credentialDescriptor),
+    legacy_rp_credentials: legacy,
     timeout: TIMEOUT_MS,
   });
 }
@@ -374,15 +414,15 @@ async function enrollOptions(req, res, body) {
   return lib.sendJson(res, 200, {
     ok: true,
     challenge,
-    rp: { id: resolved.rp_id, name: 'music explorer' },
+    rp: { id: resolved.rp_id, name: 'casuconsulto' },
     rp_id: resolved.rp_id,
     user: { id: b64url(Buffer.from('oz', 'utf8')), name: 'oz', display_name: 'oz' },
     pub_key_cred_params: PUB_KEY_CRED_PARAMS,
     timeout: TIMEOUT_MS,
     attestation: 'none',
     authenticator_selection: {
-      resident_key: 'preferred',
-      require_resident_key: false,
+      resident_key: 'required',
+      require_resident_key: true,
       user_verification: 'required',
     },
     exclude_credentials: credentials.map(credentialDescriptor),
@@ -444,9 +484,7 @@ async function enrollFinish(req, res, body) {
   if (credentials.some((c) => c.credential_id === credentialId)) {
     return lib.sendError(res, 409, 'passkey: credential already enrolled');
   }
-  const transports = Array.isArray(body.transports)
-    ? body.transports.filter((t) => typeof t === 'string' && t.length <= 32).slice(0, 8)
-    : [];
+  const transports = unionTransports(body.transports);
   credentials.push({
     credential_id: credentialId,
     public_key_jwk: jwk,
@@ -505,4 +543,4 @@ module.exports = async (req, res) => {
 };
 
 // exported for tests (software authenticator round-trip)
-module.exports._internals = { cborDecode, coseToJwk, parseAuthData, b64url, resolveOrigin };
+module.exports._internals = { cborDecode, coseToJwk, parseAuthData, b64url, resolveOrigin, rpIdForHostname, unionTransports, credentialDescriptor, APEX_RP_ID };

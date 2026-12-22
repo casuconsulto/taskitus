@@ -542,12 +542,12 @@ export class SpcEngine {
       case 0x0d: this.push(this.psw); return 4;
       case 0x0e: { // tset1 abs
         const addr = this.fetch16(); const v = this.read(addr);
-        this.setNZ(this.a & v); this.write(addr, v | this.a); return 6;
+        this.setNZ((this.a - v) & 0xff); this.write(addr, v | this.a); return 6;
       }
       case 0x0f: // brk
         this.push(this.pc >> 8); this.push(this.pc & 0xff);
         this.push(this.psw);
-        this.setFlag(4, 0); this.setFlag(2, 1);
+        this.setFlag(4, 1); this.setFlag(2, 0);
         this.pc = this.read(0xffde) | (this.read(0xffdf) << 8);
         return 8;
       case 0x1c: this.a = this.shiftOp(0, this.a); return 2;
@@ -576,7 +576,7 @@ export class SpcEngine {
       case 0x40: this.setFlag(5, 1); this.setFlag(2, 0); return 2;
       case 0x4d: this.push(this.x); return 4;
       case 0x4e: { const addr = this.fetch16(); const v = this.read(addr);
-        this.setNZ(this.a & v); this.write(addr, v & ~this.a); return 6; }
+        this.setNZ((this.a - v) & 0xff); this.write(addr, v & ~this.a); return 6; }
       case 0x4f: { const addr = 0xff00 | this.fetch();
         this.push(this.pc >> 8); this.push(this.pc & 0xff);
         this.pc = addr; return 6; }

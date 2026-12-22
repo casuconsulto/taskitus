@@ -3,7 +3,7 @@
 // proof-stage scheduling: 0.25s chunks rendered ahead; the engine
 // core is deterministic and worklet-ready (no dom/audio deps).
 // documented path: move render loop to audioworklet (spec §6).
-import { SpcEngine, SPC_SAMPLE_RATE } from './spc-core.js?v=spc-proof-1';
+import { SpcEngine, SPC_SAMPLE_RATE } from './spc-core.js?v=spc-proof-2';
 
 export class SpcPlayer {
   constructor(audioEngine, bytes, fileName = '') {

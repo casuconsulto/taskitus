@@ -6,9 +6,9 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=spc-proof-1';
-import { isSpcBytes } from './engines/spc-core.js?v=spc-proof-1';
-import { SpcPlayer } from './engines/spc-player.js?v=spc-proof-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=spc-proof-2';
+import { isSpcBytes } from './engines/spc-core.js?v=spc-proof-2';
+import { SpcPlayer } from './engines/spc-player.js?v=spc-proof-2';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -702,7 +702,7 @@ class WebTrackerApp {
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         const file = e.dataTransfer.files[0];
         const buf = await file.arrayBuffer();
-        if (file.name.match(/\.(xrns|mod|xm|s3m)$/i)) {
+        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc)$/i)) {
           this.setCurrentLibraryItem(null);
           this.loadXrnsData(new Uint8Array(buf), file.name);
         } else if (file.name.match(/\.(wav|flac|ogg|mp3)$/i)) {
@@ -2971,6 +2971,11 @@ class WebTrackerApp {
     }
 
     if (e.code === 'Space') {
+      if (this.spcPlayer) {
+        if (this.spcPlayer.playing) this.spcPlayer.pause();
+        else this.spcPlayer.play();
+        return;
+      }
       if (this.audio.isPlaying) {
         this.audio.pause();
       } else {
@@ -3466,7 +3471,6 @@ class WebTrackerApp {
     const raw = Array.isArray(this.vfsLibrary) ? this.vfsLibrary
       : (this.vfsLibrary ? this.vfsLibrary.items || [] : []);
     return raw
-      .filter((f) => (f.format || '').toUpperCase() !== 'SPC')
       .map((f) => {
         const sub = f.subpath || f.name;
         return { ...f, path: f.path || ('/chiptunes/' + sub),
@@ -3591,8 +3595,6 @@ class WebTrackerApp {
     };
 
     const matchesFmt = (item) => {
-      // Exclude SPC files from the browser for now
-      if ((item.format || '').toUpperCase() === 'SPC') return false;
       if (filterFmt === 'ALL') return true;
       if (filterFmt === 'USER') return item.source === 'user';
       if (filterFmt === 'DEMO') return !!item.demo;
@@ -3822,7 +3824,7 @@ class WebTrackerApp {
           libItems.forEach(item => body.appendChild(createFileNode(item)));
         } else {
           // Group by format subfolders
-          const formats = ['MOD', 'XM', 'S3M', 'IT'];
+          const formats = ['MOD', 'XM', 'S3M', 'IT', 'SPC'];
           formats.forEach(f => {
             const fItems = libItems.filter(item => (item.format || '').toUpperCase() === f);
             if (fItems.length === 0) return;

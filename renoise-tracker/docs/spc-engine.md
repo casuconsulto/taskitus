@@ -56,6 +56,14 @@ bit ops, timer count + clear-on-read, full render nonzero +
 deterministic hash, voice mute, endx/envx, adsr attack,
 release slope, echo ring write + render, noise render.
 
+real-file proof: the chiptune library already carries 258
+spc files (previously filtered out of the browser/queue/urls);
+they are now unhidden with an SPC filter pill. rendering the
+first 40 library spcs for 3s each in node: 37/40 nonzero peak
+> 0.01. the three quiet ones (spc-593 title, spc-620 sunsoft
+logo, spc-622 halken logo) stay near-silent at 10s too —
+short logos/intros or snapshot-restore gaps, named not hidden.
+
 ## accuracy gaps, named
 
 - gaussian interpolation fitted, not bit-exact rom kernel.

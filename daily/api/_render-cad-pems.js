@@ -645,9 +645,15 @@ function renderCadPemsPage(opts) {
   const title = 'daily · the battery + lifelog · oz';
   const description = 'daily is the home for the things i do every day — the battery and the lifelog, merged by day. 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent and their positive inverses 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment, each 0–10, plus physical, emotional, mental, spiritual.';
 
+  // embed identity (casu.json / kb/embed.md) comes from the render
+  // itself: index-static.html is a snapshot of this page, so tags
+  // hand-injected there vanish on regen and block the prod gate.
   const headExtra = [
-    '<link rel="icon" href="data:," />',
+    site.url ? `<link rel="canonical" href="${esc(site.url)}" />` : '',
+    '<meta name="theme-color" content="#060606" />',
+    site.touchIcon ? `<link rel="icon" href="${esc(site.touchIcon)}" />` : '',
     site.touchIcon ? `<link rel="apple-touch-icon" href="${esc(site.touchIcon)}" />` : '',
+    '<link rel="manifest" href="/manifest.webmanifest" />',
     site.cssHref ? `<link rel="stylesheet" href="${esc(site.cssHref)}" />` : '',
     PAGE_STYLE,
   ].filter(Boolean).join('\n');

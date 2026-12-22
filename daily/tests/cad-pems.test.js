@@ -271,3 +271,16 @@ test('the battery: scores shape plots positives top half only, nulls gap', () =>
   assert.equal((html.match(/data-isolate=/g) || []).length, 8);
   assert.doesNotMatch(html, /class="legend"/);
 });
+
+test('embed identity in rendered head: canonical, theme-color, favicon, manifest', () => {
+  // casu embed gate (kb/embed.md) validates index-static.html, which
+  // is a snapshot of this render — the metadata must come from the
+  // renderer, not be hand-injected into the snapshot (dec 21 2026:
+  // regenerating the snapshot dropped hand-injected tags and the
+  // prod gate blocked on embed-invalid).
+  const html = render();
+  assert.match(html, /<link rel="canonical" href="https:\/\/daily\.example\/" \/>/);
+  assert.match(html, /<meta name="theme-color" content="#060606" \/>/);
+  assert.match(html, /<link rel="icon" href="\/assets\/apple-touch-icon\.png" \/>/);
+  assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest" \/>/);
+});

@@ -4727,3 +4727,149 @@ html[data-mode="player"] .track-subheaders .note-labels {
   .vfs-group-contents { padding-left: 8px; }
   .vfs-group-count { white-space: nowrap; }
 }
+
+/* spc full-stage voice view (oz dec 21): spc/rsn playback has
+   no pattern grid, so voices take the whole stage. pattern
+   workspace, field toggles, liner notes and the module mixer
+   leave; master visualizer stays in the bottom band. */
+.spc-stage { display: none; }
+html[data-mode="player"][data-engine="spc"] .main-workspace,
+html[data-mode="player"][data-engine="spc"] .player-field-toggles,
+html[data-mode="player"][data-engine="spc"] .player-liner-notes,
+html[data-mode="player"][data-engine="spc"] #player-bottom-band .player-mixer {
+  display: none !important;
+}
+html[data-mode="player"][data-engine="spc"] #player-view {
+  flex: 1 1 0; min-height: 0;
+}
+html[data-mode="player"][data-engine="spc"] .player-stage {
+  height: 100%; min-height: 0;
+}
+html[data-mode="player"][data-engine="spc"] #player-bottom-band {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-mode="player"][data-engine="spc"] #player-bottom-band .player-viz-wrap {
+  height: 72px;
+}
+.spc-stage {
+  flex: 1 1 0; min-height: 0;
+  display: flex; flex-direction: column; gap: 8px;
+  padding-top: 8px;
+}
+.spc-stage[hidden] { display: none; }
+.spc-stage-head { flex: 0 0 auto; min-width: 0; }
+.spc-stage-title {
+  font-size: 15px; font-weight: bold; color: var(--text-bright);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-transform: lowercase;
+}
+.spc-stage-meta {
+  font-size: 11px; color: var(--accent-cyan);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-transform: lowercase;
+}
+.spc-voice-grid {
+  flex: 1 1 0; min-height: 0;
+  display: grid; gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+}
+@media (min-width: 701px) {
+  .spc-voice-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}
+.spc-voice-card {
+  display: flex; flex-direction: column; gap: 4px;
+  min-height: 0; min-width: 0; padding: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+}
+.spc-voice-card.sounding { border-color: var(--accent-cyan); }
+.spc-voice-card.soloed {
+  border-color: var(--accent-amber);
+  box-shadow: inset 0 0 0 1px var(--accent-amber);
+}
+.spc-voice-card.muted { opacity: 0.55; }
+.spc-voice-top {
+  display: flex; align-items: baseline; gap: 8px;
+  flex: 0 0 auto; min-width: 0;
+}
+.spc-voice-label {
+  font-size: 14px; font-weight: bold; color: var(--text-bright);
+}
+.spc-voice-card.muted .spc-voice-label {
+  text-decoration: line-through;
+}
+.spc-voice-state {
+  font-size: 10px; letter-spacing: 1px; color: var(--accent-amber);
+  text-transform: uppercase;
+}
+.spc-voice-srcn {
+  margin-left: auto; font-size: 10px; color: var(--text-dim);
+}
+.spc-voice-wave {
+  flex: 1 1 0; min-height: 28px; width: 100%; display: block;
+  background: var(--bg-panel-dark);
+  border: 1px solid var(--border-color);
+}
+.spc-voice-env {
+  flex: 0 0 6px; background: var(--bg-panel-dark);
+  border: 1px solid var(--border-color); overflow: hidden;
+}
+.spc-voice-env-fill {
+  height: 100%; width: 0%; background: var(--accent-amber);
+}
+.spc-voice-readout {
+  flex: 0 0 auto; font-size: 10px; color: var(--text-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.spc-voice-flags {
+  display: flex; gap: 4px; flex: 0 0 auto; flex-wrap: wrap;
+}
+.spc-voice-flag {
+  font-size: 10px; padding: 1px 5px;
+  border: 1px dashed var(--border-color); color: var(--text-dim);
+  opacity: 0.45;
+}
+.spc-voice-flag[data-on="true"] {
+  border-style: solid; border-color: var(--accent-cyan);
+  color: var(--text-bright); opacity: 1; font-weight: bold;
+}
+.spc-voice-btns { display: flex; gap: 6px; flex: 0 0 auto; }
+.spc-voice-mute, .spc-voice-solo {
+  flex: 1 1 0; min-height: 44px; min-width: 0;
+  font: inherit; font-size: 11px; font-weight: bold;
+  justify-content: center; cursor: pointer;
+}
+.spc-voice-mute.active {
+  background: var(--accent-red); color: #000;
+  border-color: var(--accent-red);
+  text-decoration: line-through;
+}
+.spc-voice-solo.active {
+  background: var(--accent-amber); color: #000;
+  border-color: var(--accent-amber);
+}
+.spc-stage-note {
+  flex: 0 0 auto; font-size: 11px; color: var(--text-dim);
+}
+@media (max-width: 700px) {
+  .spc-stage { gap: 6px; padding-top: 6px; }
+  .spc-voice-grid { gap: 6px; }
+  .spc-voice-card { padding: 5px; gap: 3px; }
+  .spc-stage-note { display: none; }
+  html[data-mode="player"][data-engine="spc"] #player-bottom-band .player-viz-wrap {
+    height: 48px;
+  }
+}
+/* spc stage head carries title/game/artist; module song-info
+   heading would duplicate it with fake pattern stats. share
+   button stays. */
+html[data-mode="player"][data-engine="spc"] .player-song-heading {
+  display: none;
+}
+html[data-mode="player"][data-engine="spc"] .player-song-head {
+  justify-content: flex-end;
+}

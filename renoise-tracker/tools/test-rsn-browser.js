@@ -133,8 +133,9 @@ async function main() {
         groupText: group ? group.textContent.replace(/\\s+/g, ' ') : null,
         trackRows: group
           ? group.querySelectorAll('.vfs-file-node').length : 0,
-        spcPanel: !!document.getElementById('spc-engine-panel') &&
-          !document.getElementById('spc-engine-panel').hidden,
+        spcPanel: !!document.getElementById('spc-stage') &&
+          !document.getElementById('spc-stage').hidden &&
+          document.querySelectorAll('.spc-voice-card').length === 8,
         songTitle: document.getElementById('song-title')?.textContent,
         context: app.playbackContextItems().map((t) => t.title),
         currentRsnTrackId: app.currentRsnTrackId,

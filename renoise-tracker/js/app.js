@@ -6,10 +6,11 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=rsn-1';
-import { isSpcBytes } from './engines/spc-core.js?v=rsn-1';
-import { SpcPlayer } from './engines/spc-player.js?v=rsn-1';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=rsn-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=spc-stage-1';
+import { isSpcBytes } from './engines/spc-core.js?v=spc-stage-1';
+import { SpcPlayer } from './engines/spc-player.js?v=spc-stage-1';
+import { createSpcStage } from './spc-stage.js?v=spc-stage-1';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=spc-stage-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -2195,48 +2196,21 @@ class WebTrackerApp {
     return true;
   }
 
+  // full-stage voice view (oz dec 21): spc/rsn replaces the
+  // pattern grid + field toggles; data-engine=spc drives css.
   renderSpcPanel(m, fileName) {
-    let panel = document.getElementById('spc-engine-panel');
-    if (!panel) {
-      panel = document.createElement('section');
-      panel.id = 'spc-engine-panel';
-      panel.className = 'spc-engine-panel';
-      panel.setAttribute('aria-label', 'spc player engine');
+    if (!this.spcStage) {
       const stage = document.querySelector('.player-stage');
-      if (stage) stage.appendChild(panel);
+      if (!stage) return;
+      this.spcStage = createSpcStage(stage);
     }
-    panel.hidden = false;
-    const dur = this.spcPlayer.duration;
-    panel.innerHTML = '';
-    const head = document.createElement('div');
-    head.className = 'spc-engine-head';
-    head.textContent =
-      `spc engine · ${(m.game || 'super nintendo').toLowerCase()}` +
-      (dur ? ` · ${Math.round(dur)}s (tag duration+fade)` : ' · loops (no tag duration)');
-    panel.appendChild(head);
-    const voices = document.createElement('div');
-    voices.className = 'spc-voices';
-    for (let v = 0; v < 8; v++) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'spc-voice-btn';
-      btn.textContent = `v${v + 1}`;
-      btn.title = `mute/unmute dsp voice ${v + 1}`;
-      btn.setAttribute('aria-pressed', 'false');
-      btn.addEventListener('click', () => {
-        const muted = btn.getAttribute('aria-pressed') !== 'true';
-        btn.setAttribute('aria-pressed', String(muted));
-        btn.classList.toggle('muted', muted);
-        if (this.spcPlayer) this.spcPlayer.setVoiceMuted(v, muted);
-      });
-      voices.appendChild(btn);
-    }
-    panel.appendChild(voices);
-    const note = document.createElement('div');
-    note.className = 'spc-engine-note';
-    note.textContent = 'hardware snapshot playback — no pattern grid, ' +
-      'the driver program in the file is running. tap a voice to mute it.';
-    panel.appendChild(note);
+    document.documentElement.dataset.engine = 'spc';
+    this.spcStage.show(this.spcPlayer, m, fileName);
+  }
+
+  hideSpcStage() {
+    delete document.documentElement.dataset.engine;
+    if (this.spcStage) this.spcStage.hide();
   }
 
   // .rsn game set (oz dec 21, reversing nov 28 build-time-only):
@@ -2246,7 +2220,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=rsn-1');
+      const { decodeRsnSet } = await import('./rsn.js?v=spc-stage-1');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];
@@ -2304,8 +2278,7 @@ class WebTrackerApp {
       } else if (this.spcPlayer) {
         this.spcPlayer.dispose();
         this.spcPlayer = null;
-        const panel = document.getElementById('spc-engine-panel');
-        if (panel) panel.hidden = true;
+        this.hideSpcStage();
       }
       this.song = await importModule(uint8Array, fileName);
       if (this.selectedVfsItem && this.selectedVfsItem.artist && (!this.song.global.artist || this.song.global.artist === 'FastTracker II' || this.song.global.artist === 'Unknown' || this.song.global.artist === 'SNES' || this.song.global.artist === 'ProTracker')) {

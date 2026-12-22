@@ -2766,9 +2766,53 @@ async function main() {
       out.position = app.spcPlayer && app.spcPlayer.position;
       out.playing = app.isCurrentPlaying();
       out.sources = app.spcPlayer && app.spcPlayer.sources.length;
+      // full-stage voice view (oz dec 21): pattern workspace
+      // gone, 8 voice cards fill stage, canvas painted,
+      // mute/solo work, readouts honest text.
+      out.engine = document.documentElement.dataset.engine;
+      out.workspaceDisplay = getComputedStyle(
+        document.querySelector('.main-workspace')).display;
+      out.stageCards = document.querySelectorAll('.spc-voice-card').length;
+      const grid = document.querySelector('.spc-voice-grid');
+      out.gridH = grid ? grid.getBoundingClientRect().height : 0;
+      out.viewH = window.innerHeight;
+      out.stageOverflow = document.documentElement.scrollWidth > 390;
+      out.readout = document.querySelector('.spc-voice-readout')
+        .textContent;
+      out.flags = document.querySelectorAll('.spc-voice-flag').length;
+      const wave = document.querySelector('.spc-voice-wave');
+      out.wavePainted = 0;
+      if (wave && wave.width) {
+        const px = wave.getContext('2d')
+          .getImageData(0, 0, wave.width, wave.height).data;
+        for (let i = 3; i < px.length; i += 16) {
+          if (px[i]) out.wavePainted++;
+        }
+      }
+      document.querySelectorAll('.spc-voice-solo')[1].click();
+      await wait(200);
+      out.soloGates = app.spcPlayer.engine.voices[1].muted === false &&
+        app.spcPlayer.engine.voices[0].muted === true;
+      document.querySelectorAll('.spc-voice-solo')[1].click();
+      document.querySelectorAll('.spc-voice-mute')[0].click();
+      await wait(200);
+      out.muteGates = app.spcPlayer.engine.voices[0].muted === true &&
+        app.spcPlayer.engine.voices[1].muted === false;
+      document.querySelectorAll('.spc-voice-mute')[0].click();
       document.getElementById('btn-stop').click();
       return out;
     })()`);
+    check('spc stage: pattern gone, 8 voice cards fill stage, painted, mute/solo (oz dec 21)',
+      spcGroups && spcGroups.engine === 'spc' &&
+      spcGroups.workspaceDisplay === 'none' &&
+      spcGroups.stageCards === 8 &&
+      spcGroups.gridH > spcGroups.viewH * 0.35 &&
+      !spcGroups.stageOverflow &&
+      /p:[0-9a-f]{4}/.test(spcGroups.readout) &&
+      spcGroups.flags === 24 &&
+      spcGroups.wavePainted > 20 &&
+      spcGroups.soloGates && spcGroups.muteGates,
+      JSON.stringify(spcGroups));
     check('spc groups: 257 game/set headers, collapsed except current, queue=258 tracks',
       spcGroups && spcGroups.bootId === 'spc-590' && spcGroups.hasSpc &&
       spcGroups.groupHeaders === 257 && spcGroups.currentVisible &&

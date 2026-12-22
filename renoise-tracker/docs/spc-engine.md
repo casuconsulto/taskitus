@@ -130,3 +130,23 @@ timer fix same slice: drivers rewrite $f1 control with same
 enable bits every main-loop pass; only 0->1 enable edge resets a
 timer. resetting on rewrite starved timer output (spc-590 one
 tone then silence, engine bug, not ios).
+
+## full-stage voice view — dec 21 2026
+
+oz: spc/rsn playback should not waste the pattern grid's
+screen real estate. player stage for spc (`data-engine="spc"`)
+hides pattern workspace, field toggles, liner notes and the
+module mixer; the 8 dsp voices fill the stage as cards
+(js/spc-stage.js, dom built once/reused, canvas per voice):
+decimated output waveform history (core ring, 2khz points),
+envelope bar + state (atk/dec/sus/rel), pitch register +
+derived brr playback rate (no invented note name — sample
+tuning is the driver's), pan from signed vol l/r, srcn,
+adsr/gain, noise/pitch-mod/echo-send indicators with text
+labels (never color alone), mute/solo (host-owned, survives
+seek). master visualizer stays in the bottom band. draw
+~30fps, reduced-motion 2fps, mobile 2x4 / desktop 4x2.
+module player unchanged; editor extraction unchanged.
+
+spc->module translation remains future research only: a
+snapshot has no score, and this view does not fake one.

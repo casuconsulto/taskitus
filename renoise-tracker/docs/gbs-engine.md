@@ -93,4 +93,4 @@ init cpu budget.
 - urls: library file short id + subsong suffix per
   player-engines §7 still owed with library ingestion;
   user-dropped sets are memory-only, no permanent url.
-- cache gbs-1; preview deploy + token verify per release.
+- cache gbs-next-1; preview deploy + token verify per release.

@@ -52,6 +52,7 @@ export class AudioEngine {
     this.mediaElement = null;
     this.outputRoute = null; // 'stream' | 'direct'
     this._mediaPlayWanted = false; // element should be sounding
+    this._mediaSelfPause = false; // our pause() event is queued
     this._mediaSessionReady = false;
     this._lastPositionStateAt = 0;
     this.trackNodes = [];
@@ -213,8 +214,18 @@ export class AudioEngine {
       // while transport thinks it is playing means the OS took
       // audio away — sync transport to paused. our own pause()
       // clears _mediaPlayWanted first, so it does not re-enter.
+      // el.paused check: a pause event queued by a track switch
+      // (stop() pausing the element, next track restarting it
+      // before the event fires) is stale — element is playing
+      // again, and honouring it silenced the new track while
+      // transport claimed playing (oz dec 21 gbs next).
       el.addEventListener('pause', () => {
-        if (this._mediaPlayWanted && this.isPlaying) this.pause();
+        if (this._mediaSelfPause) {
+          this._mediaSelfPause = false;
+        } else if (el.paused && this._mediaPlayWanted &&
+            this.isPlaying) {
+          this.pause();
+        }
         this.syncMediaSessionState();
       });
       el.addEventListener('play', () => this.syncMediaSessionState());
@@ -246,6 +257,17 @@ export class AudioEngine {
         }
         // NotAllowedError: stays stream route, retried on gesture
       });
+    }
+  }
+
+  // pause the element ourselves, marking the queued pause
+  // event as ours so the interruption handler ignores it even
+  // if a track switch restarts playback before it fires.
+  pauseMediaElement() {
+    this._mediaPlayWanted = false;
+    if (this.mediaElement && !this.mediaElement.paused) {
+      this._mediaSelfPause = true;
+      this.mediaElement.pause();
     }
   }
 
@@ -751,8 +773,7 @@ export class AudioEngine {
         lineIndex: 0
       });
     }
-    this._mediaPlayWanted = false;
-    if (this.mediaElement && !this.mediaElement.paused) this.mediaElement.pause();
+    this.pauseMediaElement();
     this.syncMediaSessionState(true);
     if (this.onStateChange) this.onStateChange(false);
   }
@@ -765,8 +786,7 @@ export class AudioEngine {
       this.timerId = null;
     }
     this.cutAllVoices();
-    this._mediaPlayWanted = false;
-    if (this.mediaElement && !this.mediaElement.paused) this.mediaElement.pause();
+    this.pauseMediaElement();
     this.syncMediaSessionState(true);
     if (this.onStateChange) this.onStateChange(false);
   }
@@ -808,8 +828,7 @@ export class AudioEngine {
         lineIndex: 0
       });
     }
-    this._mediaPlayWanted = false;
-    if (this.mediaElement && !this.mediaElement.paused) this.mediaElement.pause();
+    this.pauseMediaElement();
     this.syncMediaSessionState(true);
     if (this.onStateChange) this.onStateChange(false);
   }

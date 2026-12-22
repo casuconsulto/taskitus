@@ -174,7 +174,8 @@ class Voice {
     // one point per 16 samples (2khz), 256 points = 128ms.
     // display only; never feeds back into rendering.
     this.history = new Float32Array(256);
-    this.historyPos = 0;
+    this.historyPos = 0; this.historyPeak = 0;
+    this.snapHistory = new Float32Array(256);
   }
 }
 
@@ -329,7 +330,7 @@ export class SpcEngine {
       const volL = s8(this.dsp[base + 0]);
       const volR = s8(this.dsp[base + 1]);
       const mag = Math.abs(volL) + Math.abs(volR);
-      const history = new Float32Array(voice.history.length);
+      const history = voice.snapHistory; // reused, stage reads now
       for (let i = 0; i < history.length; i++) {
         history[i] = voice.history[
           (voice.historyPos + i) % history.length];
@@ -1029,8 +1030,13 @@ export class SpcEngine {
     }
     const level = Math.abs(voice.out) / 32768;
     voice.meter = Math.max(level, voice.meter * 0.999);
+    const outNorm = voice.out / 32768;
+    if (Math.abs(outNorm) > Math.abs(voice.historyPeak)) {
+      voice.historyPeak = outNorm;
+    }
     if ((this.samplesRendered & 15) === 0) {
-      voice.history[voice.historyPos] = voice.out / 32768;
+      voice.history[voice.historyPos] = voice.historyPeak;
+      voice.historyPeak = 0;
       voice.historyPos =
         (voice.historyPos + 1) % voice.history.length;
     }

@@ -45,6 +45,13 @@ check('voice snapshot 4 channels', snap.length === 4 &&
   snap[0].frequency === 512 && snap[2].frequency === 128,
   JSON.stringify(snap.map((v) => [v.enabled, v.frequency])));
 
+// stage history window (oz dec 21 chunky viz): ~128ms at
+// ~2khz decimation like spc, not 128 raw samples (2.9ms).
+check('voice history is 256pt decimated window',
+  snap.every((v) => v.waveform.length === 256) &&
+  snap[0].waveform.some((x) => x !== 0),
+  JSON.stringify(snap.map((v) => v.waveform.length)));
+
 // determinism
 const e2 = new GbsEngine();
 e2.load(fixture);

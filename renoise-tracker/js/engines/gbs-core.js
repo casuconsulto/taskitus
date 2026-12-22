@@ -108,8 +108,8 @@ function makeChannel(kind) {
     sweepNegateUsed: false,
     waveLevel: 0, wavePos: 0, waveBuffer: 0,
     lfsr: 0x7fff, noiseShift: 0, noiseWidth: false, noiseDiv: 0,
-    digital: 0, meter: 0, history: new Float32Array(128),
-    historyPos: 0,
+    digital: 0, meter: 0, history: new Float32Array(256),
+    historyPos: 0, historyPeak: 0, snapHistory: new Float32Array(256),
   };
 }
 
@@ -122,6 +122,7 @@ export class GbsEngine {
     this.cycles = 0;
     this.nextPlayCycle = 0;
     this.playRateHz = GB_CLOCK / FRAME_CYCLES;
+    this.samplesRendered = 0;
     this.voices = [makeChannel('pulse-sweep'), makeChannel('pulse'),
       makeChannel('wave'), makeChannel('noise')];
   }
@@ -282,6 +283,7 @@ export class GbsEngine {
       this.playRateHz = rate / (256 - this.tma);
     } else {
       this.playRateHz = GB_CLOCK / FRAME_CYCLES;
+    this.samplesRendered = 0;
     }
   }
 
@@ -528,12 +530,22 @@ export class GbsEngine {
       const analog = ch.dac && !ch.muted
         ? (7.5 - ch.digital) / 7.5 : 0;
       ch.meter = Math.max(Math.abs(analog), ch.meter * 0.995);
-      ch.history[ch.historyPos] = analog;
+      // stage history: peak-bucket decimation to ~2khz, 256pt
+      // = ~128ms window like spc. raw 128 samples was 2.9ms of
+      // aliased square wave jumping per chunk (oz chunky viz).
+      if (Math.abs(analog) > Math.abs(ch.historyPeak)) {
+        ch.historyPeak = analog;
+      }
       if (nr51 & (1 << (i + 4))) left += analog;
       if (nr51 & (1 << i)) right += analog;
     }
-    for (const ch of this.voices) {
-      ch.historyPos = (ch.historyPos + 1) & 127;
+    this.samplesRendered++;
+    if (this.samplesRendered % 22 === 0) {
+      for (const ch of this.voices) {
+        ch.history[ch.historyPos] = ch.historyPeak;
+        ch.historyPeak = 0;
+        ch.historyPos = (ch.historyPos + 1) & 255;
+      }
     }
     left = left / 4 * (volL / 8);
     right = right / 4 * (volR / 8);
@@ -998,9 +1010,9 @@ export class GbsEngine {
     const nr51 = this.apuRegs[0x25];
     const names = ['pulse 1 · sweep', 'pulse 2', 'wave', 'noise'];
     return this.voices.map((ch, i) => {
-      const history = new Float32Array(128);
-      for (let j = 0; j < 128; j++) {
-        history[j] = ch.history[(ch.historyPos + j) & 127];
+      const history = ch.snapHistory; // reused, stage reads now
+      for (let j = 0; j < 256; j++) {
+        history[j] = ch.history[(ch.historyPos + j) & 255];
       }
       return {
         index: i, name: names[i], kind: ch.kind,

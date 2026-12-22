@@ -6,8 +6,10 @@
 // module translation is future research, not this view.
 //
 // dom is built once and reused across tracks (8 cards, canvas
-// per voice, no per-frame node churn). draw capped ~30fps,
-// reduced-motion drops to 2fps level traces. indicators carry
+// per voice, no per-frame node churn). draw every raf (oz dec
+// 21 chunky viz: 33ms cap juddered on 60hz), text readouts at
+// 10hz, canvas size cached via resizeobserver, no layout reads
+// in the draw path. reduced-motion drops to 2fps. indicators carry
 // text labels + shape, never color alone (protanomaly rule).
 const STATE_LABEL = {
   attack: 'atk', decay: 'dec', sustain: 'sus', release: 'rel',
@@ -116,6 +118,7 @@ export function createSpcStage(mount) {
     cards.push({
       card, canvas, label, state, srcn, envFill, readout, flagEls,
       muteBtn, soloBtn, lastText: '', lastState: '',
+      cw: 0, ch: 0, ctx: null, lastLevel: -1,
     });
   }
 
@@ -131,6 +134,9 @@ export function createSpcStage(mount) {
   let player = null;
   let rafId = null;
   let lastDraw = 0;
+  let lastTextDraw = 0;
+  const drawStats = { draws: 0, lastDrawAt: 0 };
+  root._drawStats = drawStats;
   let colors = null;
   let colorsAt = 0;
   const reducedMotion = window.matchMedia &&
@@ -151,16 +157,20 @@ export function createSpcStage(mount) {
     return colors;
   }
 
-  function drawCard(entry, snap, now) {
+  function drawCard(entry, snap, now, withText) {
     const { canvas } = entry;
-    const rect = canvas.getBoundingClientRect();
-    const w = Math.max(40, Math.floor(rect.width));
-    const h = Math.max(24, Math.floor(rect.height));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w; canvas.height = h;
+    // size cached by resizeobserver (show() seeds it); dpr
+    // capped 2 so traces are not chunky on retina either.
+    const w = entry.cw || 160;
+    const h = entry.ch || 48;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw; canvas.height = bh;
     }
-    const ctx = canvas.getContext('2d');
+    const ctx = entry.ctx || (entry.ctx = canvas.getContext('2d'));
     if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const c = themeColors(now);
     ctx.clearRect(0, 0, w, h);
     ctx.strokeStyle = c.centre;
@@ -168,20 +178,30 @@ export function createSpcStage(mount) {
     ctx.beginPath();
     ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
     const hist = snap.history || snap.waveform || [];
+    const n = hist.length;
     ctx.beginPath();
-    for (let x = 0; x < w; x++) {
-      const val = hist[Math.floor(x * hist.length / w)] || 0;
-      const y = h / 2 - val * (h / 2 - 1);
-      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    if (n > 1) {
+      // one vertex per history point, linearly placed: no
+      // nearest-neighbour steps across the canvas width.
+      for (let i = 0; i < n; i++) {
+        const x = i * (w - 1) / (n - 1);
+        const y = h / 2 - (hist[i] || 0) * (h / 2 - 1);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
     }
     ctx.strokeStyle = snap.muted ? c.waveDim : c.wave;
     ctx.lineWidth = 1.5;
+    ctx.lineJoin = 'round';
     ctx.stroke();
 
     const level = snap.env != null ? snap.env
       : Math.min(1, (snap.volume || 0) / 15);
-    entry.envFill.style.width =
-      `${Math.round(level * 100)}%`;
+    const levelQ = Math.round(level * 200) / 200;
+    if (entry.lastLevel !== levelQ) {
+      entry.lastLevel = levelQ;
+      entry.envFill.style.transform = `scaleX(${levelQ})`;
+    }
+    if (!withText) return;
     const stateText = STATE_LABEL[snap.state] || snap.state ||
       (snap.enabled ? 'on' : 'off');
     if (entry.lastState !== stateText) {
@@ -248,14 +268,18 @@ export function createSpcStage(mount) {
     });
   });
 
-  function drawOnce() {
+  function drawOnce(forceText = false) {
     if (!player || root.hidden) return;
     const now = performance.now();
+    const withText = forceText || now - lastTextDraw >= 100;
+    if (withText) lastTextDraw = now;
     const snaps = player.voiceSnapshot();
     cards.forEach((entry, v) => {
       entry.card.hidden = v >= snaps.length;
-      if (snaps[v]) drawCard(entry, snaps[v], now);
+      if (snaps[v]) drawCard(entry, snaps[v], now, withText);
     });
+    drawStats.draws++;
+    drawStats.lastDrawAt = now;
   }
 
   function loop() {
@@ -267,12 +291,33 @@ export function createSpcStage(mount) {
     }
     const now = performance.now();
     const interval = reducedMotion && reducedMotion.matches
-      ? 500 : 33;
+      ? 500 : 0;
     if (now - lastDraw >= interval) {
       lastDraw = now;
       drawOnce();
     }
     rafId = requestAnimationFrame(loop);
+  }
+  function seedCanvasSizes() {
+    for (const entry of cards) {
+      const r = entry.canvas.getBoundingClientRect();
+      if (r.width > 0) {
+        entry.cw = Math.max(40, Math.floor(r.width));
+        entry.ch = Math.max(24, Math.floor(r.height));
+      }
+    }
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver((entries) => {
+      for (const e of entries) {
+        const entry = cards.find((c) => c.canvas === e.target);
+        if (entry && e.contentRect.width > 0) {
+          entry.cw = Math.max(40, Math.floor(e.contentRect.width));
+          entry.ch = Math.max(24, Math.floor(e.contentRect.height));
+        }
+      }
+    });
+    for (const entry of cards) ro.observe(entry.canvas);
   }
   function startLoop() {
     if (rafId === null) rafId = requestAnimationFrame(loop);
@@ -318,8 +363,9 @@ export function createSpcStage(mount) {
         fileName || '',
       ].filter(Boolean).join(' · ');
       root.hidden = false;
+      seedCanvasSizes();
       syncButtons();
-      drawOnce();
+      drawOnce(true);
       startLoop();
     },
     hide() {

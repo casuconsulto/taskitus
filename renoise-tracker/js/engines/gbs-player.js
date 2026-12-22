@@ -1,7 +1,7 @@
 // gbs player host: chunked main-thread rendering into shared
 // master chain, same proof-stage shape as spc-player. core is
 // deterministic and worklet-ready (no dom/audio deps).
-import { GbsEngine, GBS_SAMPLE_RATE } from './gbs-core.js?v=gbs-1';
+import { GbsEngine, GBS_SAMPLE_RATE } from './gbs-core.js?v=gbs-next-1';
 
 export class GbsPlayer {
   constructor(audioEngine, bytes, fileName = '', songIndex = null) {
@@ -18,6 +18,7 @@ export class GbsPlayer {
     this.nextTime = 0;
     this.gain = null;
     this.onEnded = null;
+    this._endedFired = false;
     this.onStateChange = null;
     this.mutedVoices = new Set();
     this.soloVoices = new Set();
@@ -48,9 +49,10 @@ export class GbsPlayer {
     }
     this.gain.gain.setValueAtTime(1, ctx.currentTime);
     this.playing = true;
+    this._endedFired = false;
     this.nextTime = ctx.currentTime + 0.06;
     this.schedule();
-    this.timer = setInterval(() => this.schedule(), 100);
+    this.timer = setInterval(() => this.schedule(), 50);
     if (this.onStateChange) this.onStateChange(true);
   }
 
@@ -58,8 +60,11 @@ export class GbsPlayer {
     if (!this.playing) return;
     const ctx = this.audio.ctx;
     const ahead = document.hidden ? 2.5 : 0.6;
+    // visible chunks small: stage history/meters advance in
+    // 50ms steps instead of 250ms jumps (oz chunky viz);
+    // hidden keeps 250ms chunks under throttled timers.
+    const seconds = document.hidden ? 0.25 : 0.05;
     while (this.nextTime < ctx.currentTime + ahead) {
-      const seconds = 0.25;
       const frames = Math.round(seconds * GBS_SAMPLE_RATE);
       const pcm = this.engine.render(frames);
       const buffer = ctx.createBuffer(2, frames, GBS_SAMPLE_RATE);
@@ -78,8 +83,10 @@ export class GbsPlayer {
       };
       this.nextTime += seconds;
       this.position += seconds;
-      if (this.duration && this.position >= this.duration + 0.25) {
+      if (this.duration && !this._endedFired &&
+          this.position >= this.duration + 0.25) {
         this.stop();
+        this._endedFired = true;
         if (this.onEnded) this.onEnded();
         return;
       }
@@ -108,6 +115,7 @@ export class GbsPlayer {
   }
 
   seek(seconds) {
+    this._endedFired = false;
     const wasPlaying = this.playing;
     if (wasPlaying) {
       this.playing = false;
@@ -131,7 +139,7 @@ export class GbsPlayer {
       this.playing = true;
       this.nextTime = this.audio.ctx.currentTime + 0.06;
       this.schedule();
-      this.timer = setInterval(() => this.schedule(), 100);
+      this.timer = setInterval(() => this.schedule(), 50);
     }
   }
 

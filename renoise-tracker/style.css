@@ -4827,7 +4827,8 @@ html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"]) #player-bot
   border: 1px solid var(--border-color); overflow: hidden;
 }
 .spc-voice-env-fill {
-  height: 100%; width: 0%; background: var(--accent-amber);
+  height: 100%; width: 100%; background: var(--accent-amber);
+  transform: scaleX(0); transform-origin: left center;
 }
 .spc-voice-readout {
   flex: 0 0 auto; font-size: 10px; color: var(--text-dim);

@@ -1,0 +1,154 @@
+// spc player host: chunked main-thread rendering into the shared
+// master chain (analyser/visualizer + background media route).
+// proof-stage scheduling: 0.25s chunks rendered ahead; the engine
+// core is deterministic and worklet-ready (no dom/audio deps).
+// documented path: move render loop to audioworklet (spec §6).
+import { SpcEngine, SPC_SAMPLE_RATE } from './spc-core.js?v=spc-proof-1';
+
+export class SpcPlayer {
+  constructor(audioEngine, bytes, fileName = '') {
+    this.audio = audioEngine;
+    this.bytes = bytes;
+    this.fileName = fileName;
+    this.engine = new SpcEngine();
+    this.metadata = this.engine.load(bytes);
+    this.playing = false;
+    this.position = 0; // seconds rendered
+    this.sources = [];
+    this.timer = null;
+    this.nextTime = 0;
+    this.gain = null;
+    this.onEnded = null;
+    this.onStateChange = null;
+  }
+
+  get duration() {
+    const m = this.metadata || {};
+    return (m.durationSeconds || 0) + (m.fadeSeconds || 0);
+  }
+
+  async play() {
+    await this.audio.init();
+    if (this.playing) return;
+    const ctx = this.audio.ctx;
+    if (!this.gain) {
+      this.gain = ctx.createGain();
+      this.gain.connect(this.audio.masterGain);
+    }
+    this.gain.gain.setValueAtTime(1, ctx.currentTime);
+    this.playing = true;
+    this.nextTime = ctx.currentTime + 0.06;
+    this.schedule();
+    this.timer = setInterval(() => this.schedule(), 100);
+    if (this.onStateChange) this.onStateChange(true);
+  }
+
+  schedule() {
+    if (!this.playing) return;
+    const ctx = this.audio.ctx;
+    const ahead = document.hidden ? 2.5 : 0.6;
+    while (this.nextTime < ctx.currentTime + ahead) {
+      const seconds = 0.25;
+      const frames = Math.round(seconds * SPC_SAMPLE_RATE);
+      const pcm = this.engine.render(frames);
+      // duration/fade policy from id666/xid6 metadata
+      const m = this.metadata || {};
+      if (m.durationSeconds) {
+        for (let i = 0; i < frames; i++) {
+          const t = this.position + i / SPC_SAMPLE_RATE;
+          let g = 1;
+          if (t > m.durationSeconds) {
+            g = m.fadeSeconds
+              ? Math.max(0, 1 - (t - m.durationSeconds) / m.fadeSeconds)
+              : 0;
+          }
+          pcm[i * 2] *= g; pcm[i * 2 + 1] *= g;
+        }
+      }
+      const buffer = ctx.createBuffer(2, frames, SPC_SAMPLE_RATE);
+      const left = buffer.getChannelData(0);
+      const right = buffer.getChannelData(1);
+      for (let i = 0; i < frames; i++) {
+        left[i] = pcm[i * 2]; right[i] = pcm[i * 2 + 1];
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(this.gain);
+      src.start(this.nextTime);
+      this.sources.push(src);
+      src.onended = () => {
+        this.sources = this.sources.filter((s) => s !== src);
+      };
+      this.nextTime += seconds;
+      this.position += seconds;
+      if (this.duration && this.position >= this.duration + 0.25) {
+        this.stop();
+        if (this.onEnded) this.onEnded();
+        return;
+      }
+    }
+  }
+
+  pause() {
+    this.playing = false;
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    for (const src of this.sources) {
+      try { src.stop(); } catch (e) {}
+    }
+    this.sources = [];
+    // rendered-ahead audio is discarded; rewind position by the
+    // scheduled-but-unplayed tail approximately via nextTime.
+    if (this.audio.ctx) {
+      const tail = Math.max(0, this.nextTime - this.audio.ctx.currentTime);
+      this.position = Math.max(0, this.position - tail);
+      // engine state already advanced past pause point by tail;
+      // exact pause needs snapshot/restore (spec §5) — restart
+      // + fast-forward keeps position honest.
+      this.seek(this.position);
+    }
+    if (this.onStateChange) this.onStateChange(false);
+  }
+
+  stop() {
+    this.pause();
+    this.seek(0);
+  }
+
+  seek(seconds) {
+    const wasPlaying = this.playing;
+    if (wasPlaying) {
+      this.playing = false;
+      if (this.timer) clearInterval(this.timer);
+      for (const src of this.sources) {
+        try { src.stop(); } catch (e) {}
+      }
+      this.sources = [];
+    }
+    this.engine = new SpcEngine();
+    this.metadata = this.engine.load(this.bytes);
+    // fast-forward in 1s slices (deterministic, no audio)
+    let remaining = Math.max(0, seconds);
+    while (remaining > 0) {
+      const step = Math.min(1, remaining);
+      this.engine.render(Math.round(step * SPC_SAMPLE_RATE));
+      remaining -= step;
+    }
+    this.position = Math.max(0, seconds);
+    if (wasPlaying) {
+      this.playing = true;
+      this.nextTime = this.audio.ctx.currentTime + 0.06;
+      this.schedule();
+      this.timer = setInterval(() => this.schedule(), 100);
+    }
+  }
+
+  setVoiceMuted(v, muted) { this.engine.setVoiceMuted(v, muted); }
+  voiceMeters() { return this.engine.voices.map((v) => v.meter); }
+
+  dispose() {
+    this.pause();
+    if (this.gain) { try { this.gain.disconnect(); } catch (e) {} }
+    this.gain = null;
+  }
+}

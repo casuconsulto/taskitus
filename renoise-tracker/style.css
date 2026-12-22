@@ -4694,3 +4694,14 @@ html[data-mode="player"] .track-subheaders .note-labels {
 #live-synth-section { margin: 8px 0; }
 .live-synth-row label { min-width: 92px; }
 .live-synth-row input[type="range"] { flex: 1; }
+
+/* spc player-engine panel (oz dec 21): mobile-first, 8 voice
+   mute buttons, no pattern grid */
+.spc-engine-panel { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.spc-engine-panel[hidden] { display: none; }
+.spc-engine-head { font-size: 14px; text-transform: lowercase; }
+.spc-voices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+@media (min-width: 700px) { .spc-voices { grid-template-columns: repeat(8, 1fr); } }
+.spc-voice-btn { min-height: 44px; font: inherit; cursor: pointer; }
+.spc-voice-btn.muted { opacity: 0.45; text-decoration: line-through; }
+.spc-engine-note { font-size: 12px; opacity: 0.75; }

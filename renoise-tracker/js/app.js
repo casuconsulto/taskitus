@@ -6,7 +6,9 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=soln-perf-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=spc-proof-1';
+import { isSpcBytes } from './engines/spc-core.js?v=spc-proof-1';
+import { SpcPlayer } from './engines/spc-player.js?v=spc-proof-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -132,6 +134,7 @@ function clearSongFromStorage() {
 class WebTrackerApp {
   constructor() {
     this.audio = new AudioEngine();
+    this.spcPlayer = null; // player-engine (spc) proof, oz dec 21
     this.song = null;
 
     // UI state
@@ -349,6 +352,11 @@ class WebTrackerApp {
   bindEvents() {
     // Transport buttons
     this.dom.btnPlay.addEventListener('click', () => {
+      if (this.spcPlayer) {
+        if (this.spcPlayer.playing) this.spcPlayer.pause();
+        else this.spcPlayer.play();
+        return;
+      }
       if (this.audio.isPlaying) {
         this.audio.pause();
       } else {
@@ -357,6 +365,7 @@ class WebTrackerApp {
     });
 
     this.dom.btnStop.addEventListener('click', () => {
+      if (this.spcPlayer) { this.spcPlayer.stop(); return; }
       this.audio.stop();
       this.highlightPlayingLine(this.cursor.lineIdx);
       this.updatePosIndicator(this.currentSeqIdx, this.currentPatIdx, this.cursor.lineIdx);
@@ -2075,8 +2084,93 @@ class WebTrackerApp {
     await this.saveToStorage();
   }
 
+  // spc player-engine proof (oz dec 21): player mode plays the
+  // hardware snapshot; editor refuses editing and offers the
+  // existing sample/metadata extraction explicitly.
+  async loadSpcData(uint8Array, fileName) {
+    if (!this.isPlayerMode()) {
+      const extract = confirm(
+        `"${fileName}" is an spc snapshot: playable in player mode, ` +
+        'not editable as a tracker song. extract its samples/' +
+        'metadata into a new editable song instead?');
+      if (!extract) return false;
+      return null; // fall through to extraction import
+    }
+    this.audio.stop();
+    if (this.spcPlayer) this.spcPlayer.dispose();
+    this.spcPlayer = new SpcPlayer(this.audio, uint8Array, fileName);
+    const m = this.spcPlayer.metadata || {};
+    const title = (m.title || fileName).toLowerCase();
+    const artist = (m.artist || m.game || 'snes').toLowerCase();
+    this.dom.songTitle.textContent = `${title} — ${artist} (spc)`;
+    document.title = `${title} — ${artist} · trackist player`;
+    this.spcPlayer.onStateChange = (playing) => {
+      if (this.dom.btnPlay) {
+        this.dom.btnPlay.classList.toggle('active', playing);
+        this.dom.btnPlay.textContent = playing ? '⏸ PAUSE' : '▶ PLAY';
+      }
+    };
+    this.renderSpcPanel(m, fileName);
+    window.dispatchEvent(new CustomEvent('trackist:spc-loaded',
+      { detail: { fileName, metadata: m } }));
+    return true;
+  }
+
+  renderSpcPanel(m, fileName) {
+    let panel = document.getElementById('spc-engine-panel');
+    if (!panel) {
+      panel = document.createElement('section');
+      panel.id = 'spc-engine-panel';
+      panel.className = 'spc-engine-panel';
+      panel.setAttribute('aria-label', 'spc player engine');
+      const stage = document.querySelector('.player-stage');
+      if (stage) stage.appendChild(panel);
+    }
+    panel.hidden = false;
+    const dur = this.spcPlayer.duration;
+    panel.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'spc-engine-head';
+    head.textContent =
+      `spc engine · ${(m.game || 'super nintendo').toLowerCase()}` +
+      (dur ? ` · ${Math.round(dur)}s (tag duration+fade)` : ' · loops (no tag duration)');
+    panel.appendChild(head);
+    const voices = document.createElement('div');
+    voices.className = 'spc-voices';
+    for (let v = 0; v < 8; v++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'spc-voice-btn';
+      btn.textContent = `v${v + 1}`;
+      btn.title = `mute/unmute dsp voice ${v + 1}`;
+      btn.setAttribute('aria-pressed', 'false');
+      btn.addEventListener('click', () => {
+        const muted = btn.getAttribute('aria-pressed') !== 'true';
+        btn.setAttribute('aria-pressed', String(muted));
+        btn.classList.toggle('muted', muted);
+        if (this.spcPlayer) this.spcPlayer.setVoiceMuted(v, muted);
+      });
+      voices.appendChild(btn);
+    }
+    panel.appendChild(voices);
+    const note = document.createElement('div');
+    note.className = 'spc-engine-note';
+    note.textContent = 'hardware snapshot playback — no pattern grid, ' +
+      'the driver program in the file is running. tap a voice to mute it.';
+    panel.appendChild(note);
+  }
+
   async loadXrnsData(uint8Array, fileName = 'Song.xrns') {
     try {
+      if (isSpcBytes(uint8Array)) {
+        const handled = await this.loadSpcData(uint8Array, fileName);
+        if (handled !== null) return handled;
+      } else if (this.spcPlayer) {
+        this.spcPlayer.dispose();
+        this.spcPlayer = null;
+        const panel = document.getElementById('spc-engine-panel');
+        if (panel) panel.hidden = true;
+      }
       this.song = await importModule(uint8Array, fileName);
       if (this.selectedVfsItem && this.selectedVfsItem.artist && (!this.song.global.artist || this.song.global.artist === 'FastTracker II' || this.song.global.artist === 'Unknown' || this.song.global.artist === 'SNES' || this.song.global.artist === 'ProTracker')) {
         this.song.global.artist = this.selectedVfsItem.artist;

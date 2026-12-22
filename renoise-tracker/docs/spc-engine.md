@@ -1,0 +1,93 @@
+# spc player engine — proof status
+
+oz approved 2026-12-21: accuracy desirable, clean-room better.
+this is the player-only engine from `player-engines.md` §11.1.
+no fake pattern grid: the spc700 driver program inside the
+snapshot runs, the s-dsp renders.
+
+## what exists
+
+- `js/engines/spc-core.js` — deterministic, dom-free core:
+  - spc loader: header, cpu registers, 64kb ram, dsp registers,
+    extra ram under ipl area, id666 text/binary heuristic,
+    xid6 title/game/artist/intro/loop/duration/fade.
+  - spc700 cpu: all 256 opcodes (alu families by addressing
+    pattern, bit ops, 16-bit dp ops, mul/div, daa/das, tcall/
+    pcall/brk/reti, branches, cbne/dbnz), direct page flag,
+    stack, psW flags incl. half-carry/overflow.
+  - timers 0/1 (8khz) + 2 (64khz), control register, ports,
+    dspaddr/dspdata with bit7 write-disable.
+  - s-dsp: 8 voices, brr decode (shift 0-15 incl. sign-only
+    13-15, 4 prediction filters, history across blocks/loops,
+    end/loop/endx), sample directory, pitch 2.12, fitted
+    gaussian interpolation, adsr + all gain modes on the shared
+    30720-sample counter with documented periods/offsets,
+    release -8/sample, key on/off, noise lfsr + non, pitch
+    modulation, echo ring in aram (esa/edl, edl=0 clobber,
+    flg echo-write disable), 8-tap fir, feedback, evol/mvol,
+    signed volumes, mute, envx/outx readback, per-voice mute
+    + meters for the ui.
+  - offline render api: `render(samples)` / `renderSeconds(s)`
+    at 32khz stereo, cpu 32 cycles/sample.
+- `js/engines/spc-player.js` — host: chunked rendering into the
+  shared master gain (analyser/visualizer + background media
+  route reuse), duration/fade policy from tag, seek =
+  restart + fast-forward, pause position honest via seek.
+- app integration: player mode loads `.spc` into the engine
+  with an 8-voice mute panel; editor refuses editing and
+  offers the pre-existing sample/metadata extraction.
+
+## clean-room provenance
+
+implemented from public hardware documentation only, cited in
+the core file header: spc file format wiki, spcasm instruction
+reference, snesdev wiki spc700 + s-dsp registers, sneslab brr,
+anomie s-dsp doc for the envelope counter table (hardware
+fact). no emulator source/tables/coefficients copied or
+transliterated. gaussian kernel is fitted here (windowed
+gaussian, unity-normalized), not the chip rom table.
+
+## tests
+
+`node tools/test-spc.js` — 20 checks, synthetic fixture only
+(no copyrighted rom/music): detection, metadata, brr vectors
+(shift/filter/sign-only), cpu adc/dp/loop/call/ret, mul/div/
+bit ops, timer count + clear-on-read, full render nonzero +
+deterministic hash, voice mute, endx/envx, adsr attack,
+release slope, echo ring write + render, noise render.
+
+## accuracy gaps, named
+
+- gaussian interpolation fitted, not bit-exact rom kernel.
+- register write polling latency (kon/koff every 2nd sample,
+  per-register pipeline points) approximated per-sample;
+  key-on delay approximated at 5 samples.
+- snapshot restore: envelope state, brr position, echo ring
+  position, timer phase are not in the file; voices restore
+  from envx at directory start. first seconds of some files
+  may differ from a reference player until the driver retriggers.
+- ipl rom not bundled (copyrighted code): extra ram is mapped;
+  drivers that jump into ipl handshake behavior are not
+  emulated. most spc drivers never do.
+- timer comparator phase simplified; test register ignored;
+  dsp soft-reset/mute approximated; fir overflow wrap quirk
+  clamped cleanly; brr overflow clamped 16-bit then 15-bit.
+- host rendering is main-thread chunked (0.25s chunks, 0.6s
+  ahead, 2.5s hidden). audioworklet is the documented path
+  (player-engines.md §6); core is already worklet-ready.
+- browser resamples 32khz buffers; no custom polyphase yet.
+- no reference-render comparison against hardware/emulator
+  yet: accuracy claim is "documented behavior + synthetic
+  tests", oz ear check owed on real files.
+
+## oz test steps
+
+1. open trackist player (preview link in report), hard refresh.
+2. hamburger → open a `.spc` file from the lenovo/phone.
+3. panel appears with game/duration + 8 voice buttons; press
+   play. visualizer should move; tap voices to mute.
+4. try a few known files: one echo-heavy, one noise-heavy,
+   one with pitch modulation if known. note wrong pitch,
+   missing voices, tempo drift, clicks.
+5. editor mode: opening `.spc` offers extraction, never edits
+   the snapshot as a song.

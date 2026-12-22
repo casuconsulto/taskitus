@@ -593,11 +593,7 @@ Intention 11/05/26 1000</p><p>Etymologically, intend comes from Latin intendere,
           if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
         }
 
-        /* Full-text search: /api/search over the KV inverted index
-           (populated by populate-search.js). Results render as real links
-           with title + excerpt. While the index is not wired up yet the
-           API answers 503, and the box falls back to matching titles
-           in the metadata list. */
+        /* search: /api/search; title matches when it answers error. */
         var searchSeq = 0;
         var searchTimer = null;
         function entryMetaLine(e) {
@@ -629,10 +625,10 @@ Intention 11/05/26 1000</p><p>Etymologically, intend comes from Latin intendere,
           var entryBase = location.pathname.indexOf('/entries/') >= 0 ? '../' : '';
           countEl.textContent = visible.length + (visible.length === 1 ? ' title match' : ' title matches') + ' for \u201c' + query + '\u201d';
           if (!visible.length) {
-            listEl.innerHTML = '<p class="no-results">Full-text search isn\u2019t set up yet, and no title matches. Try a different search.</p>';
+            listEl.innerHTML = '<p class="no-results">No entries match. Try a different search.</p>';
             return;
           }
-          var html = '<p class="search-note">Full-text search isn\u2019t set up yet — showing title matches only.</p>';
+          var html = '';
           visible.forEach(function (e) {
             html += '<a class="item" href="' + entryBase + 'entries/' + esc(e.slug) + '.html">' +
               '<span class="t">' + esc(e.title) + '</span>' +

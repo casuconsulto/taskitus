@@ -23,7 +23,7 @@ module.exports = async (req, res) => {
   const q = queryOf(req);
   const terms = [...new Set(tokenize(q.q || ''))];
   if (!terms.length) return sendError(res, 400, 'empty query');
-  if (!kvConfigured()) return sendError(res, 503, 'search is not configured yet');
+  if (!kvConfigured()) return sendError(res, 503, 'search unavailable');
   let lists;
   try {
     lists = await kvPipeline(terms.map((t) => ['GET', PREFIX + t]));

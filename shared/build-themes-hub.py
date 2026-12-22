@@ -5,7 +5,7 @@ the hub-language properties (hub, plates, essays, journal,
 living-wiki, lyrics, markus, suno, ipa, barback, daily) speak the
 shared direction-04 css variable vocabulary, so one vendored
 stylesheet reskins all of them: every catalogue theme generated
-from ozmos343/themes (~/workspace/themes) with the hub-language
+from ozmos343/themes (casuconsulto/themes) with the hub-language
 adapter, plus the canonical --theme-* aliases selector.css needs,
 the vendored font faces, the data-font stack mapping, and the
 material layer (material.css from the themes repo, appended
@@ -48,7 +48,7 @@ FONTS = [
 ]
 
 HEADER = """/* themes-hub.css — vendored from ozmos343/themes (central repo
-   ~/workspace/themes) with the hub-language adapter, dec 13 2026
+   casuconsulto/themes) with the hub-language adapter, dec 13 2026
    rollout. all 24 catalogue themes for every hub-language
    property, plus the material layer (material.css from the
    themes repo, appended verbatim at the tail: it binds the

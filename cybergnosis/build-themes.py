@@ -3,7 +3,7 @@
 
 cybergnosis adopted the global theme set in the dec 13, 2026 rollout
 (batch c1: bespoke variable language, one adapter). the
-definitions live in ozmos343/themes (~/workspace/themes); this
+definitions live in ozmos343/themes (casuconsulto/themes); this
 script runs that repo's generate.py with the cybergnosis adapter
 over the whole catalogue, in catalogue order, and concatenates
 the output into the one vendored stylesheet the page links.
@@ -32,7 +32,7 @@ ORDER = [
 ]
 
 HEADER = """/* cybergnosis themes — vendored from ozmos343/themes (central
-   repo ~/workspace/themes, github.com/ozmos343/themes). all 24
+   repo github.com/casuconsulto/themes). all 24
    catalogue themes, generated with the cybergnosis adapter.
    regenerate, don't hand-edit:
    python3 build-themes.py   (in cybergnosis/)

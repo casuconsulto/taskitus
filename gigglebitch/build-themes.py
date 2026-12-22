@@ -33,7 +33,7 @@ ORDER = [
 ]
 
 HEADER = """/* gigglebitch themes — vendored from ozmos343/themes (central
-   repo ~/workspace/themes, github.com/ozmos343/themes). all 24
+   repo github.com/casuconsulto/themes). all 24
    catalogue themes, generated with the gigglebitch adapter.
    regenerate, don't hand-edit:
    python3 build-themes.py   (in gigglebitch/)

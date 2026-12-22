@@ -3,7 +3,7 @@
 
 kinesys adopted the global theme set (oz, dec 13 2026, theme
 selector rollout batch c2). the definitions live in ozmos343/themes
-(~/workspace/themes); this script runs that repo's generate.py with
+(casuconsulto/themes); this script runs that repo's generate.py with
 the kinesys adapter over the whole catalogue, in catalogue order,
 and concatenates the output into the one vendored stylesheet the
 page links. vendored at build time, like the fonts: first paint
@@ -38,7 +38,7 @@ ORDER = [
 ]
 
 HEADER = """/* kinesys themes — vendored from ozmos343/themes (central
-   repo ~/workspace/themes, github.com/ozmos343/themes). all 24
+   repo github.com/casuconsulto/themes). all 24
    catalogue themes, generated with the kinesys adapter.
    regenerate, don't hand-edit:
    python3 build-themes.py   (in kinesys/)

@@ -1,81 +1,79 @@
-# vercel-apps
+# taskitus
 
-the whole deployed estate, in one repo, like a clown car that is also a
-filing cabinet. everything built for vercel that doesn't live in one of
-my own repos — the projects hub and all the sites deployed under
-casuconsulto.click, plus the build scripts that generate their static
-pages. a local clone of everything that's live, kept current as new
-things get built, because future-me deserves to find things where
-past-me swore he left them.
+the monorepo for casuconsulto.click, the author's personal web
+estate: the projects hub and the many small sites deployed under
+that domain, in one clone. most tenants are static html/css/js sites
+(some with small serverless api routes); a few have since graduated
+to their own repositories, and this copy is then the deployed one.
+if you are looking for a single project, check whether it has its
+own repo under the
+[casuconsulto org](https://github.com/casuconsulto) first — that
+copy is usually the readable one, and this repo is the whole
+filing cabinet.
 
-## projects
+## what's inside
 
-the tenants. rent is due never, chaos is due always.
+- `projects-hub/` — the hub at casuconsulto.click: project cards,
+  plus the hardchats irc web ui, cad-pems tracker, and api routes
+- `dashboard/`, `daily/` — personal dashboard and daily tracker/
+  lifelog pages
+- `essays-reader/`, `journal-reader/`, `lyrics-database/`,
+  `living-wiki-explorer/` (+ `living-wiki-explorer-build/`, its
+  generator) — readers/explorers for the author's writing and notes
+- `ipa-playground/`, `rhymecrafter/`, `wordspace/` — language toys
+  (phonetics playground, rhyming tool, word explorer)
+- `gigglebitch/`, `art-plates/`, `cybergnosis/`, `renoise-tracker/`,
+  `recomp-launcher/`, `ozmos-343/` — glitch-art presets, art gallery,
+  an arena-survivor game, a web tracker, and other playthings
+- `markus-mirror/`, `queue-viewer/`, `suno-explorer/`, `music/`,
+  `kinesys/` — the markus chat mirror, agentic-queue viewer, music
+  library explorers/player, and lyric-video tooling
+- `irc-bouncer/` — irc bouncer web ui + api (also merged into the hub)
+- `orchestration/` — a presentation site about the agent setup
+- `player/` — git submodule (the music player)
+- `shared/` — shared css/js and the script that syncs it into sites
+- `tools/` — static-page generators (`gen-suno-static.py`,
+  `gen-wiki-static.js`)
 
-- `projects-hub` — the hub at casuconsulto.click (cards, hardchats, cad-pems, api)
-- `daily` — daily.casuconsulto.click (cad/pems tracker + lifelog + toys)
-- `markus-mirror` — markus.casuconsulto.click
-- `queue-viewer` — the live queue viewer
-- `living-wiki-explorer` — the wiki explorer (+ `living-wiki-explorer-build`, the generator)
-- `lyrics-database` — the lyrics/ideas database site
-- `suno-explorer` — the suno library explorer
-- `journal-reader` — the journal reader
-- `essays-reader` — the essays reader
-- `art-plates` — the art plates gallery
-- `gigglebitch` — the gigglebitch preset toy
-- `ipa-playground` — the ipa playground
-- `rhymecrafter` — barback, the rhyming tool
-- `renoise-tracker` — trackist, the web tracker
-- `recomp-launcher` — the recomp vault launcher
-- `cybergnosis` — the arena-survivor game (also lives in its own repo; this copy is the deployed one, including the pwa patch, until that's merged upstream)
-- `irc-bouncer` — the hardchats web ui + api (now merged into the hub)
-- `orchestration` — the orchestration presentation
-- `ozmos-343` — the 343 infinity engine site
-- `shared` — shared bits
-- `gen-suno-static.py`, `gen-wiki-static.js` — static-page generators
+## how it works
+
+each top-level directory is a self-contained site: serve the
+directory statically and it mostly just works; directories with an
+`api/` folder also expect serverless functions (the hosted
+deployment is vercel-shaped) and environment variables for secrets.
+there is no repo-wide build. some sites have a generator script that
+renders their static pages from source data — check the directory
+for a build script or its own readme before editing generated html
+by hand. shared assets are copied into each site by
+`shared/sync-shared.py` rather than loaded from a cdn, and external
+font loading is avoided everywhere (system font stacks or
+self-hosted fonts only).
+
+## run / use
+
+clone is heavy (hundreds of mb — one site serves an ~89 mb german
+lexicon file directly), so clone shallow or sparse if you only want
+one tenant:
+
+```sh
+git clone --depth 1 https://github.com/casuconsulto/taskitus.git
+cd taskitus
+python3 -m http.server 8000 --directory ipa-playground
+# open http://localhost:8000/
+```
+
+local secrets live in per-project `.env.local` files or the hosting
+platform's environment settings; they are never committed
+(`.gitignore` covers them).
 
 ## deploying
 
-nobody hand-rolls a deploy out of this repo anymore. the old ways —
-per-project `vercel link`, hand-staged copy sets, the hub's own
-`deploy-hub.sh` — are retired, and good riddance: partial-set deploys
-404'd the bouncer api four times, which is exactly why the copy list
-now belongs to declarative deployment manifests instead of a human
-with a clipboard and optimism.
-
-every deployment goes through the deployment driver, by the project's
-own registry slug:
-
-```
-~/workspace/deploy-budget/driver/deploy.py <slug> [--channel preview] --what ... --why-prod ... --verified ...
-```
-
-preview-first, always: a project previews at
-`<label>.preview.casuconsulto.click` before anything touches prod, and
-prod is a deliberate batched release, not a reflex. the hub, for
-example, is slug `projects-hub` and previews at
-hub.preview.casuconsulto.click. a deploy only counts as successful
-when the driver's per-deploy token is observed live at
-`/.deploy-token` on the deployed surface — a green command with no
-token is a rumor, not a deploy.
-
-taskitus itself has no registry entry, because taskitus is the
-monorepo, not a deployed surface. the projects inside it deploy by
-their own registry slugs; if one has no entry yet, the bootstrap is a
-preview vhost plus a registry entry, not a heroic manual deploy. the
-`.vercel/` linkage is still per-machine state and still not committed
-— the manifests carry what a deploy needs, so a fresh clone doesn't
-have to re-link its way to enlightenment.
-
-## notes
-
-- local config (`.env.local`) is never committed; each project that needs
-  secrets reads them from vercel env or a local `.env.local` you create.
-  secrets in git are just secrets with an audience.
-- `rhymecrafter/lexicon-de.json` is 89mb — under github's 100mb per-file
-  limit, but it's the reason clones are heavy. it stays because the site
-  serves it directly. yes, the german dictionary is load-bearing. no,
-  we will not be taking questions.
-- no google fonts anywhere in these projects — external font loading breaks
-  the lenovo (spaces open then immediately close). system font stacks only.
-  the fonts are fine. the vibes are local.
+maintainers do not hand-deploy from this repo. each project deploys
+through the org's deployment tool under its own name in the
+deployment registry (the catalogue of deployable projects) —
+preview (a staging copy at `<label>.preview.casuconsulto.click`)
+first, then the canonical public site as a deliberate release — and
+a deploy only counts when its per-deploy token is observed live on
+the deployed surface. taskitus itself is not a deployed surface; the
+projects inside it are. background and retired deploy rituals are in
+[docs/history.md](docs/history.md).

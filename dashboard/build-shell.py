@@ -135,6 +135,12 @@ for _tid in _THEMES_24:
     assert 'data-theme="%s"' % _tid in export_css, \
         'sync guard: theme %s missing from export — rebuild would shrink the catalogue' % _tid
 export_css = _subset_first(export_css)
+# shipped css comments carry no filesystem paths (oz 2026-12-22)
+export_css = export_css.replace(
+    "~/workspace/themes, github.com/ozmos343/themes",
+    "github.com/casuconsulto/themes").replace(
+    "python3 ~/workspace/dash-refresh/theme-reskin-2026-12-11/generate-vendored.py",
+    "generate-vendored.py (dash-refresh)")
 assert export_css.count(' Subset"') >= 30, 'subset-first transform lost faces'
 for _tid in _THEMES_24:
     assert 'data-theme="%s"' % _tid in export_css, \

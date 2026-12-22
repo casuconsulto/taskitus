@@ -114,11 +114,17 @@ unexplained (263+1 source vs 258 bundled); do not invent a
 reason. browser therefore reconstructs set->tracks from game
 metadata now (mostly singleton groups, honest), and future
 ingestion must preserve set identity + every track, never
-one-per-set. opening/dropping .rsn in browser shows an explicit
-unsupported notice pointing at extract-then-open; shipping a
-browser rar decoder would reverse the nov 28 decision and needs
-oz to say so, plus license/security audit (unrar/libarchive wasm,
-archive limits in library-expansion.md §7).
+one-per-set.
+
+update, same day: oz reversed the nov 28 decision ("decoder
+seems like a sensible thing to have", people should drop in
+their own sets). browser .rsn decoder shipped preview:
+rardecode (bsd-2) wasm in a lazy worker, solid rar4 + rar5,
+caps + named errors, set -> tracks in the explorer, queue
+within the set. license audit (unrar restrictive, libarchive
+cannot extract solid rar4), caps, limits, proof level:
+docs/rsn-decoder.md. real compressed solid rar4 set on oz's
+device is the remaining proof.
 
 timer fix same slice: drivers rewrite $f1 control with same
 enable bits every main-loop pass; only 0->1 enable edge resets a

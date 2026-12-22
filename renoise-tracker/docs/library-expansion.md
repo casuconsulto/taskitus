@@ -488,3 +488,10 @@ identity and track lists lost, 6-file gap unexplained. future
 spc ingestion preserves set (container) identity, member order,
 and all tracks; browser groups container->tracks, falling back
 to game-metadata groups for the legacy bundle.
+
+update dec 21 2026: oz reversed the no-browser-decoder half
+("decoder seems like a sensible thing to have"). user-dropped
+.rsn sets now decode in a lazy worker (rardecode bsd-2 wasm,
+solid rar4 + rar5, caps, named errors; docs/rsn-decoder.md).
+build-time ingestion rules above are unchanged: hosted library
+sets still preserve container identity at ingest.

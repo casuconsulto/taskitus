@@ -6,10 +6,10 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=spc-groups-1';
-import { isSpcBytes } from './engines/spc-core.js?v=spc-groups-1';
-import { SpcPlayer } from './engines/spc-player.js?v=spc-groups-1';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=spc-groups-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=rsn-1';
+import { isSpcBytes } from './engines/spc-core.js?v=rsn-1';
+import { SpcPlayer } from './engines/spc-player.js?v=rsn-1';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=rsn-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -307,6 +307,12 @@ class WebTrackerApp {
     this._vfsSearchIndex = null;
     this._vfsSelectedNode = null;
     this._vfsRevealCurrent = false;
+    // user .rsn sets decoded in memory (oz dec 21): set ->
+    // tracks in the explorer, queue context = the set while
+    // one of its tracks is loaded. never uploaded, never
+    // persisted; reopening the file re-decodes it.
+    this.rsnSets = [];
+    this.currentRsnTrackId = null;
     this.bindEvents();
     this.initSynthLab();
     this.setupAudioCallbacks();
@@ -745,7 +751,7 @@ class WebTrackerApp {
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         const file = e.dataTransfer.files[0];
         const buf = await file.arrayBuffer();
-        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc|rsn)$/i)) {
+        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc|rsn|rar)$/i)) {
           this.setCurrentLibraryItem(null);
           this.loadXrnsData(new Uint8Array(buf), file.name);
         } else if (file.name.match(/\.(wav|flac|ogg|mp3)$/i)) {
@@ -2233,25 +2239,68 @@ class WebTrackerApp {
     panel.appendChild(note);
   }
 
-  async loadXrnsData(uint8Array, fileName = 'Song.xrns') {
+  // .rsn game set (oz dec 21, reversing nov 28 build-time-only):
+  // lazy worker decoder (js/rsn.js, docs/rsn-decoder.md), set ->
+  // tracks in the explorer, tracks in memory only. player mode
+  // loads the first track; editor mode lists the set and each
+  // track keeps the spc extraction offer. named errors only.
+  async loadRsnData(uint8Array, fileName) {
+    try {
+      const { decodeRsnSet } = await import('./rsn.js?v=rsn-1');
+      const set = await decodeRsnSet(uint8Array, fileName);
+      this.rsnSets = [set,
+        ...this.rsnSets.filter((s) => s.setId !== set.setId)];
+      this.vfsExpandedGroups.add(
+        libraryGroupKeyForItem(set.tracks[0]));
+      this.setCurrentLibraryItem(null);
+      // player boots on the DEMO filter; a dropped set must be
+      // visible, so opening one switches the explorer to ALL.
+      this.vfsFilterFmt = 'ALL';
+      if (this.dom.vfsFilterPills) {
+        this.dom.vfsFilterPills.forEach((pill) =>
+          pill.classList.toggle('active',
+            (pill.dataset.fmt || 'ALL') === 'ALL'));
+      }
+      this.renderVfsTree();
+      window.dispatchEvent(new CustomEvent('trackist:rsn-loaded',
+        { detail: { fileName, setId: set.setId,
+          containerTitle: set.containerTitle,
+          trackCount: set.tracks.length,
+          skipped: set.skipped,
+          version: set.version, solid: set.solid } }));
+      if (this.isPlayerMode()) {
+        this.selectVfsItem(set.tracks[0]);
+        return this.loadSelectedVfsItem();
+      }
+      this.selectVfsItem(set.tracks[0]);
+      return true;
+    } catch (err) {
+      alert(err && err.message
+        ? err.message
+        : `could not open "${fileName}" as an .rsn set`);
+      console.error(err);
+      return false;
+    }
+  }
+
+  async loadXrnsData(uint8Array, fileName = 'Song.xrns', opts = {}) {
     try {
       const isRar = uint8Array && uint8Array.length >= 7 &&
         uint8Array[0] === 0x52 && uint8Array[1] === 0x61 &&
-        uint8Array[2] === 0x72 && uint8Array[3] === 0x21;
-      if (/\.rsn$/i.test(fileName || '') || isRar) {
-        // .rsn = rar archive of .spc tracks (game set). no rar
-        // decoder bundled yet: vendoring unrar/libarchive wasm is
-        // a license/security audit (docs/spc-engine.md), not a
-        // silent dependency. explicit notice, never fake playback.
-        alert(`"${fileName}" is an .rsn game set (rar archive of .spc tracks). ` +
-          'trackist cannot open .rsn archives yet — extract it and open/drop ' +
-          'the individual .spc tracks, or browse spc sets by game in the library. ' +
-          'rsn support is a named follow-up.');
-        return false;
+        uint8Array[2] === 0x72 && uint8Array[3] === 0x21 &&
+        uint8Array[4] === 0x1a && uint8Array[5] === 0x07;
+      if (/\.(rsn|rar)$/i.test(fileName || '') || isRar) {
+        return this.loadRsnData(uint8Array, fileName);
       }
+      if (!opts.rsnItem) this.currentRsnTrackId = null;
       if (isSpcBytes(uint8Array)) {
         const handled = await this.loadSpcData(uint8Array, fileName);
-        if (handled !== null) return handled;
+        if (handled !== null) {
+          if (handled && opts.rsnItem) {
+            this.currentRsnTrackId = opts.rsnItem.id;
+          }
+          return handled;
+        }
       } else if (this.spcPlayer) {
         this.spcPlayer.dispose();
         this.spcPlayer = null;
@@ -3606,10 +3655,20 @@ class WebTrackerApp {
     const query = normalizeLibraryText(this.vfsSearchQuery || '');
     const matchesQuery = (item) => !query ||
       librarySearchTextForItem(item).includes(query);
+    // a loaded .rsn track queues within its set (oz dec 21):
+    // next/prev/shuffle/repeat walk the set's tracks, search
+    // narrows them like any other context.
+    if (this.currentRsnTrackId) {
+      const set = (this.rsnSets || []).find((rs) =>
+        rs.tracks.some((t) => t.id === this.currentRsnTrackId));
+      if (set) return set.tracks.filter(matchesQuery);
+    }
     let items;
     if (filterFmt === 'DEMO') items = this.demoItemsAll().filter(matchesQuery);
     else if (filterFmt === 'USER') {
-      items = (this.vfsUserFiles || []).map((f) => ({ ...f, source: 'user' }))
+      items = [...(this.vfsUserFiles || [])
+        .map((f) => ({ ...f, source: 'user' })),
+        ...(this.rsnSets || []).flatMap((rs) => rs.tracks)]
         .filter(matchesQuery);
     } else if (filterFmt === 'ALL') {
       items = [...this.librarySearchMatches(query)];
@@ -3783,8 +3842,11 @@ class WebTrackerApp {
       node.classList.toggle('selected', !!(this.selectedVfsItem &&
         this.selectedVfsItem.path === item.path &&
         this.selectedVfsItem.source === item.source));
-      node.classList.toggle('current', !!(this.currentLibraryItem &&
-        item.id && this.currentLibraryItem.id === item.id));
+      node.classList.toggle('current', !!(
+        (this.currentLibraryItem && item.id &&
+          this.currentLibraryItem.id === item.id) ||
+        (item.source === 'rsn' && item.id &&
+          this.currentRsnTrackId === item.id)));
       return node;
     };
 
@@ -3825,8 +3887,11 @@ class WebTrackerApp {
         this._vfsGroupNodeCache.set(group.key, entry);
       }
       const expanded = !!query || this.vfsExpandedGroups.has(group.key);
-      const hasCurrent = !!(this.currentLibraryItem &&
-        group.tracks.some((t) => t.id === this.currentLibraryItem.id));
+      const hasCurrent = !!(
+        (this.currentLibraryItem && group.tracks.some(
+          (t) => t.id === this.currentLibraryItem.id)) ||
+        (this.currentRsnTrackId && group.tracks.some(
+          (t) => t.id === this.currentRsnTrackId)));
       entry.label.textContent = group.label;
       entry.sub.textContent = group.sublabel || '';
       entry.sub.hidden = !group.sublabel;
@@ -3906,6 +3971,47 @@ class WebTrackerApp {
       }
 
       container.appendChild(userFolder);
+    }
+
+    // 1b. user .rsn sets (memory only, oz dec 21): set ->
+    // tracks through the same grouped hierarchy; search
+    // narrows tracks and auto-expands matched sets.
+    if ((this.rsnSets || []).length &&
+        ['ALL', 'USER', 'SPC'].includes(filterFmt)) {
+      const rsnFolder = document.createElement('div');
+      rsnFolder.className = 'vfs-tree-group vfs-rsn-group';
+      const rsnHeader = document.createElement('div');
+      rsnHeader.className = 'vfs-tree-item vfs-folder-header';
+      const rsnCount = this.rsnSets.reduce(
+        (a, rs) => a + rs.tracks.length, 0);
+      rsnHeader.innerHTML =
+        '<span class="vfs-folder-toggle">▼</span>' +
+        '<span class="vfs-icon">🕹️</span>' +
+        '<span class="vfs-name">your .rsn sets (memory only)</span>' +
+        `<span class="vfs-meta">${rsnCount}</span>`;
+      rsnFolder.appendChild(rsnHeader);
+      const rsnBody = document.createElement('div');
+      rsnBody.className = 'vfs-folder-contents';
+      const rsnTracks = this.rsnSets.flatMap((rs) => rs.tracks)
+        .filter(matchesQuery);
+      if (rsnTracks.length) appendGrouped(rsnBody, rsnTracks);
+      else {
+        const empty = document.createElement('div');
+        empty.className = 'vfs-empty';
+        empty.textContent = 'no matching .rsn tracks';
+        rsnBody.appendChild(empty);
+      }
+      for (const rs of this.rsnSets) {
+        if (rs.skipped && rs.skipped.length) {
+          const note = document.createElement('div');
+          note.className = 'vfs-empty vfs-rsn-note';
+          note.textContent =
+            `skipped in ${rs.fileName}: ${rs.skipped.join(', ')}`;
+          rsnBody.appendChild(note);
+        }
+      }
+      rsnFolder.appendChild(rsnBody);
+      container.appendChild(rsnFolder);
     }
 
     // 2. Library Folder (not under USER/DEMO collection filters)
@@ -4068,7 +4174,10 @@ class WebTrackerApp {
           if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
           return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
         };
-        const srcTag = item.source === 'user' ? 'User Files (IndexedDB)' : (item.demo ? 'Demo' : 'Chiptune Library');
+        const srcTag = item.source === 'rsn'
+          ? '.rsn set (memory only)'
+          : item.source === 'user' ? 'User Files (IndexedDB)'
+          : (item.demo ? 'Demo' : 'Chiptune Library');
         this.dom.vfsDetailStorage.textContent = `${formatBytes(item.size)} • ${srcTag}`;
       }
       if (this.dom.vfsDetailMsgBox && this.dom.vfsDetailMessage) {
@@ -4101,7 +4210,9 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'user') {
+      if (item.source === 'rsn') {
+        uint8Data = item.bytes;
+      } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);
         if (!record || !record.bytes) {
           throw new Error('Could not read user file from IndexedDB');
@@ -4127,7 +4238,8 @@ class WebTrackerApp {
       const prevItem = this.currentLibraryItem;
       const prevModified = this.currentLibraryModified;
       this.setCurrentLibraryItem(item);
-      const ok = await this.loadXrnsData(uint8Data, item.name);
+      const ok = await this.loadXrnsData(uint8Data, item.name,
+        item.source === 'rsn' ? { rsnItem: item } : {});
       if (ok) {
         window.dispatchEvent(new CustomEvent('trackist:song-loaded',
           { detail: { item,
@@ -4155,7 +4267,9 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'user') {
+      if (item.source === 'rsn') {
+        uint8Data = item.bytes;
+      } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);
         if (record && record.bytes) uint8Data = record.bytes;
       } else {
@@ -4204,7 +4318,9 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'user') {
+      if (item.source === 'rsn') {
+        uint8Data = item.bytes;
+      } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);
         if (record && record.bytes) uint8Data = record.bytes;
       } else {

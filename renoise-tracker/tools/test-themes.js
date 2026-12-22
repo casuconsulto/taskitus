@@ -340,7 +340,7 @@ check('keys hint: footer describes scale rows, backquote loop, keypad (lowercase
   indexHtml.includes('kp2/kp8 octave') && indexHtml.includes('kp4/kp6 transpose') &&
   !indexHtml.includes('audio keys'));
 check('keyboard.js: app imports classifier, backquote loop + text-field bypass present',
-  read('js/app.js').includes("from './keyboard.js?v=spc-groups-1'") &&
+  read('js/app.js').includes("from './keyboard.js?v=rsn-1'") &&
   read('js/keyboard.js').includes("'Backquote'") &&
   read('js/app.js').includes('isContentEditable') &&
   read('js/player.js').includes("'Backquote'"));
@@ -1936,7 +1936,7 @@ setTimeout(() => {
         appJs.includes('this.currentLibraryModified = true') &&
         // identity set before the load that autosaves
         appJs.indexOf('this.setCurrentLibraryItem(item);') <
-          appJs.indexOf('const ok = await this.loadXrnsData(uint8Data, item.name);') &&
+          appJs.indexOf('const ok = await this.loadXrnsData(uint8Data, item.name,') &&
         playerJs.includes('restored library/demo song (autosave identity)') &&
         playerJs.includes('updateUrlForSong(restoredId, true)') &&
         playerJs.includes('edited locally — share link opens the original library song') &&

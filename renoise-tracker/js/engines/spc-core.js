@@ -170,6 +170,11 @@ class Voice {
     this.brrAddr = 0; this.blockEnd = false; this.blockLoop = false;
     this.ended = false; this.keyDelay = 0;
     this.out = 0; this.muted = false; this.meter = 0;
+    // stage view (oz dec 21): decimated output history ring,
+    // one point per 16 samples (2khz), 256 points = 128ms.
+    // display only; never feeds back into rendering.
+    this.history = new Float32Array(256);
+    this.historyPos = 0;
   }
 }
 
@@ -306,6 +311,48 @@ export class SpcEngine {
 
   setVoiceMuted(v, muted) {
     if (this.voices[v]) this.voices[v].muted = !!muted;
+  }
+
+  // stage view snapshot (oz dec 21): honest register state per
+  // voice. pitch is the 14-bit pitch register; rateHz is the
+  // derived brr playback rate (pitch/4096 * 32khz). no note
+  // name: the sample's tuning is the driver's business, a note
+  // readout would be invented. history is the decimated output
+  // ring, oldest-first copy for canvas drawing.
+  voiceSnapshot() {
+    const non = this.dsp[0x3d], pmon = this.dsp[0x2d];
+    const eon = this.dsp[0x4d];
+    return this.voices.map((voice, v) => {
+      const base = v * 16;
+      const pitch = (this.dsp[base + 2] |
+        ((this.dsp[base + 3] & 0x3f) << 8)) & 0x3fff;
+      const volL = s8(this.dsp[base + 0]);
+      const volR = s8(this.dsp[base + 1]);
+      const mag = Math.abs(volL) + Math.abs(volR);
+      const history = new Float32Array(voice.history.length);
+      for (let i = 0; i < history.length; i++) {
+        history[i] = voice.history[
+          (voice.historyPos + i) % history.length];
+      }
+      return {
+        index: v,
+        env: voice.env / 0x7ff,
+        state: voice.state,
+        pitch,
+        rateHz: pitch / 4096 * SPC_SAMPLE_RATE,
+        volL, volR,
+        pan: mag ? (Math.abs(volR) - Math.abs(volL)) / mag : 0,
+        srcn: this.dsp[base + 4],
+        adsr: !!(this.dsp[base + 5] & 0x80),
+        noise: !!(non & (1 << v)),
+        pitchMod: v > 0 && !!(pmon & (1 << v)),
+        echoSend: !!(eon & (1 << v)),
+        muted: voice.muted,
+        meter: voice.meter,
+        ended: voice.ended || voice.blockEnd,
+        history,
+      };
+    });
   }
 
   // ---- memory / io ----
@@ -982,6 +1029,11 @@ export class SpcEngine {
     }
     const level = Math.abs(voice.out) / 32768;
     voice.meter = Math.max(level, voice.meter * 0.999);
+    if ((this.samplesRendered & 15) === 0) {
+      voice.history[voice.historyPos] = voice.out / 32768;
+      voice.historyPos =
+        (voice.historyPos + 1) % voice.history.length;
+    }
     return voice.out;
   }
 

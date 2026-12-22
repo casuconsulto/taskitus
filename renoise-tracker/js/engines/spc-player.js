@@ -3,7 +3,7 @@
 // proof-stage scheduling: 0.25s chunks rendered ahead; the engine
 // core is deterministic and worklet-ready (no dom/audio deps).
 // documented path: move render loop to audioworklet (spec §6).
-import { SpcEngine, SPC_SAMPLE_RATE } from './spc-core.js?v=rsn-1';
+import { SpcEngine, SPC_SAMPLE_RATE } from './spc-core.js?v=spc-stage-1';
 
 export class SpcPlayer {
   constructor(audioEngine, bytes, fileName = '') {
@@ -20,6 +20,10 @@ export class SpcPlayer {
     this.gain = null;
     this.onEnded = null;
     this.onStateChange = null;
+    // stage mute/solo (oz dec 21): host-owned so seek (which
+    // recreates the engine) reapplies instead of forgetting.
+    this.mutedVoices = new Set();
+    this.soloVoices = new Set();
   }
 
   get duration() {
@@ -127,6 +131,7 @@ export class SpcPlayer {
     }
     this.engine = new SpcEngine();
     this.metadata = this.engine.load(this.bytes);
+    this.applyVoiceGates();
     // fast-forward in 1s slices (deterministic, no audio)
     let remaining = Math.max(0, seconds);
     while (remaining > 0) {
@@ -143,7 +148,26 @@ export class SpcPlayer {
     }
   }
 
-  setVoiceMuted(v, muted) { this.engine.setVoiceMuted(v, muted); }
+  applyVoiceGates() {
+    for (let v = 0; v < 8; v++) {
+      const gated = this.mutedVoices.has(v) ||
+        (this.soloVoices.size > 0 && !this.soloVoices.has(v));
+      this.engine.setVoiceMuted(v, gated);
+    }
+  }
+  setVoiceMuted(v, muted) {
+    if (muted) this.mutedVoices.add(v);
+    else this.mutedVoices.delete(v);
+    this.applyVoiceGates();
+  }
+  setVoiceSolo(v, solo) {
+    if (solo) this.soloVoices.add(v);
+    else this.soloVoices.delete(v);
+    this.applyVoiceGates();
+  }
+  voiceMuted(v) { return this.mutedVoices.has(v); }
+  voiceSoloed(v) { return this.soloVoices.has(v); }
+  voiceSnapshot() { return this.engine.voiceSnapshot(); }
   voiceMeters() { return this.engine.voices.map((v) => v.meter); }
 
   dispose() {

@@ -1,4 +1,7 @@
-# vercel-apps
+# taskitus
+
+renamed from `~/workspace/vercel-apps` 2026-12-22 (oz); that path is now a
+symlink to `~/workspace/taskitus` for compatibility.
 
 everything built for vercel that doesn't live in one of my own repos — the
 projects hub and all the sites deployed under casuconsulto.click, plus the
@@ -38,7 +41,7 @@ committed — it's per-machine state.
 the hub has its own deploy script that must be used for every hub deploy:
 
 ```
-~/workspace/vercel-apps/projects-hub/deploy-hub.sh
+~/workspace/taskitus/projects-hub/deploy-hub.sh
 ```
 
 it copies the full deploy set (index.html + assets/ + how-i-use-ai/ + infra/ +

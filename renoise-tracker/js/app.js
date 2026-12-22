@@ -6,11 +6,13 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=spc-stage-1';
-import { isSpcBytes } from './engines/spc-core.js?v=spc-stage-1';
-import { SpcPlayer } from './engines/spc-player.js?v=spc-stage-1';
-import { createSpcStage } from './spc-stage.js?v=spc-stage-1';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=spc-stage-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=gbs-1';
+import { isSpcBytes } from './engines/spc-core.js?v=gbs-1';
+import { SpcPlayer } from './engines/spc-player.js?v=gbs-1';
+import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=gbs-1';
+import { GbsPlayer } from './engines/gbs-player.js?v=gbs-1';
+import { createSpcStage } from './spc-stage.js?v=gbs-1';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=gbs-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -136,7 +138,8 @@ function clearSongFromStorage() {
 class WebTrackerApp {
   constructor() {
     this.audio = new AudioEngine();
-    this.spcPlayer = null; // player-engine (spc) proof, oz dec 21
+    this.enginePlayer = null; // player-engine slot: spc/gbs (oz dec 21)
+    this.engineKind = null; // 'spc' | 'gbs' | null
     this.song = null;
 
     // UI state
@@ -314,10 +317,25 @@ class WebTrackerApp {
     // persisted; reopening the file re-decodes it.
     this.rsnSets = [];
     this.currentRsnTrackId = null;
+    // user .gbs files (oz dec 21): one file -> subsong rows in
+    // the explorer, queue context = subsongs while loaded.
+    // memory only, same contract as rsn sets.
+    this.gbsSets = [];
+    this.currentGbsTrackId = null;
     this.bindEvents();
     this.initSynthLab();
     this.setupAudioCallbacks();
     this.loadInitialSong();
+  }
+
+  // legacy alias: spc-era tests/callers read app.spcPlayer;
+  // enginePlayer/engineKind are the real slot.
+  get spcPlayer() {
+    return this.engineKind === 'spc' ? this.enginePlayer : null;
+  }
+  set spcPlayer(player) {
+    this.enginePlayer = player;
+    this.engineKind = player ? 'spc' : null;
   }
 
   setupAudioCallbacks() {
@@ -370,9 +388,9 @@ class WebTrackerApp {
   bindEvents() {
     // Transport buttons
     this.dom.btnPlay.addEventListener('click', () => {
-      if (this.spcPlayer) {
-        if (this.spcPlayer.playing) this.spcPlayer.pause();
-        else this.spcPlayer.play();
+      if (this.enginePlayer) {
+        if (this.enginePlayer.playing) this.enginePlayer.pause();
+        else this.enginePlayer.play();
         return;
       }
       if (this.audio.isPlaying) {
@@ -383,7 +401,7 @@ class WebTrackerApp {
     });
 
     this.dom.btnStop.addEventListener('click', () => {
-      if (this.spcPlayer) { this.spcPlayer.stop(); return; }
+      if (this.enginePlayer) { this.enginePlayer.stop(); return; }
       this.audio.stop();
       this.highlightPlayingLine(this.cursor.lineIdx);
       this.updatePosIndicator(this.currentSeqIdx, this.currentPatIdx, this.cursor.lineIdx);
@@ -752,7 +770,7 @@ class WebTrackerApp {
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         const file = e.dataTransfer.files[0];
         const buf = await file.arrayBuffer();
-        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc|rsn|rar)$/i)) {
+        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc|rsn|rar|gbs)$/i)) {
           this.setCurrentLibraryItem(null);
           this.loadXrnsData(new Uint8Array(buf), file.name);
         } else if (file.name.match(/\.(wav|flac|ogg|mp3)$/i)) {
@@ -2028,18 +2046,18 @@ class WebTrackerApp {
   // unified transport: player queue/shuffle/repeat operate on
   // track rows regardless of engine (module vs spc player).
   isCurrentPlaying() {
-    return !!(this.spcPlayer ? this.spcPlayer.playing : this.audio.isPlaying);
+    return !!(this.enginePlayer ? this.enginePlayer.playing : this.audio.isPlaying);
   }
   async playCurrent() {
-    if (this.spcPlayer) return this.spcPlayer.play();
+    if (this.enginePlayer) return this.enginePlayer.play();
     return this.audio.play();
   }
   pauseCurrent() {
-    if (this.spcPlayer) this.spcPlayer.pause();
+    if (this.enginePlayer) this.enginePlayer.pause();
     else this.audio.pause();
   }
   stopCurrent() {
-    if (this.spcPlayer) this.spcPlayer.stop();
+    if (this.enginePlayer) this.enginePlayer.stop();
     else this.audio.stop();
   }
 
@@ -2170,17 +2188,20 @@ class WebTrackerApp {
       return null; // fall through to extraction import
     }
     this.audio.stop();
-    if (this.spcPlayer) this.spcPlayer.dispose();
-    this.spcPlayer = new SpcPlayer(this.audio, uint8Array, fileName);
-    const m = this.spcPlayer.metadata || {};
+    if (this.enginePlayer) this.enginePlayer.dispose();
+    this.enginePlayer = new SpcPlayer(this.audio, uint8Array, fileName);
+    this.engineKind = 'spc';
+    const m = this.enginePlayer.metadata || {};
     const title = (m.title || fileName).toLowerCase();
     const artist = (m.artist || m.game || 'snes').toLowerCase();
     this.dom.songTitle.textContent = `${title} — ${artist} (spc)`;
     document.title = `${title} — ${artist} · trackist player`;
-    this.spcPlayer.onEnded = () => {
+    this.enginePlayer.onEnded = () => {
+      window.dispatchEvent(new CustomEvent('trackist:engine-ended',
+        { detail: { engine: 'spc' } }));
       window.dispatchEvent(new CustomEvent('trackist:spc-ended'));
     };
-    this.spcPlayer.onStateChange = (playing) => {
+    this.enginePlayer.onStateChange = (playing) => {
       // keep shared audio state honest for media-session/visibility
       // recovery + visualizer; module scheduler stays stopped.
       this.audio.isPlaying = playing;
@@ -2199,18 +2220,132 @@ class WebTrackerApp {
   // full-stage voice view (oz dec 21): spc/rsn replaces the
   // pattern grid + field toggles; data-engine=spc drives css.
   renderSpcPanel(m, fileName) {
+    this.renderEnginePanel(m, fileName);
+  }
+
+  renderEnginePanel(m, fileName) {
     if (!this.spcStage) {
       const stage = document.querySelector('.player-stage');
       if (!stage) return;
       this.spcStage = createSpcStage(stage);
     }
-    document.documentElement.dataset.engine = 'spc';
-    this.spcStage.show(this.spcPlayer, m, fileName);
+    document.documentElement.dataset.engine = this.engineKind || 'spc';
+    this.spcStage.show(this.enginePlayer, m, fileName,
+      this.engineKind || 'spc');
   }
 
   hideSpcStage() {
     delete document.documentElement.dataset.engine;
     if (this.spcStage) this.spcStage.hide();
+  }
+
+  // .gbs game boy set (oz dec 21): one file, subsongs are
+  // queue rows. player mode plays via GbsPlayer; editor mode
+  // lists subsongs + metadata and refuses editing plainly.
+  buildGbsSet(uint8Array, fileName) {
+    const h = parseGbsHeader(uint8Array);
+    const base = String(fileName || 'set.gbs').replace(/\.gbs$/i, '');
+    let hash = 2166136261;
+    const seed = `${fileName}|${uint8Array.length}|${h.title}|${h.songCount}`;
+    for (let i = 0; i < seed.length; i++) {
+      hash ^= seed.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const setId = `gbs-${(hash >>> 0).toString(36)}`;
+    const containerTitle = h.title || base;
+    const tracks = Array.from({ length: h.songCount }, (_, i) => ({
+      id: `${setId}:${i}`,
+      source: 'gbs',
+      format: 'gbs',
+      name: fileName,
+      title: `${containerTitle} #${i + 1}`,
+      game: containerTitle,
+      artist: h.artist || '',
+      size: uint8Array.length,
+      path: `gbs://${setId}/${i}`,
+      containerId: setId,
+      containerTitle,
+      subsongIndex: i,
+      channels: 4,
+      bytes: uint8Array,
+    }));
+    return { setId, containerTitle, fileName, tracks,
+      firstSong: Math.min(Math.max((h.firstSong || 1) - 1, 0),
+        h.songCount - 1),
+      header: h };
+  }
+
+  async loadGbsData(uint8Array, fileName, opts = {}) {
+    let set = opts.gbsItem
+      ? (this.gbsSets || []).find((gs) =>
+          gs.tracks.some((t) => t.id === opts.gbsItem.id))
+      : null;
+    if (!set) {
+      set = this.buildGbsSet(uint8Array, fileName);
+      this.gbsSets = [set,
+        ...(this.gbsSets || []).filter((gs) => gs.setId !== set.setId)];
+    }
+    const track = opts.gbsItem || set.tracks[set.firstSong];
+    this.vfsExpandedGroups.add(libraryGroupKeyForItem(track));
+    if (!opts.gbsItem) {
+      this.setCurrentLibraryItem(null);
+      this.vfsFilterFmt = 'ALL';
+      if (this.dom.vfsFilterPills) {
+        this.dom.vfsFilterPills.forEach((pill) =>
+          pill.classList.toggle('active',
+            (pill.dataset.fmt || 'ALL') === 'ALL'));
+      }
+      this.renderVfsTree();
+      window.dispatchEvent(new CustomEvent('trackist:gbs-loaded',
+        { detail: { fileName, setId: set.setId,
+          containerTitle: set.containerTitle,
+          trackCount: set.tracks.length,
+          firstSong: set.firstSong } }));
+      this.selectVfsItem(track);
+      if (this.isPlayerMode()) return this.loadSelectedVfsItem();
+      alert(`"${fileName}" is a gbs game boy set: playable in ` +
+        'player mode, not editable as a tracker song. its ' +
+        `${set.tracks.length} subsong(s) are listed in the ` +
+        'explorer; metadata only in the editor.');
+      return true;
+    }
+    if (!this.isPlayerMode()) {
+      alert(`"${fileName}" is a gbs game boy set: playable in ` +
+        'player mode, not editable as a tracker song.');
+      return false;
+    }
+    this.audio.stop();
+    if (this.enginePlayer) this.enginePlayer.dispose();
+    this.enginePlayer = new GbsPlayer(this.audio, uint8Array,
+      fileName, track.subsongIndex);
+    this.engineKind = 'gbs';
+    // no intrinsic duration in gbs: policy cap so queue/repeat
+    // advance; repeat-one restarts the subsong at the cap.
+    this.enginePlayer.policySeconds = 180;
+    const m = this.enginePlayer.metadata || {};
+    const title = (track.title || m.title || fileName).toLowerCase();
+    const artist = (m.artist || 'game boy').toLowerCase();
+    this.dom.songTitle.textContent = `${title} — ${artist} (gbs)`;
+    document.title = `${title} — ${artist} · trackist player`;
+    this.enginePlayer.onEnded = () => {
+      window.dispatchEvent(new CustomEvent('trackist:engine-ended',
+        { detail: { engine: 'gbs' } }));
+    };
+    this.enginePlayer.onStateChange = (playing) => {
+      this.audio.isPlaying = playing;
+      this.audio._mediaPlayWanted = playing;
+      if (this.dom.btnPlay) {
+        this.dom.btnPlay.classList.toggle('active', playing);
+        this.dom.btnPlay.textContent = playing ? '⏸ PAUSE' : '▶ PLAY';
+      }
+    };
+    this.currentGbsTrackId = track.id;
+    this.renderEnginePanel({ ...m, title: track.title,
+      game: set.containerTitle }, fileName);
+    window.dispatchEvent(new CustomEvent('trackist:gbs-track-loaded',
+      { detail: { fileName, trackId: track.id,
+        subsongIndex: track.subsongIndex, metadata: m } }));
+    return true;
   }
 
   // .rsn game set (oz dec 21, reversing nov 28 build-time-only):
@@ -2220,7 +2355,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=spc-stage-1');
+      const { decodeRsnSet } = await import('./rsn.js?v=gbs-1');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];
@@ -2267,6 +2402,10 @@ class WebTrackerApp {
         return this.loadRsnData(uint8Array, fileName);
       }
       if (!opts.rsnItem) this.currentRsnTrackId = null;
+      if (!opts.gbsItem) this.currentGbsTrackId = null;
+      if (isGbsBytes(uint8Array) || /\.gbs$/i.test(fileName || '')) {
+        return this.loadGbsData(uint8Array, fileName, opts);
+      }
       if (isSpcBytes(uint8Array)) {
         const handled = await this.loadSpcData(uint8Array, fileName);
         if (handled !== null) {
@@ -2275,9 +2414,10 @@ class WebTrackerApp {
           }
           return handled;
         }
-      } else if (this.spcPlayer) {
-        this.spcPlayer.dispose();
-        this.spcPlayer = null;
+      } else if (this.enginePlayer) {
+        this.enginePlayer.dispose();
+        this.enginePlayer = null;
+        this.engineKind = null;
         this.hideSpcStage();
       }
       this.song = await importModule(uint8Array, fileName);
@@ -3080,9 +3220,9 @@ class WebTrackerApp {
     }
 
     if (e.code === 'Space') {
-      if (this.spcPlayer) {
-        if (this.spcPlayer.playing) this.spcPlayer.pause();
-        else this.spcPlayer.play();
+      if (this.enginePlayer) {
+        if (this.enginePlayer.playing) this.enginePlayer.pause();
+        else this.enginePlayer.play();
         return;
       }
       if (this.audio.isPlaying) {
@@ -3636,12 +3776,18 @@ class WebTrackerApp {
         rs.tracks.some((t) => t.id === this.currentRsnTrackId));
       if (set) return set.tracks.filter(matchesQuery);
     }
+    if (this.currentGbsTrackId) {
+      const set = (this.gbsSets || []).find((gs) =>
+        gs.tracks.some((t) => t.id === this.currentGbsTrackId));
+      if (set) return set.tracks.filter(matchesQuery);
+    }
     let items;
     if (filterFmt === 'DEMO') items = this.demoItemsAll().filter(matchesQuery);
     else if (filterFmt === 'USER') {
       items = [...(this.vfsUserFiles || [])
         .map((f) => ({ ...f, source: 'user' })),
-        ...(this.rsnSets || []).flatMap((rs) => rs.tracks)]
+        ...(this.rsnSets || []).flatMap((rs) => rs.tracks),
+        ...(this.gbsSets || []).flatMap((gs) => gs.tracks)]
         .filter(matchesQuery);
     } else if (filterFmt === 'ALL') {
       items = [...this.librarySearchMatches(query)];
@@ -3819,7 +3965,9 @@ class WebTrackerApp {
         (this.currentLibraryItem && item.id &&
           this.currentLibraryItem.id === item.id) ||
         (item.source === 'rsn' && item.id &&
-          this.currentRsnTrackId === item.id)));
+          this.currentRsnTrackId === item.id) ||
+        (item.source === 'gbs' && item.id &&
+          this.currentGbsTrackId === item.id)));
       return node;
     };
 
@@ -3864,7 +4012,9 @@ class WebTrackerApp {
         (this.currentLibraryItem && group.tracks.some(
           (t) => t.id === this.currentLibraryItem.id)) ||
         (this.currentRsnTrackId && group.tracks.some(
-          (t) => t.id === this.currentRsnTrackId)));
+          (t) => t.id === this.currentRsnTrackId)) ||
+        (this.currentGbsTrackId && group.tracks.some(
+          (t) => t.id === this.currentGbsTrackId)));
       entry.label.textContent = group.label;
       entry.sub.textContent = group.sublabel || '';
       entry.sub.hidden = !group.sublabel;
@@ -3987,6 +4137,37 @@ class WebTrackerApp {
       container.appendChild(rsnFolder);
     }
 
+    // 1c. user .gbs sets (memory only, oz dec 21): file ->
+    // subsongs through the same grouped hierarchy.
+    if ((this.gbsSets || []).length &&
+        ['ALL', 'USER', 'GBS'].includes(filterFmt)) {
+      const gbsFolder = document.createElement('div');
+      gbsFolder.className = 'vfs-tree-group vfs-gbs-group';
+      const gbsHeader = document.createElement('div');
+      gbsHeader.className = 'vfs-tree-item vfs-folder-header';
+      const gbsCount = this.gbsSets.reduce(
+        (a, gs) => a + gs.tracks.length, 0);
+      gbsHeader.innerHTML =
+        '<span class="vfs-folder-toggle">▼</span>' +
+        '<span class="vfs-icon">🕹️</span>' +
+        '<span class="vfs-name">your .gbs sets (memory only)</span>' +
+        `<span class="vfs-meta">${gbsCount}</span>`;
+      gbsFolder.appendChild(gbsHeader);
+      const gbsBody = document.createElement('div');
+      gbsBody.className = 'vfs-folder-contents';
+      const gbsTracks = this.gbsSets.flatMap((gs) => gs.tracks)
+        .filter(matchesQuery);
+      if (gbsTracks.length) appendGrouped(gbsBody, gbsTracks);
+      else {
+        const empty = document.createElement('div');
+        empty.className = 'vfs-empty';
+        empty.textContent = 'no matching .gbs subsongs';
+        gbsBody.appendChild(empty);
+      }
+      gbsFolder.appendChild(gbsBody);
+      container.appendChild(gbsFolder);
+    }
+
     // 2. Library Folder (not under USER/DEMO collection filters)
     if (filterFmt !== 'USER' && filterFmt !== 'DEMO') {
       const libFolder = document.createElement('div');
@@ -4036,7 +4217,7 @@ class WebTrackerApp {
           if (grouped.length) appendGrouped(body, grouped);
         } else {
           // Group by format subfolders
-          const formats = ['MOD', 'XM', 'S3M', 'IT', 'SPC'];
+          const formats = ['MOD', 'XM', 'S3M', 'IT', 'SPC', 'GBS'];
           formats.forEach(f => {
             const fItems = libItems.filter(item => (item.format || '').toUpperCase() === f);
             if (fItems.length === 0) return;
@@ -4149,6 +4330,8 @@ class WebTrackerApp {
         };
         const srcTag = item.source === 'rsn'
           ? '.rsn set (memory only)'
+          : item.source === 'gbs'
+          ? '.gbs set (memory only)'
           : item.source === 'user' ? 'User Files (IndexedDB)'
           : (item.demo ? 'Demo' : 'Chiptune Library');
         this.dom.vfsDetailStorage.textContent = `${formatBytes(item.size)} • ${srcTag}`;
@@ -4183,7 +4366,7 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'rsn') {
+      if (item.source === 'rsn' || item.source === 'gbs') {
         uint8Data = item.bytes;
       } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);
@@ -4212,7 +4395,8 @@ class WebTrackerApp {
       const prevModified = this.currentLibraryModified;
       this.setCurrentLibraryItem(item);
       const ok = await this.loadXrnsData(uint8Data, item.name,
-        item.source === 'rsn' ? { rsnItem: item } : {});
+        item.source === 'rsn' ? { rsnItem: item }
+          : item.source === 'gbs' ? { gbsItem: item } : {});
       if (ok) {
         window.dispatchEvent(new CustomEvent('trackist:song-loaded',
           { detail: { item,
@@ -4240,7 +4424,7 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'rsn') {
+      if (item.source === 'rsn' || item.source === 'gbs') {
         uint8Data = item.bytes;
       } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);
@@ -4291,7 +4475,7 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'rsn') {
+      if (item.source === 'rsn' || item.source === 'gbs') {
         uint8Data = item.bytes;
       } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);

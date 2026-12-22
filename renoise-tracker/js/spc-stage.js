@@ -1,10 +1,9 @@
-// spc-stage.js — full-stage voice view for spc/rsn playback
-// (oz dec 21 2026): an spc is a hardware snapshot, not a song,
-// so the pattern grid's screen real estate goes to the 8 dsp
-// voices instead: waveform history canvas, envelope bar, pitch
-// register + playback rate, pan, noise/pitch-mod/echo-send
-// indicators, mute/solo. no fake patterns; spc->module
-// translation is future research, not this view.
+// spc-stage.js — full-stage voice view for player engines
+// (oz dec 21 2026): spc/rsn (8 dsp voices) and gbs (4 apu
+// voices) have no pattern grid, so screen real estate goes to
+// voices: waveform history canvas, level bar, pitch/rate, pan,
+// hardware indicators, mute/solo. no fake patterns; engine->
+// module translation is future research, not this view.
 //
 // dom is built once and reused across tracks (8 cards, canvas
 // per voice, no per-frame node churn). draw capped ~30fps,
@@ -30,7 +29,7 @@ export function createSpcStage(mount) {
   const root = document.createElement('section');
   root.id = 'spc-stage';
   root.className = 'spc-stage';
-  root.setAttribute('aria-label', 'spc dsp voices');
+  root.setAttribute('aria-label', 'engine voices');
   root.hidden = true;
 
   const head = document.createElement('div');
@@ -115,7 +114,7 @@ export function createSpcStage(mount) {
     card.append(top, canvas, envBar, readout, flags, btns);
     grid.appendChild(card);
     cards.push({
-      card, canvas, state, srcn, envFill, readout, flagEls,
+      card, canvas, label, state, srcn, envFill, readout, flagEls,
       muteBtn, soloBtn, lastText: '', lastState: '',
     });
   }
@@ -168,7 +167,7 @@ export function createSpcStage(mount) {
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
-    const hist = snap.history;
+    const hist = snap.history || snap.waveform || [];
     ctx.beginPath();
     for (let x = 0; x < w; x++) {
       const val = hist[Math.floor(x * hist.length / w)] || 0;
@@ -179,28 +178,46 @@ export function createSpcStage(mount) {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
+    const level = snap.env != null ? snap.env
+      : Math.min(1, (snap.volume || 0) / 15);
     entry.envFill.style.width =
-      `${Math.round(snap.env * 100)}%`;
-    const stateText = STATE_LABEL[snap.state] || snap.state;
+      `${Math.round(level * 100)}%`;
+    const stateText = STATE_LABEL[snap.state] || snap.state ||
+      (snap.enabled ? 'on' : 'off');
     if (entry.lastState !== stateText) {
       entry.lastState = stateText;
       entry.state.textContent = stateText;
       entry.card.dataset.state = snap.state;
     }
-    const text = `p:${snap.pitch.toString(16).padStart(4, '0')}` +
-      ` · ${fmtRate(snap.rateHz)} · ${fmtPan(snap.pan)}` +
-      (snap.adsr ? ' · adsr' : ' · gain');
+    const isGbs = snap.kind && snap.frequency != null;
+    const pan = snap.pan != null ? snap.pan
+      : snap.panLeft && !snap.panRight ? -1
+      : snap.panRight && !snap.panLeft ? 1 : 0;
+    const text = isGbs
+      ? `${snap.name} · ${fmtRate(snap.frequency)} · ${fmtPan(pan)}` +
+        (snap.kind === 'wave' ? ` · lvl ${snap.waveLevel}`
+          : snap.kind === 'noise' ? ' · lfsr'
+          : ` · duty ${snap.duty}`)
+      : `p:${snap.pitch.toString(16).padStart(4, '0')}` +
+        ` · ${fmtRate(snap.rateHz)} · ${fmtPan(pan)}` +
+        (snap.adsr ? ' · adsr' : ' · gain');
     if (entry.lastText !== text) {
       entry.lastText = text;
       entry.readout.textContent = text;
-      entry.srcn.textContent =
-        `src ${snap.srcn.toString(16).padStart(2, '0')}`;
+      entry.srcn.textContent = isGbs
+        ? (snap.dac ? 'dac on' : 'dac off')
+        : `src ${snap.srcn.toString(16).padStart(2, '0')}`;
+      const flags = isGbs
+        ? { noise: snap.kind === 'noise',
+            pitchMod: snap.kind === 'pulse-sweep',
+            echoSend: snap.kind === 'wave' }
+        : snap;
       for (const key of ['noise', 'pitchMod', 'echoSend']) {
-        entry.flagEls[key].dataset.on = String(!!snap[key]);
+        entry.flagEls[key].dataset.on = String(!!flags[key]);
       }
     }
     entry.card.classList.toggle('muted', snap.muted);
-    entry.card.classList.toggle('sounding', snap.env > 0.01);
+    entry.card.classList.toggle('sounding', level > 0.01);
   }
 
   function syncButtons() {
@@ -235,7 +252,10 @@ export function createSpcStage(mount) {
     if (!player || root.hidden) return;
     const now = performance.now();
     const snaps = player.voiceSnapshot();
-    cards.forEach((entry, v) => drawCard(entry, snaps[v], now));
+    cards.forEach((entry, v) => {
+      entry.card.hidden = v >= snaps.length;
+      if (snaps[v]) drawCard(entry, snaps[v], now);
+    });
   }
 
   function loop() {
@@ -264,17 +284,36 @@ export function createSpcStage(mount) {
 
   return {
     element: root,
-    show(nextPlayer, metadata, fileName) {
+    show(nextPlayer, metadata, fileName, kind = 'spc') {
       player = nextPlayer;
       const m = metadata || {};
-      const title = (m.title || fileName || 'spc').toLowerCase();
-      const game = (m.game || 'super nintendo').toLowerCase();
+      const isGbs = kind === 'gbs';
+      root.dataset.engine = kind;
+      grid.classList.toggle('voices-4', isGbs);
+      cards.forEach((entry, v) => {
+        entry.label.textContent = isGbs
+          ? ['pulse 1', 'pulse 2', 'wave', 'noise'][v] || `v${v + 1}`
+          : `v${v + 1}`;
+        entry.card.hidden = isGbs && v >= 4;
+        entry.lastText = '';
+        entry.lastState = '';
+      });
+      note.textContent = isGbs
+        ? 'game boy driver playback — the program in the file ' +
+          'is running the 4 apu voices. no pattern grid exists ' +
+          'to show. subsongs queue in the explorer.'
+        : 'hardware snapshot playback — the driver program in ' +
+          'the file is running the 8 dsp voices. no pattern ' +
+          'grid exists to show.';
+      const title = (m.title || fileName || kind).toLowerCase();
+      const game = (m.game || (isGbs ? 'game boy' : 'super nintendo')).toLowerCase();
       const artist = (m.artist || '').toLowerCase();
       headTitle.textContent = `${title} — ${game}`;
       const dur = player.duration;
       headMeta.textContent = [
         artist, m.dumper ? `dumped by ${m.dumper.toLowerCase()}` : '',
-        dur ? `${Math.round(dur)}s tag duration+fade`
+        isGbs ? `${Math.round(dur)}s policy cap (no tag duration)`
+          : dur ? `${Math.round(dur)}s tag duration+fade`
           : 'loops (no tag duration)',
         fileName || '',
       ].filter(Boolean).join(' · ');

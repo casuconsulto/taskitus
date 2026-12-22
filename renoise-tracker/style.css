@@ -4733,22 +4733,22 @@ html[data-mode="player"] .track-subheaders .note-labels {
    workspace, field toggles, liner notes and the module mixer
    leave; master visualizer stays in the bottom band. */
 .spc-stage { display: none; }
-html[data-mode="player"][data-engine="spc"] .main-workspace,
-html[data-mode="player"][data-engine="spc"] .player-field-toggles,
-html[data-mode="player"][data-engine="spc"] .player-liner-notes,
-html[data-mode="player"][data-engine="spc"] #player-bottom-band .player-mixer {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"]) .main-workspace,
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"]) .player-field-toggles,
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"]) .player-liner-notes,
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"]) #player-bottom-band .player-mixer {
   display: none !important;
 }
-html[data-mode="player"][data-engine="spc"] #player-view {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"]) #player-view {
   flex: 1 1 0; min-height: 0;
 }
-html[data-mode="player"][data-engine="spc"] .player-stage {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"]) .player-stage {
   height: 100%; min-height: 0;
 }
-html[data-mode="player"][data-engine="spc"] #player-bottom-band {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"]) #player-bottom-band {
   grid-template-columns: minmax(0, 1fr);
 }
-html[data-mode="player"][data-engine="spc"] #player-bottom-band .player-viz-wrap {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"]) #player-bottom-band .player-viz-wrap {
   height: 72px;
 }
 .spc-stage {
@@ -4774,10 +4774,18 @@ html[data-mode="player"][data-engine="spc"] #player-bottom-band .player-viz-wrap
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(4, minmax(0, 1fr));
 }
+.spc-voice-grid.voices-4 {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.spc-voice-card[hidden] { display: none; }
+.vfs-badge-gbs { background: #263324; color: #a3be8c; }
 @media (min-width: 701px) {
   .spc-voice-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .spc-voice-grid.voices-4 {
+    grid-template-rows: minmax(0, 1fr);
   }
 }
 .spc-voice-card {
@@ -4860,16 +4868,16 @@ html[data-mode="player"][data-engine="spc"] #player-bottom-band .player-viz-wrap
   .spc-voice-grid { gap: 6px; }
   .spc-voice-card { padding: 5px; gap: 3px; }
   .spc-stage-note { display: none; }
-  html[data-mode="player"][data-engine="spc"] #player-bottom-band .player-viz-wrap {
+  html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"]) #player-bottom-band .player-viz-wrap {
     height: 48px;
   }
 }
 /* spc stage head carries title/game/artist; module song-info
    heading would duplicate it with fake pattern stats. share
    button stays. */
-html[data-mode="player"][data-engine="spc"] .player-song-heading {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"]) .player-song-heading {
   display: none;
 }
-html[data-mode="player"][data-engine="spc"] .player-song-head {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"]) .player-song-head {
   justify-content: flex-end;
 }

@@ -97,17 +97,17 @@
       d.dataset.font = font;
     })();
   </script>
-  <link rel="stylesheet" href="./style.css?v=spc-stage-1">
-  <link rel="stylesheet" href="./fonts.css?v=spc-stage-1">
+  <link rel="stylesheet" href="./style.css?v=gbs-1">
+  <link rel="stylesheet" href="./fonts.css?v=gbs-1">
   <!-- material layer (dec 13 2026 pilot + batch): central
        material vars for all eleven themes, then local colors,
        then the vendored
        material.css + trackist role bindings. bindings are
        single-class weight so bespoke reskins in style.css win. -->
-  <link rel="stylesheet" href="./themes-material.css?v=spc-stage-1">
-  <link rel="stylesheet" href="./themes.css?v=spc-stage-1">
-  <link rel="stylesheet" href="./material.css?v=spc-stage-1">
-  <link rel="stylesheet" href="./material-bindings.css?v=spc-stage-1">
+  <link rel="stylesheet" href="./themes-material.css?v=gbs-1">
+  <link rel="stylesheet" href="./themes.css?v=gbs-1">
+  <link rel="stylesheet" href="./material.css?v=gbs-1">
+  <link rel="stylesheet" href="./material-bindings.css?v=gbs-1">
 <!-- casu embed identity (casu.json embed.identity) -->
 <link rel="canonical" href="https://trackist.casuconsulto.click/" />
 <link rel="icon" type="image/png" href="/assets/apple-touch-icon.png" />
@@ -250,7 +250,7 @@
                DEMO filter pill with ALL/USER/formats, not a tree
                section (that duplicated library entries). -->
           <div class="vfs-explorer-bar" id="file-actions" role="toolbar" aria-label="File actions">
-            <input type="file" id="file-input" accept=".xrns,.mod,.xm,.s3m,.it,.spc,.rsn,.rar" style="display: none;">
+            <input type="file" id="file-input" accept=".xrns,.mod,.xm,.s3m,.it,.spc,.rsn,.rar,.gbs" style="display: none;">
             <button id="btn-open" class="vfs-tool-btn vfs-tool-primary" title="Load a module file from this device">📂 LOAD LOCAL</button>
             <button id="btn-new" class="vfs-tool-btn" title="Start a new empty module">📄 NEW</button>
             <button id="btn-save" class="vfs-tool-btn" title="Export the current module as a file, with format choice">⬇ EXPORT</button>
@@ -272,6 +272,7 @@
             <button class="vfs-pill" data-fmt="S3M">S3M</button>
             <button class="vfs-pill" data-fmt="IT">IT</button>
             <button class="vfs-pill" data-fmt="SPC">SPC</button>
+            <button class="vfs-pill" data-fmt="GBS">GBS</button>
           </div>
 
           <div class="vfs-tree-container" id="vfs-tree-container">
@@ -1424,13 +1425,13 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=spc-stage-1"></script>
-  <script type="module" src="./js/themes.js?v=spc-stage-1"></script>
-  <script type="module" src="./js/nano.js?v=spc-stage-1"></script>
-  <script type="module" src="./js/chrome.js?v=spc-stage-1"></script>
-  <script type="module" src="./js/piano.js?v=spc-stage-1"></script>
-  <script type="module" src="./js/fields.js?v=spc-stage-1"></script>
-  <script type="module" src="./js/player.js?v=spc-stage-1"></script>
-  <script src="./js/hub-bg.js?v=spc-stage-1"></script>
+  <script type="module" src="./js/app.js?v=gbs-1"></script>
+  <script type="module" src="./js/themes.js?v=gbs-1"></script>
+  <script type="module" src="./js/nano.js?v=gbs-1"></script>
+  <script type="module" src="./js/chrome.js?v=gbs-1"></script>
+  <script type="module" src="./js/piano.js?v=gbs-1"></script>
+  <script type="module" src="./js/fields.js?v=gbs-1"></script>
+  <script type="module" src="./js/player.js?v=gbs-1"></script>
+  <script src="./js/hub-bg.js?v=gbs-1"></script>
 </body>
 </html>

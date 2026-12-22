@@ -1,9 +1,9 @@
 # gbs engine — game boy player proof
 
-status: core + host built 2026-12-21 (oz chose game boy after
-spc). player-only, clean-room, preview-first. integration into
-app chrome waits on the spc stage work sharing app.js/index/
-style; engine files are standalone and tested.
+status: core + host + player integration built 2026-12-21
+(oz chose game boy after spc). player-only, clean-room,
+preview-first. drop/open .gbs, subsong queue rows, 4-voice
+stage, editor refuses editing.
 
 ## provenance
 
@@ -77,12 +77,20 @@ init cpu budget.
 - main-thread chunked rendering, same proof-stage scheduling
   as spc; audioworklet is the documented path.
 
-## integration checklist (after spc stage lands)
+## integration (landed dec 21)
 
-- app.js: .gbs open/drop routing to GbsPlayer in player mode;
-  editor refuses editing, offers metadata extraction only.
-- stage: reuse spc voice stage with 4 voices.
-- queue: subsongs as queue items, next/prev/shuffle/repeat
-  walk subsongs then library context.
-- urls: file short id + subsong suffix per player-engines §7.
-- cache bump + driver preview deploy + token verify.
+- app.js engine slot (`enginePlayer`/`engineKind`, spcPlayer
+  legacy alias): .gbs sniff/drop/open/accept routing to
+  GbsPlayer in player mode; editor lists subsongs/metadata
+  and refuses editing plainly.
+- explorer: user .gbs file -> subsong rows (memory only),
+  GBS pill, ALL formats includes GBS for future library items.
+- queue: subsongs are queue rows; next/prev/shuffle/repeat
+  walk subsongs, search narrows. ended = 180s policy cap
+  (no intrinsic duration), repeat-one restarts at cap.
+- stage: spc voice stage adapter, 4 apu voices
+  (pulse 1/2, wave, noise), data-engine=gbs css.
+- urls: library file short id + subsong suffix per
+  player-engines §7 still owed with library ingestion;
+  user-dropped sets are memory-only, no permanent url.
+- cache gbs-1; preview deploy + token verify per release.

@@ -2018,7 +2018,7 @@ async function handleSongEnd() {
   if (mode() !== 'player') return;
   if (repeatMode === 'one') {
     const a = app();
-    if (a && a.spcPlayer) { a.spcPlayer.seek(0); a.playCurrent(); }
+    if (a && a.enginePlayer) { a.enginePlayer.seek(0); a.playCurrent(); }
     return; // module audio loops itself
   }
   const advanced = await nextSong({ manual: false });
@@ -2031,9 +2031,9 @@ async function handleSongEnd() {
   }
 }
 
-if (typeof window !== 'undefined' && !window._trackistSpcEndedBound) {
-  window._trackistSpcEndedBound = true;
-  window.addEventListener('trackist:spc-ended', () => { handleSongEnd(); });
+if (typeof window !== 'undefined' && !window._trackistEngineEndedBound) {
+  window._trackistEngineEndedBound = true;
+  window.addEventListener('trackist:engine-ended', () => { handleSongEnd(); });
 }
 function applyRepeatToAudio() {
   const a = app();

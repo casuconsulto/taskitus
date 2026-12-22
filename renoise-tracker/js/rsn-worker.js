@@ -5,14 +5,14 @@
 // use, and a hostile archive can at worst hang this worker,
 // which the main thread times out and kills. classic worker
 // because go's wasm_exec.js is a classic script.
-importScripts('rsn/wasm_exec.js?v=wave-center-1');
+importScripts('rsn/wasm_exec.js?v=nsf-1');
 
 let ready = null;
 function init() {
   if (!ready) {
     ready = (async () => {
       const go = new Go();
-      const resp = await fetch('rsn/rsn.wasm?v=wave-center-1');
+      const resp = await fetch('rsn/rsn.wasm?v=nsf-1');
       if (!resp.ok) throw new Error(`decoder fetch ${resp.status}`);
       const { instance } = await WebAssembly.instantiate(
         await resp.arrayBuffer(), go.importObject);

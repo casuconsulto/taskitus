@@ -6,13 +6,15 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=wave-center-1';
-import { isSpcBytes } from './engines/spc-core.js?v=wave-center-1';
-import { SpcPlayer } from './engines/spc-player.js?v=wave-center-1';
-import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=wave-center-1';
-import { GbsPlayer } from './engines/gbs-player.js?v=wave-center-1';
-import { createSpcStage } from './spc-stage.js?v=wave-center-1';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=wave-center-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=nsf-1';
+import { isSpcBytes } from './engines/spc-core.js?v=nsf-1';
+import { SpcPlayer } from './engines/spc-player.js?v=nsf-1';
+import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=nsf-1';
+import { GbsPlayer } from './engines/gbs-player.js?v=nsf-1';
+import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=nsf-1';
+import { NsfPlayer } from './engines/nsf-player.js?v=nsf-1';
+import { createSpcStage } from './spc-stage.js?v=nsf-1';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=nsf-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -322,6 +324,8 @@ class WebTrackerApp {
     // memory only, same contract as rsn sets.
     this.gbsSets = [];
     this.currentGbsTrackId = null;
+    this.nsfSets = [];
+    this.currentNsfTrackId = null;
     this.bindEvents();
     this.initSynthLab();
     this.setupAudioCallbacks();
@@ -770,7 +774,7 @@ class WebTrackerApp {
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         const file = e.dataTransfer.files[0];
         const buf = await file.arrayBuffer();
-        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc|rsn|rar|gbs)$/i)) {
+        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc|rsn|rar|gbs|nsf|nsfe)$/i)) {
           this.setCurrentLibraryItem(null);
           this.loadXrnsData(new Uint8Array(buf), file.name);
         } else if (file.name.match(/\.(wav|flac|ogg|mp3)$/i)) {
@@ -2348,6 +2352,116 @@ class WebTrackerApp {
     return true;
   }
 
+  // .nsf nes set (oz dec 21): one file, subsongs are
+  // queue rows. player mode plays via NsfPlayer; editor mode
+  // lists subsongs + metadata and refuses editing plainly.
+  buildNsfSet(uint8Array, fileName) {
+    const h = parseNsfHeader(uint8Array);
+    const base = String(fileName || 'set.nsf').replace(/\.nsfe?$/i, '');
+    let hash = 2166136261;
+    const seed = `${fileName}|${uint8Array.length}|${h.title}|${h.songs}`;
+    for (let i = 0; i < seed.length; i++) {
+      hash ^= seed.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const setId = `nsf-${(hash >>> 0).toString(36)}`;
+    const containerTitle = h.title || base;
+    const tracks = Array.from({ length: h.songs }, (_, i) => ({
+      id: `${setId}:${i}`,
+      source: 'nsf',
+      format: 'nsf',
+      name: fileName,
+      title: (h.subsongs?.[i]?.title) || `${containerTitle} #${i + 1}`,
+      game: containerTitle,
+      artist: h.artist || '',
+      durationMs: h.subsongs?.[i]?.durationMs || 0,
+      size: uint8Array.length,
+      path: `nsf://${setId}/${i}`,
+      containerId: setId,
+      containerTitle,
+      subsongIndex: i,
+      channels: 5,
+      bytes: uint8Array,
+    }));
+    return { setId, containerTitle, fileName, tracks,
+      firstSong: Math.min(Math.max(h.firstSong || 0, 0),
+        h.songs - 1),
+      header: h };
+  }
+
+  async loadNsfData(uint8Array, fileName, opts = {}) {
+    let set = opts.nsfItem
+      ? (this.nsfSets || []).find((gs) =>
+          gs.tracks.some((t) => t.id === opts.nsfItem.id))
+      : null;
+    if (!set) {
+      set = this.buildNsfSet(uint8Array, fileName);
+      this.nsfSets = [set,
+        ...(this.nsfSets || []).filter((gs) => gs.setId !== set.setId)];
+    }
+    const track = opts.nsfItem || set.tracks[set.firstSong];
+    this.vfsExpandedGroups.add(libraryGroupKeyForItem(track));
+    if (!opts.nsfItem) {
+      this.setCurrentLibraryItem(null);
+      this.vfsFilterFmt = 'ALL';
+      if (this.dom.vfsFilterPills) {
+        this.dom.vfsFilterPills.forEach((pill) =>
+          pill.classList.toggle('active',
+            (pill.dataset.fmt || 'ALL') === 'ALL'));
+      }
+      this.renderVfsTree();
+      window.dispatchEvent(new CustomEvent('trackist:nsf-loaded',
+        { detail: { fileName, setId: set.setId,
+          containerTitle: set.containerTitle,
+          trackCount: set.tracks.length,
+          firstSong: set.firstSong } }));
+      this.selectVfsItem(track);
+      if (this.isPlayerMode()) return this.loadSelectedVfsItem();
+      alert(`"${fileName}" is a nsf nes set: playable in ` +
+        'player mode, not editable as a tracker song. its ' +
+        `${set.tracks.length} subsong(s) are listed in the ` +
+        'explorer; metadata only in the editor.');
+      return true;
+    }
+    if (!this.isPlayerMode()) {
+      alert(`"${fileName}" is a nsf nes set: playable in ` +
+        'player mode, not editable as a tracker song.');
+      return false;
+    }
+    this.audio.stop();
+    if (this.enginePlayer) this.enginePlayer.dispose();
+    this.enginePlayer = new NsfPlayer(this.audio, uint8Array,
+      fileName, track.subsongIndex);
+    this.engineKind = 'nsf';
+    // nsfe duration when present; else policy cap so queue/repeat
+    // advance; repeat-one restarts the subsong at the cap.
+    this.enginePlayer.policySeconds = 180;
+    const m = this.enginePlayer.metadata || {};
+    const title = (track.title || m.title || fileName).toLowerCase();
+    const artist = (m.artist || 'nes').toLowerCase();
+    this.dom.songTitle.textContent = `${title} — ${artist} (nsf)`;
+    document.title = `${title} — ${artist} · trackist player`;
+    this.enginePlayer.onEnded = () => {
+      window.dispatchEvent(new CustomEvent('trackist:engine-ended',
+        { detail: { engine: 'nsf' } }));
+    };
+    this.enginePlayer.onStateChange = (playing) => {
+      this.audio.isPlaying = playing;
+      this.audio._mediaPlayWanted = playing;
+      if (this.dom.btnPlay) {
+        this.dom.btnPlay.classList.toggle('active', playing);
+        this.dom.btnPlay.textContent = playing ? '⏸ PAUSE' : '▶ PLAY';
+      }
+    };
+    this.currentNsfTrackId = track.id;
+    this.renderEnginePanel({ ...m, title: track.title,
+      game: set.containerTitle }, fileName);
+    window.dispatchEvent(new CustomEvent('trackist:nsf-track-loaded',
+      { detail: { fileName, trackId: track.id,
+        subsongIndex: track.subsongIndex, metadata: m } }));
+    return true;
+  }
+
   // .rsn game set (oz dec 21, reversing nov 28 build-time-only):
   // lazy worker decoder (js/rsn.js, docs/rsn-decoder.md), set ->
   // tracks in the explorer, tracks in memory only. player mode
@@ -2355,7 +2469,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=wave-center-1');
+      const { decodeRsnSet } = await import('./rsn.js?v=nsf-1');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];
@@ -2403,6 +2517,10 @@ class WebTrackerApp {
       }
       if (!opts.rsnItem) this.currentRsnTrackId = null;
       if (!opts.gbsItem) this.currentGbsTrackId = null;
+      if (!opts.nsfItem) this.currentNsfTrackId = null;
+      if (isNsfBytes(uint8Array) || /\.nsfe?$/i.test(fileName || '')) {
+        return this.loadNsfData(uint8Array, fileName, opts);
+      }
       if (isGbsBytes(uint8Array) || /\.gbs$/i.test(fileName || '')) {
         return this.loadGbsData(uint8Array, fileName, opts);
       }
@@ -3781,13 +3899,19 @@ class WebTrackerApp {
         gs.tracks.some((t) => t.id === this.currentGbsTrackId));
       if (set) return set.tracks.filter(matchesQuery);
     }
+    if (this.currentNsfTrackId) {
+      const set = (this.nsfSets || []).find((gs) =>
+        gs.tracks.some((t) => t.id === this.currentNsfTrackId));
+      if (set) return set.tracks.filter(matchesQuery);
+    }
     let items;
     if (filterFmt === 'DEMO') items = this.demoItemsAll().filter(matchesQuery);
     else if (filterFmt === 'USER') {
       items = [...(this.vfsUserFiles || [])
         .map((f) => ({ ...f, source: 'user' })),
         ...(this.rsnSets || []).flatMap((rs) => rs.tracks),
-        ...(this.gbsSets || []).flatMap((gs) => gs.tracks)]
+        ...(this.gbsSets || []).flatMap((gs) => gs.tracks),
+        ...(this.nsfSets || []).flatMap((gs) => gs.tracks)]
         .filter(matchesQuery);
     } else if (filterFmt === 'ALL') {
       items = [...this.librarySearchMatches(query)];
@@ -4168,6 +4292,37 @@ class WebTrackerApp {
       container.appendChild(gbsFolder);
     }
 
+    // 1d. user .nsf sets (memory only, oz dec 21): file ->
+    // subsongs through the same grouped hierarchy.
+    if ((this.nsfSets || []).length &&
+        ['ALL', 'USER', 'NSF'].includes(filterFmt)) {
+      const nsfFolder = document.createElement('div');
+      nsfFolder.className = 'vfs-tree-group vfs-nsf-group';
+      const nsfHeader = document.createElement('div');
+      nsfHeader.className = 'vfs-tree-item vfs-folder-header';
+      const nsfCount = this.nsfSets.reduce(
+        (a, gs) => a + gs.tracks.length, 0);
+      nsfHeader.innerHTML =
+        '<span class="vfs-folder-toggle">▼</span>' +
+        '<span class="vfs-icon">🕹️</span>' +
+        '<span class="vfs-name">your .nsf sets (memory only)</span>' +
+        `<span class="vfs-meta">${nsfCount}</span>`;
+      nsfFolder.appendChild(nsfHeader);
+      const nsfBody = document.createElement('div');
+      nsfBody.className = 'vfs-folder-contents';
+      const nsfTracks = this.nsfSets.flatMap((gs) => gs.tracks)
+        .filter(matchesQuery);
+      if (nsfTracks.length) appendGrouped(nsfBody, nsfTracks);
+      else {
+        const empty = document.createElement('div');
+        empty.className = 'vfs-empty';
+        empty.textContent = 'no matching .nsf subsongs';
+        nsfBody.appendChild(empty);
+      }
+      nsfFolder.appendChild(nsfBody);
+      container.appendChild(nsfFolder);
+    }
+
     // 2. Library Folder (not under USER/DEMO collection filters)
     if (filterFmt !== 'USER' && filterFmt !== 'DEMO') {
       const libFolder = document.createElement('div');
@@ -4217,7 +4372,7 @@ class WebTrackerApp {
           if (grouped.length) appendGrouped(body, grouped);
         } else {
           // Group by format subfolders
-          const formats = ['MOD', 'XM', 'S3M', 'IT', 'SPC', 'GBS'];
+          const formats = ['MOD', 'XM', 'S3M', 'IT', 'SPC', 'GBS', 'NSF'];
           formats.forEach(f => {
             const fItems = libItems.filter(item => (item.format || '').toUpperCase() === f);
             if (fItems.length === 0) return;
@@ -4332,6 +4487,8 @@ class WebTrackerApp {
           ? '.rsn set (memory only)'
           : item.source === 'gbs'
           ? '.gbs set (memory only)'
+          : item.source === 'nsf'
+          ? '.nsf set (memory only)'
           : item.source === 'user' ? 'User Files (IndexedDB)'
           : (item.demo ? 'Demo' : 'Chiptune Library');
         this.dom.vfsDetailStorage.textContent = `${formatBytes(item.size)} • ${srcTag}`;
@@ -4366,7 +4523,7 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'rsn' || item.source === 'gbs') {
+      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf') {
         uint8Data = item.bytes;
       } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);
@@ -4396,7 +4553,8 @@ class WebTrackerApp {
       this.setCurrentLibraryItem(item);
       const ok = await this.loadXrnsData(uint8Data, item.name,
         item.source === 'rsn' ? { rsnItem: item }
-          : item.source === 'gbs' ? { gbsItem: item } : {});
+          : item.source === 'gbs' ? { gbsItem: item }
+          : item.source === 'nsf' ? { nsfItem: item } : {});
       if (ok) {
         window.dispatchEvent(new CustomEvent('trackist:song-loaded',
           { detail: { item,
@@ -4424,7 +4582,7 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'rsn' || item.source === 'gbs') {
+      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf') {
         uint8Data = item.bytes;
       } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);
@@ -4475,7 +4633,7 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'rsn' || item.source === 'gbs') {
+      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf') {
         uint8Data = item.bytes;
       } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);

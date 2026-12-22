@@ -374,17 +374,26 @@ export function createSpcStage(mount) {
       player = nextPlayer;
       const m = metadata || {};
       const isGbs = kind === 'gbs';
+      const isNsf = kind === 'nsf';
+      const voiceNames = isNsf && player.engine?.snapshot ?
+        player.engine.snapshot().map((v) => v.name) : null;
+      const voiceShown = isNsf ? Math.min(8, voiceNames?.length || 5) : 8;
       root.dataset.engine = kind;
       grid.classList.toggle('voices-4', isGbs);
       cards.forEach((entry, v) => {
         entry.label.textContent = isGbs
           ? ['pulse 1', 'pulse 2', 'wave', 'noise'][v] || `v${v + 1}`
+          : isNsf ? voiceNames?.[v] || `v${v + 1}`
           : `v${v + 1}`;
-        entry.card.hidden = isGbs && v >= 4;
+        entry.card.hidden = (isGbs && v >= 4) || (isNsf && v >= voiceShown);
         entry.lastText = '';
         entry.lastState = '';
       });
-      note.textContent = isGbs
+      note.textContent = isNsf
+        ? 'nes driver playback — the 6502 program in the file ' +
+          'is running the apu voices. no pattern grid exists ' +
+          'to show. subsongs queue in the explorer.'
+        : isGbs
         ? 'game boy driver playback — the program in the file ' +
           'is running the 4 apu voices. no pattern grid exists ' +
           'to show. subsongs queue in the explorer. waveforms ' +
@@ -394,7 +403,7 @@ export function createSpcStage(mount) {
           'the file is running the 8 dsp voices. no pattern ' +
           'grid exists to show.';
       const title = (m.title || fileName || kind).toLowerCase();
-      const game = (m.game || (isGbs ? 'game boy' : 'super nintendo')).toLowerCase();
+      const game = (m.game || (isGbs ? 'game boy' : isNsf ? 'nes' : 'super nintendo')).toLowerCase();
       const artist = (m.artist || '').toLowerCase();
       headTitle.textContent = `${title} — ${game}`;
       const dur = player.duration;

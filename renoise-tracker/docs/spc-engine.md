@@ -99,3 +99,28 @@ short logos/intros or snapshot-restore gaps, named not hidden.
    missing voices, tempo drift, clicks.
 5. editor mode: opening `.spc` offers extraction, never edits
    the snapshot as a song.
+
+
+## library sets (.rsn) — dec 21 2026
+
+hierarchy is game set (.rsn) -> individual .spc tracks (oz).
+standing decision (nov 28): unpack .rsn at build/ingest time,
+never a browser rar decoder. source was drive
+`other-staging/Chiptunes` RSN folder: 263 .rsn + 1 .spc
+(sample `Super Mario RPG [smr].rsn`, rar archive). bundled
+library yielded only 258 spc tracks across 257 games — set
+identity/track lists were lost in that build and 6 files are
+unexplained (263+1 source vs 258 bundled); do not invent a
+reason. browser therefore reconstructs set->tracks from game
+metadata now (mostly singleton groups, honest), and future
+ingestion must preserve set identity + every track, never
+one-per-set. opening/dropping .rsn in browser shows an explicit
+unsupported notice pointing at extract-then-open; shipping a
+browser rar decoder would reverse the nov 28 decision and needs
+oz to say so, plus license/security audit (unrar/libarchive wasm,
+archive limits in library-expansion.md §7).
+
+timer fix same slice: drivers rewrite $f1 control with same
+enable bits every main-loop pass; only 0->1 enable edge resets a
+timer. resetting on rewrite starved timer output (spc-590 one
+tone then silence, engine bug, not ios).

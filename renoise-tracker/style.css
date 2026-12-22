@@ -4705,3 +4705,25 @@ html[data-mode="player"] .track-subheaders .note-labels {
 .spc-voice-btn { min-height: 44px; font: inherit; cursor: pointer; }
 .spc-voice-btn.muted { opacity: 0.45; text-decoration: line-through; }
 .spc-engine-note { font-size: 12px; opacity: 0.75; }
+
+/* library set -> tracks grouping (oz dec 21): game/set (.rsn)
+   headers expand to track rows; mobile 44px, no overflow. */
+.vfs-group-header {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px; min-height: 44px; cursor: pointer;
+  border-radius: 2px; background: var(--bg-secondary);
+  min-width: 0;
+}
+.vfs-group-header:hover { background: var(--bg-selected); }
+.vfs-group-header .vfs-item-text { min-width: 0; }
+.vfs-group-header .vfs-badge, .vfs-group-header .vfs-meta,
+.vfs-group-header .vfs-icon, .vfs-group-header .vfs-folder-toggle { flex: 0 0 auto; }
+.vfs-group-label { font-weight: bold; color: var(--text-bright); }
+.vfs-group-header.current { border-left: 3px solid var(--accent-amber); }
+.vfs-group-contents { padding-left: 14px; }
+.vfs-group-contents[hidden] { display: none; }
+.vfs-file-node.current { border-left: 3px solid var(--accent-amber); }
+@media (max-width: 700px) {
+  .vfs-group-contents { padding-left: 8px; }
+  .vfs-group-count { white-space: nowrap; }
+}

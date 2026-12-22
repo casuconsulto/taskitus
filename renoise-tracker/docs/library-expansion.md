@@ -477,3 +477,14 @@ discovery windows derive from state, never hardcoded dates.
 - every displayed field answers asserted-by-whom/from-what/when.
 - doctor green: no orphans, index = ledger, og valid, tombstones
   propagated, channels monotonic.
+
+
+## spc set identity gap — dec 21 2026
+
+nov 28 source: drive `other-staging/Chiptunes` RSN folder,
+263 .rsn + 1 .spc; decision unpack at build time, no browser
+rar decoder. current bundle: 258 spc tracks / 257 games, set
+identity and track lists lost, 6-file gap unexplained. future
+spc ingestion preserves set (container) identity, member order,
+and all tracks; browser groups container->tracks, falling back
+to game-metadata groups for the legacy bundle.

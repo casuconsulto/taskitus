@@ -2708,6 +2708,85 @@ async function main() {
       mixViz.vizPainted > 100,
       JSON.stringify(mixViz));
 
+    // spc set grouping + sustained playback (oz dec 21): game/set
+    // (.rsn) -> tracks, collapsed, search auto-expands, queue is
+    // track rows, spc-590 keeps sounding past first tone (timer
+    // control-rewrite bug), analyser proof in real browser.
+    await send('Emulation.setDeviceMetricsOverride',
+      { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/player/spc-590` });
+    await sleep(6000);
+    const spcGroups = await evalJs(`(async () => {
+      const app = window.trackerApp; const out = {};
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (let i = 0; i < 40 && !(app.spcPlayer && app.currentLibraryItem); i++) await wait(500);
+      out.bootId = app.currentLibraryItem && app.currentLibraryItem.id;
+      out.hasSpc = !!app.spcPlayer;
+      document.getElementById('btn-menu').click(); await wait(500);
+      document.querySelector('.vfs-pill[data-fmt="SPC"]').click(); await wait(800);
+      out.groupHeaders = document.querySelectorAll('.vfs-group-header').length;
+      out.visibleTracks = document.querySelectorAll('.vfs-group-contents:not([hidden]) .vfs-file-node').length;
+      out.currentVisible = !!document.querySelector('.vfs-file-node.current[data-vfs-id="spc-590"]');
+      out.currentGroupExpanded = (() => { const n=document.querySelector('.vfs-file-node.current'); const g=n&&n.closest('.vfs-library-group'); return !!(g&&g.querySelector('.vfs-group-header').getAttribute('aria-expanded')==='true'); })();
+      out.queueLen = app.playbackContextItems().length;
+      out.queueAllTracks = app.playbackContextItems().every((i) => i.id && i.format);
+      // collapse current group, expand a multi-track group
+      const dkc = [...document.querySelectorAll('.vfs-group-header')]
+        .find((h) => h.textContent.includes('Donkey Kong Country 2'));
+      out.dkcFound = !!dkc;
+      if (dkc) { dkc.click(); await wait(300); }
+      out.dkcTracks = dkc ? dkc.closest('.vfs-library-group')
+        .querySelectorAll('.vfs-file-node').length : 0;
+      // search by game auto-expands matches
+      const search = document.getElementById('vfs-search');
+      search.value = 'donkey kong country 2';
+      search.dispatchEvent(new Event('input', { bubbles: true })); await wait(500);
+      out.searchGroups = document.querySelectorAll('.vfs-group-header').length;
+      out.searchTracks = document.querySelectorAll('.vfs-group-contents:not([hidden]) .vfs-file-node').length;
+      out.searchQueue = app.playbackContextItems().length;
+      search.value = ''; search.dispatchEvent(new Event('input', { bubbles: true })); await wait(500);
+      out.overflow = document.documentElement.scrollWidth > 390;
+      out.groupHeaderH = document.querySelector('.vfs-group-header')
+        .getBoundingClientRect().height;
+      // sustained playback: analyser peaks over ~4s, position moves
+      document.getElementById('btn-play').click();
+      const peaks = [];
+      for (let i = 0; i < 8; i++) {
+        await wait(500);
+        let peak = 0;
+        const an = app.audio.masterAnalyser;
+        if (an) { const buf = new Float32Array(an.fftSize);
+          an.getFloatTimeDomainData(buf);
+          for (const v of buf) peak = Math.max(peak, Math.abs(v)); }
+        peaks.push(+peak.toFixed(4));
+      }
+      out.peaks = peaks;
+      out.ctxState = app.audio.ctx && app.audio.ctx.state;
+      out.route = app.audio.outputRoute;
+      out.position = app.spcPlayer && app.spcPlayer.position;
+      out.playing = app.isCurrentPlaying();
+      out.sources = app.spcPlayer && app.spcPlayer.sources.length;
+      document.getElementById('btn-stop').click();
+      return out;
+    })()`);
+    check('spc groups: 257 game/set headers, collapsed except current, queue=258 tracks',
+      spcGroups && spcGroups.bootId === 'spc-590' && spcGroups.hasSpc &&
+      spcGroups.groupHeaders === 257 && spcGroups.currentVisible &&
+      spcGroups.currentGroupExpanded && spcGroups.visibleTracks <= 3 &&
+      spcGroups.queueLen === 258 && spcGroups.queueAllTracks,
+      JSON.stringify(spcGroups));
+    check('spc groups: expand multi-track set, search auto-expands, mobile no overflow',
+      spcGroups && spcGroups.dkcFound && spcGroups.dkcTracks === 2 &&
+      spcGroups.searchGroups === 1 && spcGroups.searchTracks === 2 &&
+      spcGroups.searchQueue === 2 && !spcGroups.overflow &&
+      spcGroups.groupHeaderH >= 44,
+      JSON.stringify(spcGroups));
+    check('spc playback sustained: analyser peaks + position past first tone (oz dec 21)',
+      spcGroups && spcGroups.playing && spcGroups.position > 3 &&
+      spcGroups.peaks.slice(4).some((p) => p > 0.01) &&
+      spcGroups.ctxState === 'running',
+      JSON.stringify(spcGroups));
+
     ws.close();
   } finally {
     chrome.kill();

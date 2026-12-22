@@ -6,9 +6,10 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=spc-proof-2';
-import { isSpcBytes } from './engines/spc-core.js?v=spc-proof-2';
-import { SpcPlayer } from './engines/spc-player.js?v=spc-proof-2';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=spc-groups-1';
+import { isSpcBytes } from './engines/spc-core.js?v=spc-groups-1';
+import { SpcPlayer } from './engines/spc-player.js?v=spc-groups-1';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=spc-groups-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -296,6 +297,16 @@ class WebTrackerApp {
     this.currentLibraryItem = null;
     this.currentLibraryModified = false;
     this.vfsCollapsedFolders = new Set();
+    // library browser grouping (oz dec 21): game/set (.rsn) ->
+    // tracks; collapsed by default, nodes cached/reused, search
+    // indexed. expanded keys survive re-renders/filter changes.
+    this.vfsExpandedGroups = new Set();
+    this._vfsNodeCache = new Map();
+    this._vfsGroupNodeCache = new Map();
+    this._vfsLibraryCache = null;
+    this._vfsSearchIndex = null;
+    this._vfsSelectedNode = null;
+    this._vfsRevealCurrent = false;
     this.bindEvents();
     this.initSynthLab();
     this.setupAudioCallbacks();
@@ -574,6 +585,38 @@ class WebTrackerApp {
         this.renderVfsTree();
       });
     }
+    if (this.dom.vfsTreeContainer && !this._vfsDelegated) {
+      this._vfsDelegated = true;
+      const container = this.dom.vfsTreeContainer;
+      container.addEventListener('click', (e) => {
+        const groupHeader = e.target.closest('.vfs-group-header');
+        if (groupHeader) {
+          const key = groupHeader.dataset.groupKey;
+          if (this.vfsExpandedGroups.has(key)) this.vfsExpandedGroups.delete(key);
+          else this.vfsExpandedGroups.add(key);
+          this.renderVfsTree();
+          return;
+        }
+        const node = e.target.closest('.vfs-file-node');
+        if (node && node._vfsItem) {
+          this.selectVfsItem(node._vfsItem, node);
+          if (node._vfsItem.demo) this.loadSelectedVfsItem();
+        }
+      });
+      container.addEventListener('dblclick', (e) => {
+        const node = e.target.closest('.vfs-file-node');
+        if (node && node._vfsItem) {
+          this.selectVfsItem(node._vfsItem, node);
+          this.loadSelectedVfsItem();
+        }
+      });
+      container.addEventListener('keydown', (e) => {
+        const groupHeader = e.target.closest('.vfs-group-header');
+        if (groupHeader && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault(); groupHeader.click();
+        }
+      });
+    }
     if (this.dom.vfsFilterPills) {
       this.dom.vfsFilterPills.forEach(pill => {
         pill.addEventListener('click', () => {
@@ -702,7 +745,7 @@ class WebTrackerApp {
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         const file = e.dataTransfer.files[0];
         const buf = await file.arrayBuffer();
-        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc)$/i)) {
+        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc|rsn)$/i)) {
           this.setCurrentLibraryItem(null);
           this.loadXrnsData(new Uint8Array(buf), file.name);
         } else if (file.name.match(/\.(wav|flac|ogg|mp3)$/i)) {
@@ -1968,6 +2011,29 @@ class WebTrackerApp {
         ? item : null;
     this.currentLibraryModified =
       !!(this.currentLibraryItem && modified);
+    if (this.currentLibraryItem) {
+      // current track's group opens + reveals on next render
+      this.vfsExpandedGroups.add(libraryGroupKeyForItem(this.currentLibraryItem));
+      this._vfsRevealCurrent = true;
+    }
+  }
+
+  // unified transport: player queue/shuffle/repeat operate on
+  // track rows regardless of engine (module vs spc player).
+  isCurrentPlaying() {
+    return !!(this.spcPlayer ? this.spcPlayer.playing : this.audio.isPlaying);
+  }
+  async playCurrent() {
+    if (this.spcPlayer) return this.spcPlayer.play();
+    return this.audio.play();
+  }
+  pauseCurrent() {
+    if (this.spcPlayer) this.spcPlayer.pause();
+    else this.audio.pause();
+  }
+  stopCurrent() {
+    if (this.spcPlayer) this.spcPlayer.stop();
+    else this.audio.stop();
   }
 
   // autosaves written before identity persistence have no id.
@@ -2104,7 +2170,14 @@ class WebTrackerApp {
     const artist = (m.artist || m.game || 'snes').toLowerCase();
     this.dom.songTitle.textContent = `${title} — ${artist} (spc)`;
     document.title = `${title} — ${artist} · trackist player`;
+    this.spcPlayer.onEnded = () => {
+      window.dispatchEvent(new CustomEvent('trackist:spc-ended'));
+    };
     this.spcPlayer.onStateChange = (playing) => {
+      // keep shared audio state honest for media-session/visibility
+      // recovery + visualizer; module scheduler stays stopped.
+      this.audio.isPlaying = playing;
+      this.audio._mediaPlayWanted = playing;
       if (this.dom.btnPlay) {
         this.dom.btnPlay.classList.toggle('active', playing);
         this.dom.btnPlay.textContent = playing ? '⏸ PAUSE' : '▶ PLAY';
@@ -2162,6 +2235,20 @@ class WebTrackerApp {
 
   async loadXrnsData(uint8Array, fileName = 'Song.xrns') {
     try {
+      const isRar = uint8Array && uint8Array.length >= 7 &&
+        uint8Array[0] === 0x52 && uint8Array[1] === 0x61 &&
+        uint8Array[2] === 0x72 && uint8Array[3] === 0x21;
+      if (/\.rsn$/i.test(fileName || '') || isRar) {
+        // .rsn = rar archive of .spc tracks (game set). no rar
+        // decoder bundled yet: vendoring unrar/libarchive wasm is
+        // a license/security audit (docs/spc-engine.md), not a
+        // silent dependency. explicit notice, never fake playback.
+        alert(`"${fileName}" is an .rsn game set (rar archive of .spc tracks). ` +
+          'trackist cannot open .rsn archives yet — extract it and open/drop ' +
+          'the individual .spc tracks, or browse spc sets by game in the library. ' +
+          'rsn support is a named follow-up.');
+        return false;
+      }
       if (isSpcBytes(uint8Array)) {
         const handled = await this.loadSpcData(uint8Array, fileName);
         if (handled !== null) return handled;
@@ -3468,14 +3555,26 @@ class WebTrackerApp {
   // slot into the same /player/<id> and /<id> URLs under that
   // namespace, so today's links never break. no backend yet.
   libraryItemsAll() {
+    if (this._vfsLibraryCache && this._vfsLibraryCache.raw === this.vfsLibrary) {
+      return this._vfsLibraryCache.items;
+    }
     const raw = Array.isArray(this.vfsLibrary) ? this.vfsLibrary
       : (this.vfsLibrary ? this.vfsLibrary.items || [] : []);
-    return raw
-      .map((f) => {
-        const sub = f.subpath || f.name;
-        return { ...f, path: f.path || ('/chiptunes/' + sub),
-          url: f.url || ('chiptunes/' + sub), source: 'library' };
-      });
+    const items = raw.map((f) => {
+      const sub = f.subpath || f.name;
+      return { ...f, path: f.path || ('/chiptunes/' + sub),
+        url: f.url || ('chiptunes/' + sub), source: 'library' };
+    });
+    this._vfsLibraryCache = { raw: this.vfsLibrary, items };
+    this._vfsSearchIndex = buildLibrarySearchIndex(items);
+    return items;
+  }
+
+  librarySearchMatches(query) {
+    const items = this.libraryItemsAll();
+    if (!query) return items;
+    if (!this._vfsSearchIndex) this._vfsSearchIndex = buildLibrarySearchIndex(items);
+    return searchLibraryIndex(this._vfsSearchIndex, query);
   }
 
   demoItemsAll() {
@@ -3504,22 +3603,22 @@ class WebTrackerApp {
   // that format, USER the device-local user files.
   playbackContextItems() {
     const filterFmt = this.vfsFilterFmt || 'ALL';
-    const query = (this.vfsSearchQuery || '').toLowerCase().trim();
+    const query = normalizeLibraryText(this.vfsSearchQuery || '');
     const matchesQuery = (item) => !query ||
-      [item.title, item.name, item.artist, item.path]
-        .some((v) => (v || '').toLowerCase().includes(query));
+      librarySearchTextForItem(item).includes(query);
     let items;
-    if (filterFmt === 'DEMO') items = this.demoItemsAll();
+    if (filterFmt === 'DEMO') items = this.demoItemsAll().filter(matchesQuery);
     else if (filterFmt === 'USER') {
-      items = (this.vfsUserFiles || []).map((f) => ({ ...f, source: 'user' }));
+      items = (this.vfsUserFiles || []).map((f) => ({ ...f, source: 'user' }))
+        .filter(matchesQuery);
     } else if (filterFmt === 'ALL') {
-      items = [...this.libraryItemsAll(),
-        { ...DEMO_XRNS_ITEM, demo: true }];
+      items = [...this.librarySearchMatches(query)];
+      if (matchesQuery(DEMO_XRNS_ITEM)) items.push({ ...DEMO_XRNS_ITEM, demo: true });
     } else {
-      items = this.libraryItemsAll()
+      items = this.librarySearchMatches(query)
         .filter((i) => (i.format || '').toUpperCase() === filterFmt);
     }
-    return items.filter(matchesQuery);
+    return items; // track rows only; group headers never queue
   }
 
   async loadItemById(id) {
@@ -3583,16 +3682,9 @@ class WebTrackerApp {
     container.innerHTML = '';
 
     const filterFmt = this.vfsFilterFmt || 'ALL';
-    const query = (this.vfsSearchQuery || '').toLowerCase().trim();
-
-    const matchesQuery = (item) => {
-      if (!query) return true;
-      const title = (item.title || '').toLowerCase();
-      const name = (item.name || '').toLowerCase();
-      const artist = (item.artist || '').toLowerCase();
-      const path = (item.path || '').toLowerCase();
-      return title.includes(query) || name.includes(query) || artist.includes(query) || path.includes(query);
-    };
+    const query = normalizeLibraryText(this.vfsSearchQuery || '');
+    const matchesQuery = (item) => !query ||
+      librarySearchTextForItem(item).includes(query);
 
     const matchesFmt = (item) => {
       if (filterFmt === 'ALL') return true;
@@ -3606,23 +3698,12 @@ class WebTrackerApp {
       .map(f => ({ ...f, source: 'user' }))
       .filter(item => matchesFmt(item) && matchesQuery(item));
 
-    // Library items section
-    const rawLib = Array.isArray(this.vfsLibrary) ? this.vfsLibrary : (this.vfsLibrary ? this.vfsLibrary.items || [] : []);
-    const allLib = rawLib
-      .map(f => {
-        const itemSub = f.subpath || f.name;
-        const itemUrl = f.url || ('chiptunes/' + itemSub);
-        const itemPath = f.path || ('/chiptunes/' + itemSub);
-        return {
-          ...f,
-          path: itemPath,
-          url: itemUrl,
-          source: 'library'
-        };
-      });
-    const libItems = allLib
-      .filter(item => (filterFmt === 'USER' || filterFmt === 'DEMO'
-        ? false : matchesFmt(item) && matchesQuery(item)));
+    // Library items section: cached items + trigram search index,
+    // no per-keystroke full scan / dom rebuild of matched rows.
+    const allLib = this.libraryItemsAll();
+    const libItems = (filterFmt === 'USER' || filterFmt === 'DEMO')
+      ? [] : this.librarySearchMatches(query)
+        .filter(item => matchesFmt(item));
 
     // Demo files: a DEMO collection filter pill alongside
     // ALL/USER/formats (oz, Dec 11), not a tree section — the
@@ -3651,76 +3732,122 @@ class WebTrackerApp {
       return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     };
 
+    // cached/reused row nodes + delegated events (bindEvents):
+    // extraordinarily large lists must not rebuild dom per render
+    // or per keystroke. collapsed groups keep track nodes out of
+    // the document entirely until expanded.
     const createFileNode = (item) => {
-      const node = document.createElement('div');
-      node.className = 'vfs-tree-item vfs-file-node' + (item.demo ? ' vfs-demo-node' : '');
-      if (item.id) node.dataset.vfsId = item.id;
-      if (item.demo) node.dataset.demo = '1';
-      if (this.selectedVfsItem && this.selectedVfsItem.path === item.path && this.selectedVfsItem.source === item.source) {
-        node.classList.add('selected');
+      const cacheKey = `${item.source || 'library'}:${item.id || item.path || item.name}:${item.demo ? 'demo' : ''}`;
+      let node = this._vfsNodeCache.get(cacheKey);
+      if (!node) {
+        node = document.createElement('div');
+        node.className = 'vfs-tree-item vfs-file-node' + (item.demo ? ' vfs-demo-node' : '');
+        if (item.id) node.dataset.vfsId = item.id;
+        if (item.demo) node.dataset.demo = '1';
+        const icon = document.createElement('span');
+        icon.className = 'vfs-icon'; icon.textContent = '🎵';
+        const textContainer = document.createElement('div');
+        textContainer.className = 'vfs-item-text';
+        const label = document.createElement('span');
+        label.className = 'vfs-name';
+        label.textContent = item.source === 'user' ? item.name : (item.title || item.name);
+        textContainer.appendChild(label);
+        const subParts = [];
+        if (item.game) subParts.push(item.game);
+        if (item.artist && !['Unknown', 'User', 'SNES', 'FastTracker II'].includes(item.artist)) subParts.push(item.artist);
+        if (item.name && item.name !== item.title) subParts.push(item.name);
+        if (subParts.length) {
+          const subLabel = document.createElement('span');
+          subLabel.className = 'vfs-subname';
+          subLabel.textContent = subParts.join(' • ');
+          textContainer.appendChild(subLabel);
+        }
+        node.title = `${item.title || item.name}\nFile: ${item.name}\nArtist: ${item.artist || 'Unknown'}` +
+          (item.game ? `\nGame/set: ${item.game}` : '');
+        const badge = document.createElement('span');
+        const fmt = (item.format || 'bin').toLowerCase();
+        badge.className = `vfs-badge vfs-badge-${fmt}`;
+        badge.textContent = fmt.toUpperCase();
+        const size = document.createElement('span');
+        size.className = 'vfs-meta'; size.textContent = formatBytes(item.size);
+        node.append(icon, textContainer);
+        if (item.demo) {
+          const demoBadge = document.createElement('span');
+          demoBadge.className = 'vfs-badge vfs-badge-demo';
+          demoBadge.textContent = 'DEMO'; node.appendChild(demoBadge);
+        }
+        node.append(badge, size);
+        this._vfsNodeCache.set(cacheKey, node);
       }
-
-      const icon = document.createElement('span');
-      icon.className = 'vfs-icon';
-      icon.textContent = '🎵';
-
-      const textContainer = document.createElement('div');
-      textContainer.className = 'vfs-item-text';
-
-      const label = document.createElement('span');
-      label.className = 'vfs-name';
-      label.textContent = item.source === 'user' ? item.name : (item.title || item.name);
-      textContainer.appendChild(label);
-
-      const subParts = [];
-      if (item.artist && item.artist !== 'Unknown' && item.artist !== 'User' && item.artist !== 'SNES' && item.artist !== 'FastTracker II') {
-        subParts.push(item.artist);
-      }
-      if (item.name && item.name !== item.title) {
-        subParts.push(item.name);
-      }
-      if (subParts.length > 0) {
-        const subLabel = document.createElement('span');
-        subLabel.className = 'vfs-subname';
-        subLabel.textContent = subParts.join(' • ');
-        textContainer.appendChild(subLabel);
-      }
-      node.title = `${item.title || item.name}\nFile: ${item.name}\nArtist: ${item.artist || 'Unknown'}`;
-
-      const badge = document.createElement('span');
-      const fmt = (item.format || 'bin').toLowerCase();
-      badge.className = `vfs-badge vfs-badge-${fmt}`;
-      badge.textContent = fmt.toUpperCase();
-
-      const size = document.createElement('span');
-      size.className = 'vfs-meta';
-      size.textContent = formatBytes(item.size);
-
-      node.appendChild(icon);
-      node.appendChild(textContainer);
-      if (item.demo) {
-        const demoBadge = document.createElement('span');
-        demoBadge.className = 'vfs-badge vfs-badge-demo';
-        demoBadge.textContent = 'DEMO';
-        node.appendChild(demoBadge);
-      }
-      node.appendChild(badge);
-      node.appendChild(size);
-
-      node.addEventListener('click', () => {
-        this.selectVfsItem(item, node);
-        // Demos are quick-start files: one tap/click loads. Library
-        // and user files keep select-then-open (details card).
-        if (item.demo) this.loadSelectedVfsItem();
-      });
-
-      node.addEventListener('dblclick', () => {
-        this.selectVfsItem(item, node);
-        this.loadSelectedVfsItem();
-      });
-
+      node._vfsItem = item;
+      node.classList.toggle('selected', !!(this.selectedVfsItem &&
+        this.selectedVfsItem.path === item.path &&
+        this.selectedVfsItem.source === item.source));
+      node.classList.toggle('current', !!(this.currentLibraryItem &&
+        item.id && this.currentLibraryItem.id === item.id));
       return node;
     };
+
+    // game/set (.rsn) -> tracks; future container file -> subsongs.
+    // search auto-expands matched groups; current group was added
+    // to expanded set on load. headers never enter queue/urls.
+    const createGroupNode = (group) => {
+      let entry = this._vfsGroupNodeCache.get(group.key);
+      if (!entry) {
+        const root = document.createElement('div');
+        root.className = 'vfs-library-group';
+        const header = document.createElement('div');
+        header.className = 'vfs-tree-item vfs-group-header';
+        header.dataset.groupKey = group.key;
+        header.tabIndex = 0;
+        header.setAttribute('role', 'button');
+        const toggle = document.createElement('span');
+        toggle.className = 'vfs-folder-toggle';
+        const icon = document.createElement('span');
+        icon.className = 'vfs-icon'; icon.textContent = '🕹️';
+        const text = document.createElement('div');
+        text.className = 'vfs-item-text';
+        const label = document.createElement('span');
+        label.className = 'vfs-name vfs-group-label';
+        const sub = document.createElement('span');
+        sub.className = 'vfs-subname vfs-group-sublabel';
+        text.append(label, sub);
+        const badge = document.createElement('span');
+        badge.className = `vfs-badge vfs-badge-${(group.format || 'bin').toLowerCase()}`;
+        badge.textContent = group.format || '';
+        const count = document.createElement('span');
+        count.className = 'vfs-meta vfs-group-count';
+        header.append(toggle, icon, text, badge, count);
+        const body = document.createElement('div');
+        body.className = 'vfs-group-contents';
+        root.append(header, body);
+        entry = { root, header, toggle, label, sub, count, body };
+        this._vfsGroupNodeCache.set(group.key, entry);
+      }
+      const expanded = !!query || this.vfsExpandedGroups.has(group.key);
+      const hasCurrent = !!(this.currentLibraryItem &&
+        group.tracks.some((t) => t.id === this.currentLibraryItem.id));
+      entry.label.textContent = group.label;
+      entry.sub.textContent = group.sublabel || '';
+      entry.sub.hidden = !group.sublabel;
+      entry.count.textContent = `${group.tracks.length} track${group.tracks.length === 1 ? '' : 's'}`;
+      entry.toggle.textContent = expanded ? '▼' : '▶';
+      entry.header.setAttribute('aria-expanded', String(expanded));
+      entry.header.classList.toggle('current', hasCurrent);
+      entry.header.title = `${group.label} — ${group.tracks.length} track(s)`;
+      entry.body.replaceChildren(...(expanded
+        ? group.tracks.map((item) => createFileNode(item)) : []));
+      entry.body.hidden = !expanded;
+      return entry.root;
+    };
+    const appendGrouped = (parent, items) => {
+      const frag = document.createDocumentFragment();
+      for (const group of groupLibraryTracks(items)) frag.appendChild(createGroupNode(group));
+      parent.appendChild(frag);
+    };
+    const isGroupedFormat = (item) =>
+      ['SPC', 'NSF', 'GBS', 'SID', 'AY', 'SAP', 'KSS', 'HES'].includes((item.format || '').toUpperCase()) ||
+      !!(item.containerId || item.setId);
 
     // 0. DEMO filter: exactly the approved demos, flat list,
     // badge retained, one tap loads. no tree section, so no
@@ -3820,8 +3947,14 @@ class WebTrackerApp {
           empty.textContent = query ? 'No matching chiptunes in library' : 'No library files available';
           body.appendChild(empty);
         } else if (query || filterFmt !== 'ALL') {
-          // Flattened list when searching or filtering single format
-          libItems.forEach(item => body.appendChild(createFileNode(item)));
+          // grouped formats stay set->tracks (search auto-expands);
+          // module formats keep flat track rows.
+          const grouped = libItems.filter(isGroupedFormat);
+          const flat = libItems.filter((item) => !isGroupedFormat(item));
+          const frag = document.createDocumentFragment();
+          flat.forEach(item => frag.appendChild(createFileNode(item)));
+          body.appendChild(frag);
+          if (grouped.length) appendGrouped(body, grouped);
         } else {
           // Group by format subfolders
           const formats = ['MOD', 'XM', 'S3M', 'IT', 'SPC'];
@@ -3862,7 +3995,12 @@ class WebTrackerApp {
             if (!isSubCollapsed) {
               const subBody = document.createElement('div');
               subBody.className = 'vfs-subfolder-contents';
-              fItems.forEach(item => subBody.appendChild(createFileNode(item)));
+              if (fItems.some(isGroupedFormat)) appendGrouped(subBody, fItems);
+              else {
+                const frag = document.createDocumentFragment();
+                fItems.forEach(item => frag.appendChild(createFileNode(item)));
+                subBody.appendChild(frag);
+              }
               subGroup.appendChild(subBody);
             }
 
@@ -3875,17 +4013,22 @@ class WebTrackerApp {
 
       container.appendChild(libFolder);
     }
+    if (this._vfsRevealCurrent && this.currentLibraryItem) {
+      const node = container.querySelector(
+        `.vfs-file-node[data-vfs-id="${this.currentLibraryItem.id}"]`);
+      if (node) {
+        node.scrollIntoView({ block: 'nearest' });
+        this._vfsRevealCurrent = false;
+      }
+    }
   }
 
   selectVfsItem(item, element) {
     this.selectedVfsItem = item;
 
-    // Highlight in DOM
-    const allItems = this.dom.vfsTreeContainer.querySelectorAll('.vfs-file-node');
-    allItems.forEach(el => el.classList.remove('selected'));
-    if (element) {
-      element.classList.add('selected');
-    }
+    if (this._vfsSelectedNode) this._vfsSelectedNode.classList.remove('selected');
+    this._vfsSelectedNode = element || null;
+    if (element) element.classList.add('selected');
 
     // Populate Details Card
     if (this.dom.vfsDetailsCard) {

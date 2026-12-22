@@ -1988,14 +1988,14 @@ async function loadQueueItem(item, { autoplay = false, pushHistory = true } = {}
   notice(warnings.length
     ? `loaded with warnings: ${warnings[0]}${warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ''}`
     : '');
-  if (autoplay) { try { await a.audio.play(); } catch (e) {} }
+  if (autoplay) { try { await a.playCurrent(); } catch (e) {} }
   updateSongInfo(); buildMixer(); updateTitle();
   return true;
 }
 
 export async function nextSong({ manual = true } = {}) {
   const a = app();
-  const wasPlaying = !!(a && a.audio && a.audio.isPlaying);
+  const wasPlaying = !!(a && a.isCurrentPlaying && a.isCurrentPlaying());
   const item = pickNextItem({ manual });
   if (!item) return false;
   return loadQueueItem(item, { autoplay: wasPlaying || !manual });
@@ -2003,7 +2003,7 @@ export async function nextSong({ manual = true } = {}) {
 
 export async function previousSong() {
   const a = app();
-  const wasPlaying = !!(a && a.audio && a.audio.isPlaying);
+  const wasPlaying = !!(a && a.isCurrentPlaying && a.isCurrentPlaying());
   const prev = playHistory.pop();
   if (prev) return loadQueueItem(prev, { autoplay: wasPlaying, pushHistory: false });
   const items = contextItems();
@@ -2016,17 +2016,25 @@ export async function previousSong() {
 
 async function handleSongEnd() {
   if (mode() !== 'player') return;
-  if (repeatMode === 'one') return; // audio loops; should not fire
+  if (repeatMode === 'one') {
+    const a = app();
+    if (a && a.spcPlayer) { a.spcPlayer.seek(0); a.playCurrent(); }
+    return; // module audio loops itself
+  }
   const advanced = await nextSong({ manual: false });
   if (!advanced) {
     const a = app();
-    if (a && a.audio) a.audio.stop();
+    if (a && a.stopCurrent) a.stopCurrent();
     notice(shuffleOn
       ? 'shuffle played everything in this filter — repeat all for endless shuffle'
       : 'end of this filter — repeat all to keep going');
   }
 }
 
+if (typeof window !== 'undefined' && !window._trackistSpcEndedBound) {
+  window._trackistSpcEndedBound = true;
+  window.addEventListener('trackist:spc-ended', () => { handleSongEnd(); });
+}
 function applyRepeatToAudio() {
   const a = app();
   if (!a || !a.audio) return;

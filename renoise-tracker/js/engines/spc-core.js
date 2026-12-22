@@ -355,7 +355,12 @@ export class SpcEngine {
     for (let i = 0; i < 3; i++) {
       const enabled = !!(value & (1 << i));
       const t = this.timers[i];
-      if (enabled && (!t.enabled || !initial)) {
+      // only a 0->1 enable edge resets the timer. drivers rewrite
+      // $f1 with the same enable bits every main-loop pass; resetting
+      // on rewrite starves timer output and the driver waits forever
+      // after one note (oz dec 21, spc-590). snapshot load (initial)
+      // adopts enabled state without inventing a reset edge.
+      if (enabled && !t.enabled && !initial) {
         t.stage = 0; t.count = 0; t.out = 0;
       }
       if (!enabled) { t.stage = 0; t.count = 0; }

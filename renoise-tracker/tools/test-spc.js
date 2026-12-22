@@ -127,6 +127,15 @@ check('metadata title/artist/duration',
   t.tickTimers(16 * 4);
   check('timer2 counts', t.read(0xff) >= 3, `out seen`);
   check('timer out clears on read', t.read(0xff) === 0);
+  // oz dec 21 one-tone bug: drivers rewrite $f1 control with the
+  // same enable bits every main-loop pass (spc-590 does). only a
+  // 0->1 enable edge resets a timer; rewriting 1 must not starve
+  // timer output or the driver waits forever after one note.
+  const rw = new SpcEngine(); rw.load(spc);
+  rw.write(0xfa, 2); rw.write(0xf1, 0x01); // timer0 target 2
+  for (let i = 0; i < 40; i++) { rw.tickTimers(128); rw.write(0xf1, 0x01); }
+  check('timer control rewrite does not reset timer', rw.read(0xfd) > 0,
+    `out=${rw.timers[0].out} count=${rw.timers[0].count}`);
 }
 
 // full render: nonzero, stereo, deterministic, voice mute works

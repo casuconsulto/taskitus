@@ -2,7 +2,7 @@
 // explorer (dec 17, 2026). the server side is api/music/_passkey.js;
 // a passkey login mints the same music_session cookie as the
 // passcode. passcode stays the fallback everywhere this is offered.
-// shared cross-device shape (oz dec 20, 2026): rp casuconsulto.click,
+// shared cross-device shape: rp is this host (oz 2026-12-22),
 // residentKey required (discoverable/synced), transports
 // [internal, hybrid] preserved end-to-end so desktop offers the
 // cross-device qr path. a credential enrolled on desktop in a
@@ -60,7 +60,7 @@
     + 'profile that does not sync to this phone) cannot appear here. log in with the '
     + 'passcode, then enroll once on this phone with a synced provider (icloud, '
     + 'google, or your password manager) — that resident credential is '
-    + 'casuconsulto.click-wide and syncs from there.';
+    + 'for this surface and syncs from there.';
 
   // -> Promise<{}> ; rejects with a user-readable message. the
   // session rides the music_session cookie the server sets.
@@ -68,13 +68,14 @@
     if (!supported()) return Promise.reject(new Error('passkeys are not supported in this browser — use the passcode.'));
     return post('/api/music/auth/passkey/options', {}).then(function (out) {
       if (out.status !== 200) throw new Error((out.d && out.d.error) || 'passkey login is unavailable right now.');
-      if (!out.d.allow_credentials || !out.d.allow_credentials.length) {
+      // per-host rp + discoverable login: empty allowCredentials.
+      if (!out.d.enrolled) {
         if (out.d.legacy_rp_credentials) {
-          throw new Error('the enrolled passkey is bound to the old '
-            + 'music.casuconsulto.click address and cannot move to the shared '
-            + 'casuconsulto.click one. log in with the passcode and enroll once '
-            + 'here — the new resident credential syncs across devices with a '
-            + 'synced provider (icloud, google, or your password manager).');
+          throw new Error('the enrolled passkey is bound to the old shared '
+            + 'casuconsulto.click address and cannot move here. log in with '
+            + 'the passcode and enroll once on this surface — each surface '
+            + 'has its own passkey now, syncing across devices with a synced '
+            + 'provider (icloud, google, or your password manager).');
         }
         throw new Error('no passkey enrolled for music yet. ' + NOT_SYNCED);
       }
@@ -136,8 +137,8 @@
         },
       }).catch(function (e) {
         if (e && e.name === 'InvalidStateError') {
-          throw new Error('this authenticator already holds a casuconsulto.click '
-            + 'passkey — try log in with passkey. if the phone still offers '
+          throw new Error('this authenticator already holds a passkey for '
+            + 'this surface — try log in with passkey. if the phone still offers '
             + 'nothing, the desktop credential is platform-bound/non-synced: '
             + 'enroll here with a synced provider (icloud, google, or your '
             + 'password manager).');

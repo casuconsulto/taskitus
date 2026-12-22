@@ -98,7 +98,7 @@ test('shim pathname dispatch: passkey login-options reaches _passkey', async () 
   const r = await shimCall('POST', '/api/dashboard/passkey',
     { action: 'login-options' });
   assert.strictEqual(r.res.statusCode, 200, r.res.body);
-  assert.strictEqual(r.json.options.rpId, 'casuconsulto.click');
+  assert.strictEqual(r.json.options.rpId, 'dashboard.casuconsulto.click'); // per-host rp (oz 2026-12-22)
   assert.ok(r.json.token && r.json.options.challenge);
   // enrollment still session-gated through the pathname route
   const gated = await shimCall('POST', '/api/dashboard/passkey',

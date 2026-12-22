@@ -14,10 +14,16 @@
 //   remove            (session required) -> drop one credential
 //
 // storage: kv key dashboard:passkeys, a json array of
-// { id, spki, alg, counter, created, label, transports } — public keys
-// only, never anything secret. rp id is casuconsulto.click so one
-// enrolled passkey can later serve every subdomain property
-// (passkey-everywhere), while origins stay allowlisted per property.
+// { id, rp_id, spki, alg, counter, created, label, transports } —
+// public keys only, never anything secret. rp id is the property
+// host itself (oz 2026-12-22: shared apex rp casuconsulto.click
+// superseded — same rp + same user handle = one resident slot, so
+// enrolling one surface overwrites another). dashboard and
+// dashboard.preview are separate rps; records are keyed by rp_id
+// and every ceremony/list/remove is scoped to the request rp.
+// legacy apex records (no rp_id) are excluded: re-enroll per
+// surface via the passcode. login is discoverable: empty
+// allowCredentials, the platform offers only this host's passkey.
 // shared cross-device shape (oz dec 20, 2026): residentKey required
 // (discoverable/synced credential, never a per-device non-resident
 // one) and transports [internal, hybrid] preserved end-to-end —
@@ -30,8 +36,8 @@
 const crypto = require('crypto');
 const lib = require('./_lib');
 
-const RP_ID = 'casuconsulto.click';
 const RP_NAME = 'casuconsulto';
+const DEFAULT_RP_ID = 'dashboard.casuconsulto.click';
 const USER_ID = Buffer.from('oz').toString('base64url');
 const KV_KEY = 'dashboard:passkeys';
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -39,6 +45,19 @@ const ORIGINS = new Set([
   'https://dashboard.casuconsulto.click',
   'https://dashboard.preview.casuconsulto.click',
 ]);
+// rp for a request: the allowlisted Origin's hostname, else an
+// allowlisted Host, else the production host (curl/no-origin).
+// never client-supplied rp fields.
+function rpForRequest(req) {
+  const hosts = [...ORIGINS].map((o) => new URL(o).hostname);
+  const origin = req.headers && (req.headers.origin || req.headers.Origin);
+  if (origin && ORIGINS.has(origin)) return new URL(origin).hostname;
+  const host = String((req.headers && req.headers.host) || '')
+    .split(':')[0].trim().toLowerCase();
+  if (hosts.includes(host)) return host;
+  return DEFAULT_RP_ID;
+}
+const credsFor = (creds, rpId) => creds.filter((c) => c.rp_id === rpId);
 // COSE alg -> node verify params. -7 ES256, -8 EdDSA, -257 RS256.
 const ALGS = [-7, -8, -257];
 // cross-device transports every descriptor carries, unioned with
@@ -61,17 +80,18 @@ const b64u = (buf) => Buffer.from(buf).toString('base64url');
 const unb64u = (s) => Buffer.from(String(s || ''), 'base64url');
 
 // ------------------------------------------------------------ challenge --
-function challengeToken(purpose) {
+function challengeToken(purpose, rpId) {
   const nonce = crypto.randomBytes(32);
   const payload = Buffer.from(JSON.stringify({
-    v: 1, purpose, exp: Date.now() + CHALLENGE_TTL_MS, n: b64u(nonce),
+    v: 1, purpose, rp: rpId || null,
+    exp: Date.now() + CHALLENGE_TTL_MS, n: b64u(nonce),
   })).toString('base64url');
   const sig = crypto.createHmac('sha256', lib.sessionSecret())
     .update('passkey:' + payload).digest('base64url');
   return { challenge: b64u(nonce), token: `${payload}.${sig}` };
 }
 
-function verifyChallengeToken(token, purpose, challengeB64u) {
+function verifyChallengeToken(token, purpose, challengeB64u, rpId) {
   if (!token || !lib.sessionSecret()) return false;
   const [payload, sig] = String(token).split('.');
   if (!payload || !sig) return false;
@@ -81,6 +101,7 @@ function verifyChallengeToken(token, purpose, challengeB64u) {
   try {
     const d = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     return d.v === 1 && d.purpose === purpose && d.exp > Date.now()
+      && (rpId === undefined || d.rp === rpId)
       && lib.timingSafeEqual(d.n, challengeB64u);
   } catch { return false; }
 }
@@ -161,17 +182,20 @@ function coseToSpki(cose) {
   return { spki: b64u(key.export({ type: 'spki', format: 'der' })), alg };
 }
 
+// rp is the clientData origin's host — the ceremony the browser
+// actually ran — bound into the challenge token at options time.
 function checkClientData(clientDataJSON, type, token, purpose) {
   const cd = JSON.parse(Buffer.from(clientDataJSON).toString('utf8'));
   if (cd.type !== type) throw new Error('wrong clientdata type');
   if (!ORIGINS.has(cd.origin)) throw new Error('origin not allowed');
-  if (!verifyChallengeToken(token, purpose, cd.challenge))
+  const rpId = new URL(cd.origin).hostname;
+  if (!verifyChallengeToken(token, purpose, cd.challenge, rpId))
     throw new Error('challenge invalid or expired');
-  return cd;
+  return { cd, rpId };
 }
 
-function checkRpAndFlags(auth) {
-  const want = crypto.createHash('sha256').update(RP_ID).digest();
+function checkRpAndFlags(auth, rpId) {
+  const want = crypto.createHash('sha256').update(rpId).digest();
   if (!crypto.timingSafeEqual(Buffer.from(auth.rpIdHash), want))
     throw new Error('rp id mismatch');
   if (!(auth.flags & 0x01)) throw new Error('user presence missing');
@@ -201,16 +225,21 @@ module.exports = async (req, res) => {
 
   try {
     if (action === 'login-options') {
-      const { challenge, token } = challengeToken('login');
-      let allow = [];
+      const rpId = rpForRequest(req);
+      const { challenge, token } = challengeToken('login', rpId);
+      let enrolled = 0; let legacy = 0;
       try {
-        allow = (await loadCreds()).map(credentialDescriptor);
-      } catch { /* kv down: discoverable-credential flow still works */ }
+        const all = await loadCreds();
+        enrolled = credsFor(all, rpId).length;
+        legacy = all.length - enrolled;
+      } catch { /* kv down: discoverable flow still offered */ }
       return lib.sendJson(res, 200, {
-        ok: true, token,
+        ok: true, token, enrolled, legacy_rp_credentials: legacy,
         options: {
-          challenge, rpId: RP_ID, timeout: 60000,
-          userVerification: 'preferred', allowCredentials: allow,
+          // discoverable login: empty allowCredentials; rpId is
+          // this host, so only this surface's passkey is offered.
+          challenge, rpId, timeout: 60000,
+          userVerification: 'preferred', allowCredentials: [],
         },
       });
     }
@@ -220,11 +249,12 @@ module.exports = async (req, res) => {
       const resp = cred.response || {};
       const clientDataJSON = unb64u(resp.clientDataJSON);
       const authData = unb64u(resp.authenticatorData);
-      checkClientData(clientDataJSON, 'webauthn.get', body.token, 'login');
+      const { rpId } = checkClientData(
+        clientDataJSON, 'webauthn.get', body.token, 'login');
       const auth = parseAuthData(authData, false);
-      checkRpAndFlags(auth);
+      checkRpAndFlags(auth, rpId);
       const creds = await loadCreds();
-      const stored = creds.find((c) => c.id === cred.id);
+      const stored = creds.find((c) => c.id === cred.id && c.rp_id === rpId);
       if (!stored) return lib.sendError(res, 401, 'unknown passkey');
       const key = crypto.createPublicKey({
         key: unb64u(stored.spki), format: 'der', type: 'spki',
@@ -253,13 +283,14 @@ module.exports = async (req, res) => {
     if (!lib.requireUi(req, res)) return;
 
     if (action === 'register-options') {
-      const { challenge, token } = challengeToken('register');
-      const creds = await loadCreds();
+      const rpId = rpForRequest(req);
+      const { challenge, token } = challengeToken('register', rpId);
+      const creds = credsFor(await loadCreds(), rpId);
       return lib.sendJson(res, 200, {
         ok: true, token,
         options: {
           challenge,
-          rp: { id: RP_ID, name: RP_NAME },
+          rp: { id: rpId, name: RP_NAME },
           user: { id: USER_ID, name: 'oz', displayName: 'oz' },
           pubKeyCredParams: ALGS.map((alg) => ({ type: 'public-key', alg })),
           timeout: 60000,
@@ -277,18 +308,19 @@ module.exports = async (req, res) => {
       const cred = body.credential || {};
       const resp = cred.response || {};
       const clientDataJSON = unb64u(resp.clientDataJSON);
-      checkClientData(clientDataJSON, 'webauthn.create', body.token, 'register');
+      const { rpId } = checkClientData(
+        clientDataJSON, 'webauthn.create', body.token, 'register');
       const att = cborRead(unb64u(resp.attestationObject), 0)[0];
       if (att.get('fmt') !== 'none') throw new Error('attestation format unsupported');
       const auth = parseAuthData(att.get('authData'), true);
-      checkRpAndFlags(auth);
+      checkRpAndFlags(auth, rpId);
       const { spki, alg } = coseToSpki(auth.cose);
       if (!ALGS.includes(alg)) throw new Error('unsupported alg');
       const id = b64u(auth.credId);
       const creds = await loadCreds();
       const transports = unionTransports(
         body.transports || (cred.response && cred.response.transports));
-      const existing = creds.find((c) => c.id === id);
+      const existing = creds.find((c) => c.id === id && c.rp_id === rpId);
       if (existing) {
         // backfill transports on a pre-shape credential re-presented
         existing.transports = unionTransports(
@@ -297,7 +329,7 @@ module.exports = async (req, res) => {
         return lib.sendJson(res, 200, { ok: true, id, already: true });
       }
       creds.push({
-        id, spki, alg, counter: auth.counter, transports,
+        id, rp_id: rpId, spki, alg, counter: auth.counter, transports,
         created: new Date().toISOString(),
         label: String(body.label || '').slice(0, 80),
       });
@@ -306,11 +338,12 @@ module.exports = async (req, res) => {
     }
 
     if (action === 'list') {
-      const creds = await loadCreds();
+      const rpId = rpForRequest(req);
+      const creds = credsFor(await loadCreds(), rpId);
       return lib.sendJson(res, 200, {
-        ok: true,
+        ok: true, rp_id: rpId,
         credentials: creds.map((c) => ({
-          id: c.id, alg: c.alg, created: c.created,
+          id: c.id, rp_id: c.rp_id, alg: c.alg, created: c.created,
           label: c.label || '', lastUsed: c.lastUsed || null,
           transports: unionTransports(c.transports),
         })),
@@ -318,10 +351,14 @@ module.exports = async (req, res) => {
     }
 
     if (action === 'remove') {
+      const rpId = rpForRequest(req);
       const creds = await loadCreds();
-      const next = creds.filter((c) => c.id !== body.id);
+      // scoped: only this rp's record goes; siblings/legacy stay.
+      const next = creds.filter(
+        (c) => !(c.id === body.id && c.rp_id === rpId));
       await saveCreds(next);
-      return lib.sendJson(res, 200, { ok: true, count: next.length });
+      return lib.sendJson(res, 200,
+        { ok: true, count: credsFor(next, rpId).length });
     }
 
     return lib.sendError(res, 400, 'unknown action');
@@ -332,5 +369,6 @@ module.exports = async (req, res) => {
 
 module.exports._test = {
   cborRead, parseAuthData, coseToSpki, challengeToken,
-  verifyChallengeToken, RP_ID, KV_KEY, unionTransports, credentialDescriptor,
+  verifyChallengeToken, DEFAULT_RP_ID, rpForRequest, credsFor,
+  KV_KEY, unionTransports, credentialDescriptor,
 };

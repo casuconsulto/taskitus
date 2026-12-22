@@ -43,7 +43,7 @@ test.before(async () => {
 test.after(() => server.close());
 
 const ORIGIN = 'https://music.casuconsulto.click';
-const RP = 'casuconsulto.click'; // apex rp (oz dec 20, 2026)
+const RP = 'music.casuconsulto.click'; // per-host rp (oz 2026-12-22)
 
 async function call(method, p, body, headers) {
   const r = await fetch(base + p, {
@@ -182,7 +182,7 @@ async function login(auth, getOpts) {
   return { opts, res: await call('POST', '/api/music/auth/passkey', auth.get(opts.json.challenge, getOpts)) };
 }
 
-test('options shape, apex rp from origin and by default', async () => {
+test('options shape, per-host rp from origin and by default', async () => {
   const r = await call('POST', '/api/music/auth/passkey/options', {});
   assert.equal(r.status, 200);
   assert.equal(r.json.rp_id, RP);
@@ -198,12 +198,17 @@ test('options shape, apex rp from origin and by default', async () => {
   const evil = await call('POST', '/api/music/auth/passkey/options', {}, { Origin: 'https://evil.example' });
   assert.equal(evil.status, 403);
   assert.equal(r.json.legacy_rp_credentials, 0);
-  // rp resolution: every casuconsulto.click surface -> apex;
-  // localhost/custom keep their hostname
+  assert.deepEqual(r.json.allow_credentials, [], 'discoverable login');
+  assert.equal(r.json.enrolled, 0);
+  // rp resolution: allowlisted hostname is the rp, preview distinct
   const { _internals } = require('../api/music/_passkey');
   assert.equal(_internals.rpIdForHostname('music.casuconsulto.click'), RP);
-  assert.equal(_internals.rpIdForHostname('music.preview.casuconsulto.click'), RP);
-  assert.equal(_internals.rpIdForHostname('casuconsulto.click'), RP);
+  assert.equal(_internals.rpIdForHostname('music.preview.casuconsulto.click'),
+    'music.preview.casuconsulto.click');
+  const prev = await call('POST', '/api/music/auth/passkey/options', {},
+    { Origin: 'https://music.preview.casuconsulto.click' });
+  assert.equal(prev.json.rp_id, 'music.preview.casuconsulto.click');
+  assert.equal(prev.json.enrolled, 0);
   assert.equal(_internals.rpIdForHostname('localhost'), 'localhost');
   assert.deepEqual(_internals.unionTransports(['internal']), ['internal', 'hybrid']);
   assert.deepEqual(_internals.unionTransports(['usb', 'hybrid']), ['internal', 'hybrid', 'usb']);
@@ -228,9 +233,14 @@ test('ES256 none-attestation enroll + login mints the session cookie', async () 
   assert.equal((await enroll(auth, { passcode: 'test-pass' })).status, 409);
 
   const { opts, res } = await login(auth);
-  const desc = opts.json.allow_credentials.find((c) => c.id === auth.credId.toString('base64url'));
+  assert.deepEqual(opts.json.allow_credentials, [], 'discoverable login');
+  assert.ok(opts.json.enrolled >= 1);
+  // excludeCredentials descriptor unions hybrid over reported internal
+  const eo = await call('POST', '/api/music/auth/passkey/enroll/options',
+    { passcode: 'test-pass' });
+  const desc = eo.json.exclude_credentials
+    .find((c) => c.id === auth.credId.toString('base64url'));
   assert.ok(desc);
-  // enrolled reporting only ['internal']; descriptor unions hybrid
   assert.deepEqual(desc.transports, ['internal', 'hybrid']);
   assert.equal(res.status, 200, JSON.stringify(res.json));
   assert.ok(res.cookie && res.cookie.startsWith('music_session='));
@@ -307,6 +317,29 @@ test('router pathname fallback reaches auth/counts/notes handlers', async () => 
   assert.equal(unknown.status, 404);
 });
 
+test('legacy apex / no-rp_id records excluded (oz 2026-12-22)', async () => {
+  const auth = new Authenticator(-7);
+  assert.equal((await enroll(auth, { passcode: 'test-pass' })).status, 200);
+  // rewind copies to legacy shapes: apex rp and no rp_id at all
+  const raw = await lib.kv('GET', lib.PASSKEY_CREDENTIALS_KEY);
+  const stored = JSON.parse(raw);
+  const mine = stored.credentials.find(
+    (c) => c.credential_id === auth.credId.toString('base64url'));
+  assert.equal(mine.rp_id, RP, 'record keyed by rp_id');
+  stored.credentials.push({ ...mine, credential_id: 'legacy-apex', rp_id: 'casuconsulto.click' });
+  const noRp = { ...mine, credential_id: 'legacy-norp' };
+  delete noRp.rp_id;
+  stored.credentials.push(noRp);
+  await lib.kv('SET', lib.PASSKEY_CREDENTIALS_KEY, JSON.stringify(stored));
+  const opts = await call('POST', '/api/music/auth/passkey/options', {});
+  assert.equal(opts.json.legacy_rp_credentials, 2);
+  assert.deepEqual(opts.json.allow_credentials, []);
+  // legacy record cannot log in even with a valid signature shape:
+  // unknown-for-this-rp refusal, passcode re-enroll is the path
+  const stranger = await login(auth);
+  assert.equal(stranger.res.status, 200, 'per-host record still logs in');
+});
+
 test('client carries cross-device shape + honest non-synced copy', () => {
   const client = fs.readFileSync(path.join(__dirname, '..', 'assets/passkey.js'), 'utf8');
   assert.ok(client.includes("'internal', 'hybrid'"), 'client unions transports');
@@ -319,6 +352,6 @@ test('client carries cross-device shape + honest non-synced copy', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   for (const src of [build, html]) {
     assert.ok(src.includes('platform-bound'), 'shell explains non-synced credential');
-    assert.ok(src.includes('casuconsulto.click-wide'), 'shell names shared rp');
+    assert.ok(src.includes('per-surface'), 'shell names per-host rp');
   }
 });

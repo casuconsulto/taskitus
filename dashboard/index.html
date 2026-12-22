@@ -4815,7 +4815,7 @@ img,canvas,video,svg{max-width:100%}
       <button type="submit" id="gateBtn">unlock</button>
     </form>
     <button type="button" id="passkeyBtn" class="hidden">unlock with passkey</button>
-    <p class="gate-passkey-note hidden" id="passkeyNote">passkeys here are casuconsulto.click-wide and resident (discoverable/synced). if this phone offers none, the desktop credential may be platform-bound and non-synced (windows hello, or a browser profile that does not sync here) &mdash; unlock with the passcode, then enroll once on this phone with a synced provider (icloud, google, or your password manager).</p>
+    <p class="gate-passkey-note hidden" id="passkeyNote">passkeys here are per-surface (this host only) and resident (discoverable/synced). if this phone offers none, the desktop credential may be platform-bound and non-synced (windows hello, or a browser profile that does not sync here) &mdash; unlock with the passcode, then enroll once on this phone with a synced provider (icloud, google, or your password manager).</p>
   </div>
 </div>
 
@@ -6403,7 +6403,7 @@ function b64uToBuf(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.le
 function bufToB64u(buf){var b=new Uint8Array(buf),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function passkeyTransports(reported){var out=['internal','hybrid'];(reported||[]).forEach(function(t){if(typeof t==='string'&&out.indexOf(t)===-1)out.push(t);});return out;}
 function passkeyDescriptors(list){(list||[]).forEach(function(c){c.id=b64uToBuf(c.id);c.transports=passkeyTransports(c.transports);});return list;}
-var PASSKEY_NOT_SYNCED='no passkey was offered on this device. a passkey enrolled on desktop in a platform-bound, non-synced provider (windows hello, or a browser profile that does not sync to this phone) cannot appear here. unlock with the passcode, then enroll once on this phone with a synced provider (icloud, google, or your password manager) — that resident credential is casuconsulto.click-wide and syncs from there.';
+var PASSKEY_NOT_SYNCED='no passkey was offered on this device. a passkey enrolled on desktop in a platform-bound, non-synced provider (windows hello, or a browser profile that does not sync to this phone) cannot appear here. unlock with the passcode, then enroll once on this phone with a synced provider (icloud, google, or your password manager) — that resident credential is for this surface and syncs from there.';
 async function passkeyCall(payload){
   var res=await fetch('/api/dashboard/passkey',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   var j={};try{j=await res.json();}catch(e){}

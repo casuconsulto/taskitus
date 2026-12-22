@@ -34,11 +34,11 @@ function mockRes() {
     json(o) { this.body = JSON.stringify(o); return this; },
   };
 }
-async function call(body, cookie) {
+async function call(body, cookie, origin) {
   const res = mockRes();
-  await passkey({
-    method: 'POST', headers: cookie ? { cookie } : {}, body,
-  }, res);
+  const headers = { ...(cookie ? { cookie } : {}) };
+  if (origin) headers.origin = origin;
+  await passkey({ method: 'POST', headers, body }, res);
   return { res, json: JSON.parse(res.body || '{}') };
 }
 const sessionCookie = () =>
@@ -60,11 +60,11 @@ const cborMap = (pairs) => Buffer.concat(
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const jwk = publicKey.export({ format: 'jwk' });
 const credId = crypto.randomBytes(32);
-const rpHash = crypto.createHash('sha256').update('casuconsulto.click').digest();
+const RP = 'dashboard.casuconsulto.click'; // per-host rp (oz 2026-12-22)
 
-function authData(counter, withCred) {
+function authData(counter, withCred, rp) {
   const head = Buffer.alloc(37);
-  rpHash.copy(head, 0);
+  crypto.createHash('sha256').update(rp || RP).digest().copy(head, 0);
   head[32] = 0x01 | 0x04 | (withCred ? 0x40 : 0); // UP | UV | AT
   head.writeUInt32BE(counter, 33);
   if (!withCred) return head;
@@ -89,7 +89,7 @@ test('enrollment requires a session', async () => {
 test('register then login issues dashboard_session', async () => {
   const opts = await call({ action: 'register-options' }, sessionCookie());
   assert.strictEqual(opts.res.statusCode, 200);
-  assert.strictEqual(opts.json.options.rp.id, 'casuconsulto.click');
+  assert.strictEqual(opts.json.options.rp.id, RP);
   // shared cross-device shape (oz dec 20, 2026)
   assert.strictEqual(opts.json.options.authenticatorSelection.residentKey, 'required');
   assert.strictEqual(opts.json.options.authenticatorSelection.requireResidentKey, true);
@@ -114,14 +114,20 @@ test('register then login issues dashboard_session', async () => {
   const stored = JSON.parse(store.get('dashboard:passkeys'));
   assert.strictEqual(stored.length, 1);
   assert.ok(stored[0].spki && !JSON.stringify(stored).includes('private'));
+  assert.strictEqual(stored[0].rp_id, RP, 'record keyed by rp_id');
   // reported transports stored unioned with [internal, hybrid]
   assert.deepStrictEqual(stored[0].transports, ['internal', 'hybrid']);
 
   const lo = await call({ action: 'login-options' });
-  assert.strictEqual(lo.json.options.allowCredentials.length, 1);
-  assert.strictEqual(lo.json.options.rpId, 'casuconsulto.click');
-  assert.deepStrictEqual(lo.json.options.allowCredentials[0].transports,
-    ['internal', 'hybrid'], 'allowCredentials carry cross-device transports');
+  assert.deepStrictEqual(lo.json.options.allowCredentials, [],
+    'discoverable login: empty allowCredentials');
+  assert.strictEqual(lo.json.options.rpId, RP);
+  assert.strictEqual(lo.json.enrolled, 1);
+  assert.strictEqual(lo.json.legacy_rp_credentials, 0);
+  // excludeCredentials still carry cross-device transports
+  const ro = await call({ action: 'register-options' }, sessionCookie());
+  assert.deepStrictEqual(ro.json.options.excludeCredentials[0].transports,
+    ['internal', 'hybrid']);
   const cd = clientData('webauthn.get', lo.json.options.challenge);
   const ad = authData(1, false);
   const sig = crypto.sign('sha256', Buffer.concat(
@@ -176,6 +182,44 @@ test('bad signature and wrong origin refuse', async () => {
     },
   });
   assert.strictEqual(wrongOrigin.res.statusCode, 400);
+});
+
+test('legacy apex + preview rp excluded/scoped (oz 2026-12-22)', async () => {
+  // seed a legacy apex record (no rp_id) beside the enrolled one
+  const stored = JSON.parse(store.get('dashboard:passkeys'));
+  stored.push({ ...stored[0], id: 'legacy-apex-id', rp_id: undefined });
+  store.set('dashboard:passkeys', JSON.stringify(stored));
+  const lo = await call({ action: 'login-options' });
+  assert.strictEqual(lo.json.enrolled, 1);
+  assert.strictEqual(lo.json.legacy_rp_credentials, 1);
+  // list/remove scoped to this rp: legacy record invisible, unremovable here
+  const list = await call({ action: 'list' }, sessionCookie());
+  assert.strictEqual(list.json.credentials.length, 1);
+  assert.strictEqual(list.json.rp_id, RP);
+  await call({ action: 'remove', id: 'legacy-apex-id' }, sessionCookie());
+  assert.strictEqual(JSON.parse(store.get('dashboard:passkeys')).length, 2);
+  // preview host is its own rp: nothing enrolled there, challenge binds it
+  const prev = 'https://dashboard.preview.casuconsulto.click';
+  const plo = await call({ action: 'login-options' }, null, prev);
+  assert.strictEqual(plo.json.options.rpId, 'dashboard.preview.casuconsulto.click');
+  assert.strictEqual(plo.json.enrolled, 0);
+  // prod credential cannot answer a preview ceremony (rp hash + scope)
+  const cd = clientData('webauthn.get', plo.json.options.challenge, prev);
+  const ad = authData(5, false);
+  const sig = crypto.sign('sha256', Buffer.concat(
+    [ad, crypto.createHash('sha256').update(cd).digest()]), privateKey);
+  const cross = await call({
+    action: 'login', token: plo.json.token,
+    credential: {
+      id: credId.toString('base64url'),
+      response: {
+        clientDataJSON: cd.toString('base64url'),
+        authenticatorData: ad.toString('base64url'),
+        signature: sig.toString('base64url'),
+      },
+    },
+  }, null, prev);
+  assert.strictEqual(cross.res.statusCode, 400, cross.res.body);
 });
 
 test('shell carries passkey gate button + enrollment, passcode stays', () => {

@@ -17,19 +17,19 @@
 //   POST /api/music/auth/passkey/enroll/options   { passcode } | session
 //   POST /api/music/auth/passkey/enroll           { passcode } | session
 //
-// rp_id is the apex casuconsulto.click (oz dec 20, 2026: one
-// credential everywhere — residentKey required, transports
-// [internal, hybrid] preserved end-to-end, no per-device copy).
-// preview origins (music.preview.casuconsulto.click) share the apex
-// rp; localhost/custom origins keep their own hostname rp, and
-// MUSIC_PASSKEY_ORIGINS replaces the origin allowlist. credentials
-// enrolled under the old music.casuconsulto.click rp are bound to
-// that rp and cannot assert under the apex: login-options counts
-// them as legacy_rp_credentials so the ui can say re-enroll once
-// honestly instead of failing silently, and enroll-options does
-// not exclude them, so the same authenticator can mint the apex
-// credential. (live check dec 20: 0 credentials offered under the
-// old rp, so no enrolled credential is stranded by the move.)
+// rp_id is the property host itself (oz 2026-12-22: shared apex rp
+// casuconsulto.click superseded — same rp + same user handle = one
+// resident slot, enrolling one surface overwrites another).
+// music and music.preview are separate rps; residentKey required,
+// transports [internal, hybrid] preserved end-to-end. records are
+// keyed by rp_id; ceremonies/exclude scoped per rp; login is
+// discoverable (empty allow_credentials). legacy apex records and
+// records with no rp_id are excluded — login-options counts them
+// as legacy_rp_credentials so the ui can say re-enroll via
+// passcode honestly; enroll-options does not exclude them, so the
+// same authenticator can mint this host's credential. (records
+// enrolled under the pre-apex music host rp match this rp again
+// and work as-is.) MUSIC_PASSKEY_ORIGINS replaces the allowlist.
 // storage is the store the music api already uses (lib.kv — file
 // store on the shim box when no kv env, see _lib.js):
 //   music:passkey:credentials, music:passkey:challenge:<sha256>
@@ -41,7 +41,7 @@ const lib = require('./_lib');
 const TIMEOUT_MS = 120000;
 const CHALLENGE_TTL_SECONDS = 300;
 const DEFAULT_ORIGIN = 'https://music.casuconsulto.click';
-const APEX_RP_ID = 'casuconsulto.click';
+const APEX_RP_ID = 'casuconsulto.click'; // legacy only, never issued
 // cross-device transports every descriptor carries, unioned with
 // whatever the authenticator reported at enrollment, so desktop
 // offers the hybrid (qr) path to a phone instead of local-only.
@@ -90,16 +90,13 @@ function allowedOrigins() {
 // -> { origin, rp_id } or null when the Origin header names a site
 // that may not use these passkeys.
 function rpIdForHostname(hostname) {
-  // any casuconsulto.click surface uses the apex rp, so one resident
-  // credential serves every subdomain; anything else (localhost,
-  // custom allowlisted origin) keeps its own hostname.
-  if (hostname === APEX_RP_ID || hostname.endsWith('.' + APEX_RP_ID)) return APEX_RP_ID;
+  // per-host rp: the allowlisted origin's hostname is the rp.
   return hostname;
 }
 
 function resolveOrigin(req) {
   const header = req.headers && (req.headers.origin || req.headers.Origin);
-  if (!header) return { origin: DEFAULT_ORIGIN, rp_id: APEX_RP_ID };
+  if (!header) return { origin: DEFAULT_ORIGIN, rp_id: rpIdForHostname(new URL(DEFAULT_ORIGIN).hostname) };
   let url;
   try { url = new URL(String(header)); } catch (e) { return null; }
   const origin = url.origin;
@@ -354,9 +351,9 @@ async function loginOptions(req, res) {
   const resolved = resolveOrigin(req);
   if (!resolved) return lib.sendError(res, 403, 'passkey: origin not allowed');
   const all = await loadCredentials();
-  const credentials = all.filter((c) => !c.rp_id || c.rp_id === resolved.rp_id);
-  // enrolled under a pre-apex rp: bound there, unusable here; the
-  // count lets the ui name the one-time re-enroll instead of a
+  const credentials = all.filter((c) => c.rp_id === resolved.rp_id);
+  // legacy apex / no-rp_id / sibling-host records: unusable here;
+  // the count lets the ui name the one-time re-enroll instead of a
   // silent "no passkey found".
   const legacy = all.length - credentials.length;
   const challenge = await issueChallenge('login', resolved.origin, resolved.rp_id);
@@ -364,7 +361,9 @@ async function loginOptions(req, res) {
     ok: true,
     challenge,
     rp_id: resolved.rp_id,
-    allow_credentials: credentials.map(credentialDescriptor),
+    // discoverable login: empty allow list, rp scopes the picker.
+    allow_credentials: [],
+    enrolled: credentials.length,
     legacy_rp_credentials: legacy,
     timeout: TIMEOUT_MS,
   });
@@ -379,7 +378,7 @@ async function loginFinish(req, res, body) {
   const credentials = await loadCredentials();
   const cred = credentials.find((c) => c.credential_id === credentialId);
   if (!cred) return lib.sendError(res, 401, 'passkey: unknown credential');
-  if (cred.rp_id && cred.rp_id !== record.rp_id) {
+  if (cred.rp_id !== record.rp_id) {
     return lib.sendError(res, 401, 'passkey: credential is for another rp');
   }
   const auth = parseAuthData(authDataBuf);
@@ -409,7 +408,7 @@ async function enrollOptions(req, res, body) {
     return lib.sendError(res, 401, 'passkey enrollment needs the passcode or a logged-in session');
   }
   const credentials = (await loadCredentials())
-    .filter((c) => !c.rp_id || c.rp_id === resolved.rp_id);
+    .filter((c) => c.rp_id === resolved.rp_id);
   const challenge = await issueChallenge('enroll', resolved.origin, resolved.rp_id);
   return lib.sendJson(res, 200, {
     ok: true,
@@ -481,7 +480,7 @@ async function enrollFinish(req, res, body) {
     return lib.sendError(res, 400, `passkey: unsupported attestation format ${String(fmt)}`);
   }
   const credentials = await loadCredentials();
-  if (credentials.some((c) => c.credential_id === credentialId)) {
+  if (credentials.some((c) => c.credential_id === credentialId && c.rp_id === record.rp_id)) {
     return lib.sendError(res, 409, 'passkey: credential already enrolled');
   }
   const transports = unionTransports(body.transports);

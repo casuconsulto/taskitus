@@ -18,7 +18,7 @@
 // opened or dropped, so the decoder costs everyone else zero.
 
 import { isSpcBytes, parseSpcMetadata }
-  from './engines/spc-core.js?v=gbs-next-1';
+  from './engines/spc-core.js?v=wave-center-1';
 
 export const RSN_CAPS = {
   maxArchiveBytes: 64 * 1024 * 1024,
@@ -316,7 +316,7 @@ let workerSeq = 0;
 function decodeInWorker(bytes, caps) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(
-      new URL('./rsn-worker.js?v=gbs-next-1', import.meta.url));
+      new URL('./rsn-worker.js?v=wave-center-1', import.meta.url));
     const id = ++workerSeq;
     const timer = setTimeout(() => {
       worker.terminate();

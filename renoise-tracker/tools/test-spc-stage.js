@@ -45,6 +45,10 @@ check('flags noise/pmod/echo per voice',
 check('per-voice sample history ring present',
   v0.history && v0.history.length >= 128 &&
   [...v0.history].every((x) => Number.isFinite(x) && Math.abs(x) <= 1));
+check('spc envelope signed, no dc flag (unshifted)',
+  !v0.dcOffset && v0.historyMin.length === 256 &&
+  [...v0.historyMin].every((x, i) =>
+    x <= v0.history[i] && v0.history[i] <= v0.historyMax[i]));
 
 // host mute/solo: solo isolates, mute wins, seek reapplies.
 const fakeAudio = { init: async () => {}, ctx: null, masterGain: null };

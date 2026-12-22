@@ -10,6 +10,7 @@ function check(name, cond, extra = '') {
 }
 
 import { mainFixture, buildGbs } from './gbs-fixture.js';
+import { dcOffsetFor } from '../js/spc-stage.js';
 
 const fixture = mainFixture();
 check('detect gbs bytes', isGbsBytes(fixture));
@@ -51,6 +52,38 @@ check('voice history is 256pt decimated window',
   snap.every((v) => v.waveform.length === 256) &&
   snap[0].waveform.some((x) => x !== 0),
   JSON.stringify(snap.map((v) => v.waveform.length)));
+
+// waveform origin (oz dec 21): gb dac is unipolar, history
+// carries min/max envelope + dcOffset flag; dc-removed
+// envelope straddles the central axis, flat dc sits on it.
+check('gbs voices flag dc offset + envelope present',
+  snap.every((v) => v.dcOffset === true &&
+    v.historyMin.length === 256 && v.historyMax.length === 256 &&
+    [...v.historyMin].every((x, i) => x <= v.historyMax[i])));
+{
+  // unipolar pulse: buckets span +1 (digital 0) to ~-0.07
+  // (volume 8); midpoint mean is the pedestal, removed
+  // envelope must cross zero both ways, not pin to top.
+  const mn = new Float32Array(256).fill(-0.07);
+  const mx = new Float32Array(256).fill(1);
+  const off = dcOffsetFor(mn, mx);
+  check('unipolar pulse centers around axis',
+    Math.abs(off - 0.465) < 0.01 &&
+    mx[0] - off > 0.4 && mn[0] - off < -0.4,
+    `off=${off}`);
+  const flatMin = new Float32Array(256).fill(1);
+  const flatMax = new Float32Array(256).fill(1);
+  check('flat dc collapses to axis',
+    Math.abs(1 - dcOffsetFor(flatMin, flatMax)) < 1e-9);
+  // live voices: dc-removed envelope not all one side
+  const v0 = snap[0];
+  const lo = Math.min(...v0.historyMin);
+  const hi = Math.max(...v0.historyMax);
+  const liveOff = dcOffsetFor(v0.historyMin, v0.historyMax);
+  check('live pulse envelope straddles axis',
+    hi - liveOff > 0.05 && lo - liveOff < -0.05,
+    `lo=${lo} hi=${hi} off=${liveOff}`);
+}
 
 // determinism
 const e2 = new GbsEngine();

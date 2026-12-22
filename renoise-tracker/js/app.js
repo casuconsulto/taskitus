@@ -6,13 +6,13 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=gbs-next-1';
-import { isSpcBytes } from './engines/spc-core.js?v=gbs-next-1';
-import { SpcPlayer } from './engines/spc-player.js?v=gbs-next-1';
-import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=gbs-next-1';
-import { GbsPlayer } from './engines/gbs-player.js?v=gbs-next-1';
-import { createSpcStage } from './spc-stage.js?v=gbs-next-1';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=gbs-next-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=wave-center-1';
+import { isSpcBytes } from './engines/spc-core.js?v=wave-center-1';
+import { SpcPlayer } from './engines/spc-player.js?v=wave-center-1';
+import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=wave-center-1';
+import { GbsPlayer } from './engines/gbs-player.js?v=wave-center-1';
+import { createSpcStage } from './spc-stage.js?v=wave-center-1';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=wave-center-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -2355,7 +2355,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=gbs-next-1');
+      const { decodeRsnSet } = await import('./rsn.js?v=wave-center-1');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];

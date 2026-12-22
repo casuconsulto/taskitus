@@ -174,8 +174,13 @@ class Voice {
     // one point per 16 samples (2khz), 256 points = 128ms.
     // display only; never feeds back into rendering.
     this.history = new Float32Array(256);
+    this.historyMin = new Float32Array(256);
+    this.historyMax = new Float32Array(256);
     this.historyPos = 0; this.historyPeak = 0;
+    this.bucketMin = 0; this.bucketMax = 0;
     this.snapHistory = new Float32Array(256);
+    this.snapHistoryMin = new Float32Array(256);
+    this.snapHistoryMax = new Float32Array(256);
   }
 }
 
@@ -331,9 +336,13 @@ export class SpcEngine {
       const volR = s8(this.dsp[base + 1]);
       const mag = Math.abs(volL) + Math.abs(volR);
       const history = voice.snapHistory; // reused, stage reads now
+      const historyMin = voice.snapHistoryMin;
+      const historyMax = voice.snapHistoryMax;
       for (let i = 0; i < history.length; i++) {
-        history[i] = voice.history[
-          (voice.historyPos + i) % history.length];
+        const at = (voice.historyPos + i) % history.length;
+        history[i] = voice.history[at];
+        historyMin[i] = voice.historyMin[at];
+        historyMax[i] = voice.historyMax[at];
       }
       return {
         index: v,
@@ -351,7 +360,7 @@ export class SpcEngine {
         muted: voice.muted,
         meter: voice.meter,
         ended: voice.ended || voice.blockEnd,
-        history,
+        history, historyMin, historyMax,
       };
     });
   }
@@ -1034,9 +1043,14 @@ export class SpcEngine {
     if (Math.abs(outNorm) > Math.abs(voice.historyPeak)) {
       voice.historyPeak = outNorm;
     }
+    if (outNorm < voice.bucketMin) voice.bucketMin = outNorm;
+    if (outNorm > voice.bucketMax) voice.bucketMax = outNorm;
     if ((this.samplesRendered & 15) === 0) {
       voice.history[voice.historyPos] = voice.historyPeak;
+      voice.historyMin[voice.historyPos] = voice.bucketMin;
+      voice.historyMax[voice.historyPos] = voice.bucketMax;
       voice.historyPeak = 0;
+      voice.bucketMin = 0; voice.bucketMax = 0;
       voice.historyPos =
         (voice.historyPos + 1) % voice.history.length;
     }

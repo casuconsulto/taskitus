@@ -21,6 +21,22 @@ function fmtRate(hz) {
     ? `${(hz / 1000).toFixed(1)}khz`
     : `${Math.round(hz)}hz`;
 }
+// dc offset of a min/max envelope: mean bucket midpoint.
+// gb dac output is unipolar (digital 0 = +1, full = -1), so
+// its waveform honestly sits on a dc pedestal; the stage
+// draws the ac component around the central axis and labels
+// it dc-removed (oz dec 21: origin at top feels odd). spc
+// output is signed around zero and is not shifted.
+export function dcOffsetFor(historyMin, historyMax) {
+  const n = Math.min(historyMin?.length || 0,
+    historyMax?.length || 0);
+  if (!n) return 0;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    sum += ((historyMin[i] || 0) + (historyMax[i] || 0)) / 2;
+  }
+  return sum / n;
+}
 function fmtPan(pan) {
   if (Math.abs(pan) < 0.08) return 'pan ctr';
   const side = pan < 0 ? 'L' : 'R';
@@ -178,21 +194,46 @@ export function createSpcStage(mount) {
     ctx.beginPath();
     ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
     const hist = snap.history || snap.waveform || [];
+    const histMin = snap.historyMin || hist;
+    const histMax = snap.historyMax || hist;
     const n = hist.length;
-    ctx.beginPath();
+    // central axis is zero. dc-offset sources (gbs) are
+    // drawn dc-removed: envelope midpoint mean subtracted,
+    // asymmetry preserved, flat dc collapses to the axis.
+    const offset = snap.dcOffset
+      ? dcOffsetFor(histMin, histMax) : 0;
+    const amp = h / 2 - 1;
+    const yOf = (v) => h / 2 -
+      Math.max(-1, Math.min(1, (v || 0) - offset)) * amp;
     if (n > 1) {
-      // one vertex per history point, linearly placed: no
-      // nearest-neighbour steps across the canvas width.
+      // min/max envelope, one bucket per vertex: symmetric
+      // around the axis unless the signal genuinely isn't.
+      ctx.beginPath();
       for (let i = 0; i < n; i++) {
         const x = i * (w - 1) / (n - 1);
-        const y = h / 2 - (hist[i] || 0) * (h / 2 - 1);
+        const y = yOf(histMax[i]);
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
+      for (let i = n - 1; i >= 0; i--) {
+        ctx.lineTo(i * (w - 1) / (n - 1), yOf(histMin[i]));
+      }
+      ctx.closePath();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = snap.muted ? c.waveDim : c.wave;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      // midpoint trace over the envelope.
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = i * (w - 1) / (n - 1);
+        const y = yOf(((histMin[i] || 0) + (histMax[i] || 0)) / 2);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = snap.muted ? c.waveDim : c.wave;
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
     }
-    ctx.strokeStyle = snap.muted ? c.waveDim : c.wave;
-    ctx.lineWidth = 1.5;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
 
     const level = snap.env != null ? snap.env
       : Math.min(1, (snap.volume || 0) / 15);
@@ -217,7 +258,7 @@ export function createSpcStage(mount) {
       ? `${snap.name} · ${fmtRate(snap.frequency)} · ${fmtPan(pan)}` +
         (snap.kind === 'wave' ? ` · lvl ${snap.waveLevel}`
           : snap.kind === 'noise' ? ' · lfsr'
-          : ` · duty ${snap.duty}`)
+          : ` · duty ${snap.duty}`) + ' · dc removed'
       : `p:${snap.pitch.toString(16).padStart(4, '0')}` +
         ` · ${fmtRate(snap.rateHz)} · ${fmtPan(pan)}` +
         (snap.adsr ? ' · adsr' : ' · gain');
@@ -346,7 +387,9 @@ export function createSpcStage(mount) {
       note.textContent = isGbs
         ? 'game boy driver playback — the program in the file ' +
           'is running the 4 apu voices. no pattern grid exists ' +
-          'to show. subsongs queue in the explorer.'
+          'to show. subsongs queue in the explorer. waveforms ' +
+          'are dc-removed around the central axis (gb dac ' +
+          'output is unipolar).'
         : 'hardware snapshot playback — the driver program in ' +
           'the file is running the 8 dsp voices. no pattern ' +
           'grid exists to show.';

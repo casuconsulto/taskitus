@@ -109,7 +109,12 @@ function makeChannel(kind) {
     waveLevel: 0, wavePos: 0, waveBuffer: 0,
     lfsr: 0x7fff, noiseShift: 0, noiseWidth: false, noiseDiv: 0,
     digital: 0, meter: 0, history: new Float32Array(256),
-    historyPos: 0, historyPeak: 0, snapHistory: new Float32Array(256),
+    historyMin: new Float32Array(256),
+    historyMax: new Float32Array(256),
+    historyPos: 0, historyPeak: 0, bucketMin: 0, bucketMax: 0,
+    snapHistory: new Float32Array(256),
+    snapHistoryMin: new Float32Array(256),
+    snapHistoryMax: new Float32Array(256),
   };
 }
 
@@ -536,6 +541,12 @@ export class GbsEngine {
       if (Math.abs(analog) > Math.abs(ch.historyPeak)) {
         ch.historyPeak = analog;
       }
+      // min/max envelope per bucket: gb dac output is
+      // unipolar with dc offset (digital 0 = +1), peak-abs
+      // alone pinned the stage baseline to the top (oz dec
+      // 21). envelope lets the stage dc-remove honestly.
+      if (analog < ch.bucketMin) ch.bucketMin = analog;
+      if (analog > ch.bucketMax) ch.bucketMax = analog;
       if (nr51 & (1 << (i + 4))) left += analog;
       if (nr51 & (1 << i)) right += analog;
     }
@@ -543,7 +554,9 @@ export class GbsEngine {
     if (this.samplesRendered % 22 === 0) {
       for (const ch of this.voices) {
         ch.history[ch.historyPos] = ch.historyPeak;
-        ch.historyPeak = 0;
+        ch.historyMin[ch.historyPos] = ch.bucketMin;
+        ch.historyMax[ch.historyPos] = ch.bucketMax;
+        ch.historyPeak = 0; ch.bucketMin = 0; ch.bucketMax = 0;
         ch.historyPos = (ch.historyPos + 1) & 255;
       }
     }
@@ -1011,8 +1024,13 @@ export class GbsEngine {
     const names = ['pulse 1 · sweep', 'pulse 2', 'wave', 'noise'];
     return this.voices.map((ch, i) => {
       const history = ch.snapHistory; // reused, stage reads now
+      const historyMin = ch.snapHistoryMin;
+      const historyMax = ch.snapHistoryMax;
       for (let j = 0; j < 256; j++) {
-        history[j] = ch.history[(ch.historyPos + j) & 255];
+        const at = (ch.historyPos + j) & 255;
+        history[j] = ch.history[at];
+        historyMin[j] = ch.historyMin[at];
+        historyMax[j] = ch.historyMax[at];
       }
       return {
         index: i, name: names[i], kind: ch.kind,
@@ -1023,7 +1041,8 @@ export class GbsEngine {
         duty: ch.duty, waveLevel: ch.waveLevel,
         panLeft: !!(nr51 & (1 << (i + 4))),
         panRight: !!(nr51 & (1 << i)),
-        meter: ch.meter, waveform: history,
+        meter: ch.meter, waveform: history, historyMin, historyMax,
+        dcOffset: true,
       };
     });
   }

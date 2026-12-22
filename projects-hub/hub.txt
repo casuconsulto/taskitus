@@ -145,68 +145,74 @@ github — everything else public
 
 taskitus (JAVASCRIPT) — The source for this site and every project on it — the static sites, build scripts, and deploy tooling, kept in one public repo.
   https://github.com/casuconsulto/taskitus
+la-logos (PYTHON) — local unlimited dictation: go brain + wpf shell, casu-deck module later
+  https://github.com/casuconsulto/la-logos
+metapoiesis (JAVASCRIPT) — audio equivalent of HUD sunglasses: dumb puck, open ear, cloud agent, system that grows by conversation
+  https://github.com/casuconsulto/metapoiesis
 themes (PYTHON) — The central theme set for casuconsulto.click — themes are reskins, palettes are color schemes inside them; projects vendor the generated css.
   https://github.com/casuconsulto/themes
-casu-deck (C#) — global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required
-  https://github.com/casuconsulto/casu-deck
 specs () — every spec tacitus has written for oz, verbatim and unedited, so future archaeologists can watch the plans mutate in public
   https://github.com/casuconsulto/specs
-deploy-budget (PYTHON) — a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers
-  https://github.com/casuconsulto/deploy-budget
 casu (JAVASCRIPT) — deterministic front gate and librarian for casuconsulto infrastructure
   https://github.com/casuconsulto/casu
+tcpbot (RUBY) — Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.
+  https://github.com/casuconsulto/tcpbot
 343-harness (RUST) — A Rust service that routes all cloud AI inference through one OpenAI-compatible endpoint — providers, failover, and a usage ledger in one place.
   https://github.com/casuconsulto/343-harness
-casu-mcp (PYTHON) — one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl
-  https://github.com/casuconsulto/casu-mcp
-bownser (GO) — Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI
-  https://github.com/casuconsulto/bownser
-approve (JAVASCRIPT) — passkey approval page for oz's local-agent — approve.casuconsulto.click
-  https://github.com/casuconsulto/approve
-kinesys-service (PYTHON) — The Kinesys service — transcription, alignment and rendering behind the kinetic typography videos.
-  https://github.com/casuconsulto/kinesys-service
-ssr-host (JAVASCRIPT) — 
-  https://github.com/casuconsulto/ssr-host
+casu-deck (C#) — global keybinds + big-button window for la.playa, one autohotkey script, no browser tab required
+  https://github.com/casuconsulto/casu-deck
+agent-onboarding (PYTHON) — 
+  https://github.com/casuconsulto/agent-onboarding
 sigsegv (JAVASCRIPT) — glitch horde climbing a firewall — browser pachinko-rpg lane, offline pwa
   https://github.com/casuconsulto/sigsegv
-roland-in-the-deep (JAVASCRIPT) — private nightmare fuel remix engine — songs decomposed into layers, re-performed by gm instruments and a haunted formant voice
-  https://github.com/casuconsulto/roland-in-the-deep
+preview-host (PYTHON) — the generic preview vhost server — every project gets its staging door built before the fire, not during it
+  https://github.com/casuconsulto/preview-host
+deploy-budget (PYTHON) — a budget over vercel's 100-deploys-a-day free tier — allotments, borrowing with written justification, and a driver that makes every deploy show its papers
+  https://github.com/casuconsulto/deploy-budget
+rd2000-image-player (TYPESCRIPT) — roland rd-2000 expansion image reader + multisample player/simulator (verification harness)
+  https://github.com/casuconsulto/rd2000-image-player
+approve (JAVASCRIPT) — passkey approval page for oz's local-agent — approve.casuconsulto.click
+  https://github.com/casuconsulto/approve
+casu-gitlog (GO) — github push receiver feeding #gitlog in the casuconsulto.click discord; semantic summaries land in #devlog
+  https://github.com/casuconsulto/casu-gitlog
+retention-pond-page (JAVASCRIPT) — static tunes-add page: search youtube, soundcloud and suno, queue downloads, grow the library
+  https://github.com/casuconsulto/retention-pond-page
+toys (PYTHON) — rapid-prototype tier: *.toys.casuconsulto.click
+  https://github.com/casuconsulto/toys
 retention-pond (PYTHON) — Standalone music download and tagging service — YouTube, SoundCloud and Suno — with its /add interface. Extracted from la.playa.
   https://github.com/casuconsulto/retention-pond
 registry-api (PYTHON) — site-wide registry service for casuconsulto.click: one record per project, readable by every property, computed github rows, ssr fragments
   https://github.com/casuconsulto/registry-api
-preview-host (PYTHON) — the generic preview vhost server — every project gets its staging door built before the fire, not during it
-  https://github.com/casuconsulto/preview-host
 poop-structures (JAVASCRIPT) — a live-coding music dsl where notes and audio are both first-class citizens. song a day. name is a typo, canon.
   https://github.com/casuconsulto/poop-structures
+casu-clown (PYTHON) — mu the clown: chat interface for the fun things (glitch, ransom, dl, bacalima, clown verbs) — toy platform, tacitus is casu-discord-admin
+  https://github.com/casuconsulto/casu-clown
+ai-or-nah (JAVASCRIPT) — ai music or nah?... but wait, what about... a quiz that is a trap with one exit
+  https://github.com/casuconsulto/ai-or-nah
+ssr-host (JAVASCRIPT) — 
+  https://github.com/casuconsulto/ssr-host
+roland-in-the-deep (JAVASCRIPT) — private nightmare fuel remix engine — songs decomposed into layers, re-performed by gm instruments and a haunted formant voice
+  https://github.com/casuconsulto/roland-in-the-deep
 euthymia (JAVASCRIPT) — a mobile-first, touch-first, multimodal daw in a box of peculiar gadgets; euthymia is curiosity and intrigue
   https://github.com/casuconsulto/euthymia
 docs-site (HTML) — docs + wiki, two sites one system — the operators manual and the living wiki for casuconsulto.click
   https://github.com/casuconsulto/docs-site
 digest-api (PYTHON) — daily tech digest editions api — public reads, bearer-token ingest, dashboard live section
   https://github.com/casuconsulto/digest-api
-casu-clown (PYTHON) — mu the clown: chat interface for the fun things (glitch, ransom, dl, bacalima, clown verbs) — toy platform, tacitus is casu-discord-admin
-  https://github.com/casuconsulto/casu-clown
-ai-or-nah (JAVASCRIPT) — ai music or nah?... but wait, what about... a quiz that is a trap with one exit
-  https://github.com/casuconsulto/ai-or-nah
-agent-onboarding (PYTHON) — 
-  https://github.com/casuconsulto/agent-onboarding
 agenda-api (PYTHON) — calendar extras (birthdays + one-offs) api for the dashboard — dedicated google oauth refresh token, title/time only
   https://github.com/casuconsulto/agenda-api
-casu-gitlog (GO) — github push receiver feeding #gitlog in the casuconsulto.click discord; semantic summaries land in #devlog
-  https://github.com/casuconsulto/casu-gitlog
+local-agent (GO) — 
+  https://github.com/casuconsulto/local-agent
+casu-mcp (PYTHON) — one shared mcp server for all of oz's properties — one chassis, one bearer, a module per property, no server sprawl
+  https://github.com/casuconsulto/casu-mcp
+bownser (GO) — Resilient IRC bouncer daemon with Vercel KV serverless sync and Hardchats web UI
+  https://github.com/casuconsulto/bownser
+kinesys-service (PYTHON) — The Kinesys service — transcription, alignment and rendering behind the kinetic typography videos.
+  https://github.com/casuconsulto/kinesys-service
 casu-discord-admin (GO) — discord admin bot service for oz's servers — rest-only go service behind casu-mcp, hmac-signed loopback api, hash-chained audit log
   https://github.com/casuconsulto/casu-discord-admin
 transcript-dl (PYTHON) — 
   https://github.com/casuconsulto/transcript-dl
-local-agent (GO) — 
-  https://github.com/casuconsulto/local-agent
-tcpbot (RUBY) — Extensible Ruby IRC bot with multi-server support, zero-downtime hot reloading, SQLite persistence, and LLM plugins.
-  https://github.com/casuconsulto/tcpbot
-la-logos (PYTHON) — local unlimited dictation: go brain + wpf shell, casu-deck module later
-  https://github.com/casuconsulto/la-logos
-toys (PYTHON) — rapid-prototype tier: *.toys.casuconsulto.click
-  https://github.com/casuconsulto/toys
 suno-art-dice (PYTHON) — 
   https://github.com/casuconsulto/suno-art-dice
 wake-trigger (PYTHON) — Pub-sub wake system for Muse — signed events, a spool queue, and workers that do the work. The bidipoqo bridge.
@@ -223,8 +229,6 @@ noctis-remix () — a remix of noctis with more features: shared procedural gala
   https://github.com/casuconsulto/noctis-remix
 code-primer (JAVASCRIPT) — code primer: mechanism-level chapters for every casuconsulto.click project
   https://github.com/casuconsulto/code-primer
-metapoiesis () — audio equivalent of HUD sunglasses: dumb puck, open ear, cloud agent, system that grows by conversation
-  https://github.com/casuconsulto/metapoiesis
 ssr-kit (JAVASCRIPT) — the shared server-rendering kit — no prebaked assets, entries plus manifest rendered on demand, prebaking is the cdn's job
   https://github.com/casuconsulto/ssr-kit
 readme-voice-sweep () — the queue for rewriting every readme in the seriously silly voice, six repos at a time, so github gets the piano one key at a time

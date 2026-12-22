@@ -146,7 +146,11 @@ module.exports = async (req, res) => {
   const base = await loadBaseData(lib);
   const data = base.data;
   const [tasks, cadpems, sections] = await Promise.all([
-    withLiveTasks(data), withLiveCadpems(data), withLiveSections(data)]);
+    // includeAffect:false — tacitus affect readout is authed-only
+    // (track-1 shadow, dec 21 2026); the public route does not even
+    // fetch it, and publicSubset has no affect field to carry it.
+    withLiveTasks(data), withLiveCadpems(data),
+    withLiveSections(data, { includeAffect: false })]);
   const merged = { ...sections.data, groups: tasks.data.groups,
     projects: tasks.data.projects, tasksLive: tasks.data.tasksLive,
     cadpems: cadpems.data.cadpems, cadpemsLive: cadpems.data.cadpemsLive };

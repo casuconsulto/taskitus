@@ -641,6 +641,95 @@ body = body.replace('  <header class="intro">\n',
   '<script src="/assets/pet.js" defer></script>\n', 1)
 assert 'id="dash-pet"' in body, 'pet injection failed'
 
+# affect readout (track-1 slice B, shadow only, dec 21 2026): tacitus
+# state in the today-at-a-glance section, gated shell only. the
+# container rides in body so glance collapse covers it; view_body
+# strips it below (public /view never carries affect, same rule as
+# toast/customize) and affect_css/affect_js join only the gated
+# assembly. data comes from DATA.affect (authed /api/dashboard/data,
+# server-fetched in _sections-live.js); absent data = hidden, fetch
+# failure = neutral unavailable line, never fake numbers.
+assert '<div class="chips" id="chips"></div>' in body, 'glance chips missing from export body'
+body = body.replace('<div class="chips" id="chips"></div>',
+  '<div class="chips" id="chips"></div>\n        <div class="affect" id="affectReadout" hidden></div>', 1)
+assert 'id="affectReadout"' in body, 'affect readout injection failed'
+
+affect_css = """
+/* ---- affect readout (track-1 shadow, dec 21 2026): labels + arrows
+   + words, never color alone (protanomaly); 2-col minmax(0,1fr) grid
+   so 390px never overflows ---- */
+.affect{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;min-width:0}
+.affect-head{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:0 0 8px;overflow-wrap:break-word}
+.affect-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}
+.affect-dim{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:baseline;min-width:0;font-size:13px}
+.affect-dim .al{color:var(--muted);overflow-wrap:anywhere}
+.affect-dim .ap{font-weight:700}
+.affect-dim .ae{color:var(--muted);font-size:11px}
+.affect-cross{margin:8px 0 0;padding:0;list-style:none;font-size:13px}
+.affect-cross li{overflow-wrap:break-word}
+.affect-meta{margin:8px 0 0;font-size:12px;color:var(--muted);overflow-wrap:break-word}
+@media (max-width:640px){.affect-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+"""
+
+affect_js = """
+/* affect readout (track-1 slice B, shadow only, dec 21 2026):
+   renders DATA.affect from the authed data route. shadow-labeled,
+   generated-at shown, stale named past stale_after_seconds (server
+   computes stale; the label here just says it). percentages carry
+   labels and threshold arrows, never color alone. unavailable =
+   neutral line with last-read time, no numbers invented. */
+var AFFECT_ORDER = ['uncertainty','friction','staleness','load','momentum','unexamined_agreement'];
+function affectTime(iso){
+  if(!iso) return 'never';
+  try{
+    return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(iso));
+  }catch(e){ return String(iso); }
+}
+function renderAffect(){
+  var el = document.getElementById('affectReadout');
+  if(!el) return;
+  var a = DATA && DATA.affect;
+  if(!a){ el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  var shadowTag = a.shadow === false ? '' : ' \\u2014 shadow, not in force';
+  if(!a.available){
+    el.innerHTML = '<p class="affect-head">tacitus affect' + shadowTag + '</p>'
+      + '<p class="affect-meta">state unavailable, last read ' + esc(affectTime(a.lastReadAt)) + '</p>';
+    return;
+  }
+  var crossed = {};
+  (a.crossings || []).forEach(function(c){ crossed[c.dim] = c; });
+  var cells = AFFECT_ORDER.map(function(dim){
+    var label = dim === 'unexamined_agreement' ? 'agreement' : dim;
+    var pct = a.percentages ? a.percentages[dim] : null;
+    var d = (a.dimensions && a.dimensions[dim]) || {};
+    var arrow = crossed[dim] ? ' \\u2191' : '';
+    var ev = [];
+    if(d.evidence != null) ev.push(d.evidence + ' ev');
+    if(d.confidence) ev.push(d.confidence);
+    return '<div class="affect-dim"><span class="al">' + esc(label) + '</span>'
+      + '<span class="ap">' + esc(pct == null ? '?' : pct + '%') + arrow + '</span>'
+      + (ev.length ? '<span class="ae">' + esc(ev.join(' \\u00B7 ')) + '</span>' : '')
+      + '</div>';
+  }).join('');
+  var cross = (a.crossings || []).length
+    ? '<ul class="affect-cross">' + a.crossings.map(function(c){
+        return '<li>' + esc(c.text) + '</li>'; }).join('') + '</ul>'
+    : '';
+  var meta = 'generated ' + affectTime(a.generatedAt)
+    + (a.stale ? ' \\u2014 stale (past ' + Math.round((a.staleAfterSeconds || 3600) / 60) + ' min window)' : '')
+    + (a.eventsConsidered != null ? ' \\u00B7 ' + a.eventsConsidered + ' events' : '')
+    + (a.note ? ' \\u00B7 ' + a.note : '');
+  el.innerHTML = '<p class="affect-head">tacitus affect' + shadowTag + (a.stale ? ' \\u00B7 stale' : '') + '</p>'
+    + '<div class="affect-grid">' + cells + '</div>' + cross
+    + '<p class="affect-meta">' + esc(meta) + '</p>';
+}
+(function(){
+  var origRenderAll = renderAll;
+  renderAll = function(){ origRenderAll(); renderAffect(); };
+})();
+"""
+
 body = body.replace('<div class="wrap">', '<div class="wrap hidden" id="app">', 1)
 
 auth_js = """
@@ -858,7 +947,7 @@ html = """<!doctype html>
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <title>your muse dash</title>
 """ + head_theme_script + """<style>
-""" + export_css + extra_vars + gate_css + cad_css + refresh_css + """</style>
+""" + export_css + extra_vars + gate_css + cad_css + refresh_css + affect_css + """</style>
 """ + EMBED_HEAD + """</head>
 <body>
 """ + gate_html + body + """<script>
@@ -868,7 +957,7 @@ html = """<!doctype html>
    layout, colours, copy and rendering logic are a faithful copy of the
    in-app muse dash artifact (slug your-muse-dash),
    plus the passcode gate and the CAD/PEMS section (shell additions). */
-""" + js + cad_js + counts_js + refresh_js + auth_js + """</script>
+""" + js + cad_js + counts_js + refresh_js + affect_js + auth_js + """</script>
 </body>
 </html>
 """
@@ -975,6 +1064,11 @@ view_body = view_body.replace(_toast.group(0), '', 1)
 _cust = re.search(r'<button[^>]*id="customizeBtn".*?</button>', view_body, re.S)
 assert _cust, 'customize button not found in export body'
 view_body = view_body.replace(_cust.group(0), '', 1)
+# affect readout is authed-only (dec 21 2026): strip the container
+# from the public body entirely, not a CSS hide.
+_aff = re.search(r'<div class="affect" id="affectReadout" hidden></div>', view_body)
+assert _aff, 'affect readout container not found in body'
+view_body = view_body.replace(_aff.group(0), '', 1)
 view_err_html = """
 <!-- read-only view: no passcode gate on this page; a load failure shows this -->
 <div id="viewErr" class="hidden"><p></p></div>
@@ -1013,6 +1107,7 @@ window.DASH_READONLY = true;
 
 assert 'window.DASH_READONLY = true;' in view_html, 'view shell missing DASH_READONLY flag'
 assert 'id="gate"' not in view_html and 'gateForm' not in view_html, 'view shell must not contain gate markup'
+assert 'affectReadout' not in view_html and 'renderAffect' not in view_html, 'view shell must not contain the authed-only affect readout'
 assert 'DASHBOARD_' not in view_html, 'view shell must not contain DASHBOARD_ env names'
 assert '/api/dashboard/view-data' in view_html, 'view shell missing view-data wiring'
 assert '?token=' not in view_html and 'view-token' not in view_html, 'view shell must not contain any token wiring (public since Dec 10, 2026)'

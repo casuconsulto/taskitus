@@ -15,7 +15,11 @@
 //     transfer; latest-commit fields from the public events feeds),
 //     digest (api.casuconsulto.click/digest/latest.json — editions
 //     ingested there by digest-api's publish.py from the digest
-//     space; public read, no token server-side or otherwise)
+//     space; public read, no token server-side or otherwise),
+//     affect (api.casuconsulto.click/affect/readout.json — tacitus
+//     track-1 shadow readout, casu src/affect.js; AUTHED data route
+//     only, deps.includeAffect=false on the public view route so the
+//     public payload never carries it and never even fetches it)
 //
 // Agenda calendar extras (birthdays + one-offs) fetch from
 // api.casuconsulto.click/agenda via _agenda-live.js (ec2 agenda-api
@@ -52,6 +56,12 @@ const WEATHER_TTL_MS = 30 * 60 * 1000;
 const GITHUB_TTL_MS = 15 * 60 * 1000;
 const DIGEST_TTL_MS = 15 * 60 * 1000;
 const DIGEST_URL = 'https://api.casuconsulto.click/digest/latest.json';
+const AFFECT_TTL_MS = 5 * 60 * 1000;
+const AFFECT_URL = 'https://api.casuconsulto.click/affect/readout.json';
+// fixed display order (spec readout surfaces, oz dec 21 2026);
+// unexamined_agreement displays as "agreement".
+const AFFECT_DIMS = ['uncertainty', 'friction', 'staleness', 'load',
+  'momentum', 'unexamined_agreement'];
 const FETCH_TIMEOUT_MS = 4000;
 const { fetchAgendaExtras, mergeAgendaExtras, fetchAgendaEvents,
   agendaFromCalendar, travelEventsFromCalendar } = require('./_agenda-live');
@@ -210,6 +220,78 @@ async function fetchDigest(fetchImpl) {
     archive: d.archive };
 }
 
+// Affect readout (track-1 slice B, shadow only): tacitus state from
+// casu, mechanism-generated. Shape-checked hard — a malformed or
+// unreachable upstream is "state unavailable, last read <time|never>",
+// never fake numbers and never the snapshot (pet-battery rule).
+// lastAffectRead survives across requests on a warm instance purely
+// so the unavailable line can name when state was last actually read.
+let lastAffectReadAt = null;
+function affectLabel(dim) {
+  return dim === 'unexamined_agreement' ? 'agreement' : dim;
+}
+// threshold crossings, named (spec: >=60 named; agreement 30-60 is
+// its own band). arrows + words, never color alone (protanomaly).
+function affectCrossings(pct) {
+  const out = [];
+  for (const dim of AFFECT_DIMS) {
+    if (pct[dim] >= 60) {
+      out.push({ dim, label: affectLabel(dim), percent: pct[dim],
+        band: '>=60', text: `${affectLabel(dim)} ${pct[dim]}%\u2191 \u226560% rule in force` });
+    } else if (dim === 'unexamined_agreement' && pct[dim] >= 30) {
+      out.push({ dim, label: 'agreement', percent: pct[dim],
+        band: '30-60', text: `agreement ${pct[dim]}%\u2191 30\u201360% band: agreement must carry evidence` });
+    }
+  }
+  return out;
+}
+async function fetchAffect(fetchImpl, now) {
+  const d = await fetchJson(AFFECT_URL, fetchImpl);
+  const pct = d && d.percentages;
+  const genMs = d && Date.parse(d.generated_at);
+  if (!d || !pct || !Number.isFinite(genMs) ||
+      !AFFECT_DIMS.every((dim) => Number.isFinite(pct[dim]) &&
+        pct[dim] >= 0 && pct[dim] <= 100)) {
+    throw new Error('affect upstream shape');
+  }
+  const percentages = {};
+  const dimensions = {};
+  for (const dim of AFFECT_DIMS) {
+    percentages[dim] = Math.round(pct[dim]);
+    const src = (d.dimensions && d.dimensions[dim]) || {};
+    dimensions[dim] = { percent: percentages[dim],
+      evidence: Number.isFinite(src.evidence) ? src.evidence : null,
+      confidence: typeof src.confidence === 'string' ? src.confidence : null };
+  }
+  const staleAfter = Number.isFinite(d.stale_after_seconds) &&
+    d.stale_after_seconds > 0 ? d.stale_after_seconds : 3600;
+  lastAffectReadAt = new Date(genMs).toISOString();
+  return {
+    available: true,
+    // shadow is the chassis mode, carried through verbatim: the dash
+    // labels it, never upgrades it. baseline through 2027-01-05.
+    mode: typeof d.mode === 'string' ? d.mode : 'shadow',
+    shadow: d.shadow !== false,
+    generatedAt: lastAffectReadAt,
+    staleAfterSeconds: staleAfter,
+    stale: now.getTime() - genMs > staleAfter * 1000,
+    percentages, dimensions,
+    crossings: affectCrossings(percentages),
+    rulesInForce: Array.isArray(d.rules_in_force)
+      ? d.rules_in_force.filter((r) => typeof r === 'string') : [],
+    eventsConsidered: Number.isFinite(d.events_considered)
+      ? d.events_considered : null,
+    note: typeof d.note === 'string' ? d.note : null,
+    lastReadAt: lastAffectReadAt,
+  };
+}
+function affectUnavailable() {
+  return { available: false, shadow: true, mode: 'shadow',
+    percentages: null, dimensions: null, crossings: [],
+    generatedAt: null, stale: false,
+    lastReadAt: lastAffectReadAt };
+}
+
 /**
  * Merge request-time sections over the KV snapshot.
  * deps: {now, fetchImpl} injectable for tests.
@@ -235,7 +317,8 @@ async function withLiveSections(data, deps = {}) {
     : await fetchAgendaEvents({ fetchImpl, token: deps.agendaToken });
   const travelEvents = calEvents
     ? travelEventsFromCalendar(calEvents, now) : travelEventsToday(now);
-  const [weather, github, digest, agendaExtras, travel] = await Promise.all([
+  const includeAffect = deps.includeAffect !== false;
+  const [weather, github, digest, agendaExtras, travel, affect] = await Promise.all([
     cachedFetch('weather', WEATHER_TTL_MS, () => fetchWeather(fetchImpl)).catch(() => null),
     cachedFetch('github', GITHUB_TTL_MS, () => fetchGithub(fetchImpl)).catch(() => null),
     cachedFetch('digest', DIGEST_TTL_MS, () => fetchDigest(fetchImpl)).catch(() => null),
@@ -243,8 +326,21 @@ async function withLiveSections(data, deps = {}) {
       : fetchAgendaExtras({ fetchImpl, token: deps.agendaToken }),
     fetchTravel({ fetchImpl, now, events: travelEvents,
       configRaw: deps.travelConfigRaw, kvDeps: deps.kvDeps }).catch(() => null),
+    includeAffect
+      ? cachedFetch('affect', AFFECT_TTL_MS, () => fetchAffect(fetchImpl, now)).catch(() => null)
+      : Promise.resolve(null),
   ]);
   if (digest) out.digest = digest;
+  if (includeAffect) {
+    // stale recomputed at merge: the TTL cache must not keep a
+    // readout looking fresh past its own stale_after_seconds.
+    out.affect = affect
+      ? { ...affect, stale: now.getTime() - Date.parse(affect.generatedAt) >
+          affect.staleAfterSeconds * 1000 }
+      : affectUnavailable();
+  } else {
+    delete out.affect; // public route: not fetched, not carried, ever
+  }
   if (travel) out.travel = travel;
   const agendaMerged = calEvents
     ? { live: true, agenda: agendaFromCalendar(calEvents, now) }
@@ -281,13 +377,18 @@ async function withLiveSections(data, deps = {}) {
     digest: digest ? 'live' : 'snapshot-stale',
     agendaExtras: agendaMerged.live ? 'live' : 'snapshot-stale',
     travel: travel ? 'live' : 'snapshot-stale',
+    ...(includeAffect
+      ? { affect: affect ? (out.affect.stale ? 'live-stale' : 'live') : 'unavailable' }
+      : {}),
     snapshotOnly: [...(digest ? [] : ['digest']),
       ...(travel ? [] : ['travel']),
       ...(agendaMerged.live ? [] : ['agenda-calendar-extras'])],
   };
   return { data: out, live: { weather: !!weather,
     github: !!(github && github.length), digest: !!digest,
-    agendaExtras: agendaMerged.live, travel: !!travel } };
+    agendaExtras: agendaMerged.live, travel: !!travel,
+    affect: !!affect } };
 }
 
-module.exports = { withLiveSections, SOBER_START, NICOTINE_START, agendaStanding, crosswordFor, travelEventsToday, WORD_SQUARES, _cache: cache };
+module.exports = { withLiveSections, SOBER_START, NICOTINE_START, agendaStanding, crosswordFor, travelEventsToday, WORD_SQUARES, AFFECT_DIMS, affectCrossings, _cache: cache,
+  _resetAffect: () => { lastAffectReadAt = null; delete cache.affect; } };

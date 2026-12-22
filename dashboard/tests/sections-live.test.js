@@ -1,7 +1,7 @@
 // sections-live: computed sections, fetch fallback, stale marking.
 'use strict';
 const assert = require('node:assert');
-const { withLiveSections, SOBER_START, NICOTINE_START, agendaStanding, crosswordFor, WORD_SQUARES, _cache } =
+const { withLiveSections, SOBER_START, NICOTINE_START, agendaStanding, crosswordFor, WORD_SQUARES, _cache, _resetAffect } =
   require('../api/dashboard/_sections-live');
 
 const SAT = new Date('2026-12-12T18:00:00Z'); // Sat 12:00 CST
@@ -25,8 +25,14 @@ const failFetch = async () => { throw new Error('down'); };
   }
   assert.strictEqual(crosswordFor(SAT).grid.length, 4);
 
-  delete _cache.weather; delete _cache.github; delete _cache.digest;
+  delete _cache.weather; delete _cache.github; delete _cache.digest; _resetAffect();
   const down = await withLiveSections(snap, { now: SAT, fetchImpl: failFetch });
+  // affect fetch failure: neutral unavailable, never fake numbers.
+  assert.strictEqual(down.live.affect, false);
+  assert.strictEqual(down.data.affect.available, false);
+  assert.strictEqual(down.data.affect.percentages, null);
+  assert.strictEqual(down.data.affect.lastReadAt, null); // never read
+  assert.strictEqual(down.data.sectionsLive.affect, 'unavailable');
   assert.strictEqual(down.live.weather, false);
   assert.strictEqual(down.data.sectionsLive.weather, 'snapshot-stale');
   assert.strictEqual(down.data.modules[0].soberStart, '2026-09-14'); // start dates only, no baked count
@@ -40,8 +46,16 @@ const failFetch = async () => { throw new Error('down'); };
   assert.strictEqual(down.data.sectionsLive.digest, 'snapshot-stale');
   assert.strictEqual(down.data.digest.edition.date, '2026-12-01'); // snapshot kept
 
-  delete _cache.weather; delete _cache.github; delete _cache.digest;
+  delete _cache.weather; delete _cache.github; delete _cache.digest; _resetAffect();
   const okFetch = async (url) => ({ ok: true, json: async () => {
+    if (url.includes('/affect/readout.json')) return {
+      schema: 1, persona: 'tacitus-main', mode: 'shadow', shadow: true,
+      generated_at: '2026-12-12T17:50:00Z', stale_after_seconds: 3600,
+      percentages: { uncertainty: 70, friction: 20, staleness: 45, load: 55, momentum: 65, unexamined_agreement: 35 },
+      dimensions: { uncertainty: { percent: 70, evidence: 3, confidence: 'high' } },
+      rules_in_force: ['uncertainty>=60%: visible verify-before-asserting, proof levels named'],
+      events_considered: 12,
+      note: 'shadow: computed/logged, not injected, no behavior modulation' };
     if (url.includes('/points/')) return { properties: { forecastHourly: 'https://x/h', forecast: 'https://x/f' } };
     if (url === 'https://x/h') return { properties: { periods: [{ temperature: 61, shortForecast: 'Sunny', windSpeed: '5 mph' }] } };
     if (url === 'https://x/f') return { properties: { periods: [{ name: 'Today', shortForecast: 'Sunny', temperature: 70 }] } };
@@ -70,6 +84,21 @@ const failFetch = async () => { throw new Error('down'); };
   assert.strictEqual(live.data.digest.edition.date, '2026-12-12');
   assert.strictEqual(live.data.digest.previousEdition.date, '2026-12-11');
   assert.strictEqual(live.data.digest.archive[0].storyCount, 1);
+  // affect shadow readout: six percentages, crossings named
+  // (>=60 uncertainty+momentum, agreement 30-60 band), not stale.
+  assert.strictEqual(live.live.affect, true);
+  assert.strictEqual(live.data.sectionsLive.affect, 'live');
+  assert.strictEqual(live.data.affect.shadow, true);
+  assert.strictEqual(live.data.affect.mode, 'shadow');
+  assert.strictEqual(live.data.affect.stale, false);
+  assert.strictEqual(live.data.affect.generatedAt, '2026-12-12T17:50:00.000Z');
+  assert.deepStrictEqual(Object.keys(live.data.affect.percentages),
+    ['uncertainty', 'friction', 'staleness', 'load', 'momentum', 'unexamined_agreement']);
+  assert.strictEqual(live.data.affect.percentages.unexamined_agreement, 35);
+  assert.strictEqual(live.data.affect.dimensions.uncertainty.evidence, 3);
+  assert.deepStrictEqual(live.data.affect.crossings.map((c) => [c.label, c.band]),
+    [['uncertainty', '>=60'], ['momentum', '>=60'], ['agreement', '30-60']]);
+  assert.ok(live.data.affect.crossings.every((c) => c.text.includes('\u2191')));
 
   // malformed digest upstream -> snapshot fallback, marked stale.
   delete _cache.weather; delete _cache.github; delete _cache.digest;
@@ -81,5 +110,44 @@ const failFetch = async () => { throw new Error('down'); };
   assert.strictEqual(bad.data.sectionsLive.digest, 'snapshot-stale');
   assert.strictEqual(bad.data.digest.edition.date, '2026-12-01');
   assert.ok(bad.data.sectionsLive.snapshotOnly.includes('digest'));
+
+  // stale readout: generated past stale_after_seconds -> stale named,
+  // numbers still the real ones; agreement >=60 crosses its top band.
+  _resetAffect();
+  const staleFetch = async (url) => url.includes('/affect/readout.json')
+    ? { ok: true, json: async () => ({ mode: 'shadow', shadow: true,
+        generated_at: '2026-12-12T15:00:00Z', stale_after_seconds: 3600,
+        percentages: { uncertainty: 10, friction: 10, staleness: 10, load: 10, momentum: 10, unexamined_agreement: 80 },
+        dimensions: {}, rules_in_force: [], events_considered: 1, note: 'shadow' }) }
+    : okFetch(url);
+  const stale = await withLiveSections(snap, { now: SAT, fetchImpl: staleFetch });
+  assert.strictEqual(stale.data.affect.available, true);
+  assert.strictEqual(stale.data.affect.stale, true);
+  assert.strictEqual(stale.data.sectionsLive.affect, 'live-stale');
+  assert.deepStrictEqual(stale.data.affect.crossings.map((c) => [c.label, c.band]),
+    [['agreement', '>=60']]);
+
+  // malformed readout -> unavailable, last read names the stale read.
+  _resetAffect(); // clears cache; lastReadAt reset too, so re-read first
+  await withLiveSections(snap, { now: SAT, fetchImpl: staleFetch });
+  delete _cache.affect;
+  const badAffect = async (url) => url.includes('/affect/readout.json')
+    ? { ok: true, json: async () => ({ percentages: { uncertainty: 5 } }) }
+    : okFetch(url);
+  const badAff = await withLiveSections(snap, { now: SAT, fetchImpl: badAffect });
+  assert.strictEqual(badAff.data.affect.available, false);
+  assert.strictEqual(badAff.data.affect.percentages, null);
+  assert.strictEqual(badAff.data.affect.lastReadAt, '2026-12-12T15:00:00.000Z');
+
+  // public route shape: includeAffect:false never fetches readout
+  // and strips any affect riding in the base data.
+  const seen = [];
+  const spyFetch = async (url) => { seen.push(url); return okFetch(url); };
+  const pub = await withLiveSections(
+    { ...snap, affect: { percentages: { uncertainty: 99 } } },
+    { now: SAT, fetchImpl: spyFetch, includeAffect: false });
+  assert.ok(!seen.some((u) => u.includes('/affect/')));
+  assert.strictEqual(pub.data.affect, undefined);
+  assert.strictEqual(pub.data.sectionsLive.affect, undefined);
   console.log('sections-live: all pass');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -4766,6 +4766,21 @@ img,canvas,video,svg{max-width:100%}
   .readout{grid-template-columns:repeat(2,minmax(0,1fr))}
   .chart-wrap{padding:12px 6px 6px}
 }
+
+/* ---- affect readout (track-1 shadow, dec 21 2026): labels + arrows
+   + words, never color alone (protanomaly); 2-col minmax(0,1fr) grid
+   so 390px never overflows ---- */
+.affect{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;min-width:0}
+.affect-head{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:0 0 8px;overflow-wrap:break-word}
+.affect-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}
+.affect-dim{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:baseline;min-width:0;font-size:13px}
+.affect-dim .al{color:var(--muted);overflow-wrap:anywhere}
+.affect-dim .ap{font-weight:700}
+.affect-dim .ae{color:var(--muted);font-size:11px}
+.affect-cross{margin:8px 0 0;padding:0;list-style:none;font-size:13px}
+.affect-cross li{overflow-wrap:break-word}
+.affect-meta{margin:8px 0 0;font-size:12px;color:var(--muted);overflow-wrap:break-word}
+@media (max-width:640px){.affect-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <!-- casu embed identity (casu.json embed.identity, rendered by build-shell.py) -->
 <link rel="canonical" href="https://dashboard.casuconsulto.click/" />
@@ -4889,6 +4904,7 @@ img,canvas,video,svg{max-width:100%}
       <section class="glance" id="glanceSec">
         <button class="rhead" type="button" data-collapse-static="glanceBody" aria-expanded="true"><span class="rt">Today at a glance</span><svg class="ic sm chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><div class="rbody" id="glanceBody">
         <div class="chips" id="chips"></div>
+        <div class="affect" id="affectReadout" hidden></div>
         </div>
       </section>
 
@@ -6184,6 +6200,63 @@ function applyDerivedCounts(){
   });
 })();
 
+
+/* affect readout (track-1 slice B, shadow only, dec 21 2026):
+   renders DATA.affect from the authed data route. shadow-labeled,
+   generated-at shown, stale named past stale_after_seconds (server
+   computes stale; the label here just says it). percentages carry
+   labels and threshold arrows, never color alone. unavailable =
+   neutral line with last-read time, no numbers invented. */
+var AFFECT_ORDER = ['uncertainty','friction','staleness','load','momentum','unexamined_agreement'];
+function affectTime(iso){
+  if(!iso) return 'never';
+  try{
+    return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(iso));
+  }catch(e){ return String(iso); }
+}
+function renderAffect(){
+  var el = document.getElementById('affectReadout');
+  if(!el) return;
+  var a = DATA && DATA.affect;
+  if(!a){ el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  var shadowTag = a.shadow === false ? '' : ' \u2014 shadow, not in force';
+  if(!a.available){
+    el.innerHTML = '<p class="affect-head">tacitus affect' + shadowTag + '</p>'
+      + '<p class="affect-meta">state unavailable, last read ' + esc(affectTime(a.lastReadAt)) + '</p>';
+    return;
+  }
+  var crossed = {};
+  (a.crossings || []).forEach(function(c){ crossed[c.dim] = c; });
+  var cells = AFFECT_ORDER.map(function(dim){
+    var label = dim === 'unexamined_agreement' ? 'agreement' : dim;
+    var pct = a.percentages ? a.percentages[dim] : null;
+    var d = (a.dimensions && a.dimensions[dim]) || {};
+    var arrow = crossed[dim] ? ' \u2191' : '';
+    var ev = [];
+    if(d.evidence != null) ev.push(d.evidence + ' ev');
+    if(d.confidence) ev.push(d.confidence);
+    return '<div class="affect-dim"><span class="al">' + esc(label) + '</span>'
+      + '<span class="ap">' + esc(pct == null ? '?' : pct + '%') + arrow + '</span>'
+      + (ev.length ? '<span class="ae">' + esc(ev.join(' \u00B7 ')) + '</span>' : '')
+      + '</div>';
+  }).join('');
+  var cross = (a.crossings || []).length
+    ? '<ul class="affect-cross">' + a.crossings.map(function(c){
+        return '<li>' + esc(c.text) + '</li>'; }).join('') + '</ul>'
+    : '';
+  var meta = 'generated ' + affectTime(a.generatedAt)
+    + (a.stale ? ' \u2014 stale (past ' + Math.round((a.staleAfterSeconds || 3600) / 60) + ' min window)' : '')
+    + (a.eventsConsidered != null ? ' \u00B7 ' + a.eventsConsidered + ' events' : '')
+    + (a.note ? ' \u00B7 ' + a.note : '');
+  el.innerHTML = '<p class="affect-head">tacitus affect' + shadowTag + (a.stale ? ' \u00B7 stale' : '') + '</p>'
+    + '<div class="affect-grid">' + cells + '</div>' + cross
+    + '<p class="affect-meta">' + esc(meta) + '</p>';
+}
+(function(){
+  var origRenderAll = renderAll;
+  renderAll = function(){ origRenderAll(); renderAffect(); };
+})();
 /* ---------- auth + data (shell wiring; the dash itself renders from DATA) ---------- */
 /* login hardening (dec 11, 2026): oz pasted the passcode manually and
    submit appeared to do nothing. three fixes: (1) the submitted code is

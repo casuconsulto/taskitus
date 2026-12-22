@@ -392,7 +392,7 @@ function fmtEntryStamp(e) {
   }
   return [e && e.date, e && e.time].filter(Boolean).join(' ');
 }
-function entryHtml(e) {
+function entryHtml(e, discourseFragment) {
   // chips: eight emoji-labeled values, partials show only what
   // was measured, negatives then positives (reads like the graph).
   const chips = DIMENSIONS
@@ -421,6 +421,10 @@ function entryHtml(e) {
     problems.forEach((p) => bits.push(problemHtml(p)));
     bits.push('</div>');
   }
+  // discourse fragment (SPEC 3.8): server-rendered summary + turns
+  // for this entry, fetched by the handler. absent fragment =
+  // absent markup; a private/missing discourse leaves no trace.
+  if (discourseFragment) bits.push(discourseFragment);
   bits.push('</div>');
   return bits.join('\n');
 }
@@ -528,6 +532,16 @@ const PAGE_STYLE = `<style>
   .log-title{font-weight:700;margin:0 0 6px}
   .log-summary,.log-body{margin:0 0 8px;line-height:1.6;color:var(--ink-dim,var(--dim))}
   .note{font-size:.88rem;color:var(--muted,var(--dim));line-height:1.6}
+  /* discourse embed (SPEC 3.8): fragment dresses like daily — its
+     theme vars map onto daily tokens (note daily --border is a
+     full border shorthand, so --discourse-border must be a color),
+     and the box can never widen the page on a 390px phone. */
+  .discourse{--discourse-text:var(--ink);--discourse-bg:var(--surface);--discourse-border:var(--line-strong);max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;margin:12px 0;line-height:1.6}
+  .discourse img,.discourse textarea,.discourse input,.discourse button{max-width:100%;box-sizing:border-box}
+  .discourse label{display:block;margin:8px 0}
+  .discourse input:not([type="checkbox"]){width:100%;min-height:36px}
+  .discourse button{font:inherit;min-height:40px;padding:6px 12px;cursor:pointer}
+  .discourse summary{cursor:pointer;min-height:36px}
   .error-box{border:1px solid var(--red,#ff2a00);padding:16px;margin:22px 0;line-height:1.6}
   footer{margin-top:36px}
   @media (max-width:640px){.readout{grid-template-columns:repeat(2,1fr);gap:8px}.readout .cell b{font-size:1.8rem}.pems{grid-template-columns:1fr}}
@@ -585,8 +599,12 @@ const PAGE_SCRIPT = `<script>
  * @param {string} lifelogUrl
  * @returns {Array<{href:string,type:string,title:string,label:string}>}
  */
-function endpointsFor(apiBase, lifelogUrl) {
+function endpointsFor(apiBase, lifelogUrl, discourseBase) {
   const base = String(apiBase || '').replace(/\/$/, '');
+  const discourse = discourseBase ? [
+    { href: `${String(discourseBase).replace(/\/$/, '')}/index.json`, type: 'application/json', title: 'discourse summaries, json', label: 'discourse.json' },
+    { href: `${String(discourseBase).replace(/\/$/, '')}/index.txt`, type: 'text/plain', title: 'discourse summaries, plain text', label: 'discourse.txt' },
+  ] : [];
   return [
     { href: `${base}/entries.json`, type: 'application/json', title: 'the battery entries, json', label: 'entries.json' },
     { href: `${base}/entries.csv`, type: 'text/csv', title: 'the battery entries, csv', label: 'entries.csv' },
@@ -594,6 +612,7 @@ function endpointsFor(apiBase, lifelogUrl) {
     { href: `${base}/measures.json`, type: 'application/json', title: 'what the measures mean, json', label: 'measures.json' },
     { href: `${base}/manifest.json`, type: 'application/json', title: 'api manifest, json', label: 'manifest.json' },
     { href: lifelogUrl, type: 'application/json', title: 'lifelog, json', label: 'lifelog.json' },
+    ...discourse,
   ];
 }
 
@@ -609,6 +628,10 @@ function endpointsFor(apiBase, lifelogUrl) {
  *   touchIcon, heading, kicker} — daily and hub differ here only.
  * @param {string} [opts.error] - when set, render the honest error
  *   state instead of entries (handler answers 502). never fake data.
+ * @param {string} [opts.discourseBase] - discourse api base, twins.
+ * @param {Object<string,string>} [opts.discourseByEntryId] - entry
+ *   id -> server-rendered discourse fragment html (handler-fetched,
+ *   fail-open: missing id renders nothing).
  * @param {string} [opts.lifelogError] - lifelog failed but entries
  *   are fine: render entries, say the lifelog is missing.
  * @returns {string} full html document.
@@ -618,7 +641,7 @@ function renderCadPemsPage(opts) {
   const site = o.site || {};
   const entries = o.entries || [];
   const lifelog = o.lifelog || [];
-  const endpoints = endpointsFor(o.apiBase, o.lifelogUrl);
+  const endpoints = endpointsFor(o.apiBase, o.lifelogUrl, o.discourseBase);
   const title = 'daily · the battery + lifelog · oz';
   const description = 'daily is the home for the things i do every day — the battery and the lifelog, merged by day. 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent and their positive inverses 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment, each 0–10, plus physical, emotional, mental, spiritual.';
 
@@ -702,7 +725,8 @@ function renderCadPemsPage(opts) {
     groupByDay(entries, lifelog).forEach((day) => {
       body.push(`<article class="day" id="day-${esc(day.date)}">`);
       body.push(`<div class="day-head"><h3>${esc(day.date)}</h3></div>`);
-      day.entries.forEach((e) => body.push(entryHtml(e)));
+      day.entries.forEach((e) => body.push(entryHtml(e,
+        o.discourseByEntryId && o.discourseByEntryId[String(e.id)])));
       day.lifelog.forEach((l) => body.push(lifelogHtml(l)));
       body.push('</article>');
     });

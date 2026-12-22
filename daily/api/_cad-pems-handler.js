@@ -12,15 +12,20 @@
  *   cache-control no-store. never fake entries, never a blank 500.
  * - lifelog fails     -> 200, entries rendered, lifelog absence
  *   stated on the page. the check-ins are the load-bearing half.
+ * - discourse fails   -> 200, entries rendered, no fragment and no
+ *   placeholder (discourse-api SPEC 3.8 fail-open).
  * - both fine         -> 200, edge-cached (s-maxage + swr): the
  *   prebake lives at the cdn, where oz said it belongs.
  *
  * env: CADS_API_BASE overrides the api base (local testing against a
- * fixture server); LIFELOG_URL overrides the lifelog json url.
+ * fixture server); LIFELOG_URL overrides the lifelog json url;
+ * DISCOURSE_API_BASE / DISCOURSE_TIMEOUT_MS shape the discourse
+ * embed (see _discourse-embed.js).
  */
 const { fetchJson } = require('./_ssr/fetch');
 const { sendHtml, redirect } = require('./_ssr/router');
 const { renderCadPemsPage } = require('./_render-cad-pems');
+const { fetchDiscourseFragments, DEFAULT_DISCOURSE_BASE } = require('./_discourse-embed');
 
 const DEFAULT_API_BASE = 'https://api.casuconsulto.click/cads';
 // dec 18 2026 (sweep #6): lifelog single source is cads-api
@@ -42,6 +47,8 @@ function makeCadPemsHandler(opts) {
   const env = o.env || process.env;
   const apiBase = String(env.CADS_API_BASE || DEFAULT_API_BASE).replace(/\/$/, '');
   const lifelogUrl = env.LIFELOG_URL || DEFAULT_LIFELOG_URL;
+  const discourseBase = String(env.DISCOURSE_API_BASE || DEFAULT_DISCOURSE_BASE).replace(/\/$/, '');
+  const discourseTimeoutMs = Number(env.DISCOURSE_TIMEOUT_MS) || undefined;
 
   return async function cadPemsHandler(ctx) {
     if (ctx.format === 'json') return redirect(ctx.res, `${apiBase}/entries.json`);
@@ -63,12 +70,23 @@ function makeCadPemsHandler(opts) {
 
     let lifelog = [];
     let lifelogError = null;
-    try {
-      const data = await fetchJson(lifelogUrl, { fetchImpl: o.fetchImpl });
-      lifelog = Array.isArray(data) ? data : (data && data.entries) || [];
-    } catch (err) {
-      lifelogError = err.reason || err.message;
-    }
+    const lifelogPromise = (async () => {
+      try {
+        const data = await fetchJson(lifelogUrl, { fetchImpl: o.fetchImpl });
+        lifelog = Array.isArray(data) ? data : (data && data.entries) || [];
+      } catch (err) {
+        lifelogError = err.reason || err.message;
+      }
+    })();
+    // discourse embed runs beside the lifelog fetch; it never
+    // rejects and never delays the page past its own bound.
+    const discoursePromise = fetchDiscourseFragments({
+      discourseBase,
+      entryIds: entries.map((e) => e && e.id).filter((id) => id != null),
+      fetchImpl: o.fetchImpl,
+      timeoutMs: discourseTimeoutMs,
+    }).catch(() => ({}));
+    const [, discourseByEntryId] = await Promise.all([lifelogPromise, discoursePromise]);
 
     const html = renderCadPemsPage({
       entries,
@@ -76,6 +94,8 @@ function makeCadPemsHandler(opts) {
       lifelogError,
       apiBase,
       lifelogUrl,
+      discourseBase,
+      discourseByEntryId,
       site: o.site,
     });
     return sendHtml(ctx.res, html, { sMaxAge: 60, swr: 300 });

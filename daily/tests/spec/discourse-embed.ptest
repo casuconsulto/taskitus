@@ -1,0 +1,49 @@
+subject: daily cad-pems page, discourse embed (discourse-api SPEC 3.8/3.15)
+provenance: tacitus-derived, dec 21 2026, oz said "go" slice 3
+
+case: public discourse embeds in its entry
+given a public discourse exists for subject cads/entry/20
+when a visitor loads the daily page
+expect the entry 20 block contains the discourse fragment summary and turn history
+expect json/txt/turns twin links are absolute urls on the discourse api origin
+expect no javascript is required to read the summary or turns
+
+case: embed generalizes per entry, not hardcoded to the founding entry
+given a public discourse exists for subject cads/entry/7
+when a visitor loads the daily page
+expect the fragment renders inside entry 7 and not inside entry 20
+
+case: discourse api down fails open
+given the discourse api refuses connections
+when a visitor loads the daily page
+expect 200 with entries rendered
+expect no discourse placeholder, error box, or existence leak
+
+case: discourse api slow fails open within a bound
+given the discourse api never answers
+when a visitor loads the daily page
+expect 200 with entries rendered and no fragment, without hanging the page
+
+case: private or absent discourse renders nothing
+given no public discourse exists for any entry on the page
+when a visitor loads the daily page
+expect no discourse markup and no placeholder
+
+case: discourse for an entry not on the page is not fetched or rendered
+given a public discourse exists for subject cads/entry/999
+when a visitor loads a page without entry 999
+expect no by-subject fetch for 999 and no fragment
+
+case: malformed fragment fails open
+given the fragment endpoint returns junk that is not a discourse fragment
+when a visitor loads the daily page
+expect 200 with entries rendered and the junk omitted
+
+case: fragment inherits daily theme and fits a phone
+given a public discourse fragment with relative links and a commentary form
+when it is embedded in the daily page
+expect discourse theme variables map onto daily ink/surface/line variables
+expect fragment css caps width at 100 percent with border-box and anywhere wrapping, so 390px has no horizontal overflow from the embed
+
+never: a discourse failure changes the page status or hides entries
+never: a private discourse is distinguishable from a missing one on the page

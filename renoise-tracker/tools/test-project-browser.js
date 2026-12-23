@@ -1,7 +1,7 @@
 // test-project-browser.js — headless proof that a p-<id> link
 // loads the server project into the editor (oz dec 23).
-// Serves the tracker locally, intercepts the trackist-projects
-// api calls over CDP and fulfills them with the live smoke
+// Serves the tracker locally, intercepts the same-origin
+// /api/projects calls over CDP and fulfills them with the live smoke
 // project json (fetched by node; fixture fallback offline) —
 // headless chrome here has no direct egress, and the backend
 // CORS allowlist deliberately excludes localhost. Live CORS +
@@ -14,7 +14,7 @@ const { spawn } = require('child_process');
 const DIR = path.resolve(__dirname, '..');
 const PORT = 8124;
 const PID = 'p-b5a714f73e2555cfd4cc';
-const API = 'https://trackist-projects.dev.casuconsulto.click';
+const API = 'https://trackist.preview.casuconsulto.click';
 const CHROME = process.env.CHROME_BIN ||
   '/home/hatch/tmp-browsers/chrome-linux64/chrome';
 const PROFILE = fs.mkdtempSync('/tmp/trackist-proj-profile-');
@@ -109,7 +109,8 @@ async function main() {
     };
     await send('Runtime.enable');
     await send('Fetch.enable', { patterns: [
-      { urlPattern: '*trackist-projects.dev.casuconsulto.click*' }] });
+      { urlPattern: '*/api/projects*', requestStage: 'Request' },
+      { urlPattern: '*/api/session*', requestStage: 'Request' }] });
     await send('Page.enable');
     await send('Page.reload', { ignoreCache: true });
     const evalJs = async (expr) => {

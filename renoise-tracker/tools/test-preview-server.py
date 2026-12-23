@@ -8,8 +8,9 @@ legacy prefix (cloud.casuconsulto.click/preview/<project>/).
 
 run: python3 tools/test-preview-server.py
 """
-import http.client, json, os, socket, subprocess, sys, tempfile, time
+import http.client, json, os, socket, subprocess, sys, tempfile, threading, time
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT_HOST = 'trackist.preview.casuconsulto.click'
@@ -41,12 +42,34 @@ class PreviewServerTest(unittest.TestCase):
         }
         with open(os.path.join(root, 'api', 'song-data.json'), 'w') as f:
             json.dump(data, f)
+        class Upstream(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def _reply(self):
+                n = int(self.headers.get('Content-Length') or 0)
+                body = self.rfile.read(n) if n else b''
+                data = json.dumps({
+                    'method': self.command, 'path': self.path,
+                    'cookie': self.headers.get('Cookie'),
+                    'body': body.decode('utf-8', 'replace'),
+                }).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Set-Cookie', 'sess=abc; Path=/')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers(); self.wfile.write(data)
+            do_GET = _reply
+            do_POST = _reply
+        cls.upstream = ThreadingHTTPServer(('127.0.0.1', 0), Upstream)
+        threading.Thread(target=cls.upstream.serve_forever,
+                         daemon=True).start()
         cls.port = free_port()
         cls.proc = subprocess.Popen(
             [sys.executable, os.path.join(HERE, 'preview-server.py'),
              '--root', root, '--port', str(cls.port),
              '--prefix', '/trackist', '--prefix', '/preview/trackist',
-             '--host-prefix', ROOT_HOST + '='],
+             '--host-prefix', ROOT_HOST + '=',
+             '--projects-upstream',
+             '127.0.0.1:%d' % cls.upstream.server_address[1]],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(50):
             try:
@@ -60,6 +83,7 @@ class PreviewServerTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.proc.terminate(); cls.proc.wait(timeout=5)
+        cls.upstream.shutdown()
         cls.tmp.cleanup()
 
     def get(self, host, path):
@@ -109,6 +133,47 @@ class PreviewServerTest(unittest.TestCase):
         self.assertEqual(headers['location'], '/trackist/')
         status, _, _ = self.get(PREFIX_HOST, '/other/')
         self.assertEqual(status, 404)
+
+    def request(self, host, method, path, body=None, headers=None):
+        conn = http.client.HTTPConnection('127.0.0.1', self.port,
+                                          timeout=5)
+        conn.request(method, path, body=body,
+                     headers={'Host': host, **(headers or {})})
+        resp = conn.getresponse()
+        data = resp.read().decode('utf-8', 'replace')
+        hdrs = {k.lower(): v for k, v in resp.getheaders()}
+        conn.close()
+        return resp.status, hdrs, data
+
+    def test_projects_api_proxies_on_root_vhost(self):
+        status, headers, body = self.request(
+            ROOT_HOST, 'GET', '/api/projects/p-abc123')
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)['path'],
+                         '/api/projects/p-abc123')
+        self.assertEqual(headers['set-cookie'], 'sess=abc; Path=/')
+
+    def test_projects_api_proxies_post_with_cookie(self):
+        status, _, body = self.request(
+            ROOT_HOST, 'POST',
+            '/api/projects/p-abc123/proposals/1/accept',
+            body='{}', headers={'Cookie': 'sess=xyz',
+                                'Content-Type': 'application/json'})
+        out = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual((out['method'], out['cookie'], out['body']),
+                         ('POST', 'sess=xyz', '{}'))
+
+    def test_session_and_login_proxy_prefixed_shape(self):
+        for path in ('/trackist/api/session', '/trackist/login'):
+            status, _, body = self.request(PREFIX_HOST, 'GET', path)
+            self.assertEqual(status, 200, path)
+            self.assertEqual(json.loads(body)['path'],
+                             path[len('/trackist'):])
+
+    def test_post_elsewhere_405(self):
+        status, _, _ = self.request(ROOT_HOST, 'POST', '/style.css')
+        self.assertEqual(status, 405)
 
     def test_legacy_host_unchanged(self):
         status, _, body = self.get(LEGACY_HOST, '/preview/trackist/')

@@ -22,8 +22,20 @@ import { Song, Track, Instrument, Sample, NoteColumn,
   from './model.js';
 import { generateSampleFromEngine } from './synth-gen.js';
 
-export const PROJECT_API_BASE =
-  'https://trackist-projects.dev.casuconsulto.click';
+// same-origin (oz ruling dec 23 2026): projects are part of
+// trackist, not their own subdomain. the api lives under the
+// trackist host — /api/projects/* (+ /api/session, /login) —
+// preview host proxies to the backend service, canonical
+// routing staged in the registry pending oz's flip.
+// '' on root-shaped hosts (canonical + trackist.preview);
+// the prefixed preview shapes keep their prefix so the fetch
+// stays under the same mount the page was served from.
+export const PROJECT_API_BASE = (() => {
+  const path = (typeof location !== 'undefined' &&
+    location.pathname) || '';
+  const m = path.match(/^\/(?:preview\/)?trackist(?=\/|$)/);
+  return m ? m[0] : '';
+})();
 
 export function isProjectId(id) {
   return /^(p|proj)-[a-z0-9]+$/i.test(String(id || ''));

@@ -15,8 +15,18 @@ or a single data: {"error": "..."} event.
   file (api/MARKUS_SYSTEM_SPEC.md) or the project root, with an embedded
   verbatim copy as fallback so the mirror still works if the file is not
   bundled with the function.
-- models are negotiated, never pinned in code (oz, dec 21 2026: cheapest
-  available tier is fine, no gemini pin): $GEMINI_MODEL wins if set;
+- provider preference (oz, dec 22 2026, after blind a/b ultra 8/12 vs
+  negotiated gemini; supersedes the nov flash-lite-only rule): the
+  343-harness child lane entry $MARKUS_HARNESS_ENTRY (default
+  "nvidia-ultra", an entry name, not a model pin) is tried first with a
+  bounded timeout ($MARKUS_HARNESS_TIMEOUT, default 25s; ultra ran
+  2-19s in the a/b), then negotiated gemini. $GEMINI_MODEL pin wins
+  over both. harness failure/timeout falls through to gemini; the
+  served provider/model rides the X-Markus-Served header + a
+  {"served": ...} sse event.
+- gemini models are negotiated, never pinned in code (oz, dec 21 2026:
+  cheapest available tier is fine, no gemini pin): $GEMINI_MODEL wins
+  if set;
   otherwise GET /v1beta/models is queried with the key and advertised
   chat models are ranked cheapest tier first (flash-lite < flash <
   other < pro; then smallest sufficient inputTokenLimit, then id).
@@ -227,9 +237,9 @@ GENERATION_CONFIG = {
 MAX_HISTORY_ITEMS = 10
 
 OFFLINE_MESSAGE = (
-    "the mirror is offline — no GEMINI_API_KEY is set. "
-    "whoever deployed this needs to add the key as an environment variable "
-    "(vercel: project settings \u2192 environment variables) and redeploy."
+    "the mirror is offline — neither HARNESS_TOKEN nor GEMINI_API_KEY "
+    "is set. whoever deployed this needs to add one as an environment "
+    "variable and redeploy."
 )
 
 
@@ -328,18 +338,78 @@ def _streaming_call(api_key, payload, model):
         yield "\n\n[reply cut short: hit the output limit]"
 
 
+def _harness_call(history, prompt):
+    """one harness child-lane attempt; returns (text, served).
+
+    entry-name pin only (full model ids misroute in the harness pool);
+    raises on any failure so the caller falls through to gemini.
+    """
+    token = os.environ.get("HARNESS_TOKEN")
+    if not token:
+        raise RuntimeError("no HARNESS_TOKEN")
+    entry = os.environ.get("MARKUS_HARNESS_ENTRY", "nvidia-ultra")
+    url = os.environ.get(
+        "HARNESS_URL", "http://127.0.0.1:8085/v1/chat/completions")
+    try:
+        timeout = float(os.environ.get("MARKUS_HARNESS_TIMEOUT", "25"))
+    except ValueError:
+        timeout = 25.0
+    messages = [{"role": "system", "content": SYSTEM_SPEC}]
+    for item in history:
+        role = "user" if item.get("role") == "user" else "assistant"
+        messages.append({"role": role, "content": item.get("text", "")})
+    messages.append({"role": "user", "content": prompt})
+    body = {
+        "model": entry,
+        "messages": messages,
+        "temperature": GENERATION_CONFIG["temperature"],
+        "top_p": GENERATION_CONFIG["topP"],
+        "max_tokens": GENERATION_CONFIG["maxOutputTokens"],
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "x-harness-lane": "child",
+            "x-harness-client": "markus-mirror",
+            "x-harness-user": "oz",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        provider = resp.headers.get("x-harness-provider") or entry
+        model = resp.headers.get("x-harness-model") or ""
+    text = data["choices"][0]["message"]["content"]
+    if not text or not text.strip():
+        raise RuntimeError("harness returned empty reply")
+    served = f"{provider}/{model}" if model else provider
+    return text, served
+
+
 def query_mirror_stream(history, prompt):
-    """yields ("delta", text) / ("error", message) events."""
+    """yields ("served", name) / ("delta", text) / ("error", message)."""
+    history = list(history or [])[-MAX_HISTORY_ITEMS:]
+    pin = os.environ.get("GEMINI_MODEL")
+    # ultra-preferred (oz dec 22 a/b 8/12); explicit gemini pin wins.
+    if not pin and os.environ.get("HARNESS_TOKEN"):
+        try:
+            text, served = _harness_call(history, prompt)
+            yield ("served", served)
+            yield ("delta", text)
+            return
+        except Exception:
+            pass  # fall through to negotiated gemini
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         yield ("error", OFFLINE_MESSAGE)
         return
-    history = list(history or [])[-MAX_HISTORY_ITEMS:]
     payload = _build_payload(history, prompt)
     try:
         models = negotiated_models(
             api_key,
-            pins=(os.environ.get("GEMINI_MODEL"),),
+            pins=(pin,),
             min_input_tokens=MIN_INPUT_TOKENS,
             min_output_tokens=MIN_OUTPUT_TOKENS,
         )
@@ -349,13 +419,20 @@ def query_mirror_stream(history, prompt):
     last_err = None
     for model in models:
         try:
+            first = True
             for chunk in _streaming_call(api_key, payload, model):
+                if first:
+                    yield ("served", f"gemini/{model}")
+                    first = False
                 yield ("delta", chunk)
             return
         except Exception:
-            pass  # streaming failed before first chunk: try non-streaming
+            if not first:
+                return  # mid-stream note already yielded; reply stands
         try:
-            yield ("delta", _nonstreaming_call(api_key, payload, model))
+            text = _nonstreaming_call(api_key, payload, model)
+            yield ("served", f"gemini/{model}")
+            yield ("delta", text)
             return
         except Exception as e:
             last_err = f"{model}: {e}"
@@ -376,6 +453,9 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.split("?")[0] in ("/healthz", "/api/healthz"):
+            self._send_json({"status": "ok", "service": "markus-mirror"})
+            return
         self._send_json({
             "status": "markus mirror endpoint — POST {history, prompt} to chat",
         })
@@ -402,16 +482,30 @@ class handler(BaseHTTPRequestHandler):
             return
         if not isinstance(history, list):
             history = []
+        events = query_mirror_stream(history, prompt.strip())
+        buffered = []
+        served = None
+        for kind, val in events:  # buffer until served known, for header
+            buffered.append((kind, val))
+            if kind == "served":
+                served = val
+                break
+            if kind in ("delta", "error"):
+                break
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
         self.send_header("X-Accel-Buffering", "no")
+        if served:
+            self.send_header("X-Markus-Served", served)
         self.end_headers()
         try:
-            for kind, val in query_mirror_stream(history, prompt.strip()):
-                ev = json.dumps(
-                    {"delta": val} if kind == "delta" else {"error": val}
-                )
+            for kind, val in buffered:
+                ev = json.dumps({kind: val})
+                self.wfile.write(("data: %s\n\n" % ev).encode("utf-8"))
+                self.wfile.flush()
+            for kind, val in events:
+                ev = json.dumps({kind: val})
                 self.wfile.write(("data: %s\n\n" % ev).encode("utf-8"))
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):
@@ -421,3 +515,13 @@ class handler(BaseHTTPRequestHandler):
             self.wfile.flush()
         except Exception:
             pass
+
+
+if __name__ == "__main__":
+    import sys
+    from http.server import ThreadingHTTPServer
+
+    port = int(os.environ.get("PORT", "8130"))
+    if "--port" in sys.argv:
+        port = int(sys.argv[sys.argv.index("--port") + 1])
+    ThreadingHTTPServer(("127.0.0.1", port), handler).serve_forever()

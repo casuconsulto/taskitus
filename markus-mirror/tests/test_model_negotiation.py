@@ -111,6 +111,7 @@ def test_stream_falls_through_to_next_cheapest():
     _reset_cache()
     os.environ["GEMINI_API_KEY"] = "k"
     os.environ.pop("GEMINI_MODEL", None)
+    os.environ.pop("HARNESS_TOKEN", None)
     tried = []
 
     def fake_stream(api_key, payload, model):
@@ -127,7 +128,7 @@ def test_stream_falls_through_to_next_cheapest():
     respond._nonstreaming_call = fake_nonstream
     events = list(respond.query_mirror_stream([], "hi"))
     assert tried == ["gemini-9-flash-lite", "gemini-9-flash"], tried
-    assert events == [("delta", "hello ")], events
+    assert events == [("served", "gemini/gemini-9-flash"), ("delta", "hello ")], events
 
     # env pin is tried before any negotiated model
     os.environ["GEMINI_MODEL"] = "operator-pin"
@@ -145,10 +146,42 @@ def test_negotiation_failure_is_error_event():
     _reset_cache()
     os.environ["GEMINI_API_KEY"] = "k"
     os.environ.pop("GEMINI_MODEL", None)
+    os.environ.pop("HARNESS_TOKEN", None)
     events = list(respond.query_mirror_stream([], "hi"))
     assert len(events) == 1 and events[0][0] == "error", events
     assert "negotiation failed" in events[0][1], events
     print("error event ok")
+
+
+def test_harness_preferred_then_gemini_fallback():
+    # oz dec 22 a/b: ultra 8/12 -> harness child lane first, gemini fallback
+    respond.fetch_gemini_models = lambda key: FAKE_MODELS
+    _reset_cache()
+    os.environ["GEMINI_API_KEY"] = "k"
+    os.environ["HARNESS_TOKEN"] = "t"
+    os.environ.pop("GEMINI_MODEL", None)
+    respond._harness_call = lambda h, p: ("ultra reply", "nvidia-ultra/some-model")
+    events = list(respond.query_mirror_stream([], "hi"))
+    assert events == [("served", "nvidia-ultra/some-model"),
+                      ("delta", "ultra reply")], events
+
+    def boom(h, p):
+        raise TimeoutError("ultra timed out")
+    respond._harness_call = boom
+    respond._streaming_call = lambda k, payload, m: iter(["gemini reply"])
+    events = list(respond.query_mirror_stream([], "hi"))
+    assert events[0][0] == "served" and events[0][1].startswith("gemini/"), events
+    assert events[1] == ("delta", "gemini reply"), events
+
+    # explicit gemini pin wins over harness preference
+    os.environ["GEMINI_MODEL"] = "operator-pin"
+    respond._harness_call = lambda h, p: (_ for _ in ()).throw(
+        AssertionError("harness must not run when pin set"))
+    events = list(respond.query_mirror_stream([], "hi"))
+    assert events[0] == ("served", "gemini/operator-pin"), events
+    os.environ.pop("GEMINI_MODEL", None)
+    os.environ.pop("HARNESS_TOKEN", None)
+    print("harness preference/fallback/pin ok")
 
 
 if __name__ == "__main__":
@@ -158,4 +191,5 @@ if __name__ == "__main__":
     test_cache()
     test_stream_falls_through_to_next_cheapest()
     test_negotiation_failure_is_error_event()
+    test_harness_preferred_then_gemini_fallback()
     print("all tests passed")

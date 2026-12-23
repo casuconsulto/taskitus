@@ -1,50 +1,51 @@
-# markus mirror — vercel port
+# markus mirror
 
-a static chat page plus one python serverless function, transliterated from
-`~/workspace/markus-web/app.py` (the hugging face gradio app). same gemini
-mirror engine, same system spec (`MARKUS_SYSTEM_SPEC.md` v3.2), same
-negotiated model selection and generation config. the gradio ui is gone;
-the page is plain html/css/js with no build step.
+a chat page where you talk to markus, a mirror of oz: a language model
+running under oz's cognitive specification (`MARKUS_SYSTEM_SPEC.md`
+v3.2). live at https://markus.casuconsulto.click/ — type, markus
+answers in oz's posture and cadence. calibration probes on the page run
+cold (no chat history).
+
+## how it answers
+
+provider preference, oz dec 22 2026 after a blind a/b (ultra 8/12 vs
+negotiated gemini, threshold pre-set at 8): the 343-harness child lane
+entry `nvidia-ultra` is tried first with a 25s timeout, then negotiated
+gemini (cheapest advertised tier first, no model name pinned in code).
+an explicit `GEMINI_MODEL` pin wins over both. harness failure or
+timeout falls through to gemini, so a NIM outage degrades to the old
+behavior instead of downtime. the served provider/model rides the
+`X-Markus-Served` response header. this supersedes the november
+flash-lite-only rule.
 
 ## files
-- `index.html` — the chat page (message list, input, the 12 calibration
-  probes as one-tap buttons, example prompts)
-- `api/respond.py` — POST {"history": [{"role", "text"}], "prompt"} ->
-  {"text"} or {"error"}. stdlib only (urllib).
-- `MARKUS_SYSTEM_SPEC.md` — the system prompt, loaded at runtime (also
-  copied to `api/` next to the function; an embedded verbatim copy in
-  `respond.py` is the fallback if the file is not bundled)
-- `api/MARKUS_SYSTEM_SPEC.md` — same file, next to the function
 
-## environment variables
-- `GEMINI_API_KEY` (production, required) — the gemini api key. without it
-  the chat answers "the mirror is offline". set it in the vercel dashboard
-  (project settings → environment variables) and redeploy.
-- `GEMINI_MODEL` (optional) — explicit operator pin; always tried first.
-  unset (the default), no model name is hardcoded: the endpoint queries
-  the provider's models list (`GET /v1beta/models`) with the key, filters
-  to advertised gemini chat models that clear the capability floor, and
-  ranks them cheapest tier first (flash-lite < flash < other < pro, then
-  smallest sufficient input limit) — the list endpoint advertises no
-  pricing, so tier is the deterministic cheapest proxy. a failing model
-  falls through to the next cheapest; if negotiation itself fails with
-  no pin set, the mirror errors loudly rather than guessing a name.
-  the negotiated list is cached for an hour in warm instances.
+- `index.html` — the chat page (message list, input, calibration probes)
+- `api/respond.py` — the mirror engine: POST
+  `{"history": [{"role", "text"}], "prompt": "..."}` -> server-sent
+  events (`{"served": ...}`, `{"delta": ...}`, `[DONE]`). stdlib only.
+- `server/app.py` — service wrapper: static page + `/api/respond` +
+  `/healthz` on one port.
+- `MARKUS_SYSTEM_SPEC.md` — the system prompt (also in `api/`, with an
+  embedded fallback copy in `respond.py`).
+- `tests/test_model_negotiation.py` — negotiation + preference/fallback
+  tests: `python3 tests/test_model_negotiation.py`
 
-## deploy
-from this directory:
+## run / deploy
 
-    vercel deploy --prod --yes --scope ozmos
+```sh
+HARNESS_TOKEN=... GEMINI_API_KEY=... \
+  python3 server/app.py --root . --port 8130
+```
 
-then point `markus.casuconsulto.click` at the project (porkbun CNAME to the
-per-domain `vercel-dns-017.com` target from `vercel domains verify`).
+deploys go through the casu driver (`markus-mirror` registry entry):
+dev `markus.dev.casuconsulto.click` (port 8128), preview
+`markus.preview.casuconsulto.click` (8129), prod api service
+`markus-mirror-api` (8130) behind the canonical caddy `/api/respond`
+handle; the canonical page itself is the ssr ingest bundle. env:
+`HARNESS_TOKEN` (harness bearer), `GEMINI_API_KEY` (fallback),
+optional `MARKUS_HARNESS_ENTRY`, `MARKUS_HARNESS_TIMEOUT`,
+`HARNESS_URL`, `GEMINI_MODEL`. keys are never logged or returned.
 
-## notes
-- the hugging face space (`ozmos/markus`) stays up until this is live.
-  the hub card currently links there; switch it to markus.casuconsulto.click
-  after the deploy.
-- the key is never logged, returned, or written to any file. error strings
-  carry http status codes only, never request urls.
-- streaming was dropped: the gradio app streamed tokens; this port does one
-  request and one response per message.
-- probes run cold (no chat history), matching the gradio app's run_probe.
+rollback: set `GEMINI_MODEL` to a negotiated-tier model (pin wins,
+harness skipped), or redeploy the previous commit through the driver.

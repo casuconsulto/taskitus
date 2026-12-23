@@ -135,7 +135,8 @@ async function main() {
           ? group.querySelectorAll('.vfs-file-node').length : 0,
         spcPanel: !!document.getElementById('spc-stage') &&
           !document.getElementById('spc-stage').hidden &&
-          document.querySelectorAll('.spc-voice-card').length === 8,
+          [...document.querySelectorAll('.spc-voice-card')]
+            .filter((c) => !c.hidden).length === 8,
         songTitle: document.getElementById('song-title')?.textContent,
         context: app.playbackContextItems().map((t) => t.title),
         currentRsnTrackId: app.currentRsnTrackId,

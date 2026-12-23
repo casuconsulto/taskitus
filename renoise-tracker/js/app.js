@@ -6,16 +6,18 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=project-1';
-import { isSpcBytes } from './engines/spc-core.js?v=project-1';
-import { SpcPlayer } from './engines/spc-player.js?v=project-1';
-import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=project-1';
-import { GbsPlayer } from './engines/gbs-player.js?v=project-1';
-import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=project-1';
-import { NsfPlayer } from './engines/nsf-player.js?v=project-1';
-import { createSpcStage } from './spc-stage.js?v=project-1';
-import { projectSongToSong, isProjectId, PROJECT_API_BASE } from './project-song.js?v=project-1';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=project-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=vgm-1';
+import { isSpcBytes } from './engines/spc-core.js?v=vgm-1';
+import { SpcPlayer } from './engines/spc-player.js?v=vgm-1';
+import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=vgm-1';
+import { GbsPlayer } from './engines/gbs-player.js?v=vgm-1';
+import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=vgm-1';
+import { NsfPlayer } from './engines/nsf-player.js?v=vgm-1';
+import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=vgm-1';
+import { VgmPlayer } from './engines/vgm-player.js?v=vgm-1';
+import { createSpcStage } from './spc-stage.js?v=vgm-1';
+import { projectSongToSong, isProjectId, PROJECT_API_BASE } from './project-song.js?v=vgm-1';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=vgm-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -327,6 +329,10 @@ class WebTrackerApp {
     this.currentGbsTrackId = null;
     this.nsfSets = [];
     this.currentNsfTrackId = null;
+    // user .vgm/.vgz files (oz dec 23): one track per file,
+    // register-log playback, memory only like the other sets.
+    this.vgmSets = [];
+    this.currentVgmTrackId = null;
     this.bindEvents();
     this.initSynthLab();
     this.setupAudioCallbacks();
@@ -775,7 +781,7 @@ class WebTrackerApp {
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         const file = e.dataTransfer.files[0];
         const buf = await file.arrayBuffer();
-        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc|rsn|rar|gbs|nsf|nsfe)$/i)) {
+        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc|rsn|rar|gbs|nsf|nsfe|vgm|vgz)$/i)) {
           this.setCurrentLibraryItem(null);
           this.loadXrnsData(new Uint8Array(buf), file.name);
         } else if (file.name.match(/\.(wav|flac|ogg|mp3)$/i)) {
@@ -2464,6 +2470,125 @@ class WebTrackerApp {
     return true;
   }
 
+
+  // .vgm/.vgz register log (oz dec 23 "next"): one track per
+  // file, sn76489+ym2612 subset engine, gd3 metadata, intrinsic
+  // total+loop duration. player mode plays via VgmPlayer;
+  // editor mode lists it and refuses editing plainly.
+  buildVgmSet(uint8Array, fileName, header) {
+    const h = header || parseVgmHeader(uint8Array);
+    const base = String(fileName || 'track.vgm')
+      .replace(/\.vg[zm]$/i, '');
+    let hash = 2166136261;
+    const seed = `${fileName}|${uint8Array.length}|${h.gd3.title}`;
+    for (let i = 0; i < seed.length; i++) {
+      hash ^= seed.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const setId = `vgm-${(hash >>> 0).toString(36)}`;
+    const containerTitle = h.gd3.game || h.gd3.title || base;
+    const durationMs = Math.round(
+      (h.totalSamples + h.loopSamples) / 44.1);
+    const track = {
+      id: `${setId}:0`,
+      source: 'vgm',
+      format: 'vgm',
+      name: fileName,
+      title: h.gd3.title || base,
+      game: h.gd3.game || '',
+      artist: h.gd3.author || '',
+      durationMs,
+      size: uint8Array.length,
+      path: `vgm://${setId}/0`,
+      containerId: setId,
+      containerTitle,
+      subsongIndex: 0,
+      channels: 10,
+      bytes: uint8Array,
+    };
+    return { setId, containerTitle, fileName, tracks: [track],
+      header: h };
+  }
+
+  async loadVgmData(uint8Array, fileName, opts = {}) {
+    let raw;
+    try {
+      raw = await maybeDecompressVgm(uint8Array);
+    } catch (err) {
+      alert(err && err.message
+        ? err.message
+        : `could not open "${fileName}" as a .vgm file`);
+      console.error(err);
+      return false;
+    }
+    let set = opts.vgmItem
+      ? (this.vgmSets || []).find((gs) =>
+          gs.tracks.some((t) => t.id === opts.vgmItem.id))
+      : null;
+    if (!set) {
+      set = this.buildVgmSet(uint8Array, fileName,
+        parseVgmHeader(raw));
+      this.vgmSets = [set,
+        ...(this.vgmSets || []).filter((gs) => gs.setId !== set.setId)];
+    }
+    const track = opts.vgmItem || set.tracks[0];
+    this.vfsExpandedGroups.add(libraryGroupKeyForItem(track));
+    if (!opts.vgmItem) {
+      this.setCurrentLibraryItem(null);
+      this.vfsFilterFmt = 'ALL';
+      if (this.dom.vfsFilterPills) {
+        this.dom.vfsFilterPills.forEach((pill) =>
+          pill.classList.toggle('active',
+            (pill.dataset.fmt || 'ALL') === 'ALL'));
+      }
+      this.renderVfsTree();
+      window.dispatchEvent(new CustomEvent('trackist:vgm-loaded',
+        { detail: { fileName, setId: set.setId,
+          containerTitle: set.containerTitle,
+          trackCount: set.tracks.length } }));
+      this.selectVfsItem(track);
+      if (this.isPlayerMode()) return this.loadSelectedVfsItem();
+      alert(`"${fileName}" is a vgm register log: playable in ` +
+        'player mode, not editable as a tracker song. it is ' +
+        'listed in the explorer; metadata only in the editor.');
+      return true;
+    }
+    if (!this.isPlayerMode()) {
+      alert(`"${fileName}" is a vgm register log: playable in ` +
+        'player mode, not editable as a tracker song.');
+      return false;
+    }
+    this.audio.stop();
+    if (this.enginePlayer) this.enginePlayer.dispose();
+    this.enginePlayer = new VgmPlayer(this.audio, raw, fileName);
+    this.engineKind = 'vgm';
+    // intrinsic duration from header; policy cap only if absent.
+    this.enginePlayer.policySeconds = 180;
+    const m = this.enginePlayer.metadata || {};
+    const title = (track.title || m.title || fileName).toLowerCase();
+    const artist = (m.artist || m.game || 'sega').toLowerCase();
+    this.dom.songTitle.textContent = `${title} — ${artist} (vgm)`;
+    document.title = `${title} — ${artist} · trackist player`;
+    this.enginePlayer.onEnded = () => {
+      window.dispatchEvent(new CustomEvent('trackist:engine-ended',
+        { detail: { engine: 'vgm' } }));
+    };
+    this.enginePlayer.onStateChange = (playing) => {
+      this.audio.isPlaying = playing;
+      this.audio._mediaPlayWanted = playing;
+      if (this.dom.btnPlay) {
+        this.dom.btnPlay.classList.toggle('active', playing);
+        this.dom.btnPlay.textContent = playing ? '⏸ PAUSE' : '▶ PLAY';
+      }
+    };
+    this.currentVgmTrackId = track.id;
+    this.renderEnginePanel({ ...m, title: track.title,
+      game: set.containerTitle }, fileName);
+    window.dispatchEvent(new CustomEvent('trackist:vgm-track-loaded',
+      { detail: { fileName, trackId: track.id, metadata: m } }));
+    return true;
+  }
+
   // .rsn game set (oz dec 21, reversing nov 28 build-time-only):
   // lazy worker decoder (js/rsn.js, docs/rsn-decoder.md), set ->
   // tracks in the explorer, tracks in memory only. player mode
@@ -2471,7 +2596,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=project-1');
+      const { decodeRsnSet } = await import('./rsn.js?v=vgm-1');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];
@@ -2520,6 +2645,11 @@ class WebTrackerApp {
       if (!opts.rsnItem) this.currentRsnTrackId = null;
       if (!opts.gbsItem) this.currentGbsTrackId = null;
       if (!opts.nsfItem) this.currentNsfTrackId = null;
+      if (!opts.vgmItem) this.currentVgmTrackId = null;
+      if (opts.vgmItem || isVgmBytes(uint8Array) ||
+          /\.vg[zm]$/i.test(fileName || '')) {
+        return this.loadVgmData(uint8Array, fileName, opts);
+      }
       if (isNsfBytes(uint8Array) || /\.nsfe?$/i.test(fileName || '')) {
         return this.loadNsfData(uint8Array, fileName, opts);
       }
@@ -3906,6 +4036,11 @@ class WebTrackerApp {
         gs.tracks.some((t) => t.id === this.currentNsfTrackId));
       if (set) return set.tracks.filter(matchesQuery);
     }
+    if (this.currentVgmTrackId) {
+      const set = (this.vgmSets || []).find((gs) =>
+        gs.tracks.some((t) => t.id === this.currentVgmTrackId));
+      if (set) return set.tracks.filter(matchesQuery);
+    }
     let items;
     if (filterFmt === 'DEMO') items = this.demoItemsAll().filter(matchesQuery);
     else if (filterFmt === 'USER') {
@@ -3913,7 +4048,8 @@ class WebTrackerApp {
         .map((f) => ({ ...f, source: 'user' })),
         ...(this.rsnSets || []).flatMap((rs) => rs.tracks),
         ...(this.gbsSets || []).flatMap((gs) => gs.tracks),
-        ...(this.nsfSets || []).flatMap((gs) => gs.tracks)]
+        ...(this.nsfSets || []).flatMap((gs) => gs.tracks),
+        ...(this.vgmSets || []).flatMap((gs) => gs.tracks)]
         .filter(matchesQuery);
     } else if (filterFmt === 'ALL') {
       items = [...this.librarySearchMatches(query)];
@@ -3987,6 +4123,7 @@ class WebTrackerApp {
     this.currentRsnTrackId = null;
     this.currentGbsTrackId = null;
     this.currentNsfTrackId = null;
+    this.currentVgmTrackId = null;
     this.song = projectSongToSong(project);
     const item = { id, source: 'project',
       title: project.title || this.song.global.songName,
@@ -4326,7 +4463,11 @@ class WebTrackerApp {
         (this.currentRsnTrackId && group.tracks.some(
           (t) => t.id === this.currentRsnTrackId)) ||
         (this.currentGbsTrackId && group.tracks.some(
-          (t) => t.id === this.currentGbsTrackId)));
+          (t) => t.id === this.currentGbsTrackId)) ||
+        (this.currentNsfTrackId && group.tracks.some(
+          (t) => t.id === this.currentNsfTrackId)) ||
+        (this.currentVgmTrackId && group.tracks.some(
+          (t) => t.id === this.currentVgmTrackId)));
       entry.label.textContent = group.label;
       entry.sub.textContent = group.sublabel || '';
       entry.sub.hidden = !group.sublabel;
@@ -4346,7 +4487,7 @@ class WebTrackerApp {
       parent.appendChild(frag);
     };
     const isGroupedFormat = (item) =>
-      ['SPC', 'NSF', 'GBS', 'SID', 'AY', 'SAP', 'KSS', 'HES'].includes((item.format || '').toUpperCase()) ||
+      ['SPC', 'NSF', 'GBS', 'VGM', 'SID', 'AY', 'SAP', 'KSS', 'HES'].includes((item.format || '').toUpperCase()) ||
       !!(item.containerId || item.setId);
 
     // 0. DEMO filter: exactly the approved demos, flat list,
@@ -4511,6 +4652,38 @@ class WebTrackerApp {
       container.appendChild(nsfFolder);
     }
 
+
+    // 1e. user .vgm/.vgz files (memory only, oz dec 23): one
+    // track per file through the same grouped hierarchy.
+    if ((this.vgmSets || []).length &&
+        ['ALL', 'USER', 'VGM'].includes(filterFmt)) {
+      const vgmFolder = document.createElement('div');
+      vgmFolder.className = 'vfs-tree-group vfs-vgm-group';
+      const vgmHeader = document.createElement('div');
+      vgmHeader.className = 'vfs-tree-item vfs-folder-header';
+      const vgmCount = this.vgmSets.reduce(
+        (a, gs) => a + gs.tracks.length, 0);
+      vgmHeader.innerHTML =
+        '<span class="vfs-folder-toggle">▼</span>' +
+        '<span class="vfs-icon">🕹️</span>' +
+        '<span class="vfs-name">your .vgm files (memory only)</span>' +
+        `<span class="vfs-meta">${vgmCount}</span>`;
+      vgmFolder.appendChild(vgmHeader);
+      const vgmBody = document.createElement('div');
+      vgmBody.className = 'vfs-folder-contents';
+      const vgmTracks = this.vgmSets.flatMap((gs) => gs.tracks)
+        .filter(matchesQuery);
+      if (vgmTracks.length) appendGrouped(vgmBody, vgmTracks);
+      else {
+        const empty = document.createElement('div');
+        empty.className = 'vfs-empty';
+        empty.textContent = 'no matching .vgm tracks';
+        vgmBody.appendChild(empty);
+      }
+      vgmFolder.appendChild(vgmBody);
+      container.appendChild(vgmFolder);
+    }
+
     // 2. Library Folder (not under USER/DEMO collection filters)
     if (filterFmt !== 'USER' && filterFmt !== 'DEMO') {
       const libFolder = document.createElement('div');
@@ -4560,7 +4733,7 @@ class WebTrackerApp {
           if (grouped.length) appendGrouped(body, grouped);
         } else {
           // Group by format subfolders
-          const formats = ['MOD', 'XM', 'S3M', 'IT', 'SPC', 'GBS', 'NSF'];
+          const formats = ['MOD', 'XM', 'S3M', 'IT', 'SPC', 'GBS', 'NSF', 'VGM'];
           formats.forEach(f => {
             const fItems = libItems.filter(item => (item.format || '').toUpperCase() === f);
             if (fItems.length === 0) return;
@@ -4677,6 +4850,8 @@ class WebTrackerApp {
           ? '.gbs set (memory only)'
           : item.source === 'nsf'
           ? '.nsf set (memory only)'
+          : item.source === 'vgm'
+          ? '.vgm file (memory only)'
           : item.source === 'user' ? 'User Files (IndexedDB)'
           : (item.demo ? 'Demo' : 'Chiptune Library');
         this.dom.vfsDetailStorage.textContent = `${formatBytes(item.size)} • ${srcTag}`;
@@ -4711,7 +4886,7 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf') {
+      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf' || item.source === 'vgm') {
         uint8Data = item.bytes;
       } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);
@@ -4742,7 +4917,8 @@ class WebTrackerApp {
       const ok = await this.loadXrnsData(uint8Data, item.name,
         item.source === 'rsn' ? { rsnItem: item }
           : item.source === 'gbs' ? { gbsItem: item }
-          : item.source === 'nsf' ? { nsfItem: item } : {});
+          : item.source === 'nsf' ? { nsfItem: item }
+          : item.source === 'vgm' ? { vgmItem: item } : {});
       if (ok) {
         window.dispatchEvent(new CustomEvent('trackist:song-loaded',
           { detail: { item,
@@ -4770,7 +4946,7 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf') {
+      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf' || item.source === 'vgm') {
         uint8Data = item.bytes;
       } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);
@@ -4821,7 +4997,7 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf') {
+      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf' || item.source === 'vgm') {
         uint8Data = item.bytes;
       } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);

@@ -1,7 +1,7 @@
 // nsf player host: chunked main-thread rendering into shared
 // master chain, same proof-stage shape as spc-player. core is
 // deterministic and worklet-ready (no dom/audio deps).
-import { NsfEngine, NSF_SAMPLE_RATE } from './nsf-core.js?v=project-1';
+import { NsfEngine, NSF_SAMPLE_RATE } from './nsf-core.js?v=vgm-1';
 
 export class NsfPlayer {
   constructor(audioEngine, bytes, fileName = '', songIndex = null) {

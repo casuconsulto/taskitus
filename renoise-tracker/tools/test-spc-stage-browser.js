@@ -114,13 +114,15 @@ async function main() {
         document.getElementById('player-mixer')).display;
       out.vizH = document.querySelector('.player-viz-wrap')
         .getBoundingClientRect().height;
-      out.cards = document.querySelectorAll('.spc-voice-card').length;
+      out.cards = [...document.querySelectorAll('.spc-voice-card')]
+        .filter((c) => !c.hidden).length;
       const grid = document.querySelector('.spc-voice-grid');
       out.gridH = grid.getBoundingClientRect().height;
       out.viewH = window.innerHeight;
       out.overflow = document.documentElement.scrollWidth > 390;
-      out.readouts = [...document.querySelectorAll('.spc-voice-readout')]
-        .map((e) => e.textContent);
+      out.readouts = [...document.querySelectorAll('.spc-voice-card')]
+        .filter((c) => !c.hidden)
+        .map((c) => c.querySelector('.spc-voice-readout').textContent);
       out.envWidths = [...document.querySelectorAll('.spc-voice-env-fill')]
         .map((e) => e.style.width);
       let painted = 0;

@@ -62,7 +62,7 @@ export function createSpcStage(mount) {
   grid.className = 'spc-voice-grid';
 
   const cards = [];
-  for (let v = 0; v < 8; v++) {
+  for (let v = 0; v < 10; v++) {
     const card = document.createElement('article');
     card.className = 'spc-voice-card';
     card.dataset.voice = String(v);
@@ -193,9 +193,23 @@ export function createSpcStage(mount) {
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
-    const hist = snap.history || snap.waveform || [];
-    const histMin = snap.historyMin || hist;
-    const histMax = snap.historyMax || hist;
+    let hist = snap.history || snap.waveform || [];
+    let histMin = snap.historyMin || hist;
+    let histMax = snap.historyMax || hist;
+    if (hist && hist.min && hist.max) {
+      // nsf ring object {min,max,head}: rotate into scratch.
+      if (!entry.scratchMin) {
+        entry.scratchMin = new Float32Array(256);
+        entry.scratchMax = new Float32Array(256);
+      }
+      for (let j = 0; j < 256; j++) {
+        const at = (hist.head + j) & 255;
+        entry.scratchMin[j] = hist.min[at];
+        entry.scratchMax[j] = hist.max[at];
+      }
+      histMin = entry.scratchMin; histMax = entry.scratchMax;
+      hist = histMax;
+    }
     const n = hist.length;
     // central axis is zero. dc-offset sources (gbs) are
     // drawn dc-removed: envelope midpoint mean subtracted,
@@ -236,6 +250,7 @@ export function createSpcStage(mount) {
     }
 
     const level = snap.env != null ? snap.env
+      : snap.meter != null ? Math.min(1, Math.abs(snap.meter) * 3)
       : Math.min(1, (snap.volume || 0) / 15);
     const levelQ = Math.round(level * 200) / 200;
     if (entry.lastLevel !== levelQ) {
@@ -251,10 +266,13 @@ export function createSpcStage(mount) {
       entry.card.dataset.state = snap.state;
     }
     const isGbs = snap.kind && snap.frequency != null;
+    const isGeneric = !isGbs && typeof snap.readout === 'string';
     const pan = snap.pan != null ? snap.pan
       : snap.panLeft && !snap.panRight ? -1
       : snap.panRight && !snap.panLeft ? 1 : 0;
-    const text = isGbs
+    const text = isGeneric
+      ? `${snap.name} · ${snap.readout} · ${fmtPan(pan)}`
+      : isGbs
       ? `${snap.name} · ${fmtRate(snap.frequency)} · ${fmtPan(pan)}` +
         (snap.kind === 'wave' ? ` · lvl ${snap.waveLevel}`
           : snap.kind === 'noise' ? ' · lfsr'
@@ -265,10 +283,16 @@ export function createSpcStage(mount) {
     if (entry.lastText !== text) {
       entry.lastText = text;
       entry.readout.textContent = text;
-      entry.srcn.textContent = isGbs
+      entry.srcn.textContent = isGeneric
+        ? (snap.kind || 'voice')
+        : isGbs
         ? (snap.dac ? 'dac on' : 'dac off')
         : `src ${snap.srcn.toString(16).padStart(2, '0')}`;
-      const flags = isGbs
+      const flags = isGeneric
+        ? { noise: /noise/.test(snap.name || ''),
+            pitchMod: snap.kind === 'fm',
+            echoSend: /dac/.test(snap.readout || '') }
+        : isGbs
         ? { noise: snap.kind === 'noise',
             pitchMod: snap.kind === 'pulse-sweep',
             echoSend: snap.kind === 'wave' }
@@ -375,21 +399,34 @@ export function createSpcStage(mount) {
       const m = metadata || {};
       const isGbs = kind === 'gbs';
       const isNsf = kind === 'nsf';
-      const voiceNames = isNsf && player.engine?.snapshot ?
-        player.engine.snapshot().map((v) => v.name) : null;
-      const voiceShown = isNsf ? Math.min(8, voiceNames?.length || 5) : 8;
+      const isVgm = kind === 'vgm';
+      const voiceNames = (isNsf || isVgm) && player.voiceSnapshot ?
+        player.voiceSnapshot().map((v) => v.name) : null;
+      const voiceShown = (isNsf || isVgm)
+        ? Math.min(10, voiceNames?.length || 5) : 8;
       root.dataset.engine = kind;
       grid.classList.toggle('voices-4', isGbs);
+      grid.classList.toggle('voices-10', isVgm);
       cards.forEach((entry, v) => {
         entry.label.textContent = isGbs
           ? ['pulse 1', 'pulse 2', 'wave', 'noise'][v] || `v${v + 1}`
-          : isNsf ? voiceNames?.[v] || `v${v + 1}`
+          : (isNsf || isVgm) ? voiceNames?.[v] || `v${v + 1}`
           : `v${v + 1}`;
-        entry.card.hidden = (isGbs && v >= 4) || (isNsf && v >= voiceShown);
+        entry.card.hidden = (isGbs && v >= 4) ||
+          ((isNsf || isVgm) && v >= voiceShown) ||
+          (!isGbs && !isNsf && !isVgm && v >= 8);
         entry.lastText = '';
         entry.lastState = '';
       });
-      note.textContent = isNsf
+      note.textContent = isVgm
+        ? 'vgm register-log playback — sn76489 psg + ym2612 fm ' +
+          'voices from the command stream. no pattern grid ' +
+          'exists to show.' +
+          (m.unsupportedChips && m.unsupportedChips.length
+            ? ` unsupported chips in this file (silent, named): ` +
+              `${m.unsupportedChips.join(', ')}.`
+            : '')
+        : isNsf
         ? 'nes driver playback — the 6502 program in the file ' +
           'is running the apu voices. no pattern grid exists ' +
           'to show. subsongs queue in the explorer.'
@@ -403,13 +440,14 @@ export function createSpcStage(mount) {
           'the file is running the 8 dsp voices. no pattern ' +
           'grid exists to show.';
       const title = (m.title || fileName || kind).toLowerCase();
-      const game = (m.game || (isGbs ? 'game boy' : isNsf ? 'nes' : 'super nintendo')).toLowerCase();
+      const game = (m.game || m.system || (isGbs ? 'game boy' : isNsf ? 'nes' : isVgm ? 'sega' : 'super nintendo')).toLowerCase();
       const artist = (m.artist || '').toLowerCase();
       headTitle.textContent = `${title} — ${game}`;
       const dur = player.duration;
       headMeta.textContent = [
         artist, m.dumper ? `dumped by ${m.dumper.toLowerCase()}` : '',
-        isGbs ? `${Math.round(dur)}s policy cap (no tag duration)`
+        isVgm ? `${Math.round(dur)}s total + one loop`
+          : isGbs ? `${Math.round(dur)}s policy cap (no tag duration)`
           : dur ? `${Math.round(dur)}s tag duration+fade`
           : 'loops (no tag duration)',
         fileName || '',

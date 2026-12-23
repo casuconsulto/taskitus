@@ -6,15 +6,16 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=nsf-1';
-import { isSpcBytes } from './engines/spc-core.js?v=nsf-1';
-import { SpcPlayer } from './engines/spc-player.js?v=nsf-1';
-import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=nsf-1';
-import { GbsPlayer } from './engines/gbs-player.js?v=nsf-1';
-import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=nsf-1';
-import { NsfPlayer } from './engines/nsf-player.js?v=nsf-1';
-import { createSpcStage } from './spc-stage.js?v=nsf-1';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=nsf-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=project-1';
+import { isSpcBytes } from './engines/spc-core.js?v=project-1';
+import { SpcPlayer } from './engines/spc-player.js?v=project-1';
+import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=project-1';
+import { GbsPlayer } from './engines/gbs-player.js?v=project-1';
+import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=project-1';
+import { NsfPlayer } from './engines/nsf-player.js?v=project-1';
+import { createSpcStage } from './spc-stage.js?v=project-1';
+import { projectSongToSong, isProjectId, PROJECT_API_BASE } from './project-song.js?v=project-1';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=project-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -65,7 +66,7 @@ function openAutosaveDB() {
 // local/user/new song clears the identity.
 export function libraryIdentity(item, modified = false) {
   if (!item || !item.id ||
-      !['library', 'demo'].includes(item.source)) return null;
+      !['library', 'demo', 'project'].includes(item.source)) return null;
   const pick = {};
   for (const k of ['id', 'source', 'title', 'artist', 'name',
       'format', 'channels', 'patterns', 'instruments', 'size',
@@ -77,7 +78,7 @@ export function libraryIdentity(item, modified = false) {
 }
 export function validLibraryIdentity(identity) {
   return !!(identity && typeof identity.id === 'string' &&
-    identity.id && ['library', 'demo'].includes(identity.source));
+    identity.id && ['library', 'demo', 'project'].includes(identity.source));
 }
 
 function saveSongToStorage(songBytes, fileName = 'autosave.xrns',
@@ -2036,11 +2037,12 @@ class WebTrackerApp {
 
   setCurrentLibraryItem(item, modified = false) {
     this.currentLibraryItem =
-      (item && ['library', 'demo'].includes(item.source) && item.id)
+      (item && ['library', 'demo', 'project'].includes(item.source) && item.id)
         ? item : null;
     this.currentLibraryModified =
       !!(this.currentLibraryItem && modified);
-    if (this.currentLibraryItem) {
+    if (this.currentLibraryItem &&
+        this.currentLibraryItem.source !== 'project') {
       // current track's group opens + reveals on next render
       this.vfsExpandedGroups.add(libraryGroupKeyForItem(this.currentLibraryItem));
       this._vfsRevealCurrent = true;
@@ -2469,7 +2471,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=nsf-1');
+      const { decodeRsnSet } = await import('./rsn.js?v=project-1');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];
@@ -3923,7 +3925,193 @@ class WebTrackerApp {
     return items; // track rows only; group headers never queue
   }
 
+  // a local song worth not silently replacing: edited since
+  // load, or real content/title beyond the clean default.
+  hasLocalWork() {
+    if (this.currentLibraryModified) return true;
+    const song = this.song;
+    if (!song) return false;
+    const g = song.global || {};
+    const title = String(g.songName || '').trim().toLowerCase();
+    if (title && !['untitled', 'untitled song'].includes(title) &&
+        !(this.currentLibraryItem &&
+          this.currentLibraryItem.source === 'project')) return true;
+    for (const pat of song.patterns || []) {
+      for (const trk of pat.tracks || []) {
+        for (const line of Object.values(trk.lines || {})) {
+          if ((line.noteColumns || []).some((nc) =>
+              nc.note && nc.note !== '---')) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // server project (p-<id>, oz dec 23): fetch the accepted grid
+  // from trackist-projects, convert json -> Song, load it as
+  // the current item (source 'project', permanent id = p-id).
+  // 404/network -> null, caller's not-found notice handles it.
+  // never silently replaces local work, and loading does not
+  // autosave over the previous song — edits autosave as usual
+  // via triggerAutosave, identity keeps the p-id.
+  async loadProjectById(id, opts = {}) {
+    let project;
+    try {
+      const resp = await fetch(
+        `${PROJECT_API_BASE}/api/projects/${encodeURIComponent(id)}`,
+        { credentials: 'include' });
+      if (!resp.ok) return null;
+      project = (await resp.json()).project;
+    } catch (e) {
+      console.warn('project load failed:', e);
+      return null;
+    }
+    if (!project) return null;
+    const sameProject = this.currentLibraryItem &&
+      this.currentLibraryItem.id === id &&
+      this.currentLibraryItem.source === 'project';
+    if (!opts.force && this.hasLocalWork() &&
+        !(sameProject && !this.currentLibraryModified)) {
+      const ok = confirm(
+        `load project "${project.title || id}"? ` +
+        'the current song has local changes that will be replaced.');
+      if (!ok) return null;
+    }
+    this.audio.stop();
+    if (this.enginePlayer) {
+      this.enginePlayer.dispose();
+      this.enginePlayer = null;
+      this.engineKind = null;
+      this.hideSpcStage();
+    }
+    this.currentRsnTrackId = null;
+    this.currentGbsTrackId = null;
+    this.currentNsfTrackId = null;
+    this.song = projectSongToSong(project);
+    const item = { id, source: 'project',
+      title: project.title || this.song.global.songName,
+      artist: this.song.global.artist,
+      name: `${project.title || id}.xrns`, format: 'project',
+      version: project.version };
+    this.setCurrentLibraryItem(item);
+    this.dom.songTitle.textContent =
+      `${this.song.global.songName} — ${this.song.global.artist}`;
+    this.dom.inputBpm.value = this.song.global.bpm;
+    this.dom.inputLpb.value = this.song.global.lpb;
+    this.currentSeqIdx = 0;
+    this.currentPatIdx = this.song.getSequencePattern(0);
+    const pat = this.song.patterns[this.currentPatIdx];
+    if (this.dom.inputLines && pat) {
+      this.dom.inputLines.value = pat.numberOfLines;
+    }
+    this.cursor.lineIdx = 0;
+    this.cursor.trackIdx = 0;
+    try {
+      await this.audio.loadSong(this.song);
+    } catch (audioErr) {
+      console.warn('project audio setup failed:', audioErr);
+      this.song.loadWarnings.push(
+        `audio setup failed: ${audioErr.message}`);
+    }
+    this.renderAll();
+    window.dispatchEvent(new CustomEvent('trackist:song-loaded',
+      { detail: { item, permanentId: id, project: true,
+        modified: false } }));
+    this.renderProjectProposals(id);
+    return item;
+  }
+
+  // pending proposals for the loaded project: read-only list
+  // for everyone, accept/reject only on an oz session (the
+  // backend enforces it too — session check here only gates
+  // which controls render). accept reloads the accepted grid.
+  async renderProjectProposals(id) {
+    let panel = document.getElementById('project-proposals');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'project-proposals';
+      panel.className = 'project-proposals';
+      panel.setAttribute('role', 'status');
+      const notice = document.getElementById('song-link-notice');
+      if (notice && notice.parentNode) {
+        notice.parentNode.insertBefore(panel, notice.nextSibling);
+      } else {
+        document.body.appendChild(panel);
+      }
+    }
+    panel.textContent = '';
+    panel.hidden = true;
+    let proposals = [], who = null;
+    try {
+      const [pr, sr] = await Promise.all([
+        fetch(`${PROJECT_API_BASE}/api/projects/` +
+          `${encodeURIComponent(id)}/proposals`,
+          { credentials: 'include' }),
+        fetch(`${PROJECT_API_BASE}/api/session`,
+          { credentials: 'include' })]);
+      if (pr.ok) proposals = (await pr.json()).proposals || [];
+      if (sr.ok) who = (await sr.json()).who;
+    } catch (e) { return; }
+    const pending = proposals.filter((x) => x.status === 'pending');
+    if (!pending.length) return;
+    panel.hidden = false;
+    const head = document.createElement('div');
+    head.className = 'project-proposals-head';
+    head.textContent =
+      `${pending.length} pending proposal${pending.length > 1 ? 's' : ''}`;
+    panel.appendChild(head);
+    for (const prop of pending) {
+      const row = document.createElement('div');
+      row.className = 'project-proposal';
+      const text = document.createElement('span');
+      text.textContent = `#${prop.id} ${prop.title}` +
+        (prop.author ? ` — ${prop.author}` : '') +
+        (prop.rationale ? `: ${prop.rationale}` : '');
+      row.appendChild(text);
+      if (who === 'oz') {
+        for (const action of ['accept', 'reject']) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn-mini project-proposal-btn';
+          btn.textContent = action;
+          btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+              const resp = await fetch(
+                `${PROJECT_API_BASE}/api/projects/` +
+                `${encodeURIComponent(id)}/proposals/` +
+                `${prop.id}/${action}`,
+                { method: 'POST', credentials: 'include',
+                  headers: { 'content-type': 'application/json' },
+                  body: '{}' });
+              if (!resp.ok) throw new Error(`http ${resp.status}`);
+              if (action === 'accept') {
+                await this.loadProjectById(id);
+              } else {
+                this.renderProjectProposals(id);
+              }
+            } catch (e) {
+              btn.disabled = false;
+              text.textContent += ` (${action} failed: ${e.message})`;
+            }
+          });
+          row.appendChild(btn);
+        }
+      }
+      panel.appendChild(row);
+    }
+    if (who !== 'oz') {
+      const login = document.createElement('a');
+      login.href = `${PROJECT_API_BASE}/login`;
+      login.target = '_blank';
+      login.rel = 'noopener';
+      login.textContent = 'log in to accept or reject';
+      panel.appendChild(login);
+    }
+  }
+
   async loadItemById(id) {
+    if (isProjectId(id)) return this.loadProjectById(id);
     if (!this.vfsLibrary) await this.loadVfsTree(false);
     const item = this.findItemById(id);
     if (!item) return null;

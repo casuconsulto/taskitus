@@ -1809,9 +1809,11 @@ function shareTitle(id) {
 }
 function modifiedShareNote() {
   const a = app();
-  return a && a.currentLibraryModified
-    ? 'edited locally — share link opens the original library song'
-    : '';
+  if (!a || !a.currentLibraryModified) return '';
+  return a.currentLibraryItem &&
+      a.currentLibraryItem.source === 'project'
+    ? 'edited locally — share link opens the accepted project version'
+    : 'edited locally — share link opens the original library song';
 }
 const NO_LINK_MSG =
   'no permanent link for local/user songs — library and demo songs have shareable urls';
@@ -2150,11 +2152,13 @@ async function bootSongFromUrl() {
         currentSongId = id;
         playedKeys.add(id);
         updateUrlForSong(id, true); // canonicalizes ?song=/hash inbound to pretty
-        notice('');
+        const warnings = (a.song && a.song.loadWarnings) || [];
+        notice(warnings.length ? warnings[0] : '');
         updateSongInfo(); buildMixer(); updateTitle();
       } else {
-        notice(`song "${id}" not found in the library — pick one below` +
-          (/^(p|proj)-/.test(id) ? ' (server project links are not live yet)' : ''));
+        notice(/^(p|proj)-/.test(id)
+          ? `project "${id}" not found — pick a song below`
+          : `song "${id}" not found in the library — pick one below`);
         if (mode() === 'player') {
           if (typeof a.loadVfsTree === 'function') a.loadVfsTree(false);
         } else if (window.TrackistChrome) {

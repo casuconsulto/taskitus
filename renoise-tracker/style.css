@@ -4008,6 +4008,17 @@ html[data-mode="player"] #btn-loop-mode { display: none !important; }
   position: relative; z-index: 3;
 }
 .song-link-notice[hidden] { display: none; }
+.project-proposals {
+  padding: 8px 12px; font-size: 12px;
+  background: var(--bg-panel-header); color: var(--text-primary, inherit);
+  border-bottom: 1px solid var(--border-color);
+  position: relative; z-index: 3;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.project-proposals[hidden] { display: none; }
+.project-proposal { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.project-proposal-btn { min-height: 32px; padding: 4px 12px; }
+.project-proposals a { color: var(--accent-amber); }
 @media (max-width: 700px) {
   html[data-mode="player"] footer .transport-section { gap: 6px; }
   html[data-mode="player"] footer .transport-section button {

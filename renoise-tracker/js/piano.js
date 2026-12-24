@@ -56,6 +56,13 @@
 // not. pads used to be a sidebar tab; the sheet is where note
 // input lives, so the tab folded into here.
 //
+// kit pads also carry their typing keys (every typing row
+// plays pads in pad order — js/keyboard.js) and -/+ note
+// steppers: pad notes are user-selectable, duplicates are
+// refused naming the owner, written pattern notes are not
+// rewritten (oz, dec 23 2026). unmapped literal notes
+// audition the nearest pad, named in the status line.
+//
 // write rules (also shown in the sheet hint, never silent),
 // identical for chromatic keys, scale pads, and meta pads:
 //  - tapping a key always auditions it with the current instrument,
@@ -72,6 +79,7 @@
 import { midiNoteToString } from './model.js';
 import { SCALES, CUSTOM_DEGREES, scaleById, customScale } from './scales.js';
 import { isMetaInstrument, metaPads } from './meta.js';
+import { kitKeysForPad } from './keyboard.js';
 
 const SEMITONES = [
   { semi: 0, name: 'C', black: false }, { semi: 1, name: 'C#', black: true },
@@ -286,20 +294,33 @@ export function pianoHintText() {
     const inst = a.song.instruments[effectiveIdx()];
     const who = `${String(effectiveIdx()).padStart(2, '0')} ` +
       `${inst.name} (${inst.meta.mapping.type})`;
+    // kit typing layout in words (labels, not color alone):
+    // pad order + the row rule + nearest-pad + remap.
+    let kit = '';
+    if (inst.meta.mapping.type === 'kit') {
+      const order = metaPads(a.song.instruments, effectiveIdx())
+        .map((p) => `${p.index + 1} ${p.label.toLowerCase()} ` +
+          p.note.toLowerCase()).join(' · ');
+      kit = ` pad order: ${order}. typing rows z/a/q/1 play ` +
+        'pads in order left to right on every row, wrapping ' +
+        'past the last pad; unmapped notes audition the ' +
+        'nearest pad. −/+ under a pad changes its note; ' +
+        'written pattern notes are not rewritten.';
+    }
     if (a.activeSidebarTab === 'nano') {
       const nano = window.TrackistNano;
       const selected = nano && nano.getState().selectedStep !== null;
-      return selected
+      return (selected
         ? `NANO: pads write onto the selected step. ${who}`
-        : `NANO audition only — tap a step to select it, then pads write there. ${who}`;
+        : `NANO audition only — tap a step to select it, then pads write there. ${who}`) + kit;
     }
     if (a.editMode && a.cursor && a.cursor.colType === 'note') {
-      return `REC on: pads write at the pattern cursor and advance. ${who}`;
+      return `REC on: pads write at the pattern cursor and advance. ${who}` + kit;
     }
     if (a.editMode) {
-      return `Audition only — move the cursor to a note column to write. ${who}`;
+      return `Audition only — move the cursor to a note column to write. ${who}` + kit;
     }
-    return `Audition only — turn REC on to write notes, or select a NANO step. ${who}`;
+    return `Audition only — turn REC on to write notes, or select a NANO step. ${who}` + kit;
   }
   if (a && a.activeSidebarTab === 'nano') {
     const nano = window.TrackistNano;
@@ -444,26 +465,37 @@ function renderScaleBoard(wrap) {
 }
 
 // meta pads board: one large labelled pad per mapping entry —
-// child name + note (+ choke group) as text, never color alone.
+// child name + note (+ choke group, typing keys) as text,
+// never color alone. kit pads get -/+ note steppers under
+// the pad (user-selectable pad notes; duplicates refused
+// naming the owner via app.remapPad).
 function renderMetaPads(wrap) {
   const a = app();
   const metaIdx = effectiveIdx();
+  const isKit = a.song.instruments[metaIdx].meta.mapping.type === 'kit';
   for (const pad of metaPads(a.song.instruments, metaIdx)) {
+    const cell = document.createElement('div');
+    cell.className = 'pad-cell';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'pad-btn';
     btn.dataset.midi = String(pad.midi);
     btn.dataset.note = pad.note;
     btn.dataset.child = String(pad.child);
+    if (pad.index !== undefined) btn.dataset.padIndex = String(pad.index);
+    const keys = isKit ? kitKeysForPad(pad.index) : [];
     btn.setAttribute('aria-label',
       `pad ${pad.label}, note ${pad.note}` +
-      (pad.choke ? `, choke group ${pad.choke}` : ''));
+      (pad.choke ? `, choke group ${pad.choke}` : '') +
+      (keys.length ? `, typing keys ${keys.join(' ')}` : ''));
     const label = document.createElement('span');
     label.className = 'pad-label';
     label.textContent = pad.label;
     const sub = document.createElement('span');
     sub.className = 'pad-sub';
-    sub.textContent = pad.note + (pad.choke ? ` · choke ${pad.choke}` : '');
+    sub.textContent = pad.note +
+      (pad.choke ? ` · choke ${pad.choke}` : '') +
+      (keys.length ? ` · keys ${keys.join('/')}` : '');
     btn.appendChild(label);
     btn.appendChild(sub);
     const code = `pad-${metaIdx}-${pad.midi}`;
@@ -476,8 +508,40 @@ function renderMetaPads(wrap) {
     btn.addEventListener('pointerup', release);
     btn.addEventListener('pointerleave', release);
     btn.addEventListener('pointercancel', release);
-    wrap.appendChild(btn);
+    cell.appendChild(btn);
+    if (isKit) {
+      const edit = document.createElement('div');
+      edit.className = 'pad-note-edit';
+      const step = (delta, glyph) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pad-note-step';
+        b.textContent = glyph;
+        b.setAttribute('aria-label',
+          `${pad.label} pad note ${delta < 0 ? 'down' : 'up'} ` +
+          `a semitone from ${pad.note}`);
+        b.addEventListener('click', () => {
+          if (typeof a.remapPad === 'function') {
+            a.remapPad(metaIdx, pad.index, pad.midi + delta);
+          }
+        });
+        return b;
+      };
+      const noteSpan = document.createElement('span');
+      noteSpan.className = 'pad-note-label';
+      noteSpan.textContent = pad.note;
+      edit.append(step(-1, '−'), noteSpan, step(1, '+'));
+      cell.appendChild(edit);
+    }
+    wrap.appendChild(cell);
   }
+}
+
+// re-render pads + hint after a pad remap (labels, typing
+// keys, and hint pad order all read the mapping live).
+export function refreshPads() {
+  renderKeys();
+  updateHint();
 }
 
 function renderKeys() {
@@ -754,7 +818,7 @@ function init() {
 if (typeof window !== 'undefined') {
   window.TrackistPiano = {
     setPianoOpen, isPianoOpen, pressKey, pressPad, pianoHintText,
-    inputModality, refreshModality,
+    inputModality, refreshModality, refreshPads,
     getScaleState, setRoot, setScale, setOctave, saveCustom, deleteCustom,
     scales: SCALES,
   };

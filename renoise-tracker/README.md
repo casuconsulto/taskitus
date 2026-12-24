@@ -98,6 +98,21 @@ the scale selection in the piano sheet (oz, dec 13 2026;
   next degree, wrapping past the scale length.
 - **regular piano** (no-scale selection): piano geometry with
   accidentals, two octaves, `z-/` lower + `q-p` upper.
+- **meta kit selected** (or the cursor track's default
+  instrument is a kit): typing rows play pads, not pitches —
+  every row (`zxcvbnm,./`, `asdfghjkl;'`, `qwertyuiop[]`,
+  `1234567890-=`) plays the pads in pad order left to right
+  starting at pad 1, wrapping past the last pad, so on a gm
+  kit (kick, snare, closed hat, open hat) `e` hits the
+  closed hat and writes its pad note. pad buttons in the
+  sheet label their typing keys; the hint lists pad order.
+  keypad octave/transpose are inert on a kit, backslash/KP0
+  still write OFF. a literal unmapped note auditioned on a
+  kit (cell click, nano wheel) sounds the nearest pad at
+  its own note, named in the status line — never silent;
+  playback/export of written unmapped notes stay exact
+  (silent), audition only. pitched instruments are
+  unchanged in both geometries above.
 - context does the work, no armed state and no badge (oz,
   dec 13 ~16:38): the note lane is the audio keyboard — it
   always plays there, `l` included (a degree in scale mode, a
@@ -207,7 +222,15 @@ generated synth saw, named in the load warning with why.
   the hit, P/Q commands drive drum params (decay shortening
   across a fill, cutoff opening on hats). synth lab commits
   drum presets as live drum instruments; fallback sample
-  re-bakes on save like subtractive.
+  re-bakes on save like subtractive. hats and crash are
+  noise, not tone (oz ear, dec 23 2026): model defaults and
+  the closed-hat/open-hat/crash-cymbal presets are
+  `toneMix 0, noiseMix 1`, white noise through a highpass
+  (7500/7200/5500hz), closed short and open/crash long —
+  the same voicing live, in the synth lab, and in the bake.
+  dialing toneMix up by hand still gets the metallic
+  cluster; preset-based instruments inherit the fix with no
+  data migration, instruments with authored toneMix keep it.
 - **meta instruments + sub-instrument pool**: kit (note ->
   pad, choke groups — closed hat chokes open hat), layer
   (note -> stacked subs with detune/velocity offsets), split
@@ -234,7 +257,15 @@ generated synth saw, named in the load warning with why.
   on child 00. manual selection sticks until the next track
   switch; tracks without a default leave selection alone.
   velocityCurve/layerMix are P/Q-addressable meta params.
-  cycle/depth (cap 4) validated on load.
+  cycle/depth (cap 4) validated on load. pad notes are
+  user-selectable: −/+ steppers under each pad in the sheet
+  and on pad rows in the expanded meta instrument list
+  remap that pad a semitone at a time (templates keep the
+  gm defaults — C-4 kick, D-4 snare, F#4/A#4 hats). a note
+  another pad owns is refused naming that pad, never a
+  silent overwrite/swap; mapping, sheet labels, and the
+  typing pad layout follow the remap immediately, and
+  pattern notes already written are not rewritten.
 - **nano wheel**: scrolling over a nano step scrubs the EDIT
   parameter by the drag quanta (one notch = one unit: pitch
   semitone, volume/pan 0x08, delay 0x10, instrument one,

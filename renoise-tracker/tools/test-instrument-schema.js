@@ -104,6 +104,27 @@ async function main() {
     hat.params.noiseCutoff === 7500 &&
     !('decay' in hat.params) && !('tone' in hat.params),
     JSON.stringify(hat));
+  // hats/crash are noise, not tone (oz ear, dec 23 2026):
+  // presets + model defaults carry toneMix 0 / noiseMix 1,
+  // noise character is white through a highpass.
+  const openHat = S.findPreset('drum', 'open-hat');
+  const crash = S.findPreset('drum', 'crash-cymbal');
+  check('drum preset: hats/crash noise-dominant (toneMix 0, noiseMix 1)',
+    hat.params.toneMix === 0 && hat.params.noiseMix === 1 &&
+    openHat.params.toneMix === 0 && openHat.params.noiseMix === 1 &&
+    openHat.params.noiseCutoff === 7200 &&
+    crash.params.toneMix === 0 && crash.params.noiseMix === 1 &&
+    crash.params.noiseCutoff === 5500,
+    JSON.stringify({ hat: hat.params, openHat: openHat.params,
+      crash: crash.params }));
+  check('drum defaults: hat/crash models toneMix 0, white hp noise',
+    ['hihat-closed', 'hihat-open', 'crash'].every((m) =>
+      S.DRUM_MODEL_DEFAULTS[m].toneMix === 0 &&
+      S.DRUM_MODEL_DEFAULTS[m].noiseMix === 1 &&
+      S.drumModelSettings(m).noiseType === 'white' &&
+      S.drumModelSettings(m).noiseFilterType === 'hp') &&
+    S.DRUM_MODEL_DEFAULTS['hihat-closed'].noiseDecay === 35 &&
+    S.DRUM_MODEL_DEFAULTS['hihat-open'].noiseDecay === 5);
   const tom = S.findPreset('drum', 'low-tom');
   check('drum preset: tom pitchDrop -> startPitch',
     tom.params.startPitch === 98 * 3.2 && !('pitchDrop' in tom.params),

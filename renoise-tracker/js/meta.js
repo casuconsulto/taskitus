@@ -442,8 +442,8 @@ export function metaPads(instruments, metaIdx) {
       : `instrument ${ref}`;
   };
   if (mapping.type === 'kit') {
-    return (mapping.pads || []).map((pad) => ({
-      midi: pad.midi, note: pad.note, child: pad.child,
+    return (mapping.pads || []).map((pad, index) => ({
+      index, midi: pad.midi, note: pad.note, child: pad.child,
       label: childName(pad.child),
       choke: pad.choke || null,
     }));
@@ -463,6 +463,68 @@ export function metaPads(instruments, metaIdx) {
       .map((l) => childName(l.child)).join(' + '),
     choke: null,
   }];
+}
+
+// nearest kit pad to a literal note, for audition fallback:
+// entering an unmapped note on a kit must not be silent-dead
+// (oz, dec 23 2026 — E on the drum channel auditioned
+// nothing). audition resolves to the nearest pad at its own
+// note, untransposed; ties go to the higher pad (E-4 between
+// snare D-4 and closed hat F#4 auditions the hat). playback
+// and export stay exact — resolveMetaNote is unchanged, a
+// written unmapped note still plays nothing.
+export function nearestKitPad(instruments, metaIdx, midi) {
+  const pads = metaPads(instruments, metaIdx);
+  const inst = instruments[metaIdx];
+  if (!isMetaInstrument(inst) ||
+      inst.meta.mapping.type !== 'kit' || !pads.length) return null;
+  let best = null;
+  for (const pad of pads) {
+    const distance = Math.abs(pad.midi - midi);
+    if (!best || distance < best.distance ||
+        (distance === best.distance && pad.midi > best.midi)) {
+      best = { ...pad, distance };
+    }
+  }
+  return best;
+}
+
+// pad notes are user-selectable (oz, dec 23 2026: "people
+// can select their own notes"). remap one kit pad to a new
+// note. a note another pad already owns is refused naming
+// that pad — never a silent overwrite or swap. pattern
+// notes already written are not rewritten; they keep
+// addressing whatever pad now owns their note.
+export function remapPadNote(instruments, metaIdx, padIndex, newMidi) {
+  const inst = instruments[metaIdx];
+  if (!isMetaInstrument(inst) ||
+      inst.meta.mapping.type !== 'kit') {
+    return { ok: false, error: 'not a kit' };
+  }
+  const pads = inst.meta.mapping.pads || [];
+  const pad = pads[padIndex];
+  if (!pad) return { ok: false, error: `no pad ${padIndex}` };
+  const midi = Math.round(Number(newMidi));
+  if (!Number.isFinite(midi) || midi < 0 || midi > 119) {
+    return { ok: false, error: `${newMidi} is not a note` };
+  }
+  const label = metaPads(instruments, metaIdx)[padIndex].label;
+  if (midi === pad.midi) {
+    return { ok: true, unchanged: true, label,
+      note: pad.note, midi };
+  }
+  const conflictIndex = pads.findIndex(
+    (p, i) => i !== padIndex && p.midi === midi);
+  if (conflictIndex >= 0) {
+    const conflict = metaPads(instruments, metaIdx)[conflictIndex];
+    return { ok: false, conflictIndex,
+      error: `${midiNoteToString(midi)} is already the ` +
+        `${conflict.label} pad — remap refused` };
+  }
+  const from = pad.note;
+  pad.midi = midi;
+  pad.note = midiNoteToString(midi);
+  return { ok: true, label, from, note: pad.note, midi };
 }
 
 // ---- xrns extension ----

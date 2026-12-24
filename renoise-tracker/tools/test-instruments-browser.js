@@ -240,14 +240,20 @@ async function main() {
       if (toggle) toggle.click();
       const expanded = rows();
       return { collapsed, expanded,
-        childRows: document.querySelectorAll('.inst-child').length };
+        childRows: document.querySelectorAll('.inst-child').length,
+        padRows: document.querySelectorAll('.inst-pad-row').length,
+        padSteppers: document.querySelectorAll(
+          '.inst-pad-row .pad-note-step').length };
     })()`);
     console.log(JSON.stringify(instUi));
     check('instrument list: meta consolidated, children hidden till expand',
       instUi.collapsed.some((r) => /kit \[meta:kit\]/.test(r)) &&
       !instUi.collapsed.some((r) => /open hat/.test(r)) &&
       instUi.expanded.some((r) => /open hat/.test(r)) &&
-      instUi.childRows === 3);
+      // 3 member rows + 3 pad rows (pad note steppers)
+      instUi.childRows === 6 && instUi.padRows === 3 &&
+      instUi.padSteppers === 6,
+      JSON.stringify(instUi));
 
     // bottom-sheet pads at mobile width: button morph, labelled
     // pads, rec write, distinct child audition; selecting a
@@ -325,6 +331,96 @@ async function main() {
     check('modality: pitched instrument morphs button + board to piano',
       /PIANO/.test(padsUi.buttonPiano) && padsUi.pianoKeys === 13 &&
       padsUi.padsGone === 0);
+
+    // kit typing + nearest-pad audition + pad remap (oz dec 23):
+    // e key on the kit hits pad 3 (closed hat E-4) and writes
+    // the pad note; unmapped literal audition sounds nearest
+    // pad named in status; sheet steppers remap, duplicates
+    // refused; bass typing stays pitched piano geometry.
+    const kitUi = await evalJs(`(async () => {
+      const a = window.trackerApp;
+      const wait = (ms) => new Promise(r => setTimeout(r, ms));
+      a.currentInstrumentIdx = 3;
+      a.editMode = true;
+      a.cursor.trackIdx = 0; a.cursor.lineIdx = 2;
+      a.cursor.colType = 'note'; a.cursor.colIndex = 0;
+      if (document.activeElement) document.activeElement.blur();
+      window.dispatchEvent(new KeyboardEvent('keydown',
+        { code: 'KeyE', key: 'e', bubbles: true, cancelable: true }));
+      await wait(300);
+      const line2 = a.song.patterns[0].tracks[0].lines[2];
+      const typed = line2 && line2.noteColumns[0]
+        ? { note: line2.noteColumns[0].note,
+            instrument: line2.noteColumns[0].instrument } : null;
+      const typedVoices = [...a.auditionVoices.values()]
+        .filter(v => v && v.instIdx !== undefined)
+        .map(v => v.instIdx);
+      const typedStatus = document.getElementById('status-pos').textContent;
+      window.dispatchEvent(new KeyboardEvent('keyup',
+        { code: 'KeyE', key: 'e', bubbles: true }));
+      // unmapped literal F#4 audition -> nearest pad closed hat
+      await a.startAudition('test-nearest', 3, 54, { gateMs: 400 });
+      await wait(200);
+      const nearVoices = [...a.auditionVoices.values()]
+        .filter(v => v && v.instIdx !== undefined)
+        .map(v => v.instIdx);
+      const nearStatus = document.getElementById('status-pos').textContent;
+      // sheet steppers: closed hat E-4 down to D#4, down again
+      // would land on open hat D-4 -> refused, note stays D#4
+      window.TrackistPiano.refreshModality();
+      window.TrackistPiano.setPianoOpen(true);
+      const stepBtn = (padIndex, which) => document.querySelectorAll(
+        '#piano-keys .pad-cell')[padIndex]
+        .querySelectorAll('.pad-note-step')[which];
+      stepBtn(2, 0).click();
+      const afterStep = a.song.instruments[3].meta.mapping.pads[2].note;
+      stepBtn(2, 0).click();
+      const afterDup = a.song.instruments[3].meta.mapping.pads[2].note;
+      const dupStatus = document.getElementById('status-pos').textContent;
+      const sheetLabel = document.querySelectorAll(
+        '#piano-keys .pad-btn')[2].innerText.replace(/\\s+/g, ' ');
+      // restore E-4 for the playback checks below
+      stepBtn(2, 1).click();
+      const restored = a.song.instruments[3].meta.mapping.pads[2].note;
+      window.TrackistPiano.setPianoOpen(false);
+      // bass typing unchanged: e is a pitched note again
+      a.currentInstrumentIdx = 4;
+      a.cursor.trackIdx = 1; a.cursor.lineIdx = 2;
+      a.cursor.colType = 'note';
+      window.dispatchEvent(new KeyboardEvent('keydown',
+        { code: 'KeyE', key: 'e', bubbles: true, cancelable: true }));
+      await wait(200);
+      const bassLine2 = a.song.patterns[0].tracks[1].lines[2];
+      const bassTyped = bassLine2 && bassLine2.noteColumns[0]
+        ? { note: bassLine2.noteColumns[0].note,
+            instrument: bassLine2.noteColumns[0].instrument } : null;
+      window.dispatchEvent(new KeyboardEvent('keyup',
+        { code: 'KeyE', key: 'e', bubbles: true }));
+      a.editMode = false;
+      return { typed, typedVoices, typedStatus, nearVoices,
+        nearStatus, afterStep, afterDup, dupStatus, sheetLabel,
+        restored, bassTyped };
+    })()`);
+    console.log(JSON.stringify(kitUi));
+    check('kit typing: e writes closed-hat pad note + kit, child auditions',
+      kitUi.typed && kitUi.typed.note === 'E-4' &&
+      kitUi.typed.instrument === '03' &&
+      kitUi.typedVoices.includes(2) &&
+      /pad 3 closed hat e-4/.test(kitUi.typedStatus),
+      JSON.stringify(kitUi));
+    check('kit audition: unmapped F#4 sounds nearest pad, named in status',
+      kitUi.nearVoices.includes(2) &&
+      /f#4 unmapped — nearest pad e-4 closed hat/.test(kitUi.nearStatus),
+      JSON.stringify(kitUi));
+    check('pad remap: stepper moves note, duplicate refused naming owner',
+      kitUi.afterStep === 'D#4' && kitUi.afterDup === 'D#4' &&
+      /d-4 is already the open hat pad/.test(kitUi.dupStatus) &&
+      /D#4/.test(kitUi.sheetLabel) && kitUi.restored === 'E-4',
+      JSON.stringify(kitUi));
+    check('bass typing: e stays pitched piano geometry',
+      kitUi.bassTyped && kitUi.bassTyped.note === 'E-5' &&
+      kitUi.bassTyped.instrument === '04',
+      JSON.stringify(kitUi.bassTyped));
 
     // track switch selects defaultInstrument (oz dec 23):
     // click into drums -> kit + pads button; manual pick sticks

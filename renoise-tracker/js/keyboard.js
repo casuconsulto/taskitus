@@ -33,6 +33,21 @@
 // hardware, not the printed layout. notes outside midi 0..119
 // (model.js midiNoteToString range; 120 is OFF) never sound
 // and never write — no clamping to a wrong pitch.
+//
+// third geometry, when the selected instrument is a meta kit
+// (oz, dec 23 2026: typing E on the drum channel auditioned
+// nothing — kit pads are note-specific and the typing rows
+// assumed a pitched instrument): every typing row plays the
+// pads in pad order, left to right, starting at pad 1 on each
+// row and wrapping past the last pad (scale-degree wrap
+// precedent). z/a/q/1 = pad 1, x/s/w/2 = pad 2, c/d/e/3 =
+// pad 3, and so on — on a gm kit (kick, snare, closed hat,
+// open hat) the E key hits the closed hat. typing writes the
+// pad's own note, so drum entry lands on actual pads. octave/
+// transpose keypad keys are inert in kit mode (pad notes are
+// fixed by the mapping, user-remappable in the pads sheet);
+// backslash/KP0 still write OFF. pitched instruments keep
+// the piano/scale geometries above, unchanged.
 
 export const MIDI_MIN = 0;
 export const MIDI_MAX = 119;
@@ -65,6 +80,40 @@ SCALE_ROWS.forEach((row, octaveOffset) => {
     SCALE_KEY_POS.set(code, { octaveOffset, degreeIndex });
   });
 });
+
+// kit geometry shares the scale rows: position in row = pad
+// index (wrapped by pad count at classify time).
+export const KIT_ROWS = SCALE_ROWS;
+
+const KEY_LABELS = {
+  Comma: ',', Period: '.', Slash: '/', Semicolon: ';',
+  Quote: "'", BracketLeft: '[', BracketRight: ']',
+  Minus: '-', Equal: '=',
+};
+export function keyLabelForCode(code) {
+  if (KEY_LABELS[code]) return KEY_LABELS[code];
+  if (code.startsWith('Key')) return code.slice(3).toLowerCase();
+  if (code.startsWith('Digit')) return code.slice(5);
+  return code.toLowerCase();
+}
+
+// pad index for a typing key on a kit with padCount pads, or
+// null when the key is not on a typing row. wraps: a key
+// past the last pad cycles back to pad 1, never silent-dead.
+export function kitPadIndexForKey(code, padCount) {
+  const pos = SCALE_KEY_POS.get(code);
+  if (!pos || !padCount) return null;
+  return pos.degreeIndex % padCount;
+}
+
+// typing keys that hit a pad, one per row (for pad labels):
+// pad 3 -> ['c', 'd', 'e', '3'].
+export function kitKeysForPad(padIndex) {
+  return KIT_ROWS
+    .map((row) => row[padIndex])
+    .filter(Boolean)
+    .map(keyLabelForCode);
+}
 
 // the no-scale selection keeps the historical 'chromatic' id;
 // every other selection (named, custom, draft, flat chromatic)
@@ -137,10 +186,13 @@ const KEYPAD = {
 // (so backquote still types in search/name fields);
 // everything else routes through here. input:
 //   { code, key, repeat, editMode, colType,
-//     scaleId, scale, root, octave, player,
+//     scaleId, scale, root, octave, player, kitPads,
 //     ctrlKey, metaKey, altKey, shiftKey }
-// returns an action or null (fall through, unhandled):
+// kitPads: pad midi notes in pad order when the selected
+// instrument is a meta kit, else null/omitted (pitched
+// geometries). returns an action or null (fall through):
 //   { type: 'note', midi, write }  audition; write only rec+note
+//     kit hits add { kit: true, padIndex }
 //   { type: 'off', write }         note OFF; write only rec+note
 //   { type: 'octave'|'transpose', delta }
 //   { type: 'loop' }               backquote, tracker only
@@ -150,6 +202,8 @@ export function classifyKey(input) {
   const { code, key, repeat, editMode, colType, player } = input;
   const inNote = colType === 'note';
   const scaleMode = isScaleMode(input.scaleId);
+  const kitPads = Array.isArray(input.kitPads) && input.kitPads.length
+    ? input.kitPads : null;
 
   // any leader/modifier chord belongs to the browser/os, never
   // to note input (oz, dec 21 2026: ctrl+f and ctrl+r played
@@ -167,6 +221,7 @@ export function classifyKey(input) {
     // mapped/keypad/off/hex keys are swallowed, not played.
     if (code === 'Backquote') return { type: 'ignore' };
     if (isMappedKey(code, input.scaleId) || KEYPAD[code] ||
+        (kitPads && SCALE_KEY_POS.has(code)) ||
         code === 'Backslash' || code === 'Numpad0') {
       return { type: 'ignore' };
     }
@@ -183,9 +238,23 @@ export function classifyKey(input) {
   // keypad octave/transpose + kp0/backslash OFF: note lane
   // only, so numpad digits type hex elsewhere. no / and .
   // octave shift — they are scale degrees (oz, dec 13).
-  if (inNote && KEYPAD[code]) return { ...KEYPAD[code] };
+  // kit mode: pad notes are fixed, so octave/transpose keys
+  // are inert (swallowed, not silently shifting state that
+  // would surprise on the next pitched instrument).
+  if (inNote && KEYPAD[code]) {
+    return kitPads ? { type: 'ignore' } : { ...KEYPAD[code] };
+  }
   if (inNote && (code === 'Backslash' || code === 'Numpad0')) {
     return { type: 'off', write: editMode };
+  }
+  // kit typing: rows play pads in pad order (see header).
+  // a/1 are pad 1 here, not legacy OFF.
+  if (kitPads && inNote && SCALE_KEY_POS.has(code)) {
+    const write = editMode;
+    if (repeat && !write) return { type: 'ignore' };
+    const padIndex = kitPadIndexForKey(code, kitPads.length);
+    return { type: 'note', midi: kitPads[padIndex], write,
+      kit: true, padIndex };
   }
   // legacy OFF keys survive in regular mode's note field only;
   // in scale mode a and 1 are octave roots.

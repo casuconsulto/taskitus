@@ -180,27 +180,19 @@ export function generateDrumSample(params = {}, sampleRate = 44100) {
     case 'hihat-closed':
     case 'hihat-open': {
       const isOpen = model === 'hihat-open';
-      const decayRate = isOpen ? (params.decay || 5.0) : (params.decay || 35.0);
-      const toneCutoff = params.tone || 7500;
+      // decay, or bodyDecay from the synth lab's basic panel
+      const decayRate = params.decay || params.bodyDecay ||
+        (isOpen ? 5.0 : 35.0);
+      const toneCutoff = params.tone || params.noiseCutoff || 7500;
 
-      // 6 clustered square waves for classic metallic hat
-      const freqs = [205, 305, 345, 513, 715, 840];
-      const phases = [0, 0, 0, 0, 0, 0];
-
+      // hats are noise, not tone (oz ear, dec 23 2026): white
+      // noise through a highpass, no pitched metallic cluster
+      // under it. same voicing as the live drum voice
+      // (toneMix 0, noiseMix 1, hp noise in instrument-schema).
       for (let i = 0; i < numSamples; i++) {
         const t = i / sampleRate;
-        let cluster = 0;
-        for (let f = 0; f < freqs.length; f++) {
-          phases[f] += freqs[f] / sampleRate;
-          if (phases[f] > 1.0) phases[f] -= 1.0;
-          cluster += (phases[f] < 0.5 ? 1.0 : -1.0);
-        }
-        cluster /= freqs.length;
-
-        // Bandpass/Highpass filtered noise mix
         const noise = Math.random() * 2.0 - 1.0;
-        const raw = cluster * 0.4 + noise * 0.8;
-        const filtered = svf.process(raw, toneCutoff, 2.5, 'hp');
+        const filtered = svf.process(noise, toneCutoff, 2.5, 'hp');
 
         const amp = Math.exp(-t * decayRate);
         const sample = softClip(filtered * amp * 1.6, 1.1);
@@ -265,22 +257,15 @@ export function generateDrumSample(params = {}, sampleRate = 44100) {
     }
 
     case 'crash': {
-      const decay = params.decay || 2.0;
-      const toneCutoff = params.tone || 5500;
-      const freqs = [387, 432, 591, 742, 921, 1140];
-      const phases = [0, 0, 0, 0, 0, 0];
+      const decay = params.decay || params.bodyDecay || 2.0;
+      const toneCutoff = params.tone || params.noiseCutoff || 5500;
 
+      // crash is noise too: highpassed white noise, no
+      // pitched cluster (same rule as the hats above).
       for (let i = 0; i < numSamples; i++) {
         const t = i / sampleRate;
-        let cluster = 0;
-        for (let f = 0; f < freqs.length; f++) {
-          phases[f] += freqs[f] / sampleRate;
-          if (phases[f] > 1.0) phases[f] -= 1.0;
-          cluster += (phases[f] < 0.5 ? 1.0 : -1.0);
-        }
         const noise = Math.random() * 2.0 - 1.0;
-        const raw = cluster * 0.3 + noise * 0.9;
-        const filtered = svf.process(raw, toneCutoff, 1.5, 'hp');
+        const filtered = svf.process(noise, toneCutoff, 1.5, 'hp');
         const amp = Math.exp(-t * decay);
         const sample = softClip(filtered * amp * 1.5, 1.0);
         pcm16[i] = Math.round(Math.max(-1, Math.min(1, sample)) * 26000);
@@ -750,13 +735,15 @@ export const SYNTH_PRESETS = {
     { id: '909-kick', name: '909 Punch Kick', model: 'kick', basePitch: 54, startPitch: 240, pitchDecay: 35, bodyDecay: 4.5, clickLevel: 0.9, drive: 1.6 },
     { id: '808-snare', name: '808 Snare', model: 'snare', basePitch: 180, bodyDecay: 22, noiseDecay: 14, snap: 0.7, tone: 2600 },
     { id: 'acoustic-snare', name: 'Tight Snare', model: 'snare', basePitch: 220, bodyDecay: 30, noiseDecay: 20, snap: 0.85, tone: 3800 },
-    { id: 'closed-hat', name: 'Closed Hi-Hat', model: 'hihat-closed', decay: 38, tone: 7500 },
-    { id: 'open-hat', name: 'Open Hi-Hat', model: 'hihat-open', decay: 5.5, tone: 7200 },
+    // hats/crash: tone is the noise highpass cutoff, toneMix 0
+    // + noiseMix 1 keep the live voice noise-only like the bake
+    { id: 'closed-hat', name: 'Closed Hi-Hat', model: 'hihat-closed', decay: 38, tone: 7500, toneMix: 0, noiseMix: 1 },
+    { id: 'open-hat', name: 'Open Hi-Hat', model: 'hihat-open', decay: 5.5, tone: 7200, toneMix: 0, noiseMix: 1 },
     { id: '808-clap', name: '808 Hand Clap', model: 'clap', tone: 1400, decay: 8.0 },
     { id: 'low-tom', name: 'Low Tom', model: 'tom', basePitch: 98, pitchDrop: 2.2, decay: 4.5 },
     { id: 'hi-tom', name: 'High Tom', model: 'tom', basePitch: 165, pitchDrop: 1.8, decay: 5.5 },
     { id: 'rimshot', name: 'Rimshot Ping', model: 'rimshot', basePitch: 1650 },
-    { id: 'crash-cymbal', name: 'Crash Cymbal', model: 'crash', tone: 5500, decay: 1.8 }
+    { id: 'crash-cymbal', name: 'Crash Cymbal', model: 'crash', tone: 5500, decay: 1.8, toneMix: 0, noiseMix: 1 }
   ],
 
   subtractive: [

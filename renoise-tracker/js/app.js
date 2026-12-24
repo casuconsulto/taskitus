@@ -6,18 +6,18 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=inst-3';
-import { isSpcBytes } from './engines/spc-core.js?v=inst-3';
-import { SpcPlayer } from './engines/spc-player.js?v=inst-3';
-import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=inst-3';
-import { GbsPlayer } from './engines/gbs-player.js?v=inst-3';
-import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=inst-3';
-import { NsfPlayer } from './engines/nsf-player.js?v=inst-3';
-import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=inst-3';
-import { VgmPlayer } from './engines/vgm-player.js?v=inst-3';
-import { createSpcStage } from './spc-stage.js?v=inst-3';
-import { projectSongToSong, isProjectId, PROJECT_API_BASE, loadProjectAssets, loadInstrumentIndex } from './project-song.js?v=inst-3';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=inst-3';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=inst-4';
+import { isSpcBytes } from './engines/spc-core.js?v=inst-4';
+import { SpcPlayer } from './engines/spc-player.js?v=inst-4';
+import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=inst-4';
+import { GbsPlayer } from './engines/gbs-player.js?v=inst-4';
+import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=inst-4';
+import { NsfPlayer } from './engines/nsf-player.js?v=inst-4';
+import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=inst-4';
+import { VgmPlayer } from './engines/vgm-player.js?v=inst-4';
+import { createSpcStage } from './spc-stage.js?v=inst-4';
+import { projectSongToSong, isProjectId, PROJECT_API_BASE, loadProjectAssets, loadInstrumentIndex } from './project-song.js?v=inst-4';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=inst-4';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -26,7 +26,8 @@ import {
 import { isMetaInstrument, resolveMetaNote, mappingChildren,
   isPoolInstrument, resolveChildRef, poolMembership,
   membershipLabel, owningMetaIndex, promotePoolInstrument,
-  demoteToPool, deletePoolInstrument } from './meta.js';
+  demoteToPool, deletePoolInstrument, metaPads,
+  nearestKitPad, remapPadNote } from './meta.js';
 
 // IndexedDB persistence for module autosave & session restore
 const AUTOSAVE_DB_NAME = 'TrackerAutosaveDB';
@@ -1642,6 +1643,25 @@ class WebTrackerApp {
       setVal('drum-tone', preset.tone || 2800);
       setVal('drum-snap', preset.snap !== undefined ? preset.snap : 0.7);
       setVal('drum-drive', preset.drive || 1.2);
+      // full panel follows the preset too, so a hat preset
+      // auditioned/committed from full mode is the same
+      // noise-only voice (toneMix 0) as basic/live/bake.
+      if (preset.toneMix !== undefined) {
+        setVal('drum-full-tone-mix', preset.toneMix);
+      }
+      if (preset.noiseMix !== undefined) {
+        setVal('drum-full-noise-mix', preset.noiseMix);
+      }
+      if (preset.tone !== undefined) {
+        setVal('drum-full-noise-cutoff', preset.tone);
+        setVal('drum-full-noise-filter', 'hp');
+        setVal('drum-full-noise-type', 'white');
+      }
+      if (preset.decay !== undefined) {
+        setVal('drum-full-noise-decay', preset.decay);
+        setVal('drum-full-body-decay', preset.decay);
+        setVal('drum-full-tone-decay', preset.decay);
+      }
     } else if (engine === 'subtractive') {
       setVal('sub-osc1', preset.osc1Type);
       setVal('sub-osc2', preset.osc2Type);
@@ -2757,7 +2777,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=inst-3');
+      const { decodeRsnSet } = await import('./rsn.js?v=inst-4');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];
@@ -3285,6 +3305,45 @@ class WebTrackerApp {
       this.dom.instList.appendChild(item);
       return item;
     };
+    // kit pad rows under the members: pad note is
+    // user-selectable with -/+ steppers (duplicate notes
+    // refused naming the owner, written pattern notes not
+    // rewritten — app.remapPad).
+    const renderPadRows = (metaIdx) => {
+      for (const pad of metaPads(instruments, metaIdx)) {
+        const row = document.createElement('div');
+        row.className = 'inst-item inst-child inst-pad-row';
+        row.dataset.padIndex = String(pad.index);
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'inst-name';
+        nameSpan.textContent =
+          `pad ${pad.index + 1} ${pad.label}` +
+          (pad.choke ? ` · choke ${pad.choke}` : '');
+        row.appendChild(nameSpan);
+        const edit = document.createElement('span');
+        edit.className = 'pad-note-edit';
+        const step = (delta, glyph) => {
+          const btn = document.createElement('button');
+          btn.className = 'btn-mini pad-note-step';
+          btn.type = 'button';
+          btn.textContent = glyph;
+          btn.setAttribute('aria-label',
+            `${pad.label} pad note ${delta < 0 ? 'down' : 'up'} ` +
+            `a semitone from ${pad.note}`);
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.remapPad(metaIdx, pad.index, pad.midi + delta);
+          });
+          return btn;
+        };
+        const noteSpan = document.createElement('span');
+        noteSpan.className = 'pad-note-label';
+        noteSpan.textContent = pad.note;
+        edit.append(step(-1, '−'), noteSpan, step(1, '+'));
+        row.appendChild(edit);
+        this.dom.instList.appendChild(row);
+      }
+    };
     instruments.forEach((inst, i) => {
       if (isPoolInstrument(inst)) return; // pool: no main row
       const item = renderRow(inst, i, false);
@@ -3292,6 +3351,7 @@ class WebTrackerApp {
         for (const child of item._members || []) {
           renderRow(instruments[child], child, true);
         }
+        if (inst.meta.mapping.type === 'kit') renderPadRows(i);
       }
     });
     if (window.TrackistPiano) window.TrackistPiano.refreshModality();
@@ -3571,6 +3631,59 @@ class WebTrackerApp {
     this.dom.statusPos.textContent = `TRACK: ${track ? track.name : '00'} | LINE: ${String(this.cursor.lineIdx).padStart(2, '0')} | COL: ${this.cursor.colType}${subStr} | STEP: ${this.editStep}`;
   }
 
+  // transient status note (pad hits, nearest-pad fallback,
+  // pad remaps): replaces the position readout briefly, then
+  // the readout comes back. named in words, never color alone.
+  showStatusNote(text) {
+    if (!this.dom.statusPos) return;
+    this.dom.statusPos.textContent = text;
+    if (this._statusNoteTimer) clearTimeout(this._statusNoteTimer);
+    this._statusNoteTimer = setTimeout(() => {
+      this._statusNoteTimer = null;
+      this.updateStatus();
+    }, 3000);
+  }
+
+  // pad midi notes in pad order when the effective instrument
+  // is a meta kit (typing rows play pads), else null.
+  kitPadsForTyping() {
+    if (!this.song) return null;
+    const idx = this.effectiveInstrumentIdx();
+    const inst = this.song.instruments[idx];
+    if (!isMetaInstrument(inst) ||
+        inst.meta.mapping.type !== 'kit') return null;
+    const pads = metaPads(this.song.instruments, idx);
+    return pads.length ? pads.map((p) => p.midi) : null;
+  }
+
+  // user-selectable pad notes (oz, dec 23 2026): remap one
+  // kit pad, duplicate notes refused naming the owner.
+  // mapping + sheet labels + typing layout all read the
+  // mapping live, so they follow; written pattern notes are
+  // not rewritten. returns the remapPadNote result.
+  remapPad(metaIdx, padIndex, newMidi) {
+    if (!this.song) return { ok: false, error: 'no song' };
+    const result = remapPadNote(
+      this.song.instruments, metaIdx, padIndex, newMidi);
+    if (!result.ok) {
+      this.showStatusNote(result.error.toLowerCase());
+      return result;
+    }
+    if (!result.unchanged) {
+      this.showStatusNote(
+        `${result.label.toLowerCase()} pad note ` +
+        `${result.from.toLowerCase()} -> ${result.note.toLowerCase()}; ` +
+        'written pattern notes unchanged');
+      this.renderInstruments();
+      if (window.TrackistPiano &&
+          window.TrackistPiano.refreshPads) {
+        window.TrackistPiano.refreshPads();
+      }
+      this.triggerAutosave();
+    }
+    return result;
+  }
+
   // cached highlight/scroll refs (oz dec 21 15:42 lenovo
   // freeze, second round): querySelectorAll over ~21k pattern
   // nodes + offsetTop forced layout ran on EVERY line, and
@@ -3788,6 +3901,7 @@ class WebTrackerApp {
       scale: scaleState.scale,
       root: scaleState.root,
       octave: this.currentOctave,
+      kitPads: this.kitPadsForTyping(),
       player: this.isPlayerMode(),
       ctrlKey: e.ctrlKey, metaKey: e.metaKey,
       altKey: e.altKey, shiftKey: e.shiftKey,
@@ -3834,11 +3948,23 @@ class WebTrackerApp {
       e.preventDefault();
       // rec off: audition only, hold sustains. rec on: write
       // + advance, repeats stamp beats (classifyKey decides).
+      // kit mode: the action midi is the pad's own note, so
+      // drum entry writes actual pad notes.
       this.startAudition(e.code, this.effectiveInstrumentIdx(), action.midi);
       if (action.write) {
         this.setCellData('note', midiNoteToString(action.midi));
         this.setCellData('inst', String(this.effectiveInstrumentIdx()).padStart(2, '0'));
         this.advanceEditCursor();
+      }
+      if (action.kit) {
+        const pads = metaPads(this.song.instruments,
+          this.effectiveInstrumentIdx());
+        const pad = pads[action.padIndex];
+        if (pad) {
+          this.showStatusNote(
+            `pad ${action.padIndex + 1} ${pad.label.toLowerCase()} ` +
+            pad.note.toLowerCase());
+        }
       }
       return;
     }
@@ -4071,8 +4197,24 @@ class WebTrackerApp {
       // meta audition resolves to child auditions; choke
       // groups stop ringing pad voices in the group first.
       this.stopAudition(code);
-      const hits = resolveMetaNote(this.song.instruments, instIdx,
+      let hits = resolveMetaNote(this.song.instruments, instIdx,
         midiNote, 1, this.audio.synthRuntime.get(instIdx) || {});
+      if (!hits.length) {
+        // unmapped literal note on a kit: audition the
+        // nearest pad at its own note, named in the status
+        // line — never silent-dead (oz, dec 23 2026).
+        // playback/export stay exact; this is audition only.
+        const near = nearestKitPad(
+          this.song.instruments, instIdx, midiNote);
+        if (near) {
+          this.showStatusNote(
+            `${midiNoteToString(midiNote).toLowerCase()} unmapped — ` +
+            `nearest pad ${near.note.toLowerCase()} ` +
+            near.label.toLowerCase());
+          hits = resolveMetaNote(this.song.instruments, instIdx,
+            near.midi, 1, this.audio.synthRuntime.get(instIdx) || {});
+        }
+      }
       const subCodes = [];
       for (const [n, hit] of hits.entries()) {
         if (hit.chokeKey) {

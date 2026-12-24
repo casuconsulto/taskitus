@@ -4962,6 +4962,45 @@ html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine
   font-size: 11px;
   opacity: 0.75;
 }
+/* pad cell: pad button + note steppers under it (kit pads;
+   pad notes user-selectable). stepper targets stay tappable
+   at 390px, note label between them reads the current note. */
+.pad-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.pad-cell .pad-btn { flex: 1; width: 100%; }
+.pad-note-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pad-cell .pad-note-edit { display: flex; }
+.pad-note-step {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 4px 8px;
+  background: var(--bg-surface);
+  color: inherit;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 15px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.pad-cell .pad-note-step { flex: 1; }
+.pad-note-label {
+  min-width: 34px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: bold;
+}
+.inst-pad-row { flex-wrap: wrap; }
+.inst-pad-row .pad-note-edit { margin-left: auto; }
+.inst-pad-row .pad-note-step { min-width: 36px; min-height: 36px; }
 
 /* pool view: sub-instrument rows, membership as text */
 .pool-head {

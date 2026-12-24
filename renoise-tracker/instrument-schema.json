@@ -228,6 +228,8 @@
           "id": "closed-hat",
           "name": "Closed Hi-Hat",
           "params": {
+            "toneMix": 0,
+            "noiseMix": 1,
             "toneDecay": 38,
             "noiseDecay": 38,
             "bodyDecay": 38,
@@ -241,6 +243,8 @@
           "id": "open-hat",
           "name": "Open Hi-Hat",
           "params": {
+            "toneMix": 0,
+            "noiseMix": 1,
             "toneDecay": 5.5,
             "noiseDecay": 5.5,
             "bodyDecay": 5.5,
@@ -305,6 +309,8 @@
           "id": "crash-cymbal",
           "name": "Crash Cymbal",
           "params": {
+            "toneMix": 0,
+            "noiseMix": 1,
             "toneDecay": 1.8,
             "noiseDecay": 1.8,
             "bodyDecay": 1.8,

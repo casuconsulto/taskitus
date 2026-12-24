@@ -86,11 +86,15 @@ export const DRUM_MODEL_DEFAULTS = {
   snare: { basePitch: 190, startRatio: 1.4, pitchDecay: 22,
     toneDecay: 18, toneMix: 0.65, noiseCutoff: 2800,
     noiseDecay: 12, noiseMix: 0.9, clickLevel: 0.3, bodyDecay: 12 },
+  // hats/crash are noise, not tone (oz ear, dec 23 2026):
+  // toneMix 0 by default, highpassed white noise carries the
+  // whole voice. toneWave stays metallic so dialing toneMix
+  // up by hand still gets the cluster character.
   'hihat-closed': { basePitch: 200, startRatio: 1, toneDecay: 35,
-    toneMix: 0.4, noiseCutoff: 7500, noiseDecay: 35, noiseMix: 0.8,
+    toneMix: 0, noiseCutoff: 7500, noiseDecay: 35, noiseMix: 1,
     clickLevel: 0.1, bodyDecay: 35 },
   'hihat-open': { basePitch: 200, startRatio: 1, toneDecay: 5,
-    toneMix: 0.4, noiseCutoff: 7500, noiseDecay: 5, noiseMix: 0.8,
+    toneMix: 0, noiseCutoff: 7500, noiseDecay: 5, noiseMix: 1,
     clickLevel: 0.1, bodyDecay: 5 },
   clap: { basePitch: 200, startRatio: 1, toneDecay: 8, toneMix: 0,
     noiseCutoff: 1400, noiseDecay: 8, noiseMix: 1, clickLevel: 0.2,
@@ -102,7 +106,7 @@ export const DRUM_MODEL_DEFAULTS = {
     toneMix: 0.9, noiseDecay: 60, noiseMix: 0.2, clickLevel: 0.4,
     bodyDecay: 45 },
   crash: { basePitch: 200, startRatio: 1, toneDecay: 2,
-    toneMix: 0.3, noiseCutoff: 5500, noiseDecay: 2, noiseMix: 0.9,
+    toneMix: 0, noiseCutoff: 5500, noiseDecay: 2, noiseMix: 1,
     clickLevel: 0.1, bodyDecay: 2 },
 };
 
@@ -232,7 +236,10 @@ export const SETTING_DEFAULTS = {
 export function drumModelSettings(model) {
   switch (model) {
     case 'hihat-closed': case 'hihat-open': case 'crash':
-      return { toneWave: 'metallic', noiseType: 'metallic',
+      // noise voice: white noise through a highpass, no
+      // pitched cluster under it (toneMix defaults to 0 and
+      // the noise itself is white, matching the bake).
+      return { toneWave: 'metallic', noiseType: 'white',
         noiseFilterType: 'hp' };
     case 'snare': case 'clap':
       return { toneWave: 'sine', noiseType: 'white',

@@ -338,7 +338,99 @@ function mockCtx() {
     /REC on: pads write/.test(pianoMod.pianoHintText()) &&
     (fakeApp.editMode = false,
      /Audition only/.test(pianoMod.pianoHintText())));
+  check('pads: hint documents pad order + typing rows + nearest + remap',
+    /pad order: 1 kick c-4/.test(pianoMod.pianoHintText()) &&
+    /typing rows z\/a\/q\/1 play pads in order/.test(
+      pianoMod.pianoHintText()) &&
+    /unmapped notes audition the nearest pad/.test(
+      pianoMod.pianoHintText()) &&
+    /written pattern notes are not rewritten/.test(
+      pianoMod.pianoHintText()),
+    pianoMod.pianoHintText());
   delete globalThis.window;
+
+  // ---- kit typing / nearest pad / pad remap (oz dec 23) ----
+  // gm-map kit: kick C-4, snare D-4, closed hat F#4, open A#4
+  const gmSong = () => projectSongToSong({ song: {
+    schema: 'trackist-project-song/1', title: 'gm kit',
+    tracks: [{ name: 'drums', defaultInstrument: 4 },
+      { name: 'bass', defaultInstrument: 5 }],
+    instruments: [
+      { name: 'kick', kind: 'synth', engine: 'drum', preset: '808-kick' },
+      { name: 'snare', kind: 'synth', engine: 'drum', preset: '808-snare' },
+      { name: 'closed hat', kind: 'synth', engine: 'drum',
+        preset: 'closed-hat' },
+      { name: 'open hat', kind: 'synth', engine: 'drum',
+        preset: 'open-hat' },
+      { name: 'kit', kind: 'meta', mapping: { type: 'kit', pads: [
+        { note: 'C-4', child: 0 },
+        { note: 'D-4', child: 1 },
+        { note: 'F#4', child: 2, choke: 'hat' },
+        { note: 'A#4', child: 3, choke: 'hat' },
+      ] } },
+      { name: 'bass', kind: 'synth', engine: 'subtractive',
+        preset: 'acid-303' },
+    ],
+    patterns: [{ tracks: [
+      { lines: { '0': { notes: [{ note: 'F#4' }] } } },
+      { lines: { '0': { notes: [{ note: 'C-2' }] } } },
+    ] }],
+    sequence: [0],
+  } });
+  const gm = gmSong();
+  check('gm kit: template pad notes C/D/F#/A# kept, hats noise-only',
+    meta.metaPads(gm.instruments, 4).map((p) => p.note).join() ===
+      'C-4,D-4,F#4,A#4' &&
+    gm.instruments[2].synth.params.toneMix === 0 &&
+    gm.instruments[3].synth.params.toneMix === 0 &&
+    gm.instruments[2].synth.params.noiseMix === 1);
+  // literal unmapped E-4: exact resolution silent, nearest
+  // pad (tie snare/hat -> higher) is the closed hat
+  check('nearest: unmapped E-4 auditions closed hat pad, playback exact',
+    meta.resolveMetaNote(gm.instruments, 4, 52, 1).length === 0 &&
+    meta.nearestKitPad(gm.instruments, 4, 52).label === 'closed hat' &&
+    meta.nearestKitPad(gm.instruments, 4, 52).midi === 54 &&
+    meta.nearestKitPad(gm.instruments, 4, 49).midi === 50 &&
+    meta.nearestKitPad(gm.instruments, 5, 52) === null);
+  // remap closed hat F#4 -> E-4: E entry now hits it exactly,
+  // written F#4 pattern note is not rewritten
+  const remap = meta.remapPadNote(gm.instruments, 4, 2, 52);
+  check('remap: hat F#4 -> E-4, E entry auditions hat, pattern untouched',
+    remap.ok && remap.from === 'F#4' && remap.note === 'E-4' &&
+    meta.resolveMetaNote(gm.instruments, 4, 52, 1)[0].child === 2 &&
+    meta.resolveMetaNote(gm.instruments, 4, 54, 1).length === 0 &&
+    meta.metaPads(gm.instruments, 4)[2].note === 'E-4' &&
+    gm.patterns[0].tracks[0].lines[0].noteColumns[0].note === 'F#4');
+  // typing layout follows the remap (pad order unchanged)
+  const kb = await imp('js/keyboard.js');
+  const typed = kb.classifyKey({
+    code: 'KeyE', key: 'e', repeat: false, editMode: true,
+    colType: 'note', scaleId: 'chromatic', scale: null,
+    root: 0, octave: 4, player: false,
+    kitPads: meta.metaPads(gm.instruments, 4).map((p) => p.midi),
+  });
+  check('remap: typing e writes the remapped pad note E-4',
+    typed.type === 'note' && typed.midi === 52 &&
+    typed.padIndex === 2 && typed.write === true);
+  // duplicate pad note refused naming the owner, no overwrite
+  const dup = meta.remapPadNote(gm.instruments, 4, 2, 50);
+  check('remap: duplicate note refused naming snare, mapping unchanged',
+    dup.ok === false && /D-4 is already the snare pad/.test(dup.error) &&
+    meta.metaPads(gm.instruments, 4)[2].note === 'E-4' &&
+    meta.remapPadNote(gm.instruments, 4, 2, 52).unchanged === true &&
+    meta.remapPadNote(gm.instruments, 4, 2, 200).ok === false);
+  // save/load round-trip: xrns extension carries the remap
+  const gmBytes = await writer.writeXrns(gm);
+  const gmBack = await reader.readXrns(gmBytes.buffer.slice(
+    gmBytes.byteOffset, gmBytes.byteOffset + gmBytes.byteLength));
+  check('remap: xrns save/load round-trip keeps E-4 hat pad',
+    gmBack.instruments[4].meta.mapping.pads[2].note === 'E-4' &&
+    meta.resolveMetaNote(gmBack.instruments, 4, 52, 1).length === 1,
+    JSON.stringify(gmBack.instruments[4].meta.mapping.pads));
+  // converter load of a project authored with the remapped note
+  const gmAuthored = gmSong();
+  check('remap: converter accepts authored pad notes verbatim',
+    meta.metaPads(gmAuthored.instruments, 4)[2].note === 'F#4');
 
   // ---- sub-instrument pool ----
   const pooled = projectSongToSong({ song: {

@@ -462,8 +462,9 @@ function noiseBuffer(ctx) {
   return buf;
 }
 
-// metallic cluster ratios (synth-gen hat/crash squares),
-// scaled so basePitch 200 = the classic cluster.
+// metallic cluster ratios, scaled so basePitch 200 = the
+// classic cluster. only sounds when toneMix is dialed up by
+// hand — hat/crash model defaults are toneMix 0 (noise only).
 const METALLIC_FREQS = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0];
 
 // one drum voice, one shot: tone oscillator(s) with pitch
@@ -472,7 +473,8 @@ const METALLIC_FREQS = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0];
 // note pitch transposes from base note 48 (C-4 = as authored),
 // velocity scales the hit. models: kick, snare, hihat-closed,
 // hihat-open, clap, tom, rimshot, crash — model picks the
-// shape (metallic cluster, clap bursts), params shape it.
+// shape (clap bursts, hat/crash highpassed noise), params
+// shape it.
 // OFF/choke cut it; there is no sustain to release.
 export function createDrumVoice(ctx, synth, opts = {}) {
   const time = opts.time !== undefined ? opts.time : ctx.currentTime;

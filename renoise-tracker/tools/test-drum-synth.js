@@ -69,11 +69,23 @@ function mockCtx() {
       synth.DRUM_SCHEMA.map((p) => p.id).join() &&
     kick.settings.model === 'kick' &&
     kick.params.basePitch === 48 && kick.params.drive === 1.4);
-  check('data: model character derived (kick sine/lp, hat metallic/hp)',
+  check('data: model character derived (kick sine/lp, hat white-noise/hp)',
     kick.settings.toneWave === 'sine' &&
     kick.settings.noiseFilterType === 'lp' &&
     synth.makeSynthData('drum', { model: 'hihat-open' })
-      .settings.toneWave === 'metallic');
+      .settings.noiseType === 'white' &&
+    synth.makeSynthData('drum', { model: 'hihat-open' })
+      .settings.noiseFilterType === 'hp');
+  // hats/crash are noise, not tone (oz ear, dec 23 2026)
+  check('data: hat/crash defaults toneMix 0, noiseMix 1, decay split kept',
+    ['hihat-closed', 'hihat-open', 'crash'].every((m) => {
+      const d = synth.makeSynthData('drum', { model: m });
+      return d.params.toneMix === 0 && d.params.noiseMix === 1;
+    }) &&
+    synth.makeSynthData('drum', { model: 'hihat-closed' })
+      .params.noiseDecay === 35 &&
+    synth.makeSynthData('drum', { model: 'hihat-open' })
+      .params.noiseDecay === 5);
   const bareSnare = synth.makeSynthData('drum', { model: 'snare' });
   check('data: bare model gets model defaults (snare 190hz, bp noise)',
     bareSnare.params.basePitch === 190 &&
@@ -155,15 +167,26 @@ function mockCtx() {
   check('voice kick: C-3 transposes down an octave',
     near(kvDown.rate, 0.5, 0.001));
 
-  // hat: metallic cluster + noise hp
+  // hat: noise only — no tone oscillators at all, hp noise
   const hat = synth.makeSynthData('drum',
     { ...schema.findPreset('drum', 'open-hat').params,
       model: 'hihat-open' });
   const hv = synth.createSynthVoice(mockCtx(), hat,
     { midiNote: 48, velocity: 1, time: 10, destination: dest });
-  check('voice hat: 6-osc metallic cluster + highpass noise',
-    hv.oscs.length === 6 && hv.filter.type === 'highpass' &&
-    near(hv.filter.frequency.value, 7200, 1));
+  check('voice hat: no tone oscs, highpass noise at preset cutoff',
+    hv.oscs.length === 0 && hv.filter.type === 'highpass' &&
+    near(hv.filter.frequency.value, 7200, 1) &&
+    hv.params.toneMix === 0 && hv.params.noiseMix === 1 &&
+    hv.sources.length >= 1);
+  const crashData = synth.makeSynthData('drum',
+    { ...schema.findPreset('drum', 'crash-cymbal').params,
+      model: 'crash' });
+  const crashVoice = synth.createSynthVoice(mockCtx(), crashData,
+    { midiNote: 48, velocity: 1, time: 10, destination: dest });
+  check('voice crash: no tone oscs, highpass noise',
+    crashVoice.oscs.length === 0 &&
+    crashVoice.filter.type === 'highpass' &&
+    near(crashVoice.filter.frequency.value, 5500, 1));
 
   // clap bursts
   const clap = synth.makeSynthData('drum', { model: 'clap' });
@@ -207,6 +230,46 @@ function mockCtx() {
   check('bake: drum fallback renders wav via advanced engine',
     baked.wavBytes.length > 1000 && baked.baseNote === 48 &&
     String.fromCharCode(...baked.wavBytes.slice(0, 4)) === 'RIFF');
+  // bake path voicing matches live: hat/crash presets carry
+  // toneMix 0 / noiseMix 1 into both the simple bake and the
+  // advanced fallback params, closed decays faster than open.
+  const hatBakeParams = synth.synthGenParams(hat);
+  check('bake: hat fallback params noise-only like the live voice',
+    hatBakeParams.toneMix === 0 && hatBakeParams.noiseMix === 1 &&
+    hatBakeParams.noiseType === 'white' &&
+    hatBakeParams.noiseFilterType === 'hp');
+  const wavRms = (bytes, fromS, toS) => {
+    let off = 12;
+    const dv0 = new DataView(bytes.buffer, bytes.byteOffset);
+    while (off < bytes.length) {
+      const id = String.fromCharCode(...bytes.slice(off, off + 4));
+      if (id === 'data') { off += 8; break; }
+      off += 8 + dv0.getUint32(off + 4, true);
+    }
+    const dv = new DataView(bytes.buffer, bytes.byteOffset + off);
+    const a = Math.floor(fromS * 44100), b = Math.floor(toS * 44100);
+    let sum = 0;
+    for (let i = a; i < b; i++) {
+      const v = dv.getInt16(i * 2, true) / 32768;
+      sum += v * v;
+    }
+    return Math.sqrt(sum / (b - a));
+  };
+  const presetBake = (id) => synthGen.generateSampleFromEngine(
+    'drum', synthGen.SYNTH_PRESETS.drum.find((p) => p.id === id));
+  const closedBake = presetBake('closed-hat');
+  const openBake = presetBake('open-hat');
+  const crashBake = presetBake('crash-cymbal');
+  check('bake: closed hat short, open hat + crash ring longer',
+    wavRms(closedBake.wavBytes, 0, 0.05) > 0.05 &&
+    wavRms(closedBake.wavBytes, 0.25, 0.35) <
+      wavRms(openBake.wavBytes, 0.25, 0.35) * 0.3 &&
+    wavRms(crashBake.wavBytes, 0.25, 0.35) > 0.02,
+    JSON.stringify({
+      closedLate: wavRms(closedBake.wavBytes, 0.25, 0.35),
+      openLate: wavRms(openBake.wavBytes, 0.25, 0.35),
+      crashLate: wavRms(crashBake.wavBytes, 0.25, 0.35),
+    }));
 
   const song = new model.Song();
   song.global.songName = 'drum test';

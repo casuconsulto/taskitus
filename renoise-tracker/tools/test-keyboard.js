@@ -178,6 +178,50 @@ function check(name, cond, extra) {
     act('KeyZ', { shiftKey: true, player: true }).type === 'ignore');
   check('classify: unmapped keys fall through (null)',
     act('F1', { colType: 'vol' }) === null && act('Tab') === null);
+  // ---- kit geometry: rows play pads in pad order (oz dec 23) ----
+  // gm kit pads: kick C-4, snare D-4, closed hat F#4, open hat A#4
+  const gmPads = [48, 50, 54, 58];
+  const kit = (code, over = {}) => act(code, {
+    scaleId: 'chromatic', scale: byId('chromatic'), root: 0,
+    kitPads: gmPads, ...over,
+  });
+  check('kit: e key hits closed hat pad (pad 3, F#4), writes pad note',
+    kit('KeyE', { editMode: true }).type === 'note' &&
+    kit('KeyE', { editMode: true }).midi === 54 &&
+    kit('KeyE', { editMode: true }).padIndex === 2 &&
+    kit('KeyE', { editMode: true }).write === true &&
+    kit('KeyE').write === false);
+  check('kit: every row starts at pad 1 (z/a/q/1 kick, x/s/w/2 snare)',
+    ['KeyZ', 'KeyA', 'KeyQ', 'Digit1']
+      .every((c) => kit(c).midi === 48 && kit(c).padIndex === 0) &&
+    ['KeyX', 'KeyS', 'KeyW', 'Digit2']
+      .every((c) => kit(c).midi === 50 && kit(c).padIndex === 1) &&
+    ['KeyC', 'KeyD', 'KeyE', 'Digit3']
+      .every((c) => kit(c).midi === 54) &&
+    ['KeyV', 'KeyF', 'KeyR', 'Digit4']
+      .every((c) => kit(c).midi === 58));
+  check('kit: keys past the last pad wrap, never silent-dead',
+    kit('KeyT').padIndex === 0 && kit('KeyT').midi === 48 &&
+    kit('KeyY').midi === 50 && kit('Slash').midi === 50);
+  check('kit: scale selection does not change pad geometry',
+    act('KeyE', { kitPads: gmPads }).midi === 54);
+  check('kit: off still off, keypad octave/transpose inert, hex elsewhere',
+    kit('Backslash', { editMode: true }).type === 'off' &&
+    kit('Numpad0').type === 'off' &&
+    kit('Numpad8').type === 'ignore' &&
+    kit('Numpad6').type === 'ignore' &&
+    kit('KeyE', { colType: 'vol', key: 'e', editMode: true }).type === 'hex');
+  check('kit: player mode still never auditions from typing keys',
+    kit('KeyE', { player: true, editMode: true }).type === 'ignore');
+  check('kit: pad keys labelled per pad for the sheet',
+    kb.kitKeysForPad(0).join('/') === 'z/a/q/1' &&
+    kb.kitKeysForPad(2).join('/') === 'c/d/e/3' &&
+    kb.kitPadIndexForKey('KeyE', 4) === 2 &&
+    kb.kitPadIndexForKey('F1', 4) === null);
+  check('pitched: bass typing unchanged without kitPads (e = E5 regular, degree in scale)',
+    reg('KeyE') === 64 && note('KeyE') === 81 &&
+    act('KeyA', { scaleId: 'chromatic', scale: byId('chromatic') }).type === 'off');
+
   check('no badge/arm surface left in keyboard.js',
     kb.badgeText === undefined);
 

@@ -65,10 +65,12 @@ from disk (memory only, never uploaded; editor refuses editing
 plainly): `.spc` + `.rsn` sets (snes), `.gbs` (game boy),
 `.nsf`/`.nsfe` (nes), `.vgm`/`.vgz` (sega genesis pair
 sn76489+ym2612 subset; other vgm chips named silent on the
-stage). Subsongs/sets queue as explorer track rows; the voice
+stage), `.sid` psid/rsid (commodore 64, multi-sid up to 3
+chips; mus/basic/fm-opl named gaps). Subsongs/sets queue as explorer track rows; the voice
 stage replaces the pattern grid (waveform history, mute/solo
 per voice). Per-engine docs: `docs/spc-engine.md`,
 `docs/gbs-engine.md`, `docs/nsf-engine.md`, `docs/vgm-engine.md`,
+`docs/sid-engine.md`,
 `docs/rsn-decoder.md`; architecture `docs/player-engines.md`.
 
 Editor and player install as two home-screen icons: `index.html`

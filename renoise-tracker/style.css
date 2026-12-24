@@ -4744,22 +4744,22 @@ html[data-mode="player"] .track-subheaders .note-labels {
    workspace, field toggles, liner notes and the module mixer
    leave; master visualizer stays in the bottom band. */
 .spc-stage { display: none; }
-html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"]) .main-workspace,
-html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"]) .player-field-toggles,
-html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"]) .player-liner-notes,
-html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"]) #player-bottom-band .player-mixer {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"],[data-engine="sid"]) .main-workspace,
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"],[data-engine="sid"]) .player-field-toggles,
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"],[data-engine="sid"]) .player-liner-notes,
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"],[data-engine="sid"]) #player-bottom-band .player-mixer {
   display: none !important;
 }
-html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"]) #player-view {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"],[data-engine="sid"]) #player-view {
   flex: 1 1 0; min-height: 0;
 }
-html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"]) .player-stage {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"],[data-engine="sid"]) .player-stage {
   height: 100%; min-height: 0;
 }
-html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"]) #player-bottom-band {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"],[data-engine="sid"]) #player-bottom-band {
   grid-template-columns: minmax(0, 1fr);
 }
-html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"]) #player-bottom-band .player-viz-wrap {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"],[data-engine="sid"]) #player-bottom-band .player-viz-wrap {
   height: 72px;
 }
 .spc-stage {
@@ -4889,17 +4889,17 @@ html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine
   .spc-voice-grid { gap: 6px; }
   .spc-voice-card { padding: 5px; gap: 3px; }
   .spc-stage-note { display: none; }
-  html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"]) #player-bottom-band .player-viz-wrap {
+  html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"],[data-engine="sid"]) #player-bottom-band .player-viz-wrap {
     height: 48px;
   }
 }
 /* spc stage head carries title/game/artist; module song-info
    heading would duplicate it with fake pattern stats. share
    button stays. */
-html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"]) .player-song-heading {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"],[data-engine="sid"]) .player-song-heading {
   display: none;
 }
-html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"]) .player-song-head {
+html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"],[data-engine="sid"]) .player-song-head {
   justify-content: flex-end;
 }
 

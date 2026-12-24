@@ -400,9 +400,10 @@ export function createSpcStage(mount) {
       const isGbs = kind === 'gbs';
       const isNsf = kind === 'nsf';
       const isVgm = kind === 'vgm';
-      const voiceNames = (isNsf || isVgm) && player.voiceSnapshot ?
+      const isSid = kind === 'sid';
+      const voiceNames = (isNsf || isVgm || isSid) && player.voiceSnapshot ?
         player.voiceSnapshot().map((v) => v.name) : null;
-      const voiceShown = (isNsf || isVgm)
+      const voiceShown = (isNsf || isVgm || isSid)
         ? Math.min(10, voiceNames?.length || 5) : 8;
       root.dataset.engine = kind;
       grid.classList.toggle('voices-4', isGbs);
@@ -410,15 +411,21 @@ export function createSpcStage(mount) {
       cards.forEach((entry, v) => {
         entry.label.textContent = isGbs
           ? ['pulse 1', 'pulse 2', 'wave', 'noise'][v] || `v${v + 1}`
-          : (isNsf || isVgm) ? voiceNames?.[v] || `v${v + 1}`
+          : (isNsf || isVgm || isSid) ? voiceNames?.[v] || `v${v + 1}`
           : `v${v + 1}`;
         entry.card.hidden = (isGbs && v >= 4) ||
-          ((isNsf || isVgm) && v >= voiceShown) ||
-          (!isGbs && !isNsf && !isVgm && v >= 8);
+          ((isNsf || isVgm || isSid) && v >= voiceShown) ||
+          (!isGbs && !isNsf && !isVgm && !isSid && v >= 8);
         entry.lastText = '';
         entry.lastState = '';
       });
-      note.textContent = isVgm
+      note.textContent = isSid
+        ? 'c64 driver playback — the 6510 program in the file ' +
+          'is running the sid voices. no pattern grid exists ' +
+          'to show. subsongs queue in the explorer.' +
+          (m.warnings && m.warnings.length
+            ? ` ${m.warnings.join('; ')}.` : '')
+        : isVgm
         ? 'vgm register-log playback — sn76489 psg + ym2612 fm ' +
           'voices from the command stream. no pattern grid ' +
           'exists to show.' +
@@ -440,14 +447,14 @@ export function createSpcStage(mount) {
           'the file is running the 8 dsp voices. no pattern ' +
           'grid exists to show.';
       const title = (m.title || fileName || kind).toLowerCase();
-      const game = (m.game || m.system || (isGbs ? 'game boy' : isNsf ? 'nes' : isVgm ? 'sega' : 'super nintendo')).toLowerCase();
+      const game = (m.game || m.system || (isGbs ? 'game boy' : isNsf ? 'nes' : isVgm ? 'sega' : isSid ? 'commodore 64' : 'super nintendo')).toLowerCase();
       const artist = (m.artist || '').toLowerCase();
       headTitle.textContent = `${title} — ${game}`;
       const dur = player.duration;
       headMeta.textContent = [
         artist, m.dumper ? `dumped by ${m.dumper.toLowerCase()}` : '',
         isVgm ? `${Math.round(dur)}s total + one loop`
-          : isGbs ? `${Math.round(dur)}s policy cap (no tag duration)`
+          : isGbs || isSid ? `${Math.round(dur)}s policy cap (no tag duration)`
           : dur ? `${Math.round(dur)}s tag duration+fade`
           : 'loops (no tag duration)',
         fileName || '',

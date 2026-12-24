@@ -14,7 +14,7 @@ const { spawn } = require('child_process');
 const DIR = path.resolve(__dirname, '..');
 const PORT = 8124;
 const PID = 'p-b5a714f73e2555cfd4cc';
-const API = 'https://trackist.preview.casuconsulto.click';
+const API = 'https://trackist.casuconsulto.click';
 const CHROME = process.env.CHROME_BIN ||
   '/home/hatch/tmp-browsers/chrome-linux64/chrome';
 const PROFILE = fs.mkdtempSync('/tmp/trackist-proj-profile-');

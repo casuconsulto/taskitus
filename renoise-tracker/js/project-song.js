@@ -26,7 +26,7 @@ import { generateSampleFromEngine } from './synth-gen.js';
 // trackist, not their own subdomain. the api lives under the
 // trackist host — /api/projects/* (+ /api/session, /login) —
 // preview host proxies to the backend service, canonical
-// routing staged in the registry pending oz's flip.
+// host routes via caddy to the same backend (flip dec 23).
 // '' on root-shaped hosts (canonical + trackist.preview);
 // the prefixed preview shapes keep their prefix so the fetch
 // stays under the same mount the page was served from.

@@ -26,7 +26,7 @@ same-origin) proxy to the trackist-projects backend service
 on the same box (--projects-upstream, default 127.0.0.1:8141;
 trackist-projects.dev stays the dev backend host). canonical
 trackist host gets the same routing via the registry caddy
-snippet, staged until oz flips it.
+snippet (flipped dec 23 2026).
 """
 import argparse, html, http.client, json, mimetypes, os, re, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer

@@ -39,7 +39,10 @@ import {
   validateEngineSettings, translateDrumParams,
 } from './instrument-schema.js';
 import { makeMetaData, validateMetaGraph, mappingChildren,
-  poolIdForName, isMetaInstrument } from './meta.js';
+  poolIdForName, isMetaInstrument, isPoolInstrument,
+  owningMetaIndex } from './meta.js';
+import { MAX_NOTE_COLUMNS, isGroupTrack, normalizeGroups,
+  patternTrackType } from './tracks.js';
 
 // same-origin (oz ruling dec 23 2026): projects are part of
 // trackist, not their own subdomain. the api lives under the
@@ -190,7 +193,8 @@ const TOP_FIELDS = new Set(['schema', 'title', 'artist', 'bpm',
   'patterns', 'sequence', 'template', 'templateNotes',
   'derived_from']);
 const TRACK_FIELDS = new Set(['name', 'volume', 'panning',
-  'mute', 'solo', 'color', 'defaultInstrument']);
+  'mute', 'solo', 'color', 'defaultInstrument', 'noteColumns',
+  'group', 'parent', 'parentIndex', 'collapsed']);
 const INSTRUMENT_FIELDS = new Set(['name', 'id', 'kind', 'engine',
   'params', 'settings', 'preset', 'volume', 'panning', 'bake',
   'asset', 'baseNote', 'transpose', 'finetune', 'loop',
@@ -258,7 +262,24 @@ export function projectSongToSong(project, opts = {}) {
     const def = (t && typeof t === 'object') ? t : { name: t };
     const name = String(def.name ||
       `track ${String(i + 1).padStart(2, '0')}`);
-    const track = new Track(name, 'SequencerTrack');
+    const track = new Track(name,
+      def.group ? 'SequencerGroupTrack' : 'SequencerTrack');
+    if (def.group) track.visibleNoteColumns = 0;
+    if (def.noteColumns !== undefined && !def.group) {
+      const nc = Math.round(Number(def.noteColumns));
+      if (Number.isFinite(nc) && nc >= 1 &&
+          nc <= MAX_NOTE_COLUMNS) {
+        track.visibleNoteColumns = nc;
+      } else {
+        warn('unknown-field',
+          `track "${name}" noteColumns ` +
+          `${JSON.stringify(def.noteColumns)} outside ` +
+          `1..${MAX_NOTE_COLUMNS}; clamped`);
+        track.visibleNoteColumns = Number.isFinite(nc)
+          ? Math.min(MAX_NOTE_COLUMNS, Math.max(1, nc)) : 1;
+      }
+    }
+    if (def.collapsed) track.collapsed = true;
     if (def.volume !== undefined) track.volume = clamp01(def.volume, 1);
     if (def.panning !== undefined) {
       track.panning = clamp01(def.panning, 0.5);
@@ -294,6 +315,29 @@ export function projectSongToSong(project, opts = {}) {
     }
     song.tracks.push(track);
   }
+  // group parents: parentIndex (flat index) or parent (group
+  // track name). resolved before patterns so note addressing
+  // can remap through any contiguity reorder.
+  trackDefs.forEach((t, i) => {
+    const def = (t && typeof t === 'object') ? t : {};
+    let parent = null;
+    if (Number.isInteger(def.parentIndex)) parent = def.parentIndex;
+    else if (typeof def.parent === 'string') {
+      const found = song.tracks.findIndex(
+        (trk) => trk.name === def.parent && isGroupTrack(trk));
+      if (found >= 0) parent = found;
+      else warn('unknown-field',
+        `track "${song.tracks[i].name}" parent ` +
+        `${JSON.stringify(def.parent)} is not a group track; ` +
+        'kept as a plain track');
+    }
+    if (parent !== null) song.tracks[i].parentGroup = parent;
+  });
+  const groupWarnings = normalizeGroups(song);
+  for (const message of groupWarnings) {
+    warn('group-normalized', message);
+  }
+  const trackRemap = groupWarnings.remap || ((i) => i);
   song.tracks.push(new Track('Master', 'SequencerMasterTrack'));
   const nTracks = trackDefs.length;
 
@@ -310,11 +354,12 @@ export function projectSongToSong(project, opts = {}) {
         maxLine = Math.max(maxLine, lineIdx);
         const notes = notesOf(line);
         notes.forEach((n, j) => {
-          const t = (n && typeof n === 'object' &&
+          const authored = (n && typeof n === 'object' &&
               Number.isFinite(Number(n.track)))
             ? clampInt(n.track, 0, nTracks - 1, 0)
             : (fixedTrack !== null ? fixedTrack
                : Math.min(j, nTracks - 1));
+          const t = trackRemap(authored);
           perTrack.push([t, lineIdx, n]);
           // note-level effects ride the same line/track
           if (n && typeof n === 'object' && Array.isArray(n.effects)) {
@@ -325,8 +370,8 @@ export function projectSongToSong(project, opts = {}) {
         const fx = line && !Array.isArray(line) ? line.effects : null;
         if (Array.isArray(fx)) {
           fx.forEach((e, j) => perTrack.push(
-            [fixedTrack !== null ? fixedTrack
-               : Math.min(j, nTracks - 1), lineIdx, { __fx: e }]));
+            [trackRemap(fixedTrack !== null ? fixedTrack
+               : Math.min(j, nTracks - 1)), lineIdx, { __fx: e }]));
         }
       }
     };
@@ -344,9 +389,9 @@ export function projectSongToSong(project, opts = {}) {
     pat.name = String(def.name || `pattern ${String(pIdx + 1).padStart(2, '0')}`);
     song.tracks.forEach((trk, tIdx) => {
       pat.tracks.push(new PatternTrack(tIdx,
-        trk.type === 'SequencerMasterTrack'
-          ? 'PatternMasterTrack' : 'PatternTrack'));
+        patternTrackType(trk)));
     });
+    const groupNoteWarned = new Set();
     for (const [tIdx, lineIdx, n] of perTrack) {
       if (lineIdx >= nLines) continue;
       const line = pat.tracks[tIdx].getOrCreateLine(lineIdx);
@@ -354,13 +399,65 @@ export function projectSongToSong(project, opts = {}) {
         const e = n.__fx;
         line.effectColumns.push(new EffectColumn(
           effectNumber(e.number ?? e.type), hex2(e.value, '00')));
-      } else {
-        line.noteColumns.push(toNoteColumn(n,
-          song.tracks[tIdx].defaultInstrument, poolRef));
-        const track = song.tracks[tIdx];
-        track.visibleNoteColumns = Math.max(
-          track.visibleNoteColumns || 1, line.noteColumns.length);
+        continue;
       }
+      const track = song.tracks[tIdx];
+      if (isGroupTrack(track)) {
+        // group lanes hold effects, not notes.
+        if (!groupNoteWarned.has(tIdx)) {
+          groupNoteWarned.add(tIdx);
+          warn('group-note',
+            `pattern ${pIdx} addresses notes to group track ` +
+            `"${track.name}"; group lanes hold effects, ` +
+            'notes dropped (address a child track)');
+        }
+        continue;
+      }
+      // column addressing: an explicit column lands exactly
+      // there; a note without one takes the smallest free
+      // column, which for legacy songs is arrival order.
+      let col = null;
+      if (n && typeof n === 'object' && n.column !== undefined &&
+          n.column !== null) {
+        const given = Math.round(Number(n.column));
+        if (Number.isFinite(given) && given >= 0) {
+          col = Math.min(MAX_NOTE_COLUMNS - 1, given);
+          if (given > MAX_NOTE_COLUMNS - 1) {
+            warn('unknown-field',
+              `note column ${given} on track "${track.name}" ` +
+              `past the ${MAX_NOTE_COLUMNS}-column cap; clamped`);
+          }
+        } else {
+          warn('unknown-field',
+            `note column ${JSON.stringify(n.column)} on track ` +
+            `"${track.name}" is not a column index; ` +
+            'placed in the first free column');
+        }
+      }
+      if (col === null) {
+        col = 0;
+        while (line.noteColumns[col] &&
+            !line.noteColumns[col].isEmpty()) col++;
+        if (col >= MAX_NOTE_COLUMNS) {
+          warn('unknown-field',
+            `line ${lineIdx} on track "${track.name}" has more ` +
+            `than ${MAX_NOTE_COLUMNS} notes; extra dropped`);
+          continue;
+        }
+      }
+      while (line.noteColumns.length <= col) {
+        line.noteColumns.push(new NoteColumn());
+      }
+      if (!line.noteColumns[col].isEmpty()) {
+        warn('column-collision',
+          `two notes addressed to track "${track.name}" ` +
+          `column ${col} line ${lineIdx} in pattern ${pIdx}; ` +
+          'last one wins');
+      }
+      line.noteColumns[col] = toNoteColumn(n,
+        track.defaultInstrument, poolRef);
+      track.visibleNoteColumns = Math.max(
+        track.visibleNoteColumns || 1, col + 1);
     }
     song.patterns.push(pat);
   });
@@ -552,6 +649,7 @@ function convertInstrument(idef, i, warn, opts) {
       samp.loopEnd = clampInt(def.loop.end, 0, 1e9, 0);
     }
     if (def.baked_from) inst.bakedFrom = def.baked_from;
+    inst.asset = `sha256:${hex}`;
     const bytes = opts.assetBytes &&
       (opts.assetBytes instanceof Map
         ? opts.assetBytes.get(hex) : opts.assetBytes[hex]);
@@ -625,6 +723,7 @@ function convertInstrument(idef, i, warn, opts) {
         `"${key}" ignored`);
     }
 
+    if (def.preset) inst.presetName = def.preset;
     if (isLiveEngine(engine)) {
       // live synth: params stay editable, P/Q commands drive
       // them; baked fallback sample retained for export.
@@ -719,4 +818,247 @@ export async function loadProjectAssets(song, fetchFn) {
     }
   }
   return song;
+}
+
+// ---- serializer: Song model -> project song json ----------------------
+// editor save-back (oz, dec 23 2026): the whole song as a direct
+// new version under oz's session. canonical form: tracks with
+// groups/columns/defaults, instruments + instrumentPool, patterns
+// in per-track form with column-addressed notes, sequence.
+// a sample instrument with no asset reference and no authored
+// params cannot serialize — refuse naming it rather than
+// silently dropping its audio (user sample upload is its own
+// slice). returns {ok, song, errors:[named strings]}.
+export function songToProjectSong(song) {
+  const errors = [];
+  if (!song) return { ok: false, song: null, errors: ['no song'] };
+
+  // serialized tracks: sequencer + group, flat order kept.
+  // parentIndex addresses this list.
+  const serTracks = [];
+  const trackIndexMap = new Map(); // internal -> serialized
+  song.tracks.forEach((track, i) => {
+    if (track.type !== 'SequencerTrack' &&
+        track.type !== 'SequencerGroupTrack') return;
+    trackIndexMap.set(i, serTracks.length);
+    serTracks.push(track);
+  });
+  const tracks = serTracks.map((track) => {
+    const out = {
+      name: track.name,
+      volume: track.volume ?? 1,
+      panning: track.panning ?? 0.5,
+    };
+    if (track.state === 'Mute') out.mute = true;
+    if (track.soloed) out.solo = true;
+    if (track.color) out.color = track.color;
+    if (isGroupTrack(track)) {
+      out.group = true;
+      if (track.collapsed) out.collapsed = true;
+    } else {
+      out.noteColumns = Math.min(MAX_NOTE_COLUMNS,
+        Math.max(1, track.visibleNoteColumns || 1));
+      if (Number.isInteger(track.parentGroup) &&
+          trackIndexMap.has(track.parentGroup)) {
+        out.parentIndex = trackIndexMap.get(track.parentGroup);
+      }
+      if (Number.isInteger(track.defaultInstrument)) {
+        out.defaultInstrument = track.defaultInstrument;
+      }
+    }
+    return out;
+  });
+
+  // instruments: top-level keep their relative order (pattern
+  // indices remap), pool subs go to instrumentPool with ids.
+  const topLevel = [];
+  const pool = [];
+  const instIndexMap = new Map(); // internal -> top-level index
+  song.instruments.forEach((inst, i) => {
+    if (isPoolInstrument(inst)) pool.push(inst);
+    else {
+      instIndexMap.set(i, topLevel.length);
+      topLevel.push(inst);
+    }
+  });
+  // defaultInstrument remap (internal index -> top-level)
+  tracks.forEach((out, si) => {
+    if (out.defaultInstrument === undefined) return;
+    const mapped = instIndexMap.get(out.defaultInstrument);
+    if (mapped === undefined) delete out.defaultInstrument;
+    else out.defaultInstrument = mapped;
+  });
+
+  const childRefOut = (ref) => {
+    if (typeof ref === 'string') return ref;
+    const child = song.instruments[ref];
+    if (child && child.poolId) return child.poolId;
+    return instIndexMap.has(ref) ? instIndexMap.get(ref) : ref;
+  };
+  const serializeInstrument = (inst) => {
+    const out = { name: inst.name };
+    if (inst.volume !== undefined && inst.volume !== 1) {
+      out.volume = inst.volume;
+    }
+    if (inst.panning !== undefined && inst.panning !== 0.5) {
+      out.panning = inst.panning;
+    }
+    if (isMetaInstrument(inst)) {
+      out.kind = 'meta';
+      const mapping = inst.meta.mapping;
+      out.children = (inst.meta.children || []).map(childRefOut);
+      if (mapping.type === 'kit') {
+        out.mapping = { type: 'kit', pads: (mapping.pads || [])
+          .map((pad) => ({
+            note: pad.note, child: childRefOut(pad.child),
+            ...(pad.transpose ? { transpose: pad.transpose } : {}),
+            ...(pad.velocity !== 1
+              ? { velocity: pad.velocity } : {}),
+            ...(pad.choke ? { choke: pad.choke } : {}),
+          })) };
+      } else if (mapping.type === 'layer') {
+        out.mapping = { type: 'layer', layers: (mapping.layers || [])
+          .map((layer) => ({
+            child: childRefOut(layer.child),
+            ...(layer.transpose
+              ? { transpose: layer.transpose } : {}),
+            ...(layer.detuneCents
+              ? { detuneCents: layer.detuneCents } : {}),
+            ...(layer.velocity !== 1
+              ? { velocity: layer.velocity } : {}),
+          })) };
+      } else {
+        out.mapping = { type: 'split', zones: (mapping.zones || [])
+          .map((zone) => ({
+            from: zone.from, to: zone.to,
+            child: childRefOut(zone.child),
+            ...(zone.transpose
+              ? { transpose: zone.transpose } : {}),
+            ...(zone.velocity !== 1
+              ? { velocity: zone.velocity } : {}),
+          })) };
+      }
+      out.params = { ...(inst.meta.params || {}) };
+      return out;
+    }
+    if (inst.kind === 'synth' && inst.synth) {
+      out.kind = 'synth';
+      out.engine = inst.synth.engine;
+      out.params = { ...inst.synth.params };
+      out.settings = { ...inst.synth.settings };
+      if (inst.presetName) out.preset = inst.presetName;
+      return out;
+    }
+    if (inst.bakedFrom && inst.bakedFrom.engine) {
+      out.kind = 'synth';
+      out.engine = inst.bakedFrom.engine;
+      out.params = { ...(inst.bakedFrom.params || {}) };
+      out.settings = { ...(inst.bakedFrom.settings || {}) };
+      if (inst.bakedFrom.preset) out.preset = inst.bakedFrom.preset;
+      return out;
+    }
+    if (inst.asset) {
+      const samp = inst.samples && inst.samples[0];
+      out.kind = 'sample';
+      out.asset = inst.asset;
+      if (samp) {
+        out.baseNote = samp.baseNote;
+        out.transpose = samp.transpose;
+        out.finetune = samp.finetune;
+        out.loop = { mode: samp.loopMode,
+          start: samp.loopStart, end: samp.loopEnd };
+      }
+      if (inst.bakedFrom) out.baked_from = inst.bakedFrom;
+      return out;
+    }
+    errors.push(
+      `instrument "${inst.name}" is a sample with no asset ` +
+      'reference and no authored params; save-back cannot ' +
+      'carry its audio yet');
+    return null;
+  };
+  const instruments = topLevel.map(serializeInstrument);
+  const instrumentPool = pool.map((inst) => {
+    const out = serializeInstrument(inst);
+    return out ? { id: inst.poolId, ...out } : null;
+  });
+
+  const patterns = (song.patterns || []).map((pat) => {
+    const patTracks = serTracks.map((track, si) => {
+      const internalIdx = song.tracks.indexOf(track);
+      const pTrack = pat.tracks && pat.tracks[internalIdx];
+      const lines = {};
+      if (pTrack) {
+        for (const [lineKey, line] of
+            Object.entries(pTrack.lines || {})) {
+          const notes = [];
+          (line.noteColumns || []).forEach((nc, colIdx) => {
+            if (!nc || nc.isEmpty()) return;
+            const note = { note: nc.note, column: colIdx };
+            const instIdx = parseInt(nc.instrument, 16);
+            if (!Number.isNaN(instIdx) &&
+                nc.instrument !== '..') {
+              if (instIndexMap.has(instIdx)) {
+                note.instrument = instIndexMap.get(instIdx);
+              } else {
+                const owner = owningMetaIndex(
+                  song.instruments, instIdx);
+                if (owner >= 0 && instIndexMap.has(owner)) {
+                  note.instrument = instIndexMap.get(owner);
+                }
+              }
+            }
+            if (nc.volume && nc.volume !== '..') {
+              note.volume = nc.volume;
+            }
+            if (nc.panning && nc.panning !== '..') {
+              note.panning = nc.panning;
+            }
+            if (nc.delay && nc.delay !== '..') {
+              note.delay = nc.delay;
+            }
+            notes.push(note);
+          });
+          const effects = (line.effectColumns || [])
+            .filter((ec) => ec && !ec.isEmpty())
+            .map((ec) => ({ number: ec.number, value: ec.value }));
+          if (notes.length || effects.length) {
+            lines[lineKey] = {
+              ...(notes.length ? { notes } : {}),
+              ...(effects.length ? { effects } : {}),
+            };
+          }
+        }
+      }
+      void si;
+      return { lines };
+    });
+    return {
+      name: pat.name || 'pattern',
+      numberOfLines: pat.numberOfLines,
+      tracks: patTracks,
+    };
+  });
+
+  const out = {
+    schema: 'trackist-project-song/1',
+    title: song.global.songName,
+    artist: song.global.artist,
+    bpm: song.global.bpm,
+    lpb: song.global.lpb,
+    octave: song.global.octave,
+    tracks,
+    instruments,
+    ...(instrumentPool.length ? { instrumentPool } : {}),
+    patterns,
+    sequence: (song.sequence || []).map((entry) => ({
+      pattern: typeof entry === 'number' ? entry : entry.pattern,
+      ...(entry && entry.sectionName
+        ? { name: entry.sectionName } : {}),
+    })),
+  };
+  if (song.template) out.template = true;
+  if (song.templateNotes) out.templateNotes = song.templateNotes;
+  if (song.derivedFrom) out.derived_from = song.derivedFrom;
+  return { ok: errors.length === 0, song: out, errors };
 }

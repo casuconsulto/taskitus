@@ -97,17 +97,17 @@
       d.dataset.font = font;
     })();
   </script>
-  <link rel="stylesheet" href="./style.css?v=sid-inst-1">
-  <link rel="stylesheet" href="./fonts.css?v=sid-inst-1">
+  <link rel="stylesheet" href="./style.css?v=sid-inst-2">
+  <link rel="stylesheet" href="./fonts.css?v=sid-inst-2">
   <!-- material layer (dec 13 2026 pilot + batch): central
        material vars for all eleven themes, then local colors,
        then the vendored
        material.css + trackist role bindings. bindings are
        single-class weight so bespoke reskins in style.css win. -->
-  <link rel="stylesheet" href="./themes-material.css?v=sid-inst-1">
-  <link rel="stylesheet" href="./themes.css?v=sid-inst-1">
-  <link rel="stylesheet" href="./material.css?v=sid-inst-1">
-  <link rel="stylesheet" href="./material-bindings.css?v=sid-inst-1">
+  <link rel="stylesheet" href="./themes-material.css?v=sid-inst-2">
+  <link rel="stylesheet" href="./themes.css?v=sid-inst-2">
+  <link rel="stylesheet" href="./material.css?v=sid-inst-2">
+  <link rel="stylesheet" href="./material-bindings.css?v=sid-inst-2">
 <!-- casu embed identity (casu.json embed.identity) -->
 <link rel="canonical" href="https://trackist.casuconsulto.click/" />
 <link rel="icon" type="image/png" href="/assets/apple-touch-icon.png" />
@@ -254,6 +254,7 @@
             <button id="btn-open" class="vfs-tool-btn vfs-tool-primary" title="Load a module file from this device">📂 LOAD LOCAL</button>
             <button id="btn-new" class="vfs-tool-btn" title="Start a new empty module">📄 NEW</button>
             <button id="btn-save" class="vfs-tool-btn" title="Export the current module as a file, with format choice">⬇ EXPORT</button>
+            <button id="btn-save-project" class="vfs-tool-btn" hidden title="Save the current song as a new project version">💾 SAVE VERSION</button>
             <button class="vfs-tool-btn btn-share-song" aria-haspopup="dialog" aria-expanded="false" title="Choose which permanent link to copy or share">🔗 SHARE</button>
           </div>
           <div class="file-drop-hint" id="file-drop-hint">drop a module file here, or load local from this device</div>
@@ -447,6 +448,7 @@
             <button id="btn-inst-add" class="btn-mini" title="Add New Instrument">+ NEW INST</button>
             <button id="btn-inst-rename" class="btn-mini" title="Rename Instrument">✏ RENAME</button>
             <button id="btn-inst-del" class="btn-mini" title="Delete Instrument">🗑 DEL</button>
+            <button id="btn-inst-inspect" class="btn-mini" title="Open the instrument inspector">🔎 EDIT</button>
           </div>
           <div class="inst-list" id="inst-list">
             <!-- Populated dynamically -->
@@ -652,7 +654,46 @@
           <!-- Pattern rows dynamically generated -->
         </div>
       </div>
+
+      <!-- selection action bar: batch ops over the rectangle.
+           scrolls sideways inside itself; the page never does. -->
+      <div class="selection-bar" id="selection-bar" role="toolbar" aria-label="Selection operations">
+        <span class="selection-label" id="selection-label">no selection</span>
+        <button type="button" class="btn-mini" data-sel-op="select-mode" aria-pressed="false" title="touch: drag on the grid selects (long-press also anchors)">select</button>
+        <button type="button" class="btn-mini" data-sel-op="all" title="select column, then track, then pattern (ctrl+a)">all</button>
+        <button type="button" class="btn-mini" data-sel-op="copy" title="copy selection (ctrl+c)">copy</button>
+        <button type="button" class="btn-mini" data-sel-op="cut" title="cut selection (ctrl+x)">cut</button>
+        <button type="button" class="btn-mini" data-sel-op="paste" title="paste at cursor, clipped at edges (ctrl+v)">paste</button>
+        <button type="button" class="btn-mini" data-sel-op="clear" title="clear selection (delete)">clear</button>
+        <button type="button" class="btn-mini" data-sel-op="transpose-down" title="transpose down a semitone">−1</button>
+        <button type="button" class="btn-mini" data-sel-op="transpose-up" title="transpose up a semitone">+1</button>
+        <button type="button" class="btn-mini" data-sel-op="octave-down" title="transpose down an octave">−12</button>
+        <button type="button" class="btn-mini" data-sel-op="octave-up" title="transpose up an octave">+12</button>
+        <button type="button" class="btn-mini" data-sel-op="instrument" title="set the selected instrument on every note">inst</button>
+        <button type="button" class="btn-mini" data-sel-op="volume" title="set volume from the cursor cell (or a hex value)">vol</button>
+        <button type="button" class="btn-mini" data-sel-op="volume-scale" title="scale existing volumes">vol×</button>
+        <button type="button" class="btn-mini" data-sel-op="panning" title="set panning from the cursor cell (or a hex value)">pan</button>
+        <button type="button" class="btn-mini" data-sel-op="panning-scale" title="scale existing panning">pan×</button>
+        <button type="button" class="btn-mini" data-sel-op="delay" title="set delay from the cursor cell (or a hex value)">del</button>
+        <button type="button" class="btn-mini" data-sel-op="delay-scale" title="scale existing delays">del×</button>
+        <button type="button" class="btn-mini" data-sel-op="effect" title="copy the cursor effect cell across the selection">fx</button>
+        <button type="button" class="btn-mini" data-sel-op="effect-clear" title="clear effect cells in the selection">fx clear</button>
+        <button type="button" class="btn-mini" id="sel-undo" data-sel-op="undo" title="undo (ctrl+z)">undo</button>
+        <button type="button" class="btn-mini" id="sel-redo" data-sel-op="redo" title="redo (ctrl+shift+z)">redo</button>
+      </div>
     </main>
+
+    <!-- instrument inspector: docked right on desktop, bottom
+         sheet on phone; one surface, two placements. -->
+    <aside class="inspector" id="inspector" hidden aria-label="Instrument inspector">
+      <div class="inspector-head">
+        <span class="inspector-title" id="inspector-title">inspector</span>
+        <button type="button" class="btn-mini" id="inspector-audition" title="audition the selected instrument">▶ hear</button>
+        <button type="button" class="btn-mini" id="inspector-close" title="close inspector">✕</button>
+      </div>
+      <div class="inspector-tabs" id="inspector-tabs" role="tablist"></div>
+      <div class="inspector-body" id="inspector-body"></div>
+    </aside>
   </div>
 
   <!-- Player bottom band (oz, Dec 11): visualizer + channel
@@ -1443,13 +1484,13 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=sid-inst-1"></script>
-  <script type="module" src="./js/themes.js?v=sid-inst-1"></script>
-  <script type="module" src="./js/nano.js?v=sid-inst-1"></script>
-  <script type="module" src="./js/chrome.js?v=sid-inst-1"></script>
-  <script type="module" src="./js/piano.js?v=sid-inst-1"></script>
-  <script type="module" src="./js/fields.js?v=sid-inst-1"></script>
-  <script type="module" src="./js/player.js?v=sid-inst-1"></script>
-  <script src="./js/hub-bg.js?v=sid-inst-1"></script>
+  <script type="module" src="./js/app.js?v=sid-inst-2"></script>
+  <script type="module" src="./js/themes.js?v=sid-inst-2"></script>
+  <script type="module" src="./js/nano.js?v=sid-inst-2"></script>
+  <script type="module" src="./js/chrome.js?v=sid-inst-2"></script>
+  <script type="module" src="./js/piano.js?v=sid-inst-2"></script>
+  <script type="module" src="./js/fields.js?v=sid-inst-2"></script>
+  <script type="module" src="./js/player.js?v=sid-inst-2"></script>
+  <script src="./js/hub-bg.js?v=sid-inst-2"></script>
 </body>
 </html>

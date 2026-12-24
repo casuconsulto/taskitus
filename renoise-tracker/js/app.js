@@ -6,20 +6,31 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=sid-inst-1';
-import { isSpcBytes } from './engines/spc-core.js?v=sid-inst-1';
-import { SpcPlayer } from './engines/spc-player.js?v=sid-inst-1';
-import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=sid-inst-1';
-import { GbsPlayer } from './engines/gbs-player.js?v=sid-inst-1';
-import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=sid-inst-1';
-import { NsfPlayer } from './engines/nsf-player.js?v=sid-inst-1';
-import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=sid-inst-1';
-import { VgmPlayer } from './engines/vgm-player.js?v=sid-inst-1';
-import { isSidBytes, parseSidHeader } from './engines/sid-core.js?v=sid-inst-1';
-import { SidPlayer } from './engines/sid-player.js?v=sid-inst-1';
-import { createSpcStage } from './spc-stage.js?v=sid-inst-1';
-import { projectSongToSong, isProjectId, PROJECT_API_BASE, loadProjectAssets, loadInstrumentIndex } from './project-song.js?v=sid-inst-1';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=sid-inst-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=sid-inst-2';
+import { isSpcBytes } from './engines/spc-core.js?v=sid-inst-2';
+import { SpcPlayer } from './engines/spc-player.js?v=sid-inst-2';
+import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=sid-inst-2';
+import { GbsPlayer } from './engines/gbs-player.js?v=sid-inst-2';
+import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=sid-inst-2';
+import { NsfPlayer } from './engines/nsf-player.js?v=sid-inst-2';
+import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=sid-inst-2';
+import { VgmPlayer } from './engines/vgm-player.js?v=sid-inst-2';
+import { isSidBytes, parseSidHeader } from './engines/sid-core.js?v=sid-inst-2';
+import { SidPlayer } from './engines/sid-player.js?v=sid-inst-2';
+import { createSpcStage } from './spc-stage.js?v=sid-inst-2';
+import { projectSongToSong, songToProjectSong, isProjectId, PROJECT_API_BASE, loadProjectAssets, loadInstrumentIndex } from './project-song.js?v=sid-inst-2';
+import { isGroupTrack, isNoteTrack, noteColumnCount,
+  fxColumnCount, childrenOf, parentIndex, visibleTrackIndices,
+  addNoteColumn, removeNoteColumn, makeGroup, ungroup,
+  moveTrackToGroup, removeTrackFromGroup } from './tracks.js';
+import { makeSelection, escalateSelection, selectionLabel,
+  selectionCovers, clearSelection, transposeSelection,
+  setSelectionInstrument, setSelectionField,
+  scaleSelectionField, setSelectionEffect,
+  clearSelectionEffects, copySelection, pasteClipboard,
+  snapshotEdit, restoreEdit, UndoStack } from './selection.js';
+import { initInspector } from './inspector.js';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=sid-inst-2';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -171,6 +182,14 @@ class WebTrackerApp {
     this.currentInstrumentIdx = 0;
     this.currentSampleIdx = 0;
     this.followPlayback = true;
+    // selection + undo (dec 23): rectangle over tracks × note
+    // columns × lines; one undo step per edit batch.
+    this.selection = null;
+    this.selAnchor = null;
+    this.clipboard = null;
+    this.undoStack = new UndoStack(100);
+    this.selectMode = false;
+    this.projectDirty = false;
     this.activeSidebarTab = 'matrix'; // 'matrix' | 'inst' | 'sampler' | 'mixer'
     this.auditionVoices = new Map(); // code -> { src, gain, sample }
     this.auditionTimers = new Map(); // code -> gate timeout id
@@ -349,6 +368,7 @@ class WebTrackerApp {
     this.sidSets = [];
     this.currentSidTrackId = null;
     this.bindEvents();
+    this.inspector = initInspector(this);
     this.initSynthLab();
     this.setupAudioCallbacks();
     this.loadInitialSong();
@@ -774,6 +794,41 @@ class WebTrackerApp {
       }
     });
 
+    // selection action bar (touch path to the batch ops)
+    const selBar = document.getElementById('selection-bar');
+    if (selBar) {
+      selBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-sel-op]');
+        if (!btn) return;
+        const op = btn.dataset.selOp;
+        if (op === 'select-mode') {
+          this.selectMode = !this.selectMode;
+          btn.classList.toggle('active', this.selectMode);
+          btn.setAttribute('aria-pressed',
+            this.selectMode ? 'true' : 'false');
+          this.showStatusNote(this.selectMode
+            ? 'select mode on — drag on the grid to select'
+            : 'select mode off');
+          return;
+        }
+        if (op === 'all') {
+          if (!this.song || this.isPlayerMode()) return;
+          const sel = escalateSelection(this.song,
+            this.currentPatIdx, this.cursorCell(), this.selection);
+          this.setSelection(sel, this.cursorCell());
+          this.showStatusNote(selectionLabel(sel).toLowerCase());
+          return;
+        }
+        this.selectionOp(op);
+      });
+    }
+    const saveProjectBtn =
+      document.getElementById('btn-save-project');
+    if (saveProjectBtn) {
+      saveProjectBtn.addEventListener('click',
+        () => this.saveProject());
+    }
+
     // Keyboard navigation and editing
     window.addEventListener('keydown', (e) => this.handleKeyDown(e));
     window.addEventListener('keyup', (e) => this.handleKeyUp(e));
@@ -1084,6 +1139,7 @@ class WebTrackerApp {
     this.renderInstruments();
     this.renderPool();
     this.syncSamplerUI();
+    if (this.inspector) this.inspector.refresh();
     this.triggerAutosave();
   }
 
@@ -1138,7 +1194,16 @@ class WebTrackerApp {
         this.renderPool();
         this.renderInstruments();
         this.syncSamplerUI();
+        if (this.inspector) this.inspector.refresh();
         if (window.TrackistPiano) window.TrackistPiano.refreshModality();
+      });
+      item.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        this.currentInstrumentIdx = i;
+        this.currentSampleIdx = 0;
+        if (this.inspector) {
+          this.inspector.openContextMenu(i, e.clientX, e.clientY);
+        }
       });
       list.appendChild(item);
     };
@@ -1180,6 +1245,7 @@ class WebTrackerApp {
     this.currentSampleIdx = 0;
     this.renderInstruments(); // also refreshes sheet modality
     this.syncSamplerUI();
+    if (this.inspector) this.inspector.refresh();
     return true;
   }
 
@@ -2307,6 +2373,10 @@ class WebTrackerApp {
     // edited locally keeps its id, flagged modified, so share
     // can say the link opens the original.
     if (this.currentLibraryItem) this.currentLibraryModified = true;
+    if (this.isProjectLoaded()) {
+      this.projectDirty = true;
+      this.updateSaveProjectButton();
+    }
     if (this._autosaveTimer) clearTimeout(this._autosaveTimer);
     this._autosaveTimer = setTimeout(() => {
       this.saveToStorage();
@@ -2893,7 +2963,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=sid-inst-1');
+      const { decodeRsnSet } = await import('./rsn.js?v=sid-inst-2');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];
@@ -3114,7 +3184,460 @@ class WebTrackerApp {
     return this.confirmSaveModal();
   }
 
+
+  // ---- undo ------------------------------------------------------------
+  pushUndo(label, patIdx = this.currentPatIdx) {
+    if (!this.song || this.isPlayerMode()) return;
+    this.undoStack.push(label, snapshotEdit(this.song, patIdx));
+  }
+
+  // single-cell entry coalesces: note+inst writes and hex
+  // digits on one cell inside a second are one undo step.
+  pushUndoCell() {
+    const key = `${this.currentPatIdx}:${this.cursor.trackIdx}:` +
+      `${this.cursor.lineIdx}:${this.cursor.colType}:` +
+      `${this.cursor.colIndex}`;
+    const now = Date.now();
+    if (this._undoCellKey === key &&
+        now - (this._undoCellAt || 0) < 1000) {
+      this._undoCellAt = now;
+      return;
+    }
+    this._undoCellKey = key;
+    this._undoCellAt = now;
+    this.pushUndo('edit cell');
+  }
+
+  doUndo() {
+    if (!this.song || !this.undoStack.canUndo()) {
+      this.showStatusNote('nothing to undo');
+      return;
+    }
+    const current = snapshotEdit(this.song, null);
+    const entry = this.undoStack.undo(current);
+    restoreEdit(this.song, entry.snapshot);
+    this.afterStructuralEdit(`undid ${entry.label}`);
+  }
+
+  doRedo() {
+    if (!this.song || !this.undoStack.canRedo()) {
+      this.showStatusNote('nothing to redo');
+      return;
+    }
+    const current = snapshotEdit(this.song, null);
+    const entry = this.undoStack.redo(current);
+    restoreEdit(this.song, entry.snapshot);
+    this.afterStructuralEdit(`redid ${entry.label}`);
+  }
+
+  afterStructuralEdit(note) {
+    this.selection = null;
+    this.selAnchor = null;
+    this.clampCursor();
+    this.audio.buildMixer();
+    this.renderAll();
+    this.triggerAutosave();
+    if (note) this.showStatusNote(note.toLowerCase());
+  }
+
+  clampCursor() {
+    if (!this.song || !this.song.tracks.length) return;
+    const visible = visibleTrackIndices(this.song);
+    if (!visible.includes(this.cursor.trackIdx)) {
+      // cursor track hidden by a collapsed group: land on the
+      // group header.
+      const parent = parentIndex(this.song, this.cursor.trackIdx);
+      this.cursor.trackIdx = parent >= 0 ? parent : visible[0];
+    }
+    const track = this.song.tracks[this.cursor.trackIdx];
+    const cols = noteColumnCount(track);
+    if (this.cursor.colType === 'fxNum' ||
+        this.cursor.colType === 'fxVal') {
+      this.cursor.colIndex = Math.min(this.cursor.colIndex,
+        Math.max(0, fxColumnCount(track) - 1));
+    } else if (cols === 0) {
+      this.cursor.colType = 'fxNum';
+      this.cursor.colIndex = 0;
+    } else {
+      this.cursor.colIndex = Math.min(this.cursor.colIndex,
+        cols - 1);
+    }
+    const pat = this.song.patterns[this.currentPatIdx];
+    if (pat) {
+      this.cursor.lineIdx = Math.max(0,
+        Math.min(pat.numberOfLines - 1, this.cursor.lineIdx));
+    }
+  }
+
+  // ---- note columns + groups ------------------------------------------
+  changeNoteColumns(trackIdx, delta) {
+    if (!this.song || this.isPlayerMode()) return;
+    this.pushUndo(delta > 0 ? 'add note column'
+      : 'remove note column', null);
+    const result = delta > 0
+      ? addNoteColumn(this.song, trackIdx)
+      : removeNoteColumn(this.song, trackIdx);
+    if (!result.ok) {
+      this.undoStack.undoEntries.pop();
+      this.showStatusNote(result.error.toLowerCase());
+      return;
+    }
+    const track = this.song.tracks[trackIdx];
+    this.afterStructuralEdit(
+      `${track.name.toLowerCase()}: ${result.columns} note ` +
+      `column${result.columns === 1 ? '' : 's'}`);
+  }
+
+  toggleGroupCollapsed(groupIdx) {
+    const group = this.song && this.song.tracks[groupIdx];
+    if (!isGroupTrack(group)) return;
+    group.collapsed = !group.collapsed;
+    this.clampCursor();
+    this.renderTrackHeaders();
+    this.renderPattern();
+    this.renderMixer();
+    this.updateCursorVisual();
+    this.triggerAutosave();
+  }
+
+  // group the selection's whole tracks, else cursor track +
+  // next plain sequencer track.
+  groupTracksAction() {
+    if (!this.song || this.isPlayerMode()) return;
+    let indices = null;
+    if (this.selection &&
+        this.selection.level !== 'column') {
+      indices = [];
+      for (let t = this.selection.t0;
+          t <= this.selection.t1; t++) {
+        if (isNoteTrack(this.song.tracks[t]) &&
+            parentIndex(this.song, t) < 0) indices.push(t);
+      }
+      if (!indices.length) indices = null;
+    }
+    if (!indices) {
+      const t = this.cursor.trackIdx;
+      const next = this.song.tracks.findIndex((track, i) =>
+        i > t && isNoteTrack(track) &&
+        parentIndex(this.song, i) < 0);
+      if (!isNoteTrack(this.song.tracks[t]) ||
+          parentIndex(this.song, t) >= 0 || next !== t + 1) {
+        this.showStatusNote(
+          'group needs the cursor on a plain track with a ' +
+          'plain track right after it (or select whole tracks)');
+        return;
+      }
+      indices = [t, next];
+    }
+    this.pushUndo('group tracks', null);
+    const result = makeGroup(this.song, indices, 'group');
+    if (!result.ok) {
+      this.undoStack.undoEntries.pop();
+      this.showStatusNote(result.error.toLowerCase());
+      return;
+    }
+    this.cursor.trackIdx = result.remap(this.cursor.trackIdx);
+    this.afterStructuralEdit(
+      `grouped ${indices.length} tracks under "group"`);
+  }
+
+  ungroupAction(groupIdx) {
+    if (!this.song || this.isPlayerMode()) return;
+    this.pushUndo('ungroup tracks', null);
+    const name = this.song.tracks[groupIdx].name;
+    const result = ungroup(this.song, groupIdx);
+    if (!result.ok) {
+      this.undoStack.undoEntries.pop();
+      this.showStatusNote(result.error.toLowerCase());
+      return;
+    }
+    const mapped = result.remap(this.cursor.trackIdx);
+    if (mapped >= 0) this.cursor.trackIdx = mapped;
+    this.afterStructuralEdit(`ungrouped "${name.toLowerCase()}"`);
+  }
+
+  moveTrackGroupAction(trackIdx, groupIdx) {
+    if (!this.song || this.isPlayerMode()) return;
+    this.pushUndo(groupIdx === null
+      ? 'take track out of group' : 'move track into group', null);
+    const result = groupIdx === null
+      ? removeTrackFromGroup(this.song, trackIdx)
+      : moveTrackToGroup(this.song, trackIdx, groupIdx);
+    if (!result.ok) {
+      this.undoStack.undoEntries.pop();
+      this.showStatusNote(result.error.toLowerCase());
+      return;
+    }
+    this.cursor.trackIdx = result.remap(this.cursor.trackIdx);
+    this.afterStructuralEdit(groupIdx === null
+      ? 'track out of its group' : 'track into group');
+  }
+
+  // ---- selection --------------------------------------------------------
+  cursorCell() {
+    return {
+      trackIdx: this.cursor.trackIdx,
+      lineIdx: this.cursor.lineIdx,
+      colIndex: this.cursor.colIndex,
+      colKind: (this.cursor.colType === 'fxNum' ||
+        this.cursor.colType === 'fxVal') ? 'fx' : 'note',
+    };
+  }
+
+  setSelection(sel, anchor) {
+    this.selection = sel;
+    if (anchor) this.selAnchor = anchor;
+    this.renderSelection();
+    this.updateSelectionBar();
+    this.updateStatus();
+  }
+
+  clearSelectionState() {
+    if (!this.selection) return false;
+    this.selection = null;
+    this.selAnchor = null;
+    this.renderSelection();
+    this.updateSelectionBar();
+    this.updateStatus();
+    return true;
+  }
+
+  renderSelection() {
+    const cached = this._patternDom;
+    if (!cached || !cached.tokens) return;
+    const sel = this.selection &&
+        this.selection.patIdx === this.currentPatIdx
+      ? this.selection : null;
+    cached.tokens.forEach((token, i) => {
+      const coord = cached.coords && cached.coords[i];
+      if (!coord) return;
+      const inside = !!sel && selectionCovers(sel,
+        coord.trackIdx, coord.lineIdx, coord.colKind,
+        coord.colIndex);
+      if (inside !== token.classList.contains('in-selection')) {
+        token.classList.toggle('in-selection', inside);
+      }
+    });
+  }
+
+  updateSelectionBar() {
+    const bar = document.getElementById('selection-bar');
+    if (!bar) return;
+    const label = document.getElementById('selection-label');
+    if (label) {
+      label.textContent = this.selection
+        ? selectionLabel(this.selection) : 'no selection';
+    }
+    bar.classList.toggle('has-selection', !!this.selection);
+    const undoBtn = document.getElementById('sel-undo');
+    const redoBtn = document.getElementById('sel-redo');
+    if (undoBtn) undoBtn.disabled = !this.undoStack.canUndo();
+    if (redoBtn) redoBtn.disabled = !this.undoStack.canRedo();
+  }
+
+  selectionOp(op) {
+    if (!this.song || this.isPlayerMode()) return;
+    const sel = this.selection;
+    const needsSel = !['paste', 'undo', 'redo'].includes(op);
+    if (needsSel && !sel) {
+      this.showStatusNote('select cells first (ctrl+a, shift+arrows, drag)');
+      return;
+    }
+    const done = (note) => {
+      this.renderPattern();
+      this.renderSelection();
+      this.updateCursorVisual();
+      this.updateSelectionBar();
+      this.triggerAutosave();
+      if (note) this.showStatusNote(note.toLowerCase());
+    };
+    switch (op) {
+      case 'copy':
+        this.clipboard = copySelection(this.song, sel);
+        this.showStatusNote(
+          `copied ${selectionLabel(sel).toLowerCase()}`);
+        return;
+      case 'cut': {
+        this.clipboard = copySelection(this.song, sel);
+        this.pushUndo('cut selection');
+        const r = clearSelection(this.song, sel);
+        done(`cut ${r.changed} cell(s)`);
+        return;
+      }
+      case 'paste': {
+        if (!this.clipboard) {
+          this.showStatusNote('clipboard is empty — copy first');
+          return;
+        }
+        this.pushUndo('paste');
+        const r = pasteClipboard(this.song, this.currentPatIdx,
+          this.cursorCell(), this.clipboard);
+        done(`pasted ${r.changed} cell(s)` +
+          (r.clipped ? `, ${r.clipped} clipped at the edge` : ''));
+        return;
+      }
+      case 'clear': {
+        this.pushUndo('clear selection');
+        const r = clearSelection(this.song, sel);
+        done(`cleared ${r.changed} cell(s)`);
+        return;
+      }
+      case 'transpose-down': case 'transpose-up':
+      case 'octave-down': case 'octave-up': {
+        const semis = op === 'transpose-down' ? -1
+          : op === 'transpose-up' ? 1
+          : op === 'octave-down' ? -12 : 12;
+        this.pushUndo('transpose selection');
+        const r = transposeSelection(this.song, sel, semis);
+        done(`transposed ${r.changed} note(s) ` +
+          `${semis > 0 ? '+' : ''}${semis}` +
+          (r.clamped ? `, ${r.clamped} clamped at the range end` : ''));
+        return;
+      }
+      case 'instrument': {
+        this.pushUndo('set instrument');
+        const r = setSelectionInstrument(this.song, sel,
+          this.effectiveInstrumentIdx());
+        done(`instrument set on ${r.changed} note(s)`);
+        return;
+      }
+      case 'volume': case 'panning': case 'delay': {
+        const field = op;
+        const colType = { volume: 'vol', panning: 'pan',
+          delay: 'del' }[field];
+        let value = this.getCellData(colType);
+        if (!value || value === '..') {
+          value = prompt(
+            `${field} hex value for the selection (00..ff):`,
+            field === 'panning' ? '40' : '80');
+          if (value === null) return;
+          value = value.trim().toUpperCase().padStart(2, '0');
+          if (!/^[0-9A-F]{2}$/.test(value)) {
+            this.showStatusNote(
+              `"${value.toLowerCase()}" is not a hex byte`);
+            return;
+          }
+        }
+        this.pushUndo(`set ${field}`);
+        const r = setSelectionField(this.song, sel, field, value);
+        done(`${field} ${value.toLowerCase()} on ${r.changed} note(s)`);
+        return;
+      }
+      case 'volume-scale': case 'panning-scale':
+      case 'delay-scale': {
+        const field = op.replace('-scale', '');
+        const given = prompt(
+          `scale ${field} by (e.g. 0.5, 1.5):`, '0.5');
+        if (given === null) return;
+        const factor = parseFloat(given);
+        if (!Number.isFinite(factor) || factor < 0) {
+          this.showStatusNote(
+            `"${given}" is not a scale factor`);
+          return;
+        }
+        this.pushUndo(`scale ${field}`);
+        const r = scaleSelectionField(
+          this.song, sel, field, factor);
+        done(`${field} scaled ×${factor} on ${r.changed} note(s)`);
+        return;
+      }
+      case 'effect': {
+        const number = this.getCellData('fxNum');
+        const value = this.getCellData('fxVal');
+        if (!number || number === '00') {
+          this.showStatusNote(
+            'put the cursor on an effect cell to copy it ' +
+            'across the selection');
+          return;
+        }
+        this.pushUndo('set effect');
+        const r = setSelectionEffect(this.song, sel,
+          { number, value: (value || '00').slice(-2) });
+        done(`effect ${number.toLowerCase()} on ${r.changed} cell(s)`);
+        return;
+      }
+      case 'effect-clear': {
+        this.pushUndo('clear effects');
+        const r = clearSelectionEffects(this.song, sel);
+        done(`cleared ${r.changed} effect cell(s)`);
+        return;
+      }
+      case 'undo': this.doUndo(); return;
+      case 'redo': this.doRedo(); return;
+      default: return;
+    }
+  }
+
+  // ---- project save-back --------------------------------------------------
+  isProjectLoaded() {
+    return !!(this.currentLibraryItem &&
+      this.currentLibraryItem.source === 'project');
+  }
+
+  updateSaveProjectButton() {
+    const btn = document.getElementById('btn-save-project');
+    if (!btn) return;
+    const show = this.isProjectLoaded() && !this.isPlayerMode();
+    btn.hidden = !show;
+    if (show) {
+      btn.textContent = this.projectDirty
+        ? '💾 SAVE VERSION •' : '💾 SAVE VERSION';
+      btn.title = this.projectDirty
+        ? 'unsaved edits — save as a new project version'
+        : 'save the current song as a new project version';
+    }
+  }
+
+  async saveProject() {
+    if (!this.isProjectLoaded() || !this.song) return;
+    const id = this.currentLibraryItem.id;
+    const { ok, song, errors } = songToProjectSong(this.song);
+    if (!ok) {
+      alert('cannot save back yet:\n• ' + errors.join('\n• '));
+      return;
+    }
+    try {
+      const resp = await fetch(
+        `${PROJECT_API_BASE}/api/projects/` +
+        `${encodeURIComponent(id)}/save`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            song,
+            base_version: this.currentLibraryItem.version,
+          }),
+        });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const named = data.error === 'stale_base_version'
+          ? `the project moved to version ` +
+            `${data.current_version} since you opened ` +
+            `version ${data.base_version}; reload before saving`
+          : (data.error || `http ${resp.status}`);
+        alert(`save failed: ${named}`);
+        return;
+      }
+      this.currentLibraryItem.version = data.project.version;
+      this.projectDirty = false;
+      this.currentLibraryModified = false;
+      this.updateSaveProjectButton();
+      this.showStatusNote(
+        `saved as version ${data.project.version}`);
+    } catch (e) {
+      alert(`save failed: ${e.message}`);
+    }
+  }
+
   renderAll() {
+    if (this._stateSong !== this.song) {
+      this._stateSong = this.song;
+      this.selection = null;
+      this.selAnchor = null;
+      this.undoStack.clear();
+      this.projectDirty = false;
+    }
+    this.clampCursor();
     this.renderTrackHeaders();
     this.renderMatrix();
     this.renderInstruments();
@@ -3122,15 +3645,22 @@ class WebTrackerApp {
     this.renderPattern();
     this.syncSamplerUI();
     this.updateCursorVisual();
+    this.renderSelection();
+    this.updateSelectionBar();
+    this.updateSaveProjectButton();
+    if (this.inspector) this.inspector.refresh();
   }
 
   renderTrackHeaders() {
     this.dom.trackHeaders.innerHTML = '';
     if (!this.song) return;
 
-    this.song.tracks.forEach((track, i) => {
+    for (const i of visibleTrackIndices(this.song)) {
+      const track = this.song.tracks[i];
       const header = document.createElement('div');
-      header.className = 'track-header';
+      header.className = 'track-header' +
+        (isGroupTrack(track) ? ' track-group' : '') +
+        (parentIndex(this.song, i) >= 0 ? ' track-child' : '');
       header.dataset.trackType = track.type || 'SequencerTrack';
       header.dataset.trackIndex = String(i);
       const widthPx = this.getTrackWidth(track) + 'px';
@@ -3143,8 +3673,14 @@ class WebTrackerApp {
 
       const title = document.createElement('div');
       title.className = 'track-title';
-      title.textContent = track.name;
-      title.title = track.name;
+      const kids = isGroupTrack(track)
+        ? childrenOf(this.song, i).length : 0;
+      title.textContent = (parentIndex(this.song, i) >= 0
+          ? '↳ ' : '') + track.name +
+        (isGroupTrack(track) ? ` (${kids})` : '');
+      title.title = track.name +
+        (isGroupTrack(track)
+          ? ` — group of ${kids} track(s)` : '');
 
       const controls = document.createElement('div');
       controls.className = 'track-controls';
@@ -3152,19 +3688,31 @@ class WebTrackerApp {
       const btnMute = document.createElement('button');
       btnMute.className = 'btn-mini' + (track.state === 'Mute' ? ' active' : '');
       btnMute.textContent = 'M';
+      btnMute.title = `mute ${track.name}`;
+      btnMute.setAttribute('aria-pressed',
+        track.state === 'Mute' ? 'true' : 'false');
       btnMute.addEventListener('click', () => {
         track.state = track.state === 'Mute' ? 'Active' : 'Mute';
         btnMute.classList.toggle('active', track.state === 'Mute');
-        this.audio.buildMixer();
+        btnMute.setAttribute('aria-pressed',
+          track.state === 'Mute' ? 'true' : 'false');
+        this.audio.applyTrackGains();
+        this.triggerAutosave();
       });
 
       const btnSolo = document.createElement('button');
       btnSolo.className = 'btn-mini' + (track.soloed ? ' active' : '');
       btnSolo.textContent = 'S';
+      btnSolo.title = `solo ${track.name}`;
+      btnSolo.setAttribute('aria-pressed',
+        track.soloed ? 'true' : 'false');
       btnSolo.addEventListener('click', () => {
         track.soloed = !track.soloed;
         btnSolo.classList.toggle('active', track.soloed);
-        this.audio.buildMixer();
+        btnSolo.setAttribute('aria-pressed',
+          track.soloed ? 'true' : 'false');
+        this.audio.applyTrackGains();
+        this.triggerAutosave();
       });
 
       controls.appendChild(btnMute);
@@ -3173,11 +3721,73 @@ class WebTrackerApp {
       topRow.appendChild(controls);
       header.appendChild(topRow);
 
+      // structure row: note-column steppers + group verbs.
+      // words/glyphs, never color alone; sized to stay inside
+      // the track width (the header strip scrolls with the grid).
+      if (!this.isPlayerMode()) {
+        const struct = document.createElement('div');
+        struct.className = 'track-structure';
+        const mkBtn = (label, titleText, fn) => {
+          const btn = document.createElement('button');
+          btn.className = 'btn-mini track-struct-btn';
+          btn.type = 'button';
+          btn.textContent = label;
+          btn.title = titleText;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fn();
+          });
+          struct.appendChild(btn);
+          return btn;
+        };
+        if (isNoteTrack(track)) {
+          const cols = noteColumnCount(track);
+          mkBtn('−', `remove a note column from ${track.name} ` +
+            '(refused while it holds notes)',
+            () => this.changeNoteColumns(i, -1));
+          const colLabel = document.createElement('span');
+          colLabel.className = 'track-cols-label';
+          colLabel.textContent = `cols ${cols}`;
+          struct.appendChild(colLabel);
+          mkBtn('+', `add a note column to ${track.name}`,
+            () => this.changeNoteColumns(i, 1));
+        }
+        if (isGroupTrack(track)) {
+          mkBtn(track.collapsed ? '▸ show' : '▾ hide',
+            track.collapsed
+              ? `show the tracks in ${track.name}`
+              : `collapse ${track.name} (children keep playing)`,
+            () => this.toggleGroupCollapsed(i));
+          mkBtn('ungroup', `dissolve group ${track.name}`,
+            () => this.ungroupAction(i));
+        } else if (parentIndex(this.song, i) >= 0) {
+          mkBtn('out', `take ${track.name} out of its group`,
+            () => this.moveTrackGroupAction(i, null));
+        } else if (isNoteTrack(track)) {
+          mkBtn('group', 'group this track with the next ' +
+            '(or the selected tracks) under a group track',
+            () => {
+              this.cursor.trackIdx = i;
+              this.groupTracksAction();
+            });
+          const prevGroup = this.song.tracks
+            .map((t, gi) => [t, gi])
+            .filter(([t, gi]) => isGroupTrack(t) && gi < i)
+            .pop();
+          if (prevGroup) {
+            mkBtn('in →', `move ${track.name} into ` +
+              `${prevGroup[0].name}`,
+              () => this.moveTrackGroupAction(i, prevGroup[1]));
+          }
+        }
+        if (struct.children.length) header.appendChild(struct);
+      }
+
       // Sub-column indicators
       const subheaders = document.createElement('div');
       subheaders.className = 'track-subheaders';
 
-      const numNoteCols = track.visibleNoteColumns || 1;
+      const numNoteCols = noteColumnCount(track);
       for (let nc = 0; nc < numNoteCols; nc++) {
         const noteLabels = document.createElement('div');
         noteLabels.className = 'col-labels note-labels';
@@ -3196,7 +3806,7 @@ class WebTrackerApp {
         subheaders.appendChild(noteLabels);
       }
 
-      const numFxCols = track.visibleEffectColumns || 1;
+      const numFxCols = fxColumnCount(track);
       for (let ec = 0; ec < numFxCols; ec++) {
         const fxLabels = document.createElement('div');
         fxLabels.className = 'col-labels fx-labels';
@@ -3213,14 +3823,14 @@ class WebTrackerApp {
       header.appendChild(subheaders);
 
       this.dom.trackHeaders.appendChild(header);
-    });
+    }
   }
 
   getTrackWidth(track) {
-    const noteWidth = (track.visibleNoteColumns || 1) * 108;
+    const noteWidth = noteColumnCount(track) * 108;
     const fxWidthPerCol = (this.fxDigitsMode === 4) ? 64 : 48;
-    const fxWidth = (track.visibleEffectColumns || 1) * fxWidthPerCol;
-    return noteWidth + fxWidth + 16;
+    const fxWidth = fxColumnCount(track) * fxWidthPerCol;
+    return Math.max(124, noteWidth + fxWidth + 16);
   }
 
   toggleFxDigitsMode() {
@@ -3419,7 +4029,16 @@ class WebTrackerApp {
         this.dom.instList.querySelectorAll('.inst-item').forEach(el => el.classList.remove('active'));
         item.classList.add('active');
         this.syncSamplerUI();
+        if (this.inspector) this.inspector.refresh();
         if (window.TrackistPiano) window.TrackistPiano.refreshModality();
+      });
+      item.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        this.currentInstrumentIdx = i;
+        this.currentSampleIdx = 0;
+        if (this.inspector) {
+          this.inspector.openContextMenu(i, e.clientX, e.clientY);
+        }
       });
 
       this.dom.instList.appendChild(item);
@@ -3481,37 +4100,97 @@ class WebTrackerApp {
     this.dom.mixerContainer.innerHTML = '';
     if (!this.song) return;
 
-    this.song.tracks.forEach((track, i) => {
+    for (const i of visibleTrackIndices(this.song)) {
+      const track = this.song.tracks[i];
       const col = document.createElement('div');
-      col.style.display = 'flex';
-      col.style.flexDirection = 'column';
-      col.style.alignItems = 'center';
-      col.style.gap = '6px';
-      col.style.padding = '8px';
-      col.style.background = 'var(--bg-surface)';
-      col.style.borderRadius = '3px';
+      col.className = 'mixer-strip' +
+        (isGroupTrack(track) ? ' mixer-group' : '') +
+        (parentIndex(this.song, i) >= 0 ? ' mixer-child' : '');
+      col.dataset.trackIndex = String(i);
 
       const lbl = document.createElement('span');
-      lbl.style.fontSize = '10px';
-      lbl.style.fontWeight = 'bold';
-      lbl.textContent = track.name;
+      lbl.className = 'mixer-label';
+      lbl.textContent = (parentIndex(this.song, i) >= 0
+          ? '↳ ' : '') + track.name +
+        (isGroupTrack(track)
+          ? ` (${childrenOf(this.song, i).length})` : '');
+      lbl.title = track.name;
+      col.appendChild(lbl);
 
       const slider = document.createElement('input');
       slider.type = 'range';
       slider.min = '0';
       slider.max = '1.5';
       slider.step = '0.01';
-      slider.value = String(track.volume);
-      slider.style.width = '60px';
+      slider.value = String(track.volume ?? 1);
+      slider.className = 'mixer-volume';
+      slider.setAttribute('aria-label', `${track.name} volume`);
       slider.addEventListener('input', (e) => {
         track.volume = parseFloat(e.target.value);
         this.audio.applyTrackGains();
+        this.triggerAutosave();
       });
-
-      col.appendChild(lbl);
       col.appendChild(slider);
+
+      const pan = document.createElement('input');
+      pan.type = 'range';
+      pan.min = '0';
+      pan.max = '1';
+      pan.step = '0.01';
+      pan.value = String(track.panning ?? 0.5);
+      pan.className = 'mixer-pan';
+      pan.setAttribute('aria-label', `${track.name} panning`);
+      pan.addEventListener('input', (e) => {
+        track.panning = parseFloat(e.target.value);
+        this.audio.applyTrackGains();
+        this.triggerAutosave();
+      });
+      col.appendChild(pan);
+
+      const btnRow = document.createElement('div');
+      btnRow.className = 'mixer-btns';
+      const mkToggle = (label, active, titleText, fn) => {
+        const btn = document.createElement('button');
+        btn.className = 'btn-mini' + (active ? ' active' : '');
+        btn.type = 'button';
+        btn.textContent = label;
+        btn.title = titleText;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.addEventListener('click', () => {
+          fn();
+          this.renderMixer();
+          this.renderTrackHeaders();
+          this.triggerAutosave();
+        });
+        btnRow.appendChild(btn);
+      };
+      mkToggle('M', track.state === 'Mute',
+        `mute ${track.name}`, () => {
+          track.state = track.state === 'Mute'
+            ? 'Active' : 'Mute';
+          this.audio.applyTrackGains();
+        });
+      mkToggle('S', !!track.soloed, `solo ${track.name}`, () => {
+        track.soloed = !track.soloed;
+        this.audio.applyTrackGains();
+      });
+      if (isGroupTrack(track)) {
+        const btn = document.createElement('button');
+        btn.className = 'btn-mini';
+        btn.type = 'button';
+        btn.textContent = track.collapsed ? '▸' : '▾';
+        btn.title = track.collapsed
+          ? `show the tracks in ${track.name}`
+          : `collapse ${track.name}`;
+        btn.setAttribute('aria-expanded',
+          track.collapsed ? 'false' : 'true');
+        btn.addEventListener('click',
+          () => this.toggleGroupCollapsed(i));
+        btnRow.appendChild(btn);
+      }
+      col.appendChild(btnRow);
       this.dom.mixerContainer.appendChild(col);
-    });
+    }
   }
 
   // pattern DOM reuse (oz dec 21 2026: solnedgang freezes on
@@ -3525,25 +4204,116 @@ class WebTrackerApp {
   // player AUTO classes/widths on cells survive the update
   // until player.js re-tags them for the new pattern.
   patternDomSignature(pat) {
-    const tracks = this.song.tracks.map((t) =>
-      `${t.type || 'SequencerTrack'}:${t.visibleNoteColumns || 1}:` +
-      `${t.visibleEffectColumns || 1}:${this.getTrackWidth(t)}`)
-      .join(',');
+    const tracks = visibleTrackIndices(this.song).map((i) => {
+      const t = this.song.tracks[i];
+      return `${i}:${t.type || 'SequencerTrack'}:` +
+        `${noteColumnCount(t)}:${fxColumnCount(t)}:` +
+        `${this.getTrackWidth(t)}`;
+    }).join(',');
     return `${pat.numberOfLines}|${this.song.global.lpb || 4}|` +
       `${this.fxDigitsMode}|${tracks}`;
+  }
+
+  cellFromEvent(e) {
+    const token = e.target.closest
+      ? e.target.closest('.cell-token') : null;
+    if (!token) return null;
+    const m = /^token-(\d+)-(\d+)-([A-Za-z]+)-(\d+)$/
+      .exec(token.id || '');
+    if (!m) return null;
+    return {
+      trackIdx: Number(m[1]), lineIdx: Number(m[2]),
+      colType: m[3], colIndex: Number(m[4]),
+      colKind: (m[3] === 'fxNum' || m[3] === 'fxVal')
+        ? 'fx' : 'note',
+    };
   }
 
   ensurePatternGridDelegation() {
     const grid = this.dom.patternGrid;
     if (!grid || grid.dataset.delegated) return;
     grid.dataset.delegated = '1';
+    // selection gestures: mouse drag selects; touch long-press
+    // anchors then drag extends; select-mode makes touch drag
+    // select immediately. plain tap/click keeps cursor duties
+    // in the click handler below.
+    grid.addEventListener('pointerdown', (e) => {
+      if (this.isPlayerMode() || e.button > 0) return;
+      const cell = this.cellFromEvent(e);
+      if (!cell) return;
+      const touch = e.pointerType === 'touch' ||
+        e.pointerType === 'pen';
+      this._selPointer = {
+        anchor: cell, active: !touch || this.selectMode,
+        dragged: false, pointerId: e.pointerId,
+      };
+      if (touch && !this.selectMode) {
+        this._selLongPress = setTimeout(() => {
+          if (this._selPointer) {
+            this._selPointer.active = true;
+            this._selPointer.dragged = true;
+            this.setSelection(
+              makeSelection(this.currentPatIdx, cell, cell),
+              cell);
+            this.showStatusNote('selection anchored — drag to extend');
+          }
+        }, 450);
+      }
+    });
+    grid.addEventListener('pointermove', (e) => {
+      const drag = this._selPointer;
+      if (!drag || !drag.active ||
+          e.pointerId !== drag.pointerId) return;
+      const cell = this.cellFromEvent(e);
+      if (!cell) return;
+      if (cell.trackIdx === drag.anchor.trackIdx &&
+          cell.lineIdx === drag.anchor.lineIdx &&
+          cell.colIndex === drag.anchor.colIndex &&
+          !drag.dragged) return;
+      drag.dragged = true;
+      this.setSelection(
+        makeSelection(this.currentPatIdx, drag.anchor, cell),
+        drag.anchor);
+    });
+    const endPointer = (e) => {
+      if (this._selLongPress) {
+        clearTimeout(this._selLongPress);
+        this._selLongPress = null;
+      }
+      if (this._selPointer && this._selPointer.dragged) {
+        this._suppressGridClick = true;
+      }
+      this._selPointer = null;
+      void e;
+    };
+    grid.addEventListener('pointerup', endPointer);
+    grid.addEventListener('pointercancel', endPointer);
     grid.addEventListener('click', (e) => {
+      if (this._suppressGridClick) {
+        this._suppressGridClick = false;
+        return;
+      }
       const token = e.target.closest
         ? e.target.closest('.cell-token') : null;
       if (token) {
         const m = /^token-(\d+)-(\d+)-([A-Za-z]+)-(\d+)$/
           .exec(token.id || '');
         if (!m) return;
+        const cell = {
+          trackIdx: Number(m[1]), lineIdx: Number(m[2]),
+          colType: m[3], colIndex: Number(m[4]),
+          colKind: (m[3] === 'fxNum' || m[3] === 'fxVal')
+            ? 'fx' : 'note',
+        };
+        if (e.shiftKey && !this.isPlayerMode()) {
+          const anchor = this.selAnchor || this.cursorCell();
+          this.setSelection(
+            makeSelection(this.currentPatIdx, anchor, cell),
+            anchor);
+        } else {
+          this.clearSelectionState();
+          this.selAnchor = cell;
+        }
         const prevTrack = this.cursor.trackIdx;
         this.cursor.trackIdx = Number(m[1]);
         if (this.cursor.trackIdx !== prevTrack) {
@@ -3597,11 +4367,13 @@ class WebTrackerApp {
         ? 4 : 2)
       : this.fxDigitsMode;
     const values = [];
+    const visible = visibleTrackIndices(this.song);
     for (let l = 0; l < pat.numberOfLines; l++) {
-      this.song.tracks.forEach((track, tIdx) => {
+      for (const tIdx of visible) {
+        const track = this.song.tracks[tIdx];
         const pTrack = pat.tracks[tIdx];
         const line = pTrack ? pTrack.lines[l] : null;
-        const numNoteCols = track.visibleNoteColumns || 1;
+        const numNoteCols = noteColumnCount(track);
         for (let ncIdx = 0; ncIdx < numNoteCols; ncIdx++) {
           const nc = line && line.noteColumns &&
             line.noteColumns[ncIdx] ? line.noteColumns[ncIdx] : null;
@@ -3609,7 +4381,7 @@ class WebTrackerApp {
             nc ? nc.volume : '..', nc ? nc.panning : '..',
             nc ? nc.delay : '..');
         }
-        const numFxCols = track.visibleEffectColumns || 1;
+        const numFxCols = fxColumnCount(track);
         for (let ecIdx = 0; ecIdx < numFxCols; ecIdx++) {
           const ec = line && line.effectColumns &&
             line.effectColumns[ecIdx] ? line.effectColumns[ecIdx] : null;
@@ -3622,7 +4394,7 @@ class WebTrackerApp {
             : valStr.slice(-2).padStart(2, '0');
           values.push(ec ? ec.number : '00', valStr);
         }
-      });
+      }
     }
 
     const sig = this.patternDomSignature(pat);
@@ -3644,6 +4416,7 @@ class WebTrackerApp {
       const barInterval = lpb * 4;
       const frag = document.createDocumentFragment();
       const tokens = [];
+      const coords = [];
       let vi = 0;
       for (let l = 0; l < pat.numberOfLines; l++) {
         const row = document.createElement('div');
@@ -3657,16 +4430,20 @@ class WebTrackerApp {
         numCell.style.cursor = 'pointer';
         numCell.title = `Jump to line ${l}`;
         row.appendChild(numCell);
-        this.song.tracks.forEach((track, tIdx) => {
+        for (const tIdx of visible) {
+          const track = this.song.tracks[tIdx];
           const trackCell = document.createElement('div');
-          trackCell.className = 'track-cell';
+          trackCell.className = 'track-cell' +
+            (isGroupTrack(track) ? ' track-group' : '') +
+            (parentIndex(this.song, tIdx) >= 0
+              ? ' track-child' : '');
           trackCell.dataset.trackType = track.type || 'SequencerTrack';
           trackCell.dataset.trackIndex = String(tIdx);
           const widthPx = this.getTrackWidth(track) + 'px';
           trackCell.style.width = widthPx;
           trackCell.style.minWidth = widthPx;
           trackCell.style.flexShrink = '0';
-          const numNoteCols = track.visibleNoteColumns || 1;
+          const numNoteCols = noteColumnCount(track);
           for (let ncIdx = 0; ncIdx < numNoteCols; ncIdx++) {
             const colEl = document.createElement('div');
             colEl.className = 'note-col';
@@ -3678,11 +4455,13 @@ class WebTrackerApp {
               const tok = this.createCellToken(
                 tIdx, l, colType, ncIdx, values[vi++]);
               tokens.push(tok);
+              coords.push({ trackIdx: tIdx, lineIdx: l,
+                colKind: 'note', colIndex: ncIdx });
               colEl.appendChild(tok);
             }
             trackCell.appendChild(colEl);
           }
-          const numFxCols = track.visibleEffectColumns || 1;
+          const numFxCols = fxColumnCount(track);
           for (let ecIdx = 0; ecIdx < numFxCols; ecIdx++) {
             const colEl = document.createElement('div');
             colEl.className = 'effect-col';
@@ -3693,17 +4472,19 @@ class WebTrackerApp {
               const tok = this.createCellToken(
                 tIdx, l, colType, ecIdx, values[vi++]);
               tokens.push(tok);
+              coords.push({ trackIdx: tIdx, lineIdx: l,
+                colKind: 'fx', colIndex: ecIdx });
               colEl.appendChild(tok);
             }
             trackCell.appendChild(colEl);
           }
           row.appendChild(trackCell);
-        });
+        }
         frag.appendChild(row);
       }
       this.dom.patternGrid.innerHTML = '';
       this.dom.patternGrid.appendChild(frag);
-      this._patternDom = { sig, tokens, values };
+      this._patternDom = { sig, tokens, values, coords };
       this._rowMetrics = null; // structure changed: re-measure
     }
     this.dom.patternGrid.dataset.fxDigitsRendered = String(fxDigits);
@@ -3718,6 +4499,7 @@ class WebTrackerApp {
       this.updatePosIndicator(this.currentSeqIdx,
         this.currentPatIdx, this.cursor.lineIdx);
     }
+    this.renderSelection();
   }
 
   createCellToken(trackIdx, lineIdx, colType, colIndex, text) {
@@ -3748,7 +4530,9 @@ class WebTrackerApp {
     const subStr = ['inst', 'vol', 'pan', 'del', 'fxNum', 'fxVal'].includes(this.cursor.colType)
       ? ` [d${(this.cursor.subCol || 0) + 1}/${totalDigits}]`
       : '';
-    this.dom.statusPos.textContent = `TRACK: ${track ? track.name : '00'} | LINE: ${String(this.cursor.lineIdx).padStart(2, '0')} | COL: ${this.cursor.colType}${subStr} | STEP: ${this.editStep}`;
+    const selStr = this.selection
+      ? ` | ${selectionLabel(this.selection).toUpperCase()}` : '';
+    this.dom.statusPos.textContent = `TRACK: ${track ? track.name : '00'} | LINE: ${String(this.cursor.lineIdx).padStart(2, '0')} | COL: ${this.cursor.colIndex + 1} ${this.cursor.colType}${subStr} | STEP: ${this.editStep}${selStr}`;
   }
 
   // transient status note (pad hits, nearest-pad fallback,
@@ -3897,6 +4681,7 @@ class WebTrackerApp {
         this.closeSaveModal();
         return;
       }
+      if (this.clearSelectionState()) return;
       if (this.dom.synthLabModal && this.dom.synthLabModal.style.display !== 'none') {
         this.closeSynthLab();
         return;
@@ -3905,11 +4690,69 @@ class WebTrackerApp {
       return;
     }
 
-    // leader/modifier chords fall through to the browser/os
-    // untouched: no note, no write, no preventDefault. keyup
-    // cleanup stays unconditional (handleKeyUp), so a key
-    // pressed plain then released with a modifier added — or
-    // the reverse — still releases its audition voice.
+    // ctrl/cmd chords: a small editor set (select/copy/cut/
+    // paste/undo/redo/save/transpose) handled only in the
+    // editor — not in text fields, not in player mode.
+    // everything else (ctrl+f, ctrl+r, alt+key) falls through
+    // to the browser/os untouched: no note, no write, no
+    // preventDefault (oz, dec 21).
+    if ((e.ctrlKey || e.metaKey) && !e.altKey &&
+        !this.isPlayerMode() && this.song) {
+      const activeEl = document.activeElement;
+      const inText = activeEl &&
+        (['INPUT', 'SELECT', 'TEXTAREA'].includes(activeEl.tagName) ||
+          activeEl.isContentEditable);
+      if (!inText) {
+        const key = (e.key || '').toLowerCase();
+        if (key === 'a') {
+          e.preventDefault();
+          const sel = escalateSelection(this.song,
+            this.currentPatIdx, this.cursorCell(), this.selection);
+          this.setSelection(sel, this.cursorCell());
+          this.showStatusNote(selectionLabel(sel).toLowerCase());
+          return;
+        }
+        if (key === 'c' && this.selection) {
+          e.preventDefault();
+          this.selectionOp('copy');
+          return;
+        }
+        if (key === 'x' && this.selection) {
+          e.preventDefault();
+          this.selectionOp('cut');
+          return;
+        }
+        if (key === 'v' && this.clipboard) {
+          e.preventDefault();
+          this.selectionOp('paste');
+          return;
+        }
+        if (key === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          this.doUndo();
+          return;
+        }
+        if ((key === 'z' && e.shiftKey) || key === 'y') {
+          e.preventDefault();
+          this.doRedo();
+          return;
+        }
+        if (key === 's') {
+          e.preventDefault();
+          if (this.isProjectLoaded()) this.saveProject();
+          else this.openSaveModal();
+          return;
+        }
+        if (e.shiftKey &&
+            (e.code === 'ArrowUp' || e.code === 'ArrowDown') &&
+            this.selection) {
+          e.preventDefault();
+          this.selectionOp(e.code === 'ArrowUp'
+            ? 'octave-up' : 'octave-down');
+          return;
+        }
+      }
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     // typing in a text field: never hijack keys (backquote
@@ -3936,6 +4779,35 @@ class WebTrackerApp {
         this.audio.play();
       }
       return;
+    }
+
+    // shift+arrows extend the selection from its anchor (the
+    // cursor cell when starting); the cursor is the moving
+    // corner. plain arrows collapse the selection.
+    if (e.shiftKey && !this.isPlayerMode() && this.song &&
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
+          .includes(e.code)) {
+      e.preventDefault();
+      const anchor = this.selAnchor || this.cursorCell();
+      if (e.code === 'ArrowUp') this.moveCursorLine(-1);
+      else if (e.code === 'ArrowDown') this.moveCursorLine(1);
+      else if (e.code === 'ArrowLeft') {
+        this.moveCursorCol(-1);
+        this.cursor.subCol = 0;
+      } else {
+        this.moveCursorCol(1);
+        this.cursor.subCol = 0;
+      }
+      this.setSelection(
+        makeSelection(this.currentPatIdx, anchor,
+          this.cursorCell()), anchor);
+      this.updateCursorVisual();
+      return;
+    }
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+        'PageUp', 'PageDown', 'Home', 'End'].includes(e.code)) {
+      this.clearSelectionState();
+      this.selAnchor = null;
     }
 
     // Navigation
@@ -3988,8 +4860,15 @@ class WebTrackerApp {
       return;
     }
 
-    // Delete / Backspace: clear cell (rec only, never player)
+    // Delete / Backspace: with a selection, clear the batch
+    // (explicit command, rec not required); single cell stays
+    // rec-only. never player.
     if (e.code === 'Delete' || e.code === 'Backspace') {
+      if (this.selection && !this.isPlayerMode()) {
+        e.preventDefault();
+        this.selectionOp('clear');
+        return;
+      }
       if (this.editMode && !this.isPlayerMode()) {
         if (this.cursor.colType === 'note') {
           this.setCellData('note', '---');
@@ -4115,28 +4994,40 @@ class WebTrackerApp {
     }
   }
 
-  moveCursorCol(dir) {
-    const colOrder = ['note', 'inst', 'vol', 'pan', 'del', 'fxNum', 'fxVal'];
-    let idx = colOrder.indexOf(this.cursor.colType);
-    idx += dir;
-    if (idx < 0) {
-      if (this.cursor.trackIdx > 0) {
-        this.cursor.trackIdx--;
-        idx = colOrder.length - 1;
-        this.selectTrackDefaultInstrument(this.cursor.trackIdx);
-      } else {
-        idx = 0;
+  // flattened field sequence over visible tracks: note fields
+  // per note column, then fx fields, then the next track.
+  fieldSequence() {
+    const seq = [];
+    if (!this.song) return seq;
+    for (const tIdx of visibleTrackIndices(this.song)) {
+      const track = this.song.tracks[tIdx];
+      for (let c = 0; c < noteColumnCount(track); c++) {
+        for (const colType of ['note', 'inst', 'vol', 'pan', 'del']) {
+          seq.push({ trackIdx: tIdx, colType, colIndex: c });
+        }
       }
-    } else if (idx >= colOrder.length) {
-      if (this.cursor.trackIdx < this.song.tracks.length - 1) {
-        this.cursor.trackIdx++;
-        idx = 0;
-        this.selectTrackDefaultInstrument(this.cursor.trackIdx);
-      } else {
-        idx = colOrder.length - 1;
+      for (let c = 0; c < fxColumnCount(track); c++) {
+        seq.push({ trackIdx: tIdx, colType: 'fxNum', colIndex: c });
+        seq.push({ trackIdx: tIdx, colType: 'fxVal', colIndex: c });
       }
     }
-    this.cursor.colType = colOrder[idx];
+    return seq;
+  }
+
+  moveCursorCol(dir) {
+    const seq = this.fieldSequence();
+    if (!seq.length) return;
+    let idx = seq.findIndex((f) =>
+      f.trackIdx === this.cursor.trackIdx &&
+      f.colType === this.cursor.colType &&
+      f.colIndex === this.cursor.colIndex);
+    if (idx < 0) idx = 0;
+    idx = Math.max(0, Math.min(seq.length - 1, idx + dir));
+    const prevTrack = this.cursor.trackIdx;
+    Object.assign(this.cursor, seq[idx]);
+    if (this.cursor.trackIdx !== prevTrack) {
+      this.selectTrackDefaultInstrument(this.cursor.trackIdx);
+    }
   }
 
   setSequenceAndLine(seqIdx, lineIdx) {
@@ -4217,6 +5108,12 @@ class WebTrackerApp {
     if (!this.song) return;
     const pat = this.song.patterns[this.currentPatIdx];
     if (!pat) return;
+    // group/master/send lanes hold effects, not notes.
+    if (['note', 'inst', 'vol', 'pan', 'del'].includes(colType) &&
+        !isNoteTrack(this.song.tracks[this.cursor.trackIdx])) {
+      return;
+    }
+    this.pushUndoCell();
 
     const pTrack = pat.tracks[this.cursor.trackIdx];
     if (!pTrack) return;

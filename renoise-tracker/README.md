@@ -301,6 +301,97 @@ tests: `node tools/test-instrument-schema.js` (contract),
 project opens distinct + warning-free, load/track-switch
 selection, sheet pads write, nano wheel, kit playback). drum/meta feel is oz's ear/eyeball check.
 
+## note columns, track groups, selection, inspector
+
+- **note columns**: each sequencer track carries 1–12 note
+  columns (header `− cols N +` steppers). a column is an
+  independent monophonic lane: kick, hat and cowbell on the
+  same line of one drums track all sound, and a note or OFF
+  cuts only its own column. removing the last visible column
+  is refused, naming the notes it holds, while it holds any —
+  columns never delete notes silently. cursor, typing,
+  piano/pads, fields sheet and nano all address the cursor's
+  column (nano edits that lane; its label names the column
+  when a track has several). song json notes gain `column`
+  (0-based, default 0; legacy notes without it fill lanes in
+  arrival order, unchanged) and tracks gain `noteColumns`.
+- **track groups**: `group` in a track header folds that track
+  and the next (or the selected tracks) under a group track;
+  children sum into the group mixer channel — group
+  volume/panning/mute/solo act on the sum, and the channel
+  graph (voices → track → post-effect slot → group → master)
+  is where eq/compression will slot in later. `▾ hide`
+  collapses children in grid and mixer (they keep playing);
+  `out`/`in →` move a track out of / into a group,
+  `ungroup` dissolves it. one nesting level. group lanes
+  hold effects, not notes. audibility: a muted track or
+  group silences; with anything soloed, a track sounds when
+  it or its group is soloed, the group channel also sounds
+  when any child is soloed, and group solo silences tracks
+  outside it. song json: `{name, group: true, collapsed?}`
+  plus children with `parentIndex` (or `parent` by group
+  name); the backend and mcp validators reject a parent that
+  is not a group, nested groups, missing parents, and
+  out-of-range columns, all named. xrns round-trips groups
+  and columns natively; mod/xm/s3m flatten columns and
+  groups to plain channels (group volume/panning/mute folded
+  into children), named in the save dialog's export losses,
+  and channel limits count the flattened channels.
+- **selection**: a rectangle over tracks × note columns ×
+  lines (effect columns included when the rectangle reaches
+  them), shown with border + hatching + a label in the
+  selection bar under the grid — never color alone.
+  ctrl/cmd+a escalates column → track → pattern (a fourth
+  press stays at pattern); shift+arrows and shift+click
+  extend; mouse drag selects; touch long-press anchors then
+  drag extends, or the bar's `select` toggle makes touch
+  drag select immediately. esc clears. ops in the bar (and
+  ctrl+c/x/v, delete): copy/cut/paste, clear, transpose
+  ±1/±12, instrument set, volume/pan/delay set or scale,
+  effect set/clear. paste anchors at the cursor, overwrites
+  the rectangle including empty cells, clips at pattern/
+  track/column edges and reports how many cells clipped —
+  never wraps, never auto-widens. a batch is one undo step;
+  ctrl+z / ctrl+shift+z / ctrl+y cover pattern edits, column
+  add/remove and group structure (instrument edits are
+  versioned by save-back instead). ctrl chords are scoped to
+  the editor grid: ctrl+f and friends pass through, and
+  nothing fires in text fields or player mode.
+- **inspector**: `🔎 EDIT` (or right-click / long-press an
+  instrument row → edit) opens one surface — docked right on
+  desktop, bottom sheet on phone — that follows the selected
+  instrument, pool subs included. controls are generated
+  from the instrument-schema descriptors: param sliders
+  grouped by scope, settings as segmented controls, preset
+  picker + save-as-preset (yours persist locally), for all
+  six engines and meta (velocityCurve/layerMix). live param
+  changes hit ringing voices where the engine supports it;
+  baked engines re-bake their sample. meta gets a mapping
+  editor: pad rows (note steppers, duplicate refused naming
+  the owning pad; choke, velocity, transpose, add/remove,
+  pool picker swap), layer rows, split zones (overlaps
+  refused named), mapping type switch naming what does not
+  carry. sample panel: baseNote/transpose/finetune/volume/
+  panning/loop. audition per panel and per mapping row.
+  context menu verbs: edit, duplicate, bake, promote/demote,
+  delete — inapplicable verbs absent, refusals named
+  (in-use pool sub, referenced top-level instrument).
+- **save-back**: for `p-` projects, `💾 SAVE VERSION`
+  (ctrl+s) writes the editor state as a direct new version
+  under the oz session; a stale base version refuses named
+  instead of overwriting, and a sample instrument with no
+  asset reference and no authored params refuses named
+  rather than dropping its audio. agents still propose —
+  there is no mcp save tool. inspector edits mark the
+  project dirty (the button shows `●`) and autosave locally
+  until saved.
+
+tests: `node tools/test-columns-groups.js` (converter,
+serializer round-trip, structural ops, audibility,
+flattening, xrns round-trip, phonk-shaped 3-column drums),
+`tools/test-selection.js` (geometry, escalation, batch ops,
+paste clipping, undo).
+
 ## material layer
 
 all ten trackist themes are single shared definitions in

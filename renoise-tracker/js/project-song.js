@@ -1,35 +1,52 @@
-// project-song.js — backend project json -> Song model (oz dec 23).
+// project-song.js — backend project json -> Song model (oz dec 23;
+// instruments phase 1-1d dec 23).
 //
-// server projects (trackist-projects, p-<id> links) store loose
-// pattern json written by agents: {title, artist, bpm, lpb,
-// tracks:[{name}], patterns:[...], sequence:[...],
-// instruments:[{name}]}. no sample audio travels in the json, so
-// instruments get a generated synth saw sample and the song
-// carries a loadWarning saying so — the grid is the truth, the
-// timbre is a placeholder voice until samples land server-side.
+// server projects (trackist-projects, p-<id> links) store song
+// json: schema "trackist-project-song/1", or the loose v0 shape
+// (absence of schema) which keeps loading indefinitely.
+// instruments carry their sound: synth entries (live
+// subtractive/drum, other engines baked from params), sample
+// entries referencing content-addressed assets
+// (sha256:<hex>, fetched same-origin from /api/assets/<hex>),
+// meta entries triggering child instruments. only an
+// instrument that actually falls back (v0 name-only, unknown
+// engine/kind, missing asset, invalid meta) plays the
+// generated synth saw, and the load warning names it and why.
+// a fully specified song loads with no warning.
+//
+// warnings are structured {code, message} on
+// song.projectWarnings; messages also land on song.loadWarnings
+// (the string list the ui surfaces).
 //
 // loose pattern shapes accepted:
 //   {name, lines: {"0": {notes: [{note, instrument?, volume?,
-//                                 track?}]}}}   (per-track via
-//                                 note.track, default track 0;
-//                                 multiple notes on one line fan
-//                                 out across tracks in order)
+//                                 track?, effects?}]}}}
 //   {name, lines: [ {notes:[...]}, null, ... ]}  (array form)
 //   {name, tracks: [{lines: {...}|[...]}]}      (per-track lines)
+// note without instrument -> track.defaultInstrument -> 0.
 // sequence entries: {pattern: n} | n. default 64 lines/pattern.
 import { Song, Track, Instrument, Sample, NoteColumn,
   EffectColumn, SequenceEntry, Pattern, PatternTrack }
   from './model.js';
 import { generateSampleFromEngine } from './synth-gen.js';
+import { makeSynthData, isLiveEngine, synthGenParams }
+  from './synth.js';
+import {
+  ENGINE_DESCRIPTORS, findPreset, clampEngineParams,
+  validateEngineSettings, translateDrumParams,
+} from './instrument-schema.js';
+import { makeMetaData, validateMetaGraph } from './meta.js';
 
 // same-origin (oz ruling dec 23 2026): projects are part of
 // trackist, not their own subdomain. the api lives under the
-// trackist host — /api/projects/* (+ /api/session, /login) —
-// preview host proxies to the backend service, canonical
-// host routes via caddy to the same backend (flip dec 23).
-// '' on root-shaped hosts (canonical + trackist.preview);
-// the prefixed preview shapes keep their prefix so the fetch
-// stays under the same mount the page was served from.
+// trackist host — /api/projects/* (+ /api/templates,
+// /api/assets/*, /api/session, /login) — preview host proxies
+// to the backend service, canonical host routes via caddy to
+// the same backend (flip dec 23; templates/assets canonical
+// routing is oz's flip call). '' on root-shaped hosts
+// (canonical + trackist.preview); the prefixed preview shapes
+// keep their prefix so the fetch stays under the same mount
+// the page was served from.
 export const PROJECT_API_BASE = (() => {
   const path = (typeof location !== 'undefined' &&
     location.pathname) || '';
@@ -44,6 +61,10 @@ export function isProjectId(id) {
 const clampInt = (v, lo, hi, dflt) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
+};
+const clamp01 = (v, dflt) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : dflt;
 };
 
 // note names: 'C-4' / 'C#4' / 'c4' / 'OFF' / midi number.
@@ -79,9 +100,21 @@ function hex2(v, dflt) {
   return /^[0-9A-F]{1,2}$/.test(s) ? s.padStart(2, '0') : dflt;
 }
 
+// effect number: hex codes plus P/Q parameter commands
+// (P<hex idx> set / Q<hex idx> slide) pass through verbatim.
+function effectNumber(v) {
+  if (typeof v === 'string') {
+    const s = v.trim().toUpperCase();
+    if (/^[0-9A-Z]{1,2}$/.test(s)) return s.padStart(2, '0');
+  }
+  return hex2(v, '00');
+}
+
 // one loose note -> NoteColumn. volume 0..1 float or 0..127 /
-// hex string all land as renoise hex (80 = full).
-function toNoteColumn(n) {
+// hex string all land as renoise hex (80 = full). instrument:
+// explicit index wins, else the track's defaultInstrument,
+// else 0.
+function toNoteColumn(n, defaultInstrument) {
   const raw = (n && typeof n === 'object') ? n : { note: n };
   let volume = '..';
   if (raw.volume !== undefined && raw.volume !== null) {
@@ -89,9 +122,14 @@ function toNoteColumn(n) {
       ? hex2(Math.round(raw.volume * 0x80), '..')
       : hex2(raw.volume, '..');
   }
+  const instIdx = (raw.instrument !== undefined &&
+      raw.instrument !== null)
+    ? raw.instrument
+    : (defaultInstrument !== null && defaultInstrument !== undefined
+        ? defaultInstrument : 0);
   return new NoteColumn(
     normalizeNote(raw.note),
-    hex2(raw.instrument, '00'),
+    hex2(instIdx, '00'),
     volume,
     hex2(raw.panning, '..'),
     hex2(raw.delay, '..'));
@@ -118,23 +156,75 @@ function notesOf(line) {
   return [];
 }
 
-export function projectSongToSong(project) {
+const TOP_FIELDS = new Set(['schema', 'title', 'artist', 'bpm',
+  'lpb', 'octave', 'tracks', 'instruments', 'patterns',
+  'sequence', 'template', 'templateNotes', 'derived_from']);
+const TRACK_FIELDS = new Set(['name', 'volume', 'panning',
+  'mute', 'solo', 'color', 'defaultInstrument']);
+const INSTRUMENT_FIELDS = new Set(['name', 'kind', 'engine',
+  'params', 'settings', 'preset', 'volume', 'panning', 'bake',
+  'asset', 'baseNote', 'transpose', 'finetune', 'loop',
+  'baked_from', 'children', 'mapping']);
+
+export function projectSongToSong(project, opts = {}) {
   const src = (project && project.song) || project || {};
   const song = new Song();
+  song.projectWarnings = [];
+  const warn = (code, message) => {
+    song.projectWarnings.push({ code, message });
+    song.loadWarnings.push(message);
+  };
   song.global.songName =
     String(src.title || (project && project.title) || 'untitled');
   song.global.artist = String(src.artist || 'agent');
   song.global.bpm = clampInt(src.bpm, 32, 999, 126);
   song.global.lpb = clampInt(src.lpb, 1, 64, 4);
   song.global.octave = clampInt(src.octave, 0, 9, 4);
+  if (src.template) song.template = true;
+  if (src.templateNotes) song.templateNotes = String(src.templateNotes);
+  if (src.derived_from) song.derivedFrom = src.derived_from;
+  for (const key of Object.keys(src)) {
+    if (!TOP_FIELDS.has(key)) {
+      warn('unknown-field', `unknown song field "${key}" ignored`);
+    }
+  }
+
+  const instDefs = (Array.isArray(src.instruments) &&
+      src.instruments.length)
+    ? src.instruments : [{ name: 'synth saw' }];
 
   const trackDefs = (Array.isArray(src.tracks) && src.tracks.length)
     ? src.tracks : [{ name: 'track 01' }];
   for (const [i, t] of trackDefs.entries()) {
-    const name = (t && typeof t === 'object')
-      ? String(t.name || `track ${String(i + 1).padStart(2, '0')}`)
-      : String(t);
-    song.tracks.push(new Track(name, 'SequencerTrack'));
+    const def = (t && typeof t === 'object') ? t : { name: t };
+    const name = String(def.name ||
+      `track ${String(i + 1).padStart(2, '0')}`);
+    const track = new Track(name, 'SequencerTrack');
+    if (def.volume !== undefined) track.volume = clamp01(def.volume, 1);
+    if (def.panning !== undefined) {
+      track.panning = clamp01(def.panning, 0.5);
+    }
+    if (def.mute) track.state = 'Mute';
+    if (def.solo) track.soloed = true;
+    if (def.color) track.color = String(def.color);
+    if (def.defaultInstrument !== undefined &&
+        def.defaultInstrument !== null) {
+      const di = Math.round(Number(def.defaultInstrument));
+      if (Number.isFinite(di) && di >= 0 && di < instDefs.length) {
+        track.defaultInstrument = di;
+      } else {
+        warn('unknown-field',
+          `track "${name}" defaultInstrument ` +
+          `${JSON.stringify(def.defaultInstrument)} out of range; ignored`);
+      }
+    }
+    for (const key of Object.keys(def)) {
+      if (!TRACK_FIELDS.has(key)) {
+        warn('unknown-field',
+          `track "${name}" unknown field "${key}" ignored`);
+      }
+    }
+    song.tracks.push(track);
   }
   song.tracks.push(new Track('Master', 'SequencerMasterTrack'));
   const nTracks = trackDefs.length;
@@ -158,6 +248,11 @@ export function projectSongToSong(project) {
             : (fixedTrack !== null ? fixedTrack
                : Math.min(j, nTracks - 1));
           perTrack.push([t, lineIdx, n]);
+          // note-level effects ride the same line/track
+          if (n && typeof n === 'object' && Array.isArray(n.effects)) {
+            n.effects.forEach((e) =>
+              perTrack.push([t, lineIdx, { __fx: e }]));
+          }
         });
         const fx = line && !Array.isArray(line) ? line.effects : null;
         if (Array.isArray(fx)) {
@@ -190,9 +285,10 @@ export function projectSongToSong(project) {
       if (n && n.__fx) {
         const e = n.__fx;
         line.effectColumns.push(new EffectColumn(
-          hex2(e.number ?? e.type, '00'), hex2(e.value, '00')));
+          effectNumber(e.number ?? e.type), hex2(e.value, '00')));
       } else {
-        line.noteColumns.push(toNoteColumn(n));
+        line.noteColumns.push(toNoteColumn(n,
+          song.tracks[tIdx].defaultInstrument));
         const track = song.tracks[tIdx];
         track.visibleNoteColumns = Math.max(
           track.visibleNoteColumns || 1, line.noteColumns.length);
@@ -212,29 +308,264 @@ export function projectSongToSong(project) {
     song.sequence.push(new SequenceEntry(p, false, name));
   }
 
-  // instruments: names from json when present, else one synth
-  // saw. either way the sample is generated — json carries no
-  // audio yet, and the warning says exactly that.
-  const instDefs = (Array.isArray(src.instruments) &&
-      src.instruments.length)
-    ? src.instruments : [{ name: 'synth saw' }];
+  // instruments: honor kind/engine/params/preset/asset/mapping.
+  // opts.assetBytes: Map/object hex -> Uint8Array pre-fetched
+  // sample assets; without it sample instruments carry
+  // pendingAsset for loadProjectAssets to fetch same-origin.
   instDefs.forEach((idef, i) => {
-    const name = (idef && typeof idef === 'object')
-      ? String(idef.name || `instrument ${i}`) : String(idef);
-    const inst = new Instrument(name, i);
-    const synth = generateSampleFromEngine('subtractive',
-      { osc1Type: 'saw', cutoff: 2400 });
-    const samp = new Sample(name, 0);
-    samp.data = synth.wavBytes;
-    samp.baseNote = synth.baseNote;
-    samp.loopMode = synth.loopMode;
-    samp.loopStart = synth.loopStart;
-    samp.loopEnd = synth.loopEnd;
-    inst.addSample(samp);
-    song.instruments.push(inst);
+    song.instruments.push(convertInstrument(idef, i, warn, opts));
   });
-  song.loadWarnings.push(
-    'project json has no sample audio — instruments play a ' +
-    'generated synth saw');
+
+  // meta graph validation on load: invalid meta degrades to
+  // the fallback saw, named; the rest of the song loads.
+  const problems = validateMetaGraph(song.instruments);
+  for (const [i, msgs] of problems.entries()) {
+    const inst = song.instruments[i];
+    for (const msg of msgs) {
+      warn('fallback-saw',
+        `instrument "${inst.name}" (${i}): meta ${msg} — ` +
+        'generated synth saw');
+    }
+    inst.kind = 'sample';
+    inst.meta = null;
+    inst.samples = [];
+    inst.addSample(fallbackSawSample(inst.name));
+  }
+  return song;
+}
+
+function fallbackSawSample(name) {
+  const synth = generateSampleFromEngine('subtractive',
+    { osc1Type: 'saw', cutoff: 2400 });
+  const samp = new Sample(name, 0);
+  samp.data = synth.wavBytes;
+  samp.baseNote = synth.baseNote;
+  samp.loopMode = synth.loopMode;
+  samp.loopStart = synth.loopStart;
+  samp.loopEnd = synth.loopEnd;
+  return samp;
+}
+
+function convertInstrument(idef, i, warn, opts) {
+  const def = (idef && typeof idef === 'object') ? idef : { name: idef };
+  const name = String(def.name || `instrument ${i}`);
+  const inst = new Instrument(name, i);
+  inst.volume = clamp01(def.volume, 1);
+  inst.panning = clamp01(def.panning, 0.5);
+  for (const key of Object.keys(def)) {
+    if (!INSTRUMENT_FIELDS.has(key)) {
+      warn('unknown-field',
+        `instrument "${name}" (${i}) unknown field "${key}" ignored`);
+    }
+  }
+  const fallback = (why) => {
+    warn('fallback-saw',
+      `instrument "${name}" (${i}): no sample audio — ` +
+      `generated synth saw (${why})`);
+    const samp = fallbackSawSample(name);
+    samp.volume = inst.volume;
+    samp.panning = inst.panning;
+    inst.addSample(samp);
+    return inst;
+  };
+
+  if (def.kind === 'meta') {
+    const { data, errors } = makeMetaData(def);
+    if (errors.length) {
+      return fallback(`invalid meta mapping: ${errors.join('; ')}`);
+    }
+    inst.kind = 'meta';
+    inst.meta = data;
+    return inst;
+  }
+
+  if (def.kind === 'sample') {
+    const m = /^sha256:([0-9a-f]{64})$/i.exec(String(def.asset || '')) ||
+      /^([0-9a-f]{64})$/i.exec(String(def.asset || ''));
+    if (!m) {
+      return fallback(
+        `sample asset ${JSON.stringify(def.asset)} is not a sha256 reference`);
+    }
+    const hex = m[1].toLowerCase();
+    const samp = new Sample(name, 0);
+    samp.baseNote = clampInt(def.baseNote, 0, 119, 48);
+    samp.transpose = clampInt(def.transpose, -120, 120, 0);
+    samp.finetune = clampInt(def.finetune, -128, 128, 0);
+    samp.volume = inst.volume;
+    samp.panning = inst.panning;
+    if (def.loop && typeof def.loop === 'object') {
+      const modes = ['Off', 'Forward', 'Backward', 'PingPong'];
+      samp.loopMode = modes.includes(def.loop.mode)
+        ? def.loop.mode : 'Off';
+      samp.loopStart = clampInt(def.loop.start, 0, 1e9, 0);
+      samp.loopEnd = clampInt(def.loop.end, 0, 1e9, 0);
+    }
+    if (def.baked_from) inst.bakedFrom = def.baked_from;
+    const bytes = opts.assetBytes &&
+      (opts.assetBytes instanceof Map
+        ? opts.assetBytes.get(hex) : opts.assetBytes[hex]);
+    if (bytes) {
+      samp.data = bytes;
+    } else {
+      // fetched by loadProjectAssets before audio decode;
+      // failure there degrades this instrument only.
+      inst.pendingAsset = hex;
+    }
+    inst.addSample(samp);
+    return inst;
+  }
+
+  if (def.kind === 'synth' || def.engine || def.preset) {
+    const engine = def.engine;
+    if (!engine || !ENGINE_DESCRIPTORS[engine]) {
+      return fallback(engine
+        ? `unknown engine ${JSON.stringify(engine)}`
+        : 'synth instrument without an engine');
+    }
+    // preset inheritance: preset params/settings under authored
+    let presetParams = {};
+    let presetSettings = {};
+    if (def.preset) {
+      const preset = findPreset(engine, def.preset);
+      if (preset) {
+        presetParams = preset.params;
+        presetSettings = preset.settings;
+      } else {
+        warn('unknown-preset',
+          `instrument "${name}" (${i}): unknown ${engine} preset ` +
+          `${JSON.stringify(def.preset)}; using authored params`);
+      }
+    }
+    let authoredParams = { ...presetParams, ...(def.params || {}) };
+    // accepted alias vocabulary (drum decay/tone/pitchDrop,
+    // subtractive osc2DetuneCents) translates before clamping,
+    // so it is honored rather than warned as unknown.
+    if (engine === 'drum') authoredParams = translateDrumParams(authoredParams);
+    if (engine === 'subtractive' &&
+        authoredParams.osc2Detune === undefined &&
+        authoredParams.osc2DetuneCents !== undefined) {
+      authoredParams.osc2Detune = authoredParams.osc2DetuneCents;
+      delete authoredParams.osc2DetuneCents;
+    }
+    const authoredSettings =
+      { ...presetSettings, ...(def.settings || {}) };
+    const { params, clamped, unknown } =
+      clampEngineParams(engine, authoredParams);
+    for (const c of clamped) {
+      warn('param-clamped',
+        `instrument "${name}" (${i}) param ${c.param}: ` +
+        `${c.given} clamped to ${c.clamped}`);
+    }
+    for (const id of unknown) {
+      warn('unknown-field',
+        `instrument "${name}" (${i}) unknown ${engine} param ` +
+        `"${id}" ignored`);
+    }
+    const { settings, invalid, unknown: unknownSettings } =
+      validateEngineSettings(engine, authoredSettings);
+    for (const inv of invalid) {
+      warn('unknown-field',
+        `instrument "${name}" (${i}) setting ${inv.setting} ` +
+        `${JSON.stringify(inv.given)} not allowed; using default`);
+    }
+    for (const key of unknownSettings) {
+      warn('unknown-field',
+        `instrument "${name}" (${i}) unknown ${engine} setting ` +
+        `"${key}" ignored`);
+    }
+
+    if (isLiveEngine(engine)) {
+      // live synth: params stay editable, P/Q commands drive
+      // them; baked fallback sample retained for export.
+      inst.kind = 'synth';
+      inst.synth = makeSynthData(engine, { ...params, ...settings });
+      const baked = generateSampleFromEngine(engine,
+        { ...synthGenParams(inst.synth), name: `${name} (fallback)` });
+      const samp = new Sample(`${name} (fallback)`, 0);
+      samp.data = baked.wavBytes;
+      samp.baseNote = baked.baseNote;
+      samp.loopMode = baked.loopMode;
+      samp.loopStart = baked.loopStart;
+      samp.loopEnd = baked.loopEnd;
+      samp.volume = inst.volume;
+      samp.panning = inst.panning;
+      inst.addSample(samp);
+      return inst;
+    }
+
+    // bake-from-params engines: specified params produce the
+    // specified sample; baseNote/loop land on the sample.
+    const bakeParams = { ...params, ...settings, name };
+    if (engine === 'additive') {
+      bakeParams.partials = [1, 2, 3, 4, 5, 6, 7, 8]
+        .map((h) => params[`h${h}`] !== undefined
+          ? params[`h${h}`]
+          : ENGINE_DESCRIPTORS.additive.params[h - 1].default);
+    }
+    try {
+      const baked = generateSampleFromEngine(engine, bakeParams);
+      const samp = new Sample(name, 0);
+      samp.data = baked.wavBytes;
+      samp.baseNote = baked.baseNote;
+      samp.loopMode = baked.loopMode;
+      samp.loopStart = baked.loopStart;
+      samp.loopEnd = baked.loopEnd;
+      samp.volume = inst.volume;
+      samp.panning = inst.panning;
+      inst.addSample(samp);
+      inst.bakedFrom = { engine, params, settings,
+        ...(def.preset ? { preset: def.preset } : {}) };
+      return inst;
+    } catch (e) {
+      return fallback(`${engine} bake failed: ${e.message}`);
+    }
+  }
+
+  // v0 name-only entry (or unknown kind): the one case the
+  // old blanket warning described, now named per instrument.
+  return fallback(def.kind
+    ? `unknown kind ${JSON.stringify(def.kind)}`
+    : 'no kind/engine specified');
+}
+
+// fetch pending sample assets same-origin and populate sample
+// data before audio decode. a missing/undecodable asset
+// degrades that one instrument to the fallback saw with a
+// named warning; the rest of the song loads. fetchFn is
+// injectable for tests; defaults to global fetch.
+export async function loadProjectAssets(song, fetchFn) {
+  const doFetch = fetchFn ||
+    ((url) => fetch(url, { credentials: 'include' }));
+  if (!song.projectWarnings) song.projectWarnings = [];
+  const warn = (code, message) => {
+    song.projectWarnings.push({ code, message });
+    song.loadWarnings.push(message);
+  };
+  for (const inst of song.instruments) {
+    if (!inst.pendingAsset) continue;
+    const hex = inst.pendingAsset;
+    delete inst.pendingAsset;
+    try {
+      const resp = await doFetch(`${PROJECT_API_BASE}/api/assets/${hex}`);
+      if (!resp || !resp.ok) {
+        throw new Error(`http ${resp ? resp.status : 'no response'}`);
+      }
+      const bytes = new Uint8Array(await resp.arrayBuffer());
+      if (!bytes.length) throw new Error('empty asset');
+      const samp = inst.samples[0] || inst.addSample(
+        new Sample(inst.name, 0));
+      samp.data = bytes;
+    } catch (e) {
+      warn('asset-missing',
+        `instrument "${inst.name}" (${inst.index}): sample asset ` +
+        `sha256:${hex.slice(0, 12)}… unavailable (${e.message}) — ` +
+        'generated synth saw');
+      const samp = fallbackSawSample(inst.name);
+      samp.volume = inst.volume;
+      samp.panning = inst.panning;
+      inst.samples = [];
+      inst.addSample(samp);
+    }
+  }
   return song;
 }

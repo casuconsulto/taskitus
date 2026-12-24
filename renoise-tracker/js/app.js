@@ -16,7 +16,7 @@ import { NsfPlayer } from './engines/nsf-player.js?v=vgm-1';
 import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=vgm-1';
 import { VgmPlayer } from './engines/vgm-player.js?v=vgm-1';
 import { createSpcStage } from './spc-stage.js?v=vgm-1';
-import { projectSongToSong, isProjectId, PROJECT_API_BASE } from './project-song.js?v=vgm-1';
+import { projectSongToSong, isProjectId, PROJECT_API_BASE, loadProjectAssets } from './project-song.js?v=vgm-1';
 import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=vgm-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
@@ -4155,6 +4155,10 @@ class WebTrackerApp {
     this.cursor.lineIdx = 0;
     this.cursor.trackIdx = 0;
     try {
+      // sample instruments fetch their asset same-origin
+      // before decode; a missing asset degrades that one
+      // instrument to the fallback saw with a named warning.
+      await loadProjectAssets(this.song);
       await this.audio.loadSong(this.song);
     } catch (audioErr) {
       console.warn('project audio setup failed:', audioErr);
@@ -4225,13 +4229,27 @@ class WebTrackerApp {
           btn.addEventListener('click', async () => {
             btn.disabled = true;
             try {
-              const resp = await fetch(
+              const post = (body) => fetch(
                 `${PROJECT_API_BASE}/api/projects/` +
                 `${encodeURIComponent(id)}/proposals/` +
                 `${prop.id}/${action}`,
                 { method: 'POST', credentials: 'include',
                   headers: { 'content-type': 'application/json' },
-                  body: '{}' });
+                  body: JSON.stringify(body) });
+              let resp = await post({});
+              if (resp.status === 409 && action === 'accept') {
+                // stale base: proposal was written against an
+                // older version; accepting overwrites newer
+                // work, so name both versions and ask.
+                const info = await resp.json().catch(() => ({}));
+                const ok = confirm(
+                  `proposal #${prop.id} was written against ` +
+                  `version ${info.base_version}, but the project ` +
+                  `is now at version ${info.current_version}. ` +
+                  'accept anyway?');
+                if (!ok) { btn.disabled = false; return; }
+                resp = await post({ confirm_stale: true });
+              }
               if (!resp.ok) throw new Error(`http ${resp.status}`);
               if (action === 'accept') {
                 await this.loadProjectById(id);

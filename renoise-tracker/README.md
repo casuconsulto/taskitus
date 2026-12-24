@@ -208,12 +208,20 @@ generated synth saw, named in the load warning with why.
   across a fill, cutoff opening on hats). synth lab commits
   drum presets as live drum instruments; fallback sample
   re-bakes on save like subtractive.
-- **meta instruments**: kit (note -> child pad, choke groups —
-  closed hat chokes open hat), layer (note -> stacked
-  children with detune/velocity offsets), split (note range
-  -> child). children stay ordinary, visible, editable
-  instruments; the meta row consolidates them with
-  expand-to-children. note input follows the selected
+- **meta instruments + sub-instrument pool**: kit (note ->
+  pad, choke groups — closed hat chokes open hat), layer
+  (note -> stacked subs with detune/velocity offsets), split
+  (note range -> sub). subs live in a shared pool
+  (`instrumentPool[]` in song json, stable string ids,
+  mapping rows reference pool ids; legacy index references
+  normalize into the pool on load): membership, not
+  ownership — two kits can share a snare and editing it
+  affects both. pool subs have no instrument number, no
+  main-list row, and cannot be written into pattern columns
+  (writes address the owning kit); they show under expanded
+  meta rows with membership labels and in the POOL tab
+  (orphans included; promote/demote/delete there, in-use
+  delete refused naming the kits). note input follows the selected
   instrument: a meta instrument turns the footer button and
   bottom sheet into labelled pads (child + note + choke;
   split zones and layer stacks get pads too), anything else
@@ -234,12 +242,19 @@ generated synth saw, named in the load warning with why.
   accumulate, ctrl+wheel stays browser zoom, empty steps
   place-then-adjust like drag, wheel never removes.
 - **xrns export**: live synth and meta data ride in the
-  `TrackistInstrument` extension element; meta exports also
-  bake a per-pad fallback — one sample per mapped pad in a
-  split-mapped instrument — so other trackers play the kit
-  instead of silence. real-renoise tolerance of the extension
-  element is unverified; the baked fallback samples are the
-  part other trackers are known to play.
+  `TrackistInstrument` extension element; pool subs export
+  as real instruments, deduplicated (a shared snare once),
+  with pool membership in the extension for re-import; meta
+  exports also bake a per-pad fallback — one sample per
+  mapped pad in a split-mapped instrument — so other
+  trackers play the kit instead of silence. mod/xm/s3m
+  flatten: pattern notes rewrite to the resolved sub.
+  choke/layer/pool losses are named in the save dialog's
+  export-loss list. importing a split-mapped xrns
+  instrument folds it into a meta kit + pool subs.
+  real-renoise tolerance of the extension element is
+  unverified; the baked fallback samples are the part other
+  trackers are known to play.
 - **bake/sample**: baked instruments (server-rendered assets
   with `baked_from` provenance) load as sample instruments;
   additive/fm/basic/sfxr synth entries bake in the converter

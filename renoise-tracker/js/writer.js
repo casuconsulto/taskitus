@@ -4,7 +4,7 @@ import { isSynthInstrument, serializeSynthExtension,
   synthGenParams } from './synth.js';
 import { generateSampleFromEngine } from './synth-gen.js';
 import { isMetaInstrument, serializeMetaExtension,
-  resolveMetaNote } from './meta.js';
+  resolveMetaNote, resolveChildRef } from './meta.js';
 
 // live synth instruments carry a baked fallback sample so
 // renoise/other trackers (which ignore the TrackistInstrument
@@ -48,7 +48,8 @@ function rebakeSynthFallbacks(song) {
 // extension json rides alongside for trackist re-import.
 // real-renoise tolerance of the extension is unverified; the
 // split-mapped fallback is the part other trackers play.
-function bakeChildSample(song, childIdx, transpose, velocity, midi, depth = 0) {
+function bakeChildSample(song, childRef, transpose, velocity, midi, depth = 0) {
+  const childIdx = resolveChildRef(song.instruments, childRef);
   const child = song.instruments[childIdx];
   if (!child || depth > 4) return null;
   if (isMetaInstrument(child)) {
@@ -127,10 +128,17 @@ function bakeMetaFallbacks(song) {
   }
 }
 
-function syncSynthExtension(inst, instEl, doc) {
+function syncSynthExtension(inst, instEl, doc, song) {
   const existing = instEl.querySelector('TrackistInstrument');
-  const text = serializeSynthExtension(inst) ||
-    serializeMetaExtension(inst);
+  let text = serializeSynthExtension(inst) ||
+    serializeMetaExtension(inst, song && song.instruments);
+  if (inst.pool && inst.poolId) {
+    // pool subs export as real instruments; the marker lets
+    // re-import restore pool membership (orphans included).
+    const data = text ? JSON.parse(text) : { kind: 'pool' };
+    data.poolId = inst.poolId;
+    text = JSON.stringify(data);
+  }
   if (!text) {
     if (existing) instEl.removeChild(existing);
     return;
@@ -476,7 +484,7 @@ function createDefaultSongXmlDoc(song) {
 
   // Build Instruments
   song.instruments.forEach(inst => {
-    instsNode.appendChild(buildInstrumentElement(inst, doc));
+    instsNode.appendChild(buildInstrumentElement(inst, doc, song));
   });
 
   // Build Sequence
@@ -578,10 +586,10 @@ function syncInstruments(song, instsNode, doc) {
         const oldSplit = instEl.querySelector('SampleSplitMap');
         if (oldSplit) instEl.removeChild(oldSplit);
         instEl.appendChild(buildSplitMapElement(inst, doc));
-        syncSynthExtension(inst, instEl, doc);
+        syncSynthExtension(inst, instEl, doc, song);
       }
     } else {
-      instsNode.appendChild(buildInstrumentElement(inst, doc));
+      instsNode.appendChild(buildInstrumentElement(inst, doc, song));
     }
   });
 
@@ -590,7 +598,7 @@ function syncInstruments(song, instsNode, doc) {
   }
 }
 
-function buildInstrumentElement(inst, doc) {
+function buildInstrumentElement(inst, doc, song) {
   const instEl = doc.createElement('Instrument');
   const genTabEl = doc.createElement('ActiveGeneratorTab');
   genTabEl.textContent = 'Samples';
@@ -610,7 +618,7 @@ function buildInstrumentElement(inst, doc) {
   // split instruments) or the classic full-range single sample.
   instEl.appendChild(buildSplitMapElement(inst, doc));
 
-  syncSynthExtension(inst, instEl, doc);
+  syncSynthExtension(inst, instEl, doc, song);
 
   return instEl;
 }
@@ -672,4 +680,62 @@ function buildSampleElement(samp, doc) {
   sEl.appendChild(loopStartEl);
   sEl.appendChild(loopEndEl);
   return sEl;
+}
+
+// formats without split maps (mod/xm/s3m writers take
+// samples[0]): flatten meta notes in a cloned song — pattern
+// notes on a meta rewrite to the resolved sub instrument
+// (kit pad / split zone / first layer), pool subs export as
+// real instruments deduplicated by construction. choke and
+// layer stacking do not survive; validateSongForExport names
+// that loss. the live song is never mutated.
+export function flattenForExport(song) {
+  const clone = { ...song,
+    instruments: song.instruments.map((inst) => ({ ...inst })),
+    patterns: song.patterns.map((pat) => ({ ...pat,
+      tracks: pat.tracks.map((pTrack) => ({ ...pTrack,
+        lines: Object.fromEntries(Object.entries(pTrack.lines || {})
+          .map(([k, line]) => [k, { ...line,
+            noteColumns: (line.noteColumns || [])
+              .map((nc) => ({ ...nc })),
+            effectColumns: line.effectColumns || [] }])) })) })) };
+  rebakeSynthFallbacks(clone);
+  bakeMetaFallbacks(clone);
+  for (const pat of clone.patterns) {
+    for (const pTrack of pat.tracks) {
+      for (const line of Object.values(pTrack.lines)) {
+        for (const nc of line.noteColumns) {
+          if (!nc.note || nc.note === '---' || nc.note === 'OFF') continue;
+          const instIdx = parseInt(nc.instrument, 16);
+          const inst = clone.instruments[instIdx];
+          if (!isMetaInstrument(inst)) continue;
+          const midi = noteNameToMidi(nc.note);
+          const hits = resolveMetaNote(clone.instruments, instIdx,
+            midi, 1);
+          if (hits.length) {
+            nc.instrument = hits[0].child.toString(16)
+              .toUpperCase().padStart(2, '0');
+            nc.note = midiToNoteName(hits[0].midi);
+          } else {
+            nc.note = '---';
+            nc.instrument = '..';
+          }
+        }
+      }
+    }
+  }
+  return clone;
+}
+
+const NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#',
+  'G-', 'G#', 'A-', 'A#', 'B-'];
+function noteNameToMidi(note) {
+  const m = /^([A-G]#?)-?(\d)$/.exec(String(note || ''));
+  if (!m) return 48;
+  const semi = NOTE_NAMES.indexOf(m[1].length === 1 ? m[1] + '-' : m[1]);
+  return semi + parseInt(m[2], 10) * 12;
+}
+function midiToNoteName(midi) {
+  const m = Math.max(0, Math.min(119, midi));
+  return NOTE_NAMES[m % 12] + Math.floor(m / 12);
 }

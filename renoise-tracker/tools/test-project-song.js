@@ -151,11 +151,15 @@ async function main() {
     specified.instruments[3].synth.params.noiseDecay === 40 &&
     specified.instruments[3].synth.params.noiseCutoff === 8000 &&
     specified.instruments[3].synth.settings.model === 'hihat-closed');
-  check('specified: meta kit constructed with children+mapping',
+  check('specified: legacy kit children normalize into pool',
     specified.instruments[2].kind === 'meta' &&
-    specified.instruments[2].meta.children.join() === '1,3' &&
+    specified.instruments[2].meta.children.join() === 'kick,hat' &&
     specified.instruments[2].meta.mapping.pads.length === 2 &&
-    specified.instruments[2].meta.mapping.pads[1].choke === 'hat');
+    specified.instruments[2].meta.mapping.pads[0].child === 'kick' &&
+    specified.instruments[2].meta.mapping.pads[1].choke === 'hat' &&
+    specified.instruments[1].pool === true &&
+    specified.instruments[1].poolId === 'kick' &&
+    specified.instruments[3].pool === true);
   check('specified: fm/additive/basic/sfxr bake to samples',
     [4, 5, 6, 7].every((i) =>
       specified.instruments[i].kind === 'sample' &&
@@ -333,6 +337,72 @@ async function main() {
     loadInstrumentIndex(null, 0) === null &&
     loadInstrumentIndex({ instruments: [{}],
       tracks: [{ defaultInstrument: 9 }] }, 0) === null);
+
+  // ---- sub-instrument pool (canonical form) ----
+  const pooled = projectSongToSong({ song: {
+    schema: 'trackist-project-song/1', title: 'pooled',
+    tracks: [{ name: 'drums', defaultInstrument: 0 },
+      { name: 'drums2', defaultInstrument: 1 }],
+    instruments: [
+      { name: 'acid kit', kind: 'meta', mapping: { type: 'kit',
+        pads: [{ note: 'C-4', child: 'kick' },
+          { note: 'D-4', child: 'snare' }] } },
+      { name: 'phonk kit', kind: 'meta', mapping: { type: 'kit',
+        pads: [{ note: 'C-4', child: 'kick' },
+          { note: 'E-4', child: 'cowbell' }] } },
+      { name: 'bass', kind: 'synth', engine: 'subtractive',
+        preset: 'acid-303' } ],
+    instrumentPool: [
+      { id: 'kick', name: 'kick', kind: 'synth', engine: 'drum',
+        preset: '808-kick' },
+      { id: 'snare', name: 'snare', kind: 'synth', engine: 'drum',
+        preset: '808-snare' },
+      { id: 'cowbell', name: 'cowbell', kind: 'synth',
+        engine: 'fm', preset: 'fm-bell' },
+      { id: 'orphan', name: 'orphan sub', kind: 'synth',
+        engine: 'drum', settings: { model: 'clap' } } ],
+    patterns: [{ tracks: [
+      { lines: { '0': { notes: [{ note: 'C-4' }] },
+        '4': { notes: [{ note: 'D-4', instrument: 'snare' }] } } },
+      { lines: { '0': { notes: [{ note: 'C-4' }] } } } ] }],
+    sequence: [0],
+  } });
+  const poolInsts = pooled.instruments.filter((i) => i.pool);
+  check('pool: subs flagged with ids, top-level unflagged',
+    poolInsts.length === 4 &&
+    poolInsts.map((i) => i.poolId).join() ===
+      'kick,snare,cowbell,orphan' &&
+    pooled.instruments.slice(0, 3).every((i) => !i.pool));
+  check('pool: shared kick resolves for both kits, orphan survives',
+    pooled.instruments[0].meta.mapping.pads[0].child === 'kick' &&
+    pooled.instruments[1].meta.mapping.pads[0].child === 'kick' &&
+    poolInsts.some((i) => i.poolId === 'orphan'));
+  const poolNote = pooled.patterns[0].tracks[0].lines[4]
+    .noteColumns[0];
+  check('pool: pattern pool-id ref normalized to kit, named',
+    poolNote.instrument === '00' &&
+    pooled.loadWarnings.some((w) =>
+      /pool instrument "snare" directly/.test(w)),
+    JSON.stringify(pooled.loadWarnings));
+  check('pool: no other warnings on pool-form song',
+    pooled.loadWarnings.length === 1,
+    JSON.stringify(pooled.loadWarnings));
+
+  const dangling = projectSongToSong({ song: {
+    schema: 'trackist-project-song/1', title: 'dangling',
+    tracks: [{ name: 'drums', defaultInstrument: 0 }],
+    instruments: [
+      { name: 'kit', kind: 'meta', mapping: { type: 'kit',
+        pads: [{ note: 'C-4', child: 'ghost' }] } } ],
+    instrumentPool: [],
+    patterns: [{ lines: { '0': { notes: [{ note: 'C-4' }] } } }],
+    sequence: [0],
+  } });
+  check('pool: dangling ref degrades meta, named',
+    dangling.instruments[0].kind === 'sample' &&
+    dangling.loadWarnings.some((w) =>
+      /pool instrument "ghost" does not exist/.test(w)),
+    JSON.stringify(dangling.loadWarnings));
 
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);

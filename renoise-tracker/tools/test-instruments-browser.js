@@ -381,8 +381,8 @@ async function main() {
     check('track switch: click into drums selects kit, pads button',
       trackUi.clickedDrums && trackUi.afterDrums.sel === 3 &&
       /PADS/.test(trackUi.afterDrums.btn));
-    check('track switch: manual selection sticks within track',
-      trackUi.afterManual.sel === 0 && /PIANO/.test(trackUi.afterManual.btn));
+    check('track switch: manual sub selection sticks, sheet addresses kit',
+      trackUi.afterManual.sel === 0 && /PADS/.test(trackUi.afterManual.btn));
     check('track switch: keyboard crossing selects bass default, piano',
       trackUi.afterKeys.track === 1 && trackUi.afterKeys.sel === 4 &&
       /PIANO/.test(trackUi.afterKeys.btn));
@@ -462,6 +462,52 @@ async function main() {
       wheelUi.placed && wheelUi.placed.note !== '---' &&
       wheelUi.placed.instrument !== '..',
       JSON.stringify(wheelUi.placed));
+
+    // pool ui: main list top-level only, pool view lists subs
+    // with membership, pattern write guard rewrites pool->kit.
+    const poolUi = await evalJs(`(async () => {
+      const a = window.trackerApp;
+      a.currentInstrumentIdx = 3;
+      a.renderInstruments();
+      // collapse kit for the main-list check
+      let toggle = document.querySelector('.inst-expand');
+      if (toggle && toggle.getAttribute('aria-expanded') === 'true') {
+        toggle.click();
+      }
+      const mainRows = [...document.querySelectorAll(
+        '#inst-list .inst-item')]
+        .map(el => el.innerText.replace(/\\s+/g, ' ').trim());
+      a.switchSidebarTab('pool');
+      const poolRows = [...document.querySelectorAll(
+        '#pool-list .pool-item')]
+        .map(el => el.innerText.replace(/\\s+/g, ' ').trim());
+      const overflow = document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1;
+      // write guard: inst column write of pool index -> kit
+      a.editMode = true;
+      a.cursor.trackIdx = 0; a.cursor.lineIdx = 2;
+      a.cursor.colType = 'note'; a.cursor.colIndex = 0;
+      a.setCellData('note', 'C-4');
+      a.setCellData('inst', '00'); // kick pool sub
+      const guarded = a.song.patterns[0].tracks[0].lines[2]
+        .noteColumns[0].instrument;
+      a.editMode = false;
+      a.switchSidebarTab('inst');
+      return { mainRows, poolRows, overflow, guarded };
+    })()`);
+    console.log(JSON.stringify(poolUi));
+    check('pool ui: main list shows kit+bass only, no drum rows',
+      poolUi.mainRows.some((r) => /kit \[meta:kit\]/.test(r)) &&
+      poolUi.mainRows.some((r) => /acid bass/.test(r)) &&
+      !poolUi.mainRows.some((r) => /kick|open hat|closed hat/.test(r)),
+      JSON.stringify(poolUi.mainRows));
+    check('pool ui: pool view lists subs with membership, 390px ok',
+      poolUi.poolRows.some((r) => /kick/.test(r) && /in kit/.test(r)) &&
+      poolUi.poolRows.some((r) => /open hat/.test(r)) &&
+      !poolUi.overflow,
+      JSON.stringify(poolUi.poolRows));
+    check('pool ui: pattern write of pool index rewrites to kit',
+      poolUi.guarded === '03', poolUi.guarded);
 
     // playback scheduling: distinct kit children per line
     const playback = await evalJs(`(async () => {

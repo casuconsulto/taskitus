@@ -2,7 +2,7 @@
 // Supports: .xrns (Renoise), .mod (ProTracker/Amiga), .xm (FastTracker II), .s3m (Scream Tracker 3)
 
 import { readXrns } from '../reader.js';
-import { writeXrns } from '../writer.js';
+import { writeXrns, flattenForExport } from '../writer.js';
 import { isModFormat, parseMod, writeMod } from './mod.js';
 import { isXmFormat, parseXm, writeXm } from './xm.js';
 import { isS3mFormat, parseS3m, writeS3m } from './s3m.js';
@@ -47,11 +47,11 @@ export async function exportModule(song, format = 'xrns') {
     case 'xrns':
       return await writeXrns(song);
     case 'mod':
-      return writeMod(song);
+      return writeMod(flattenForExport(song));
     case 's3m':
-      return writeS3m(song);
+      return writeS3m(flattenForExport(song));
     case 'xm':
-      return writeXm(song);
+      return writeXm(flattenForExport(song));
     default:
       throw new Error(`Unsupported export format: ${format}`);
   }

@@ -406,5 +406,21 @@ export function buildInstrumentSchema() {
       params: META_PARAMS.map((p) => ({ ...p })),
       mapping_types: [...META_MAPPING_TYPES],
     },
+    // sub-instrument pool (oz dec 23 2026): meta children are
+    // pool members, not top-level instruments.
+    pool: {
+      song_field: 'instrumentPool',
+      entry: 'full instrument definition (synth/sample/meta) ' +
+        'with a stable string id; no instrument number, not in ' +
+        'the main instrument list, cannot be written into ' +
+        'pattern columns directly',
+      reference: 'meta mapping pads/layers/zones child: ' +
+        '"<pool-id>"; two metas may reference the same id ' +
+        '(membership, not ownership); dangling ids are rejected',
+      legacy: 'mapping child as a top-level index (and ' +
+        'children:[indices]) is accepted and normalized into ' +
+        'the pool on load',
+      nesting: 'pool entries may themselves be meta, depth cap 4',
+    },
   };
 }

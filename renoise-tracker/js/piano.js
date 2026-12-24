@@ -196,10 +196,20 @@ function setOctave(oct) {
 // 'piano' otherwise. the footer button, sheet title, and board
 // all follow this; refreshModality() re-syncs after selection
 // or song changes.
+// the sheet addresses the meta when a pool sub is selected
+// for editing (app.effectiveInstrumentIdx); raw selection is
+// the fallback for harnesses without it.
+function effectiveIdx() {
+  const a = app();
+  if (!a) return 0;
+  return typeof a.effectiveInstrumentIdx === 'function'
+    ? a.effectiveInstrumentIdx() : (a.currentInstrumentIdx || 0);
+}
+
 export function inputModality() {
   const a = app();
   if (!a || !a.song) return 'piano';
-  const inst = a.song.instruments[a.currentInstrumentIdx || 0];
+  const inst = a.song.instruments[effectiveIdx()];
   return isMetaInstrument(inst) ? 'pads' : 'piano';
 }
 
@@ -208,7 +218,7 @@ let lastModalityKey = null;
 export function refreshModality() {
   const a = app();
   const modality = inputModality();
-  const metaIdx = modality === 'pads' ? (a.currentInstrumentIdx || 0) : null;
+  const metaIdx = modality === 'pads' ? effectiveIdx() : null;
   const toggle = el('btn-piano-toggle');
   if (toggle) {
     toggle.textContent = modality === 'pads' ? '🥁 PADS' : '🎹 PIANO';
@@ -257,7 +267,7 @@ function writeNote(midi, instIdx) {
     a.setCellData('note', midiNoteToString(midi));
     a.setCellData('inst',
       String(instIdx !== undefined ? instIdx
-        : (a.currentInstrumentIdx || 0)).padStart(2, '0'));
+        : effectiveIdx()).padStart(2, '0'));
     if (typeof a.advanceEditCursor === 'function') a.advanceEditCursor();
     return 'pattern';
   }
@@ -273,8 +283,8 @@ function keyboardHintText() {
 export function pianoHintText() {
   const a = app();
   if (inputModality() === 'pads') {
-    const inst = a.song.instruments[a.currentInstrumentIdx || 0];
-    const who = `${String(a.currentInstrumentIdx || 0).padStart(2, '0')} ` +
+    const inst = a.song.instruments[effectiveIdx()];
+    const who = `${String(effectiveIdx()).padStart(2, '0')} ` +
       `${inst.name} (${inst.meta.mapping.type})`;
     if (a.activeSidebarTab === 'nano') {
       const nano = window.TrackistNano;
@@ -321,9 +331,9 @@ function updateHint() {
 function pressKey(midi, code) {
   const a = app();
   if (a && typeof a.startAudition === 'function') {
-    a.startAudition(code, a.currentInstrumentIdx || 0, midi);
+    a.startAudition(code, effectiveIdx(), midi);
   } else if (a && typeof a.auditionInstrument === 'function') {
-    a.auditionInstrument(a.currentInstrumentIdx || 0, midi);
+    a.auditionInstrument(effectiveIdx(), midi);
   }
   const result = writeNote(midi);
   updateHint();
@@ -335,7 +345,7 @@ function pressKey(midi, code) {
 export function pressPad(pad, code) {
   const a = app();
   if (!a || !a.song) return 'audition';
-  const metaIdx = a.currentInstrumentIdx || 0;
+  const metaIdx = effectiveIdx();
   if (typeof a.startAudition === 'function') {
     a.startAudition(code || `pad-${metaIdx}-${pad.midi}`, metaIdx, pad.midi);
   } else if (typeof a.auditionInstrument === 'function') {
@@ -437,7 +447,7 @@ function renderScaleBoard(wrap) {
 // child name + note (+ choke group) as text, never color alone.
 function renderMetaPads(wrap) {
   const a = app();
-  const metaIdx = a.currentInstrumentIdx || 0;
+  const metaIdx = effectiveIdx();
   for (const pad of metaPads(a.song.instruments, metaIdx)) {
     const btn = document.createElement('button');
     btn.type = 'button';

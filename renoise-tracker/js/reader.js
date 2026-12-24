@@ -2,7 +2,8 @@ import { readZip } from './zip.js';
 import { parseXml } from './xml.js';
 import { Song, Track, Instrument, Sample, Pattern, PatternTrack, PatternLine, NoteColumn, EffectColumn, SequenceEntry } from './model.js';
 import { parseSynthExtension } from './synth.js';
-import { parseMetaExtension, validateMetaGraph } from './meta.js';
+import { parseMetaExtension, validateMetaGraph, makeMetaData,
+  poolIdForName, mappingChildren } from './meta.js';
 import { detectAudioFormat, wavToPcm } from './interop/wav-helper.js';
 
 // Finite-number helpers: corrupt Song.xml values must fall back
@@ -126,6 +127,17 @@ export async function readXrns(zipBuffer) {
       const synth = extEl ? parseSynthExtension(extEl.textContent) : null;
       const meta = !synth && extEl
         ? parseMetaExtension(extEl.textContent) : null;
+      // pool marker: exported pool subs are real instruments
+      // carrying their pool id in the extension.
+      if (extEl) {
+        try {
+          const ext = JSON.parse(extEl.textContent);
+          if (ext && typeof ext.poolId === 'string') {
+            instrument.pool = true;
+            instrument.poolId = ext.poolId;
+          }
+        } catch (e) { /* not json: plain extension, ignore */ }
+      }
       if (synth) {
         instrument.kind = 'synth';
         instrument.synth = synth;
@@ -212,6 +224,91 @@ export async function readXrns(zipBuffer) {
 
       song.instruments.push(instrument);
     });
+  }
+
+  // pool restore: meta extensions carry pool id -> exported
+  // index; legacy extensions reference child indices, which
+  // normalize into the pool like project json does.
+  {
+    const taken = new Set(song.instruments
+      .filter((i) => i.poolId).map((i) => i.poolId));
+    song.instruments.forEach((inst, i) => {
+      if (inst.kind !== 'meta' || !inst.meta) return;
+      for (const entry of inst.meta.pool || []) {
+        const child = song.instruments[entry.index];
+        if (child && entry.id) {
+          child.pool = true;
+          child.poolId = entry.id;
+          taken.add(entry.id);
+        }
+      }
+      delete inst.meta.pool;
+      const rows = inst.meta.mapping.pads ||
+        inst.meta.mapping.layers || inst.meta.mapping.zones || [];
+      for (const row of rows) {
+        if (!Number.isInteger(row.child)) continue;
+        const child = song.instruments[row.child];
+        if (!child || row.child === i) continue;
+        if (!child.poolId) {
+          child.poolId = poolIdForName(child.name, taken);
+          taken.add(child.poolId);
+        }
+        child.pool = true;
+        row.child = child.poolId;
+      }
+      if (Array.isArray(inst.meta.children)) {
+        inst.meta.children = mappingChildren(inst.meta.mapping);
+      }
+    });
+  }
+
+  // split-map fold: a plain instrument whose samples are
+  // split-mapped across notes (classic drumkit shape) folds
+  // into a meta kit + pool subs, one sub per sample. single-
+  // note mappings become kit pads, wider ranges split zones.
+  {
+    const taken = new Set(song.instruments
+      .filter((i) => i.poolId).map((i) => i.poolId));
+    const folds = [];
+    song.instruments.forEach((inst) => {
+      if (inst.kind === 'meta' || inst.pool) return;
+      const mappings = (inst.splitMap || [])
+        .filter((m) => inst.samples[m.sampleIndex]);
+      const distinct = new Set(mappings.map((m) => m.sampleIndex));
+      if (mappings.length < 2 || distinct.size < 2) return;
+      folds.push([inst, mappings]);
+    });
+    for (const [inst, mappings] of folds) {
+      const subBySample = new Map();
+      for (const m of mappings) {
+        if (subBySample.has(m.sampleIndex)) continue;
+        const samp = inst.samples[m.sampleIndex];
+        const sub = new Instrument(samp.name || inst.name,
+          song.instruments.length);
+        sub.pool = true;
+        sub.poolId = poolIdForName(samp.name || inst.name, taken);
+        taken.add(sub.poolId);
+        sub.addSample(samp);
+        song.instruments.push(sub);
+        subBySample.set(m.sampleIndex, sub.poolId);
+      }
+      const wide = mappings.some((m) => m.noteEnd > m.noteStart);
+      const mapping = wide
+        ? { type: 'split', zones: mappings.map((m) => ({
+            from: m.noteStart, to: m.noteEnd,
+            child: subBySample.get(m.sampleIndex) })) }
+        : { type: 'kit', pads: mappings.map((m) => ({
+            note: m.noteStart,
+            child: subBySample.get(m.sampleIndex) })) };
+      const { data, errors } = makeMetaData({ mapping });
+      if (!errors.length) {
+        inst.kind = 'meta';
+        inst.meta = data;
+        song.loadWarnings.push(
+          `instrument "${inst.name}": split-mapped samples ` +
+          'folded into a meta kit + pool sub-instruments');
+      }
+    }
   }
 
   // meta graph validation: an invalid meta (cycle, missing

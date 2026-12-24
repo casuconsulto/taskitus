@@ -8,7 +8,10 @@
 // subtractive/drum, other engines baked from params), sample
 // entries referencing content-addressed assets
 // (sha256:<hex>, fetched same-origin from /api/assets/<hex>),
-// meta entries triggering child instruments. only an
+// meta entries triggering sub-instruments from the shared
+// pool (instrumentPool[] with stable ids; mapping rows
+// reference pool ids, legacy index references normalize into
+// the pool). only an
 // instrument that actually falls back (v0 name-only, unknown
 // engine/kind, missing asset, invalid meta) plays the
 // generated synth saw, and the load warning names it and why.
@@ -35,7 +38,8 @@ import {
   ENGINE_DESCRIPTORS, findPreset, clampEngineParams,
   validateEngineSettings, translateDrumParams,
 } from './instrument-schema.js';
-import { makeMetaData, validateMetaGraph } from './meta.js';
+import { makeMetaData, validateMetaGraph, mappingChildren,
+  poolIdForName, isMetaInstrument } from './meta.js';
 
 // same-origin (oz ruling dec 23 2026): projects are part of
 // trackist, not their own subdomain. the api lives under the
@@ -131,8 +135,16 @@ function effectNumber(v) {
 // hex string all land as renoise hex (80 = full). instrument:
 // explicit index wins, else the track's defaultInstrument,
 // else 0.
-function toNoteColumn(n, defaultInstrument) {
+function toNoteColumn(n, defaultInstrument, poolRef) {
   const raw = (n && typeof n === 'object') ? n : { note: n };
+  // pattern columns address top-level instruments only: a
+  // pool-id reference normalizes to the owning meta, named.
+  if (typeof raw.instrument === 'string' && poolRef &&
+      poolRef.has(raw.instrument)) {
+    const metaIdx = poolRef.get(raw.instrument);
+    poolRef.warn(raw.instrument, metaIdx);
+    raw.instrument = metaIdx === null ? 0 : metaIdx;
+  }
   let volume = '..';
   if (raw.volume !== undefined && raw.volume !== null) {
     volume = (typeof raw.volume === 'number' && raw.volume <= 1)
@@ -174,11 +186,12 @@ function notesOf(line) {
 }
 
 const TOP_FIELDS = new Set(['schema', 'title', 'artist', 'bpm',
-  'lpb', 'octave', 'tracks', 'instruments', 'patterns',
-  'sequence', 'template', 'templateNotes', 'derived_from']);
+  'lpb', 'octave', 'tracks', 'instruments', 'instrumentPool',
+  'patterns', 'sequence', 'template', 'templateNotes',
+  'derived_from']);
 const TRACK_FIELDS = new Set(['name', 'volume', 'panning',
   'mute', 'solo', 'color', 'defaultInstrument']);
-const INSTRUMENT_FIELDS = new Set(['name', 'kind', 'engine',
+const INSTRUMENT_FIELDS = new Set(['name', 'id', 'kind', 'engine',
   'params', 'settings', 'preset', 'volume', 'panning', 'bake',
   'asset', 'baseNote', 'transpose', 'finetune', 'loop',
   'baked_from', 'children', 'mapping']);
@@ -210,6 +223,35 @@ export function projectSongToSong(project, opts = {}) {
       src.instruments.length)
     ? src.instruments : [{ name: 'synth saw' }];
 
+  const poolDefs = Array.isArray(src.instrumentPool)
+    ? src.instrumentPool : [];
+  // pool-id -> owning meta top-level index (first meta whose
+  // mapping references it), for pattern/default normalization.
+  const poolOwner = new Map();
+  instDefs.forEach((idef, i) => {
+    if (!idef || idef.kind !== 'meta' || !idef.mapping) return;
+    const rows = idef.mapping.pads || idef.mapping.layers ||
+      idef.mapping.zones || [];
+    for (const row of rows) {
+      if (row && typeof row.child === 'string' &&
+          !poolOwner.has(row.child)) poolOwner.set(row.child, i);
+    }
+  });
+  const poolRefWarned = new Set();
+  const poolRef = new Map(poolDefs
+    .filter((d) => d && typeof d.id === 'string')
+    .map((d) => [d.id, poolOwner.has(d.id)
+      ? poolOwner.get(d.id) : null]));
+  poolRef.warn = (poolId, metaIdx) => {
+    if (poolRefWarned.has(poolId)) return;
+    poolRefWarned.add(poolId);
+    warn('pool-pattern-ref',
+      `pattern references pool instrument "${poolId}" directly; ` +
+      (metaIdx === null
+        ? 'no kit owns it, normalized to instrument 00'
+        : `normalized to its kit (instrument ${metaIdx})`));
+  };
+
   const trackDefs = (Array.isArray(src.tracks) && src.tracks.length)
     ? src.tracks : [{ name: 'track 01' }];
   for (const [i, t] of trackDefs.entries()) {
@@ -226,6 +268,14 @@ export function projectSongToSong(project, opts = {}) {
     if (def.color) track.color = String(def.color);
     if (def.defaultInstrument !== undefined &&
         def.defaultInstrument !== null) {
+      if (typeof def.defaultInstrument === 'string' &&
+          poolRef.has(def.defaultInstrument)) {
+        const metaIdx = poolRef.get(def.defaultInstrument);
+        warn('pool-pattern-ref',
+          `track "${name}" defaultInstrument is pool instrument ` +
+          `"${def.defaultInstrument}"; normalized to its kit`);
+        if (metaIdx !== null) track.defaultInstrument = metaIdx;
+      } else {
       const di = Math.round(Number(def.defaultInstrument));
       if (Number.isFinite(di) && di >= 0 && di < instDefs.length) {
         track.defaultInstrument = di;
@@ -233,6 +283,7 @@ export function projectSongToSong(project, opts = {}) {
         warn('unknown-field',
           `track "${name}" defaultInstrument ` +
           `${JSON.stringify(def.defaultInstrument)} out of range; ignored`);
+      }
       }
     }
     for (const key of Object.keys(def)) {
@@ -305,7 +356,7 @@ export function projectSongToSong(project, opts = {}) {
           effectNumber(e.number ?? e.type), hex2(e.value, '00')));
       } else {
         line.noteColumns.push(toNoteColumn(n,
-          song.tracks[tIdx].defaultInstrument));
+          song.tracks[tIdx].defaultInstrument, poolRef));
         const track = song.tracks[tIdx];
         track.visibleNoteColumns = Math.max(
           track.visibleNoteColumns || 1, line.noteColumns.length);
@@ -332,6 +383,89 @@ export function projectSongToSong(project, opts = {}) {
   instDefs.forEach((idef, i) => {
     song.instruments.push(convertInstrument(idef, i, warn, opts));
   });
+
+  // pool sub-instruments: full definitions, flagged, no number.
+  const takenIds = new Set();
+  poolDefs.forEach((pdef) => {
+    const def = (pdef && typeof pdef === 'object') ? pdef : {};
+    let id = typeof def.id === 'string' && def.id.trim()
+      ? def.id.trim() : null;
+    if (!id) {
+      id = poolIdForName(def.name, takenIds);
+      warn('pool-id-assigned',
+        `pool instrument "${def.name || 'sub'}" has no id; ` +
+        `assigned "${id}"`);
+    } else if (takenIds.has(id)) {
+      const renamed = poolIdForName(id, takenIds);
+      warn('pool-id-assigned',
+        `duplicate pool id "${id}"; renamed "${renamed}"`);
+      id = renamed;
+    }
+    takenIds.add(id);
+    const inst = convertInstrument(def, song.instruments.length,
+      warn, opts);
+    inst.pool = true;
+    inst.poolId = id;
+    song.instruments.push(inst);
+  });
+
+  // legacy normalization: meta mapping rows referencing
+  // top-level indices move those instruments into the pool
+  // (flagged, id from name) and rewrite the reference to the
+  // pool id. pattern notes / track defaults that pointed at a
+  // moved child normalize to the owning kit, named.
+  const legacyMoved = new Map(); // old index -> {poolId, metaIdx}
+  song.instruments.forEach((inst, i) => {
+    if (!isMetaInstrument(inst)) return;
+    const rows = inst.meta.mapping.pads ||
+      inst.meta.mapping.layers || inst.meta.mapping.zones || [];
+    for (const row of rows) {
+      if (!Number.isInteger(row.child)) continue;
+      const child = song.instruments[row.child];
+      if (!child || row.child === i) continue;
+      if (!child.poolId) {
+        child.poolId = poolIdForName(child.name, takenIds);
+        takenIds.add(child.poolId);
+      }
+      child.pool = true;
+      if (!legacyMoved.has(row.child)) {
+        legacyMoved.set(row.child, { poolId: child.poolId, metaIdx: i });
+      }
+      row.child = child.poolId;
+    }
+    if (Array.isArray(inst.meta.children)) {
+      inst.meta.children = inst.meta.children.map((c) =>
+        Number.isInteger(c) && legacyMoved.has(c)
+          ? legacyMoved.get(c).poolId : c);
+    }
+  });
+  if (legacyMoved.size) {
+    for (const pat of song.patterns) {
+      for (const pTrack of pat.tracks) {
+        for (const line of Object.values(pTrack.lines || {})) {
+          for (const nc of line.noteColumns || []) {
+            const v = parseInt(nc.instrument, 16);
+            if (legacyMoved.has(v)) {
+              const { poolId, metaIdx } = legacyMoved.get(v);
+              poolRef.warn(poolId, metaIdx);
+              nc.instrument = metaIdx.toString(16)
+                .toUpperCase().padStart(2, '0');
+            }
+          }
+        }
+      }
+    }
+    for (const track of song.tracks) {
+      if (legacyMoved.has(track.defaultInstrument)) {
+        const { poolId, metaIdx } =
+          legacyMoved.get(track.defaultInstrument);
+        warn('pool-pattern-ref',
+          `track "${track.name}" defaultInstrument was pool ` +
+          `instrument "${poolId}"; normalized to its kit`);
+        track.defaultInstrument = metaIdx;
+      }
+    }
+  }
 
   // meta graph validation on load: invalid meta degrades to
   // the fallback saw, named; the rest of the song loads.

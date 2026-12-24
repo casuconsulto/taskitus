@@ -831,9 +831,38 @@ export function validateSongForExport(song, format) {
     }
   }
 
+  // export losses: semantics that flatten away but do not
+  // block the export (meta choke/layer, pool membership).
+  const losses = [];
+  for (const inst of song.instruments || []) {
+    if (inst.kind !== 'meta' || !inst.meta) continue;
+    const mapping = inst.meta.mapping || {};
+    const rows = mapping.pads || mapping.layers || mapping.zones || [];
+    if (rows.some((r) => r.choke)) {
+      losses.push(`"${inst.name}": choke groups do not survive ` +
+        `${fmt.toUpperCase()} export (pads flatten to samples)`);
+    }
+    if (mapping.type === 'layer') {
+      losses.push(`"${inst.name}": layer stacking flattens to ` +
+        `the first sub-instrument in ${fmt.toUpperCase()}`);
+    }
+    if (fmt !== 'xrns') {
+      losses.push(`"${inst.name}": meta kit flattens — pattern ` +
+        `notes rewrite to pool sub-instruments in ${fmt.toUpperCase()}`);
+    }
+  }
+  const poolCount = (song.instruments || [])
+    .filter((i) => i.pool).length;
+  if (poolCount) {
+    losses.push(`${poolCount} pool sub-instrument(s) export as ` +
+      `real instruments (deduplicated) in ${fmt.toUpperCase()}` +
+      (fmt === 'xrns' ? '; pool membership rides the extension' : ''));
+  }
+
   return {
     valid: reasons.length === 0,
     reasons,
+    losses,
     unsupportedEffects: Array.from(unsupportedEffects)
   };
 }

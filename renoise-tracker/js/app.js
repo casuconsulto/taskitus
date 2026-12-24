@@ -6,25 +6,27 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=inst-2';
-import { isSpcBytes } from './engines/spc-core.js?v=inst-2';
-import { SpcPlayer } from './engines/spc-player.js?v=inst-2';
-import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=inst-2';
-import { GbsPlayer } from './engines/gbs-player.js?v=inst-2';
-import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=inst-2';
-import { NsfPlayer } from './engines/nsf-player.js?v=inst-2';
-import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=inst-2';
-import { VgmPlayer } from './engines/vgm-player.js?v=inst-2';
-import { createSpcStage } from './spc-stage.js?v=inst-2';
-import { projectSongToSong, isProjectId, PROJECT_API_BASE, loadProjectAssets, loadInstrumentIndex } from './project-song.js?v=inst-2';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=inst-2';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=inst-3';
+import { isSpcBytes } from './engines/spc-core.js?v=inst-3';
+import { SpcPlayer } from './engines/spc-player.js?v=inst-3';
+import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=inst-3';
+import { GbsPlayer } from './engines/gbs-player.js?v=inst-3';
+import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=inst-3';
+import { NsfPlayer } from './engines/nsf-player.js?v=inst-3';
+import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=inst-3';
+import { VgmPlayer } from './engines/vgm-player.js?v=inst-3';
+import { createSpcStage } from './spc-stage.js?v=inst-3';
+import { projectSongToSong, isProjectId, PROJECT_API_BASE, loadProjectAssets, loadInstrumentIndex } from './project-song.js?v=inst-3';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=inst-3';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
   schemaForEngine, isLiveEngine, synthGenParams,
 } from './synth.js';
-import { isMetaInstrument, resolveMetaNote, mappingChildren }
-  from './meta.js';
+import { isMetaInstrument, resolveMetaNote, mappingChildren,
+  isPoolInstrument, resolveChildRef, poolMembership,
+  membershipLabel, owningMetaIndex, promotePoolInstrument,
+  demoteToPool, deletePoolInstrument } from './meta.js';
 
 // IndexedDB persistence for module autosave & session restore
 const AUTOSAVE_DB_NAME = 'TrackerAutosaveDB';
@@ -192,6 +194,7 @@ class WebTrackerApp {
       posIndicator: document.getElementById('pos-indicator'),
       matrixList: document.getElementById('matrix-list'),
       instList: document.getElementById('inst-list'),
+      poolList: document.getElementById('pool-list'),
       mixerContainer: document.getElementById('mixer-container'),
       trackHeaders: document.getElementById('track-headers'),
       patternGrid: document.getElementById('pattern-grid'),
@@ -214,10 +217,12 @@ class WebTrackerApp {
       tabInst: document.getElementById('tab-inst'),
       tabSampler: document.getElementById('tab-sampler'),
       tabMixer: document.getElementById('tab-mixer'),
+      tabPool: document.getElementById('tab-pool'),
       panelMatrix: document.getElementById('panel-matrix'),
       panelInst: document.getElementById('panel-inst'),
       panelSampler: document.getElementById('panel-sampler'),
       panelMixer: document.getElementById('panel-mixer'),
+      panelPool: document.getElementById('panel-pool'),
       // Matrix toolbar
       btnMatrixAdd: document.getElementById('btn-matrix-add'),
       btnMatrixClone: document.getElementById('btn-matrix-clone'),
@@ -607,6 +612,9 @@ class WebTrackerApp {
     this.dom.tabInst.addEventListener('click', () => this.switchSidebarTab('inst'));
     this.dom.tabSampler.addEventListener('click', () => this.switchSidebarTab('sampler'));
     this.dom.tabMixer.addEventListener('click', () => this.switchSidebarTab('mixer'));
+    if (this.dom.tabPool) {
+      this.dom.tabPool.addEventListener('click', () => this.switchSidebarTab('pool'));
+    }
     if (this.dom.tabFiles) {
       this.dom.tabFiles.addEventListener('click', () => this.switchSidebarTab('files'));
     }
@@ -1011,12 +1019,19 @@ class WebTrackerApp {
     this.dom.tabInst.classList.toggle('active', tab === 'inst');
     this.dom.tabSampler.classList.toggle('active', tab === 'sampler');
     this.dom.tabMixer.classList.toggle('active', tab === 'mixer');
+    if (this.dom.tabPool) {
+      this.dom.tabPool.classList.toggle('active', tab === 'pool');
+    }
     // files lives in the left drawer now (js/chrome.js), not a sidebar tab
 
     this.dom.panelMatrix.style.display = tab === 'matrix' ? 'flex' : 'none';
     this.dom.panelInst.style.display = tab === 'inst' ? 'flex' : 'none';
     this.dom.panelSampler.style.display = tab === 'sampler' ? 'flex' : 'none';
     this.dom.panelMixer.style.display = tab === 'mixer' ? 'flex' : 'none';
+    if (this.dom.panelPool) {
+      this.dom.panelPool.style.display = tab === 'pool' ? 'flex' : 'none';
+    }
+    if (tab === 'pool') this.renderPool();
 
     if (tab === 'sampler') {
       this.syncSamplerUI();
@@ -1026,6 +1041,117 @@ class WebTrackerApp {
   getCurrentInstrument() {
     if (!this.song) return null;
     return this.song.instruments[this.currentInstrumentIdx] || null;
+  }
+
+  // pattern entry / bottom sheet / typing audition address
+  // the meta when a pool sub is selected for editing; the sub
+  // itself is for synth-lab/sampler editing and row audition.
+  effectiveInstrumentIdx() {
+    if (!this.song) return this.currentInstrumentIdx;
+    const inst = this.song.instruments[this.currentInstrumentIdx];
+    if (isPoolInstrument(inst)) {
+      const owner = owningMetaIndex(this.song.instruments,
+        this.currentInstrumentIdx);
+      if (owner >= 0) return owner;
+    }
+    return this.currentInstrumentIdx;
+  }
+
+  poolAction(action, idx) {
+    if (!this.song) return;
+    const inst = this.song.instruments[idx];
+    const result = action === 'promote'
+      ? promotePoolInstrument(this.song, idx)
+      : action === 'demote'
+        ? demoteToPool(this.song, idx)
+        : deletePoolInstrument(this.song, idx);
+    if (!result.ok) {
+      alert(result.error);
+      return;
+    }
+    if (action === 'delete' &&
+        this.currentInstrumentIdx >= this.song.instruments.length) {
+      this.currentInstrumentIdx =
+        Math.max(0, this.song.instruments.length - 1);
+    }
+    this.renderInstruments();
+    this.renderPool();
+    this.syncSamplerUI();
+    this.triggerAutosave();
+  }
+
+  // pool management view: every pool sub (orphans included)
+  // with membership, plus top-level instruments for demote.
+  renderPool() {
+    const list = this.dom.poolList;
+    if (!list) return;
+    list.innerHTML = '';
+    if (!this.song) return;
+    const instruments = this.song.instruments;
+    const row = (inst, i, actions) => {
+      const item = document.createElement('div');
+      item.className = 'inst-item pool-item' +
+        (i === this.currentInstrumentIdx ? ' active' : '');
+      item.dataset.instIdx = String(i);
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'inst-name';
+      nameSpan.textContent = (inst.name || `Instrument ${i}`) +
+        (isSynthInstrument(inst) ? ` [synth:${inst.synth.engine}]` : '') +
+        (isMetaInstrument(inst)
+          ? ` [meta:${inst.meta.mapping.type}]` : '');
+      item.appendChild(nameSpan);
+      const sub = document.createElement('span');
+      sub.className = 'pool-sub';
+      sub.textContent = isPoolInstrument(inst)
+        ? `${inst.poolId} · ${membershipLabel(instruments, inst.poolId)}`
+        : `${String(i).padStart(2, '0')} · top-level`;
+      item.appendChild(sub);
+      for (const [label, action] of actions) {
+        const btn = document.createElement('button');
+        btn.className = 'btn-mini';
+        btn.type = 'button';
+        btn.textContent = label;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.poolAction(action, i);
+        });
+        item.appendChild(btn);
+      }
+      const playBtn = document.createElement('button');
+      playBtn.className = 'btn-mini';
+      playBtn.textContent = '🔊';
+      playBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.auditionInstrument(i, 48);
+      });
+      item.appendChild(playBtn);
+      item.addEventListener('click', () => {
+        this.currentInstrumentIdx = i;
+        this.currentSampleIdx = 0;
+        this.renderPool();
+        this.renderInstruments();
+        this.syncSamplerUI();
+        if (window.TrackistPiano) window.TrackistPiano.refreshModality();
+      });
+      list.appendChild(item);
+    };
+    const poolIdx = instruments
+      .map((inst, i) => [inst, i]).filter(([inst]) => isPoolInstrument(inst));
+    const head = document.createElement('div');
+    head.className = 'pool-head';
+    head.textContent = poolIdx.length
+      ? 'pool sub-instruments' : 'pool is empty';
+    list.appendChild(head);
+    for (const [inst, i] of poolIdx) {
+      row(inst, i, [['promote', 'promote'], ['delete', 'delete']]);
+    }
+    const head2 = document.createElement('div');
+    head2.className = 'pool-head';
+    head2.textContent = 'top-level instruments';
+    list.appendChild(head2);
+    instruments.forEach((inst, i) => {
+      if (!isPoolInstrument(inst)) row(inst, i, [['demote', 'demote']]);
+    });
   }
 
   // track switch selects the track's defaultInstrument (oz,
@@ -2631,7 +2757,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=inst-2');
+      const { decodeRsnSet } = await import('./rsn.js?v=inst-3');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];
@@ -2801,7 +2927,10 @@ class WebTrackerApp {
         statusEl.style.background = 'rgba(0, 204, 136, 0.12)';
         statusEl.style.border = '1px solid rgba(0, 204, 136, 0.3)';
         statusEl.style.color = '#44eeaa';
-        statusEl.innerHTML = `✓ <strong>Compatible:</strong> This song can be exported to ${format.toUpperCase()} cleanly.`;
+        const losses = validation.losses || [];
+        statusEl.innerHTML = `✓ <strong>Compatible:</strong> This song can be exported to ${format.toUpperCase()} cleanly.` +
+          (losses.length
+            ? `<br>export losses:<br>• ${losses.join('<br>• ')}` : '');
         if (confirmBtn) {
           confirmBtn.disabled = false;
           confirmBtn.style.opacity = '1.0';
@@ -3073,63 +3202,58 @@ class WebTrackerApp {
     });
   }
 
-  // instrument list: a meta instrument is one consolidated row
-  // with expand-to-children; children render indented under it
-  // when expanded and stay directly selectable. collapsing is
-  // presentation, not hiding — indices never change.
+  // instrument list: top-level instruments only, numbered.
+  // pool sub-instruments have no number and no main row; a
+  // meta row expands to its member subs (membership label
+  // when shared), selectable for editing/audition.
   renderInstruments() {
     this.dom.instList.innerHTML = '';
     if (!this.song) return;
     if (!this.expandedMeta) this.expandedMeta = new Set();
     const instruments = this.song.instruments;
-    // first meta claiming a child owns its row placement
-    const childOf = new Map();
-    instruments.forEach((inst, i) => {
-      if (!isMetaInstrument(inst)) return;
-      for (const child of mappingChildren(inst.meta.mapping)) {
-        if (child !== i && instruments[child] && !childOf.has(child)) {
-          childOf.set(child, i);
-        }
-      }
-    });
-    // a selected child keeps its meta expanded so the active
+    const membership = poolMembership(instruments);
+    // a selected sub keeps its meta expanded so the active
     // row is never hidden
-    if (childOf.has(this.currentInstrumentIdx)) {
-      this.expandedMeta.add(childOf.get(this.currentInstrumentIdx));
-    }
-    const renderRow = (inst, i, isChild) => {
+    const owner = owningMetaIndex(instruments,
+      this.currentInstrumentIdx);
+    if (owner >= 0) this.expandedMeta.add(owner);
+    const renderRow = (inst, i, isSub) => {
       const item = document.createElement('div');
       item.className = 'inst-item' +
         (i === this.currentInstrumentIdx ? ' active' : '') +
-        (isChild ? ' inst-child' : '');
+        (isSub ? ' inst-child' : '');
       item.dataset.instIdx = String(i);
+      if (isSub) item.dataset.poolId = inst.poolId || '';
 
       const idSpan = document.createElement('span');
       idSpan.className = 'inst-id';
-      idSpan.textContent = String(i).padStart(2, '0');
+      idSpan.textContent = isSub ? '·' : String(i).padStart(2, '0');
 
       const nameSpan = document.createElement('span');
       nameSpan.className = 'inst-name';
       nameSpan.textContent = (inst.name || `Instrument ${i}`) +
         (isSynthInstrument(inst) ? ` [synth:${inst.synth.engine}]` : '') +
         (isMetaInstrument(inst)
-          ? ` [meta:${inst.meta.mapping.type}]` : '');
+          ? ` [meta:${inst.meta.mapping.type}]` : '') +
+        (isSub && (membership.get(inst.poolId) || []).length > 1
+          ? ` — ${membershipLabel(instruments, inst.poolId)}` : '');
 
       item.appendChild(idSpan);
       item.appendChild(nameSpan);
 
       if (isMetaInstrument(inst)) {
-        const children = mappingChildren(inst.meta.mapping)
-          .filter((c) => instruments[c]);
+        const members = [...new Set(mappingChildren(inst.meta.mapping)
+          .map((ref) => resolveChildRef(instruments, ref))
+          .filter((c) => c >= 0 && instruments[c]))];
         const expanded = this.expandedMeta.has(i);
         const toggle = document.createElement('button');
         toggle.className = 'btn-mini inst-expand';
         toggle.type = 'button';
         toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
         toggle.setAttribute('aria-label',
-          `${expanded ? 'collapse' : 'expand'} ${inst.name} children`);
+          `${expanded ? 'collapse' : 'expand'} ${inst.name} sub-instruments`);
         toggle.textContent =
-          `${expanded ? '▾' : '▸'} ${children.length}`;
+          `${expanded ? '▾' : '▸'} ${members.length}`;
         toggle.addEventListener('click', (e) => {
           e.stopPropagation();
           if (expanded) this.expandedMeta.delete(i);
@@ -3137,6 +3261,7 @@ class WebTrackerApp {
           this.renderInstruments();
         });
         item.appendChild(toggle);
+        item._members = members;
       }
 
       const playBtn = document.createElement('button');
@@ -3158,15 +3283,14 @@ class WebTrackerApp {
       });
 
       this.dom.instList.appendChild(item);
+      return item;
     };
     instruments.forEach((inst, i) => {
-      if (childOf.has(i)) return; // rendered under its meta
-      renderRow(inst, i, false);
+      if (isPoolInstrument(inst)) return; // pool: no main row
+      const item = renderRow(inst, i, false);
       if (isMetaInstrument(inst) && this.expandedMeta.has(i)) {
-        for (const child of mappingChildren(inst.meta.mapping)) {
-          if (instruments[child] && childOf.get(child) === i) {
-            renderRow(instruments[child], child, true);
-          }
+        for (const child of item._members || []) {
+          renderRow(instruments[child], child, true);
         }
       }
     });
@@ -3710,10 +3834,10 @@ class WebTrackerApp {
       e.preventDefault();
       // rec off: audition only, hold sustains. rec on: write
       // + advance, repeats stamp beats (classifyKey decides).
-      this.startAudition(e.code, this.currentInstrumentIdx, action.midi);
+      this.startAudition(e.code, this.effectiveInstrumentIdx(), action.midi);
       if (action.write) {
         this.setCellData('note', midiNoteToString(action.midi));
-        this.setCellData('inst', String(this.currentInstrumentIdx).padStart(2, '0'));
+        this.setCellData('inst', String(this.effectiveInstrumentIdx()).padStart(2, '0'));
         this.advanceEditCursor();
       }
       return;
@@ -3860,7 +3984,18 @@ class WebTrackerApp {
       }
       const nc = line.noteColumns[this.cursor.colIndex];
       if (colType === 'note') nc.note = val;
-      if (colType === 'inst') nc.instrument = val;
+      if (colType === 'inst') {
+        // pool subs have no number and cannot be written into
+        // pattern columns; the owning kit takes the write.
+        const v = parseInt(val, 16);
+        const target = this.song.instruments[v];
+        if (isPoolInstrument(target)) {
+          const owner = owningMetaIndex(this.song.instruments, v);
+          val = owner >= 0
+            ? String(owner).padStart(2, '0') : '..';
+        }
+        nc.instrument = val;
+      }
       if (colType === 'vol') nc.volume = val;
       if (colType === 'pan') nc.panning = val;
       if (colType === 'del') nc.delay = val;

@@ -1,18 +1,30 @@
-// meta.js — meta instruments (phase 1c): an instrument that
-// triggers other instruments. children are ordinary entries in
-// the song's instrument list (live drum, live subtractive,
-// baked synth, sample); the meta instrument owns no audio of
-// its own. mapping shapes: kit (note -> child pad, choke
-// groups), layer (note -> several children, detune/velocity
-// offsets), split (note range -> child). generator shapes
-// (chord/strum/arp) are designed in docs/instrument-system-
-// SPEC.md but not built — they rewrite note timing.
+// meta.js — meta instruments (phase 1c) + sub-instrument pool
+// (oz, dec 23 2026): a meta instrument triggers sub-instruments
+// from a shared pool — membership, not ownership. pool subs
+// have stable string ids, no instrument number, and no row in
+// the main instrument list; two metas can reference the same
+// sub and editing it affects both. mapping shapes: kit (note
+// -> pad, choke groups), layer (note -> several subs,
+// detune/velocity offsets), split (note range -> sub).
+// generator shapes (chord/strum/arp) are designed in
+// docs/instrument-system-SPEC.md but not built — they rewrite
+// note timing.
+//
+// song json canonical form: instruments[] (top-level only) +
+// instrumentPool[] (full definitions with id); mapping rows
+// reference pool ids. legacy children/index references are
+// accepted and normalized into the pool by the converter.
+// internally pool subs live in song.instruments flagged
+// pool:true with poolId, so audio/export index machinery is
+// shared; the flag is what keeps them out of the main list,
+// pattern columns, and numbering. that internal placement is
+// representation, not identity — json/ui/export all speak pool.
 //
 // meta data as stored on instrument.meta (and in the xrns
 // TrackistInstrument extension):
-//   {kind:'meta', children:[indices],
-//    mapping:{type:'kit', pads:[{note:'C-4', child, transpose?,
-//                                velocity?, choke?}]}
+//   {kind:'meta', children:[poolIds],
+//    mapping:{type:'kit', pads:[{note:'C-4', child:'<pool-id>',
+//                                transpose?, velocity?, choke?}]}
 //          | {type:'layer', layers:[{child, transpose?,
 //                                detuneCents?, velocity?}]}
 //          | {type:'split', zones:[{from:'C-0', to:'B-2', child,
@@ -39,6 +51,162 @@ const intOr = (v, dflt) => {
   return Number.isFinite(n) ? n : dflt;
 };
 
+// a mapping child reference: pool id string (canonical) or
+// legacy top-level index (normalized into the pool on load).
+export function childRef(v) {
+  if (typeof v === 'string' && v.trim()) return v.trim();
+  return intOr(v, -1);
+}
+
+export function isPoolInstrument(inst) {
+  return !!(inst && inst.pool && inst.poolId);
+}
+
+export function poolIndexById(instruments, poolId) {
+  // id is identity: a promoted sub keeps its id so metas
+  // referencing it keep resolving after promotion.
+  return instruments.findIndex(
+    (inst) => inst && inst.poolId === poolId);
+}
+
+// resolve a mapping child reference to an internal index, or
+// -1 when dangling. pool ids win; numeric refs are legacy.
+export function resolveChildRef(instruments, ref) {
+  if (typeof ref === 'string') return poolIndexById(instruments, ref);
+  return Number.isInteger(ref) && instruments[ref] ? ref : -1;
+}
+
+export function poolIdForName(name, taken) {
+  const base = String(name || 'sub').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'sub';
+  let id = base;
+  let n = 2;
+  while (taken.has(id)) id = `${base}-${n++}`;
+  return id;
+}
+
+// membership: poolId -> [{metaIdx, metaName}] for every meta
+// referencing it (top-level or nested pool meta). orphans are
+// pool instruments with no entry here.
+export function poolMembership(instruments) {
+  const members = new Map();
+  instruments.forEach((inst, i) => {
+    if (!isMetaInstrument(inst)) return;
+    for (const ref of mappingChildren(inst.meta.mapping)) {
+      const childIdx = resolveChildRef(instruments, ref);
+      const child = instruments[childIdx];
+      if (!child || !child.poolId) continue;
+      if (!members.has(child.poolId)) members.set(child.poolId, []);
+      members.get(child.poolId).push(
+        { metaIdx: i, metaName: inst.name });
+    }
+  });
+  return members;
+}
+
+export function membershipLabel(instruments, poolId) {
+  const owners = poolMembership(instruments).get(poolId) || [];
+  return owners.length
+    ? `in ${owners.map((o) => o.metaName).join(', ')}`
+    : 'orphan — no kit uses it';
+}
+
+// first meta (internal index) referencing a pool instrument,
+// or -1. pattern entry / sheet / typing address this meta
+// when a pool sub is selected for editing.
+export function owningMetaIndex(instruments, poolIdx) {
+  const inst = instruments[poolIdx];
+  if (!isPoolInstrument(inst)) return -1;
+  const owners = poolMembership(instruments).get(inst.poolId) || [];
+  return owners.length ? owners[0].metaIdx : -1;
+}
+
+// promote pool -> top-level: it gains a number and a main-list
+// row; metas referencing it keep resolving (pool id lookup
+// falls back to the promoted instrument carrying the id).
+export function promotePoolInstrument(song, idx) {
+  const inst = song.instruments[idx];
+  if (!isPoolInstrument(inst)) {
+    return { ok: false, error: 'not a pool instrument' };
+  }
+  inst.pool = false;
+  return { ok: true, poolId: inst.poolId };
+}
+
+// demote top-level -> pool: refused while pattern columns or
+// track defaults reference it by number, naming the count —
+// demoting must never silently orphan written notes.
+export function demoteToPool(song, idx) {
+  const inst = song.instruments[idx];
+  if (!inst || isPoolInstrument(inst)) {
+    return { ok: false, error: 'not a top-level instrument' };
+  }
+  let refs = 0;
+  for (const pat of song.patterns || []) {
+    for (const pTrack of pat.tracks || []) {
+      for (const line of Object.values(pTrack.lines || {})) {
+        for (const nc of line.noteColumns || []) {
+          if (nc.note && nc.note !== '---' &&
+              parseInt(nc.instrument, 16) === idx) refs++;
+        }
+      }
+    }
+  }
+  const defaultTracks = (song.tracks || [])
+    .filter((t) => t.defaultInstrument === idx)
+    .map((t) => t.name);
+  if (refs || defaultTracks.length) {
+    return { ok: false, error:
+      `"${inst.name}" is referenced by ${refs} pattern note(s)` +
+      (defaultTracks.length
+        ? ` and track default(s): ${defaultTracks.join(', ')}` : '') +
+      ' — clear those first' };
+  }
+  const taken = new Set(song.instruments
+    .filter((i) => i.poolId).map((i) => i.poolId));
+  inst.poolId = inst.poolId || poolIdForName(inst.name, taken);
+  inst.pool = true;
+  return { ok: true, poolId: inst.poolId };
+}
+
+// delete a pool instrument: refused while any meta references
+// it, naming the kits. orphan deletion splices and remaps
+// pattern/default indices above it.
+export function deletePoolInstrument(song, idx) {
+  const inst = song.instruments[idx];
+  if (!isPoolInstrument(inst)) {
+    return { ok: false, error: 'not a pool instrument' };
+  }
+  const owners = poolMembership(song.instruments).get(inst.poolId) || [];
+  if (owners.length) {
+    return { ok: false, error:
+      `"${inst.name}" is in ${owners.map((o) => o.metaName).join(', ')}` +
+      ' — remove it from those kits first' };
+  }
+  song.instruments.splice(idx, 1);
+  song.instruments.forEach((inst2, i) => { inst2.index = i; });
+  for (const pat of song.patterns || []) {
+    for (const pTrack of pat.tracks || []) {
+      for (const line of Object.values(pTrack.lines || {})) {
+        for (const nc of line.noteColumns || []) {
+          const v = parseInt(nc.instrument, 16);
+          if (!Number.isNaN(v) && v > idx) {
+            nc.instrument = (v - 1).toString(16)
+              .toUpperCase().padStart(2, '0');
+          }
+        }
+      }
+    }
+  }
+  for (const track of song.tracks || []) {
+    if (track.defaultInstrument > idx) track.defaultInstrument--;
+    else if (track.defaultInstrument === idx) {
+      delete track.defaultInstrument;
+    }
+  }
+  return { ok: true };
+}
+
 // normalize an authored meta definition (song json / xrns
 // extension) into stored meta data. structural problems are
 // collected as named errors, not thrown: the converter
@@ -53,7 +221,7 @@ export function makeMetaData(def = {}) {
     errors.push(`unknown mapping type ${JSON.stringify(type)}`);
   }
   const children = Array.isArray(def.children)
-    ? def.children.map((c) => intOr(c, -1)) : [];
+    ? def.children.map((c) => childRef(c)) : [];
 
   let mapping = { type: type || 'kit' };
   if (type === 'kit') {
@@ -70,7 +238,7 @@ export function makeMetaData(def = {}) {
       pads.push({
         note: midiNoteToString(midi),
         midi,
-        child: intOr(pad.child, -1),
+        child: childRef(pad.child),
         transpose: intOr(pad.transpose, 0),
         velocity: clamp01(pad.velocity, 1),
         ...(pad.choke ? { choke: String(pad.choke) } : {}),
@@ -83,7 +251,7 @@ export function makeMetaData(def = {}) {
         ? mappingIn.layers : [])) {
       if (!layer || typeof layer !== 'object') continue;
       layers.push({
-        child: intOr(layer.child, -1),
+        child: childRef(layer.child),
         transpose: intOr(layer.transpose, 0),
         detuneCents: intOr(layer.detuneCents, 0),
         velocity: clamp01(layer.velocity, 1),
@@ -108,7 +276,7 @@ export function makeMetaData(def = {}) {
       zones.push({
         from: midiNoteToString(from), to: midiNoteToString(to),
         fromMidi: from, toMidi: to,
-        child: intOr(zone.child, -1),
+        child: childRef(zone.child),
         transpose: intOr(zone.transpose, 0),
         velocity: clamp01(zone.velocity, 1),
       });
@@ -144,8 +312,9 @@ export function mappingChildren(mapping) {
 }
 
 // validate the meta graph over a song's instruments: child
-// indices resolve, no self-mapping, no cycles, depth cap.
-// returns Map instIdx -> [error strings] for invalid metas.
+// references resolve (pool ids or legacy indices), no
+// self-mapping, no cycles, depth cap. returns Map instIdx ->
+// [error strings] for invalid metas.
 export function validateMetaGraph(instruments) {
   const problems = new Map();
   const add = (i, msg) => {
@@ -154,10 +323,13 @@ export function validateMetaGraph(instruments) {
   };
   instruments.forEach((inst, i) => {
     if (!isMetaInstrument(inst)) return;
-    for (const child of mappingChildren(inst.meta.mapping)) {
+    for (const ref of mappingChildren(inst.meta.mapping)) {
+      const child = resolveChildRef(instruments, ref);
       if (child === i) add(i, 'maps to itself');
-      else if (!instruments[child]) {
-        add(i, `child instrument ${child} does not exist`);
+      else if (child < 0) {
+        add(i, typeof ref === 'string'
+          ? `pool instrument "${ref}" does not exist`
+          : `child instrument ${ref} does not exist`);
       }
     }
     if (!mappingChildren(inst.meta.mapping).length) {
@@ -171,8 +343,9 @@ export function validateMetaGraph(instruments) {
     if (seen.has(i)) return Infinity;
     seen.add(i);
     let max = 0;
-    for (const child of mappingChildren(inst.meta.mapping)) {
-      if (instruments[child]) {
+    for (const ref of mappingChildren(inst.meta.mapping)) {
+      const child = resolveChildRef(instruments, ref);
+      if (child >= 0 && instruments[child]) {
         max = Math.max(max, depthOf(child, new Set(seen)));
       }
     }
@@ -210,7 +383,8 @@ export function resolveMetaNote(instruments, metaIdx, midi,
   const vel = applyVelocityCurve(velocity, params.velocityCurve);
   const mapping = inst.meta.mapping;
   const hits = [];
-  const push = (child, childMidi, childVel, detuneCents, choke) => {
+  const push = (ref, childMidi, childVel, detuneCents, choke) => {
+    const child = resolveChildRef(instruments, ref);
     const childInst = instruments[child];
     if (!childInst) return;
     if (isMetaInstrument(childInst)) {
@@ -224,6 +398,7 @@ export function resolveMetaNote(instruments, metaIdx, midi,
     } else {
       hits.push({
         child,
+        poolId: childInst.poolId || null,
         midi: Math.max(0, Math.min(119, childMidi)),
         velocity: clamp01(childVel, 1),
         detuneCents: detuneCents || 0,
@@ -261,9 +436,11 @@ export function metaPads(instruments, metaIdx) {
   const inst = instruments[metaIdx];
   if (!isMetaInstrument(inst)) return [];
   const mapping = inst.meta.mapping;
-  const childName = (child) => instruments[child]
-    ? (instruments[child].name || `instrument ${child}`)
-    : `instrument ${child}`;
+  const childName = (ref) => {
+    const child = instruments[resolveChildRef(instruments, ref)];
+    return child ? (child.name || `instrument ${ref}`)
+      : `instrument ${ref}`;
+  };
   if (mapping.type === 'kit') {
     return (mapping.pads || []).map((pad) => ({
       midi: pad.midi, note: pad.note, child: pad.child,
@@ -290,9 +467,19 @@ export function metaPads(instruments, metaIdx) {
 
 // ---- xrns extension ----
 
-export function serializeMetaExtension(inst) {
+export function serializeMetaExtension(inst, instruments) {
   if (!isMetaInstrument(inst)) return null;
-  return JSON.stringify(inst.meta);
+  const data = { ...inst.meta };
+  if (instruments) {
+    // pool id -> exported instrument index, so re-import can
+    // re-flag the subs (export writes them as real instruments,
+    // deduplicated: a shared sub is one entry).
+    data.pool = mappingChildren(inst.meta.mapping)
+      .filter((ref) => typeof ref === 'string')
+      .map((id) => ({ id, index: poolIndexById(instruments, id) }))
+      .filter((e) => e.index >= 0);
+  }
+  return JSON.stringify(data);
 }
 
 export function parseMetaExtension(text) {
@@ -306,6 +493,7 @@ export function parseMetaExtension(text) {
       filled.paramOrder = data.paramOrder
         .filter((id) => META_PARAMS.some((p) => p.id === id));
     }
+    if (Array.isArray(data.pool)) filled.pool = data.pool;
     return filled;
   } catch (e) {
     return null;

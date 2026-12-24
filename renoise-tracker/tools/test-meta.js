@@ -340,6 +340,132 @@ function mockCtx() {
      /Audition only/.test(pianoMod.pianoHintText())));
   delete globalThis.window;
 
+  // ---- sub-instrument pool ----
+  const pooled = projectSongToSong({ song: {
+    schema: 'trackist-project-song/1', title: 'pooled',
+    tracks: [{ name: 'drums', defaultInstrument: 0 }],
+    instruments: [
+      { name: 'acid kit', kind: 'meta', mapping: { type: 'kit',
+        pads: [{ note: 'C-4', child: 'kick' },
+          { note: 'D-4', child: 'snare', choke: 'hat' }] } },
+      { name: 'phonk kit', kind: 'meta', mapping: { type: 'kit',
+        pads: [{ note: 'C-4', child: 'kick' }] } },
+      { name: 'bass', kind: 'synth', engine: 'subtractive',
+        preset: 'acid-303' } ],
+    instrumentPool: [
+      { id: 'kick', name: 'kick', kind: 'synth', engine: 'drum',
+        preset: '808-kick' },
+      { id: 'snare', name: 'snare', kind: 'synth', engine: 'drum',
+        preset: '808-snare' },
+      { id: 'orphan', name: 'orphan', kind: 'synth', engine: 'drum',
+        settings: { model: 'clap' } } ],
+    patterns: [{ tracks: [{ lines: {
+      '0': { notes: [{ note: 'C-4', instrument: 0 }] },
+      '4': { notes: [{ note: 'D-4', instrument: 0 }] } } }] }],
+    sequence: [0],
+  } });
+  const kickIdx = meta.poolIndexById(pooled.instruments, 'kick');
+  check('pool: shared sub membership names both kits',
+    meta.membershipLabel(pooled.instruments, 'kick') ===
+      'in acid kit, phonk kit' &&
+    /orphan/.test(meta.membershipLabel(pooled.instruments, 'orphan')));
+  hits = meta.resolveMetaNote(pooled.instruments, 0, 48, 1);
+  const hits2 = meta.resolveMetaNote(pooled.instruments, 1, 48, 1);
+  check('pool: both kits resolve to the same shared sub',
+    hits[0].child === kickIdx && hits2[0].child === kickIdx &&
+    hits[0].poolId === 'kick');
+  // edit once, both resolve edited
+  pooled.instruments[kickIdx].synth.params.decay = 123;
+  check('pool: edit once affects both kits (same object)',
+    pooled.instruments[meta.resolveMetaNote(
+      pooled.instruments, 1, 48, 1)[0].child]
+      .synth.params.decay === 123);
+  check('pool: delete in-use refused naming kits',
+    meta.deletePoolInstrument(pooled, kickIdx).ok === false &&
+    /acid kit, phonk kit/.test(
+      meta.deletePoolInstrument(pooled, kickIdx).error));
+  check('pool: demote referenced top-level refused named',
+    meta.demoteToPool(pooled, 0).ok === false &&
+    /pattern note/.test(meta.demoteToPool(pooled, 0).error));
+  const orphanIdx = meta.poolIndexById(pooled.instruments, 'orphan');
+  check('pool: promote orphan to top-level, demote back',
+    meta.promotePoolInstrument(pooled, orphanIdx).ok &&
+    !pooled.instruments[orphanIdx].pool &&
+    meta.demoteToPool(pooled, orphanIdx).ok &&
+    pooled.instruments[orphanIdx].pool &&
+    pooled.instruments[orphanIdx].poolId === 'orphan');
+  check('pool: orphan delete splices, indices remap',
+    meta.deletePoolInstrument(pooled, orphanIdx).ok &&
+    pooled.instruments.length === 5 &&
+    meta.poolIndexById(pooled.instruments, 'kick') === kickIdx);
+
+  // xrns round-trip: pool subs export once, membership restores
+  const pbytes = await writer.writeXrns(pooled);
+  const pback = await reader.readXrns(pbytes.buffer.slice(
+    pbytes.byteOffset, pbytes.byteOffset + pbytes.byteLength));
+  const backKick = pback.instruments.filter(
+    (i) => i.poolId === 'kick');
+  check('xrns pool: shared sub exports once, re-imports as pool',
+    backKick.length === 1 && backKick[0].pool === true &&
+    pback.instruments[0].kind === 'meta' &&
+    pback.instruments[0].meta.mapping.pads[0].child === 'kick' &&
+    meta.membershipLabel(pback.instruments, 'kick') ===
+      'in acid kit, phonk kit',
+    JSON.stringify(pback.instruments.map(
+      (i) => [i.name, i.kind, i.poolId || null])));
+  check('xrns pool: kit fallback split map still baked',
+    pback.instruments[0].splitMap.length === 2);
+
+  // split-map fold on import: plain split instrument -> kit+pool
+  const foldSong = projectSongToSong({ song: {
+    schema: 'trackist-project-song/1', title: 'fold',
+    tracks: [{ name: 'drums', defaultInstrument: 0 }],
+    instruments: [
+      { name: 'kit', kind: 'meta', mapping: { type: 'kit',
+        pads: [{ note: 'C-4', child: 'kick' },
+          { note: 'D-4', child: 'snare' }] } } ],
+    instrumentPool: [
+      { id: 'kick', name: 'kick', kind: 'synth', engine: 'drum',
+        preset: '808-kick' },
+      { id: 'snare', name: 'snare', kind: 'synth', engine: 'drum',
+        preset: '808-snare' } ],
+    patterns: [{ lines: { '0': { notes: [{ note: 'C-4' }] } } }],
+    sequence: [0],
+  } });
+  // strip extensions by hand: simulate a foreign xrns whose kit
+  // is only a split-mapped instrument
+  const fbytes = await writer.writeXrns(foldSong);
+  const { readZip, writeZip } = await imp('js/zip.js');
+  const files = await readZip(fbytes, {});
+  let xml = new TextDecoder().decode(files['Song.xml']);
+  xml = xml.replace(/<TrackistInstrument>[\s\S]*?<\/TrackistInstrument>/g, '');
+  files['Song.xml'] = new TextEncoder().encode(xml);
+  const stripped = await writeZip(files);
+  const folded = await reader.readXrns(stripped.buffer.slice(
+    stripped.byteOffset, stripped.byteOffset + stripped.byteLength));
+  const fkit = folded.instruments[0];
+  check('import fold: split-map instrument becomes meta kit + pool',
+    fkit.kind === 'meta' && fkit.meta.mapping.type === 'kit' &&
+    fkit.meta.mapping.pads.length === 2 &&
+    folded.instruments.filter((i) => i.pool).length >= 2,
+    JSON.stringify(folded.instruments.map(
+      (i) => [i.name, i.kind, i.poolId || null])));
+
+  // flatten for single-sample formats + loss naming
+  const flat = writer.flattenForExport(pooled);
+  const flatNote = flat.patterns[0].tracks[0].lines[4]
+    .noteColumns[0];
+  check('flatten: meta note rewrites to sub instrument',
+    parseInt(flatNote.instrument, 16) ===
+      meta.poolIndexById(pooled.instruments, 'snare') &&
+    pooled.patterns[0].tracks[0].lines[4].noteColumns[0]
+      .instrument === '00');
+  const { validateSongForExport } = await imp('js/interop/effects.js');
+  const lossCheck = validateSongForExport(pooled, 'mod');
+  check('export losses: choke + flatten + pool named, not blocking',
+    lossCheck.losses.some((l) => /choke/.test(l)) &&
+    lossCheck.losses.some((l) => /pool sub-instrument/.test(l)));
+
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error('FAIL harness', e); process.exit(1); });

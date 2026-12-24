@@ -287,7 +287,7 @@ check('cache: css/js version bumped from player-1 and consistent, 14 refs',
       versions[0] !== 'player-toast-1' &&
       versions[0] !== 'player-shortid-1' &&
       versions[0] !== 'player-repeat-off-1' && versions[0] !== 'scale-keys-1' &&
-      versions[0] !== 'dec21-fixes-1' && versions[0] !== 'inst-1';
+      versions[0] !== 'dec21-fixes-1' && versions[0] !== 'inst-1' && versions[0] !== 'inst-2';
   })());
 check('player: shell rewrites (/player/:id api, catch-all ssr) + no-cache, pre-paint mode, toggle + view markup',
   (() => {
@@ -340,7 +340,7 @@ check('keys hint: footer describes scale rows, backquote loop, keypad (lowercase
   indexHtml.includes('kp2/kp8 octave') && indexHtml.includes('kp4/kp6 transpose') &&
   !indexHtml.includes('audio keys'));
 check('keyboard.js: app imports classifier, backquote loop + text-field bypass present',
-  read('js/app.js').includes("from './keyboard.js?v=inst-2'") &&
+  read('js/app.js').includes("from './keyboard.js?v=inst-3'") &&
   read('js/keyboard.js').includes("'Backquote'") &&
   read('js/app.js').includes('isContentEditable') &&
   read('js/player.js').includes("'Backquote'"));

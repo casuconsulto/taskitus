@@ -277,8 +277,12 @@ function laneInstrument() {
     }
   }
   const s = song();
-  if (best && s && best.inst < s.instruments.length) return best.inst;
-  return app() ? (app().currentInstrumentIdx || 0) : 0;
+  if (best && s && best.inst < s.instruments.length &&
+      !s.instruments[best.inst].pool) return best.inst;
+  const a = app();
+  if (!a) return 0;
+  return typeof a.effectiveInstrumentIdx === 'function'
+    ? a.effectiveInstrumentIdx() : (a.currentInstrumentIdx || 0);
 }
 
 // scope to the pattern-editor cursor at open time. a cursor on a
@@ -614,13 +618,40 @@ function adjustVolume(delta) {
 }
 
 
+// pool subs have no number: instrument scrubbing snaps off
+// pool indices to the nearest top-level instrument.
+function topLevelInstrument(idx, dir) {
+  const s = song();
+  if (!s) return idx;
+  let cand = Math.max(0, Math.min(maxInstrument(), idx));
+  while (s.instruments[cand] && s.instruments[cand].pool) {
+    cand += dir >= 0 ? 1 : -1;
+    if (cand < 0 || cand > maxInstrument()) {
+      return topLevelInstrument(idx, dir >= 0 ? -1 : 1);
+    }
+  }
+  return cand;
+}
+
 function maxInstrument() {
   const s = song();
   return s && s.instruments.length ? s.instruments.length - 1 : 0;
 }
 
 function adjustInstrument(delta) {
-  state.instrument = Math.max(0, Math.min(maxInstrument(), state.instrument + delta));
+  // pool subs have no number: instrument mode steps over them
+  const s = song();
+  let next = state.instrument;
+  const step = delta >= 0 ? 1 : -1;
+  for (let n = 0; n < Math.abs(delta); n++) {
+    let cand = next + step;
+    while (s && s.instruments[cand] && s.instruments[cand].pool) {
+      cand += step;
+    }
+    if (cand < 0 || cand > maxInstrument()) break;
+    next = cand;
+  }
+  state.instrument = next;
   if (app()) app().currentInstrumentIdx = state.instrument;
   const col = state.selectedStep !== null ? stepColumn(state.selectedStep) : null;
   if (col && col.note && col.note !== '---') {
@@ -815,8 +846,8 @@ function onStepPointerMove(e, step, btn) {
     col.volume = hex2(vol);
     state.volume = col.volume;
   } else if (state.param === 'instrument') {
-    const inst = Math.max(0, Math.min(maxInstrument(),
-      drag.startInstrument + Math.round(dy / 16)));
+    const inst = topLevelInstrument(
+      drag.startInstrument + Math.round(dy / 16), dy);
     col.instrument = hex2(inst);
     state.instrument = inst;
     if (app()) app().currentInstrumentIdx = inst;
@@ -984,7 +1015,7 @@ function applyWheelUnits(step, btn, units) {
     } else if (state.param === 'instrument') {
       const cur = parseInt(col.instrument, 16);
       const base = Number.isNaN(cur) ? state.instrument : cur;
-      const inst = Math.max(0, Math.min(maxInstrument(), base + units));
+      const inst = topLevelInstrument(base + units, units);
       col.instrument = hex2(inst);
       state.instrument = inst;
       if (app()) app().currentInstrumentIdx = inst;
@@ -1080,7 +1111,7 @@ function wire(appInstance) {
   // teach the app's tab switcher about nano without editing app.js
   const origSwitch = appInstance.switchSidebarTab.bind(appInstance);
   appInstance.switchSidebarTab = (tab) => {
-    const tabs = ['matrix', 'inst', 'sampler', 'mixer']; // files is in the drawer
+    const tabs = ['matrix', 'inst', 'sampler', 'mixer', 'pool']; // files is in the drawer
     if (tab === 'nano') {
       appInstance.activeSidebarTab = 'nano';
       for (const t of tabs) {

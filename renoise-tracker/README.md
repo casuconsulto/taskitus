@@ -58,6 +58,24 @@ context, never the current song when alternatives exist; shuffle +
 repeat off plays each context song once, shuffle + repeat all is
 endless. Preferences persist in localStorage.
 
+## Playback smoothness
+
+The audio scheduler runs 0.2s ahead of the audio clock
+(2.5s in a hidden tab). If the main thread stalls past
+that — a heavy pattern transition, another program
+saturating the machine — the ahead temporarily grows by
+up to 0.4s and decays back over a few seconds, so a busy
+machine rides out the next stall instead of gapping;
+a quiet machine keeps the short ahead and live edits
+stay immediate. Player meters/visualizer draw at ~30fps
+with cached strip parts and observer-driven visibility
+(no per-frame geometry reads), and meter fills move by
+transform so they never dirty layout. Pattern DOM is
+reused across pattern changes; `tools/test-pattern-perf.js`
+drives every solnedgang transition at 4x cpu throttle
+and checks callback budget, token reuse, AUTO updates,
+and that the scheduler stays ahead of the audio clock.
+
 ## Player engines (game formats)
 
 Player mode also plays hardware-format files dropped/opened

@@ -1,7 +1,7 @@
 // sid player host: chunked main-thread rendering into shared
 // master chain, same proof-stage shape as spc-player. core is
 // deterministic and worklet-ready (no dom/audio deps).
-import { SidEngine, SID_SAMPLE_RATE } from './sid-core.js?v=sid-inst-2';
+import { SidEngine, SID_SAMPLE_RATE } from './sid-core.js?v=lag-1';
 
 export class SidPlayer {
   constructor(audioEngine, bytes, fileName = '', songIndex = null) {

@@ -3774,8 +3774,11 @@ html[data-mode="player"] #player-view {
 .player-chan-wave { display: block; width: 100%; height: 28px; background: var(--bg-panel-dark); }
 .player-chan-meter { height: 6px; background: var(--bg-panel-dark); overflow: hidden; }
 .player-chan-meter-fill {
-  height: 100%; width: 0%; background: var(--accent-green);
-  transition: width 60ms linear;
+  /* scaleX, not width (dec 24 lag): meter writes at ~30fps
+     must composite, not dirty layout every frame */
+  height: 100%; width: 100%; background: var(--accent-green);
+  transform: scaleX(0); transform-origin: left center;
+  transition: transform 60ms linear;
 }
 .player-chan-btns { display: flex; gap: 4px; }
 .player-chan-btn {

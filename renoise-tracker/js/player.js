@@ -188,12 +188,31 @@ function updateSongInfo() {
   el('player-song-instruments').textContent = names.join('\n');
 }
 
+// cached mixer strips + on-screen flags (dec 24 lag
+// investigation): drawMeters used to querySelector two
+// children and read getBoundingClientRect/offsetParent for
+// every strip at ~30fps — layout reads interleaved with
+// meter/canvas writes, forcing style+layout in the frame
+// that also scrolls the pattern grid. parts are cached at
+// build; visibility comes from an IntersectionObserver
+// rooted at the mixer wrap (plan-css display:none strips
+// report not-intersecting), so the meter loop reads no
+// geometry at all.
+let mixerStrips = [];
+let stripObserver = null;
 function buildMixer() {
   const a = app();
   const wrap = el('player-mixer');
   if (!wrap) return;
   wrap.innerHTML = '';
   channelHistory = [];
+  mixerStrips = [];
+  if (stripObserver) { stripObserver.disconnect(); stripObserver = null; }
+  if (typeof IntersectionObserver !== 'undefined') {
+    stripObserver = new IntersectionObserver((entries) => {
+      for (const e of entries) e.target._onScreen = e.isIntersecting;
+    }, { root: wrap });
+  }
   if (!a || !a.song) return;
   for (const { track, index } of sequencerTracks(a)) {
     channelHistory[index] = {
@@ -275,7 +294,16 @@ function buildMixer() {
     applyStripDisplayMode(strip, index);
     strip.appendChild(meter);
     strip.appendChild(btns);
+    // cached parts for drawMeters (see mixerStrips note);
+    // _onScreen defaults true until the observer's first
+    // callback lands, so meters never start blank
+    strip._fill = fill;
+    strip._canvas = canvas;
+    strip._ctx = canvas.getContext('2d');
+    strip._onScreen = true;
+    mixerStrips.push(strip);
     wrap.appendChild(strip);
+    if (stripObserver) stripObserver.observe(strip);
   }
   lastSongRef = a.song;
   lastTrackCount = a.song.tracks.length;
@@ -659,7 +687,11 @@ function applyEmptyTracks() {
     a.audio ? [...a.audio.mutedTracks].join(',') : '',
     a.audio ? [...a.audio.soloTracks].join(',') : '',
     playerFieldsManual ? JSON.stringify(playerFieldsManual) : 'auto',
-    document.documentElement.clientWidth].join('|');
+    // innerWidth, not clientWidth: this runs in the pattern
+    // transition frame and clientWidth forces layout after
+    // the token text writes (dec 24); resize detection only
+    // needs a width that changes when the window does
+    window.innerWidth].join('|');
   if (a.audio && a.audio.isPlaying &&
       lastApplySig === applySig && lastApplySong === a.song) {
     return;
@@ -943,16 +975,37 @@ function drawBands(ctx, w, h, a) {
   });
 }
 
+// viz canvas size cached via ResizeObserver (dec 24 lag
+// investigation): getBoundingClientRect at ~30fps forced
+// style+layout whenever the pattern scroll/highlight had
+// dirtied it. the observer keeps the size current; the
+// first draw before it fires reads the rect once.
+let vizSize = null;
+let vizSizeCanvas = null;
 function drawViz() {
   const canvas = el('player-viz');
   if (!canvas) return;
-  const rect = canvas.getBoundingClientRect();
-  const w = Math.max(50, Math.floor(rect.width));
-  const h = Math.max(30, Math.floor(rect.height));
+  if (vizSizeCanvas !== canvas) {
+    vizSizeCanvas = canvas;
+    vizSize = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver((entries) => {
+        const r = entries[0] && entries[0].contentRect;
+        if (r) vizSize = { w: r.width, h: r.height };
+      }).observe(canvas);
+    }
+  }
+  if (!vizSize) {
+    const rect = canvas.getBoundingClientRect();
+    vizSize = { w: rect.width, h: rect.height };
+  }
+  const w = Math.max(50, Math.floor(vizSize.w));
+  const h = Math.max(30, Math.floor(vizSize.h));
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w; canvas.height = h;
   }
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas._ctx2d ||
+    (canvas._ctx2d = canvas.getContext('2d'));
   if (!ctx) return;
   const a = app();
   ctx.clearRect(0, 0, w, h);
@@ -987,19 +1040,6 @@ function drawViz() {
 }
 
 const chanWaveBuf = new Float32Array(256);
-function stripOnScreen(strip, wrapRect) {
-  // offsetParent is null for display:none strips (plan css)
-  // without a getComputedStyle per strip per frame; wrap rect
-  // is read once by the caller, not once per strip.
-  if (!strip.offsetParent && strip.style.display !== 'flex') {
-    // fixed/absolute strips also have null offsetParent; the
-    // mixer strips are static, so null means hidden here
-    if (getComputedStyle(strip).display === 'none') return false;
-  }
-  const r = strip.getBoundingClientRect();
-  return r.right > wrapRect.left && r.left < wrapRect.right &&
-    r.bottom > wrapRect.top && r.top < wrapRect.bottom;
-}
 function drawMeters() {
   const a = app();
   const wrap = el('player-mixer');
@@ -1017,10 +1057,13 @@ function drawMeters() {
   }
   // only strips on screen compute (64ch: the visible handful,
   // not every analyser every frame); off-screen history pauses
-  // and resumes when scrolled back into view.
-  const wrapRect = wrap.getBoundingClientRect();
-  const visible = [...wrap.children]
-    .filter((strip) => stripOnScreen(strip, wrapRect));
+  // and resumes when scrolled back into view. visibility is
+  // the IntersectionObserver flag cached at build (dec 24):
+  // no geometry reads in this loop.
+  const strips = mixerStrips.length &&
+      mixerStrips[0].parentElement === wrap
+    ? mixerStrips : [...wrap.children];
+  const visible = strips.filter((strip) => strip._onScreen !== false);
   const visibleIdx = visible.map((strip) =>
     Number(strip.dataset.trackIndex));
   const levels = a.audio.getChannelLevels(visibleIdx);
@@ -1040,13 +1083,19 @@ function drawMeters() {
     const rRms = st ? st.right.rms : level.rms;
     hist.left.push(Math.min(1, lRms * 1.8)); hist.left.shift();
     hist.right.push(Math.min(1, rRms * 1.8)); hist.right.shift();
-    const fill = strip.querySelector('.player-chan-meter-fill');
+    const fill = strip._fill ||
+      strip.querySelector('.player-chan-meter-fill');
     if (fill) {
-      fill.style.width = `${Math.min(100, level.peak * 100)}%`;
+      // transform, not width: width writes + the 60ms width
+      // transition kept layout dirty every meter frame
+      // (dec 24); scaleX composites without layout
+      fill.style.transform =
+        `scaleX(${Math.min(1, level.peak).toFixed(3)})`;
     }
-    const canvas = strip.querySelector('.player-chan-wave');
+    const canvas = strip._canvas ||
+      strip.querySelector('.player-chan-wave');
     if (!canvas) continue;
-    const ctx = canvas.getContext('2d');
+    const ctx = strip._ctx || canvas.getContext('2d');
     if (!ctx) continue;
     const w = canvas.width, h = canvas.height;
     ctx.clearRect(0, 0, w, h);

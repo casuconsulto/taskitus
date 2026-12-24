@@ -1,24 +1,24 @@
 import { importModule, exportModule, validateSongForExport, getExportCompatibilityMatrix, formatLoadError } from './interop/index.js';
 import { writeXrns } from './writer.js';
-import { AudioEngine } from './audio.js';
+import { AudioEngine } from './audio.js?v=lag-1';
 import { Song, Track, Instrument, Sample, NoteColumn, EffectColumn, SequenceEntry, Pattern, PatternTrack, stringToMidiNote, midiNoteToString } from './model.js';
 import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRESETS } from './synth-gen.js';
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=sid-inst-2';
-import { isSpcBytes } from './engines/spc-core.js?v=sid-inst-2';
-import { SpcPlayer } from './engines/spc-player.js?v=sid-inst-2';
-import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=sid-inst-2';
-import { GbsPlayer } from './engines/gbs-player.js?v=sid-inst-2';
-import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=sid-inst-2';
-import { NsfPlayer } from './engines/nsf-player.js?v=sid-inst-2';
-import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=sid-inst-2';
-import { VgmPlayer } from './engines/vgm-player.js?v=sid-inst-2';
-import { isSidBytes, parseSidHeader } from './engines/sid-core.js?v=sid-inst-2';
-import { SidPlayer } from './engines/sid-player.js?v=sid-inst-2';
-import { createSpcStage } from './spc-stage.js?v=sid-inst-2';
-import { projectSongToSong, songToProjectSong, isProjectId, PROJECT_API_BASE, loadProjectAssets, loadInstrumentIndex } from './project-song.js?v=sid-inst-2';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=lag-1';
+import { isSpcBytes } from './engines/spc-core.js?v=lag-1';
+import { SpcPlayer } from './engines/spc-player.js?v=lag-1';
+import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=lag-1';
+import { GbsPlayer } from './engines/gbs-player.js?v=lag-1';
+import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=lag-1';
+import { NsfPlayer } from './engines/nsf-player.js?v=lag-1';
+import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=lag-1';
+import { VgmPlayer } from './engines/vgm-player.js?v=lag-1';
+import { isSidBytes, parseSidHeader } from './engines/sid-core.js?v=lag-1';
+import { SidPlayer } from './engines/sid-player.js?v=lag-1';
+import { createSpcStage } from './spc-stage.js?v=lag-1';
+import { projectSongToSong, songToProjectSong, isProjectId, PROJECT_API_BASE, loadProjectAssets, loadInstrumentIndex } from './project-song.js?v=lag-1';
 import { isGroupTrack, isNoteTrack, noteColumnCount,
   fxColumnCount, childrenOf, parentIndex, visibleTrackIndices,
   addNoteColumn, removeNoteColumn, makeGroup, ungroup,
@@ -30,7 +30,7 @@ import { makeSelection, escalateSelection, selectionLabel,
   clearSelectionEffects, copySelection, pasteClipboard,
   snapshotEdit, restoreEdit, UndoStack } from './selection.js';
 import { initInspector } from './inspector.js';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=sid-inst-2';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=lag-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -2963,7 +2963,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=sid-inst-2');
+      const { decodeRsnSet } = await import('./rsn.js?v=lag-1');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];
@@ -3408,6 +3408,12 @@ class WebTrackerApp {
     const sel = this.selection &&
         this.selection.patIdx === this.currentPatIdx
       ? this.selection : null;
+    // no selection and none painted: renderPattern calls this
+    // on every pattern transition, and scanning every token's
+    // classList (~14k at 32ch) to change nothing was measured
+    // work in the transition frame (dec 24 lag investigation)
+    if (!sel && !this._selectionPainted) return;
+    this._selectionPainted = !!sel;
     cached.tokens.forEach((token, i) => {
       const coord = cached.coords && cached.coords[i];
       if (!coord) return;

@@ -124,33 +124,45 @@ async function main() {
     }
     await sleep(1000);
     // every sequence transition through the real callback:
-    // render + cursor/highlight/scroll + AUTO raf + layout
-    const sweep = await evalJs(`(async () => {
-      const a = window.trackerApp, e = a.audio;
-      const seq = a.song.sequence.map((x) =>
-        typeof x === 'number' ? x : x.pattern);
-      const token0 = document.getElementById('token-0-0-note-0');
-      const rows = [];
-      const raf = () => new Promise((r) =>
-        requestAnimationFrame(() => requestAnimationFrame(r)));
-      for (let i = 0; i < seq.length; i++) {
+    // render + cursor/highlight/scroll + AUTO raf + layout.
+    // one CDP evaluate per transition (dec 24): the whole
+    // sweep in a single evaluate outlived the 30s CDP timeout
+    // on a loaded box (28 transitions x ~1s frame at 4x
+    // throttle) and the test died before reporting anything.
+    // assertions unchanged; frame time is logged per row so
+    // the paint/style cost stays visible even though the
+    // budget check is callback+layout.
+    const sweepSeq = await evalJs(
+      `window.trackerApp.song.sequence.map((x) =>
+        typeof x === 'number' ? x : x.pattern)`);
+    await evalJs(
+      `window.__perfToken0 =
+        document.getElementById('token-0-0-note-0'); true`);
+    const rows = [];
+    for (let i = 0; i < sweepSeq.length; i++) {
+      rows.push(await evalJs(`(async () => {
+        const a = window.trackerApp, e = a.audio;
+        const raf = () => new Promise((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(r)));
         const t0 = performance.now();
-        e.onPositionChange({ sequenceIndex: i,
-          patternIndex: seq[i], lineIndex: 0 });
+        e.onPositionChange({ sequenceIndex: ${i},
+          patternIndex: ${sweepSeq[i]}, lineIndex: 0 });
         const cb = performance.now() - t0;
         await raf(); // AUTO apply lands here
+        const frame = performance.now() - t0;
         const t1 = performance.now();
         void document.getElementById('pattern-grid').offsetHeight;
         const layout = performance.now() - t1;
-        rows.push({ seq: i, pat: seq[i],
-          cb: Math.round(cb), total: Math.round(cb + layout),
+        return { seq: ${i}, pat: ${sweepSeq[i]},
+          cb: Math.round(cb), frame: Math.round(frame),
+          total: Math.round(cb + layout),
           empty: document.documentElement.dataset.playerEmptyTracks,
-          sameToken: token0 ===
-            document.getElementById('token-0-0-note-0') });
-      }
-      return { rows, nodes:
-        document.querySelectorAll('#pattern-grid *').length };
-    })()`);
+          sameToken: window.__perfToken0 ===
+            document.getElementById('token-0-0-note-0') };
+      })()`));
+    }
+    const sweep = { rows, nodes: await evalJs(
+      `document.querySelectorAll('#pattern-grid *').length`) };
     console.log('sweep', JSON.stringify(sweep));
     check('every solnedgang transition <100ms at 4x throttle (callback+layout)',
       sweep && sweep.rows.length >= 28 &&
@@ -191,7 +203,7 @@ async function main() {
     await evalJs(`window.trackerApp.audio.jumpTo(0, 0);
       window.trackerApp.audio.play()`);
     let seq = 0;
-    for (let i = 0; i < 60 && seq < 2; i++) {
+    for (let i = 0; i < 90 && seq < 2; i++) {
       await sleep(500);
       seq = await evalJs(
         `window.trackerApp.audio.currentSeqIndex`) || 0;

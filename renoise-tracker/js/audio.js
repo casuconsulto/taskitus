@@ -74,6 +74,16 @@ export class AudioEngine {
     this.timerId = null;
     this.lookahead = 25.0; // ms
     this.scheduleAheadTime = 0.2; // seconds (dec 21: 0.1 starved on pattern-change render)
+    // adaptive headroom (oz dec 24: sound mostly smooth,
+    // sometimes lags while ffmpeg renders on the same
+    // machine): a main-thread stall longer than the 0.2s
+    // ahead starves the scheduler and the grid resyncs with
+    // an audible gap. after an observed stall/near-starve
+    // the ahead grows (cap +0.4s) and decays back over ~5s,
+    // so a busy machine rides out the next stall; a quiet
+    // machine never pays the edit-latency cost of a longer
+    // permanent ahead.
+    this._aheadBoost = 0;
 
     // Callbacks
     this.onPositionChange = null;
@@ -717,7 +727,14 @@ export class AudioEngine {
   getMasterWaveform(out) {
     const buf = out || new Float32Array(1024);
     if (this.masterAnalyser && this.masterAnalyser.getFloatTimeDomainData) {
-      const full = new Float32Array(this.masterAnalyser.fftSize);
+      // reused scratch: the viz calls this at ~30fps, a fresh
+      // fftSize array per call was pure GC churn (dec 24 lag)
+      if (!this._masterWaveFull ||
+          this._masterWaveFull.length !== this.masterAnalyser.fftSize) {
+        this._masterWaveFull =
+          new Float32Array(this.masterAnalyser.fftSize);
+      }
+      const full = this._masterWaveFull;
       this.masterAnalyser.getFloatTimeDomainData(full);
       for (let k = 0; k < buf.length; k++) {
         buf[k] = full[Math.floor(k * full.length / buf.length)] || 0;
@@ -791,6 +808,8 @@ export class AudioEngine {
     await this.decodeAllSamples();
 
     this._songEnded = false;
+    this._aheadBoost = 0;
+    this._lastScheduleWake = 0;
     this.isPlaying = true;
     this.nextNoteTime = this.ctx.currentTime + 0.05;
     this.scheduleLoop();
@@ -896,8 +915,25 @@ export class AudioEngine {
     // lands before the buffer runs dry. visible stays 0.2s so
     // live edits/audition feel immediate; lines already scheduled
     // when returning to foreground play out (<=2.5s of lag once).
-    const ahead = (typeof document !== 'undefined' && document.hidden)
-      ? 2.5 : this.scheduleAheadTime;
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    // adaptive headroom (see constructor): waking to find the
+    // grid already in the past (stall) or nearly dry means
+    // this machine is contended right now — grow the ahead
+    // for the next seconds, then decay back to 0.2s.
+    const slack = this.nextNoteTime - this.ctx.currentTime;
+    // wake-gap guard: play() starts the grid 0.05s out, which
+    // is also slack < 0.06 — only a late wake (timer is 25ms;
+    // >75ms since the last pass) counts as contention
+    const wakeGap = this._lastScheduleWake
+      ? this.ctx.currentTime - this._lastScheduleWake : 0;
+    this._lastScheduleWake = this.ctx.currentTime;
+    if (!hidden && slack < 0.06 && wakeGap > 0.075) {
+      this._aheadBoost = Math.min(0.4, this._aheadBoost + 0.2);
+    } else if (this._aheadBoost > 0) {
+      this._aheadBoost = Math.max(0, this._aheadBoost - 0.002);
+    }
+    const ahead = hidden
+      ? 2.5 : this.scheduleAheadTime + this._aheadBoost;
     // main-thread stall longer than the lookahead: lines would
     // schedule in the past and bunch into a flam. resync the
     // grid to now instead — a brief gap beats offbeat bunching.

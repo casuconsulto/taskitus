@@ -3,6 +3,8 @@ import { serializeXml, parseXml } from './xml.js';
 import { isSynthInstrument, serializeSynthExtension,
   synthGenParams } from './synth.js';
 import { generateSampleFromEngine } from './synth-gen.js';
+import { isMetaInstrument, serializeMetaExtension,
+  resolveMetaNote } from './meta.js';
 
 // live synth instruments carry a baked fallback sample so
 // renoise/other trackers (which ignore the TrackistInstrument
@@ -37,9 +39,98 @@ function rebakeSynthFallbacks(song) {
   }
 }
 
+
+// meta instruments export with a per-pad baked fallback: one
+// sample per mapped pad (kit) or zone (split) in a
+// split-mapped instrument — the classic tracker drumkit
+// shape — so renoise/other trackers play the kit instead of
+// silence. layer bakes its first child full-range. the meta
+// extension json rides alongside for trackist re-import.
+// real-renoise tolerance of the extension is unverified; the
+// split-mapped fallback is the part other trackers play.
+function bakeChildSample(song, childIdx, transpose, velocity, midi, depth = 0) {
+  const child = song.instruments[childIdx];
+  if (!child || depth > 4) return null;
+  if (isMetaInstrument(child)) {
+    const hits = resolveMetaNote(song.instruments, childIdx, midi, 1);
+    if (!hits.length) return null;
+    const hit = hits[0];
+    return bakeChildSample(song, hit.child,
+      transpose + (hit.midi - midi), velocity * hit.velocity,
+      hit.midi, depth + 1);
+  }
+  if (isSynthInstrument(child)) {
+    const result = generateSampleFromEngine(child.synth.engine, {
+      ...synthGenParams(child.synth),
+      name: `${child.name} (pad)`,
+    });
+    return {
+      name: result.name, data: result.wavBytes,
+      baseNote: result.baseNote || 48, transpose, finetune: 0,
+      loopMode: result.loopMode || 'Off',
+      loopStart: result.loopStart || 0,
+      loopEnd: result.loopEnd || 0,
+      volume: velocity * (child.volume !== undefined ? child.volume : 1),
+      panning: child.panning !== undefined ? child.panning : 0.5,
+    };
+  }
+  const src = (child.samples || []).find((x) => x.data) ||
+    (child.samples || [])[0];
+  if (!src || !src.data) return null;
+  return {
+    name: src.name, data: src.data,
+    baseNote: src.baseNote, transpose: (src.transpose || 0) + transpose,
+    finetune: src.finetune || 0, loopMode: src.loopMode || 'Off',
+    loopStart: src.loopStart || 0, loopEnd: src.loopEnd || 0,
+    volume: velocity * (src.volume !== undefined ? src.volume : 1),
+    panning: src.panning !== undefined ? src.panning : 0.5,
+  };
+}
+
+function bakeMetaFallbacks(song) {
+  for (const inst of song.instruments) {
+    if (!isMetaInstrument(inst)) continue;
+    const mapping = inst.meta.mapping;
+    const samples = [];
+    const splitMap = [];
+    const addPad = (child, transpose, velocity, midi, from, to) => {
+      const samp = bakeChildSample(song, child, transpose, velocity, midi);
+      if (!samp) return;
+      samp.index = samples.length;
+      samp.audioBuffer = null;
+      samp.filePathInZip = '';
+      samples.push(samp);
+      splitMap.push({
+        sampleIndex: samp.index, baseNote: samp.baseNote,
+        noteStart: from, noteEnd: to,
+      });
+    };
+    if (mapping.type === 'kit') {
+      for (const pad of mapping.pads || []) {
+        addPad(pad.child, pad.transpose, pad.velocity,
+          pad.midi, pad.midi, pad.midi);
+      }
+    } else if (mapping.type === 'split') {
+      for (const zone of mapping.zones || []) {
+        addPad(zone.child, zone.transpose, zone.velocity,
+          zone.fromMidi, zone.fromMidi, zone.toMidi);
+      }
+    } else if (mapping.type === 'layer' &&
+        (mapping.layers || []).length) {
+      const layer = mapping.layers[0];
+      addPad(layer.child, layer.transpose, layer.velocity, 48, 0, 119);
+    }
+    if (samples.length) {
+      inst.samples = samples;
+      inst.splitMap = splitMap;
+    }
+  }
+}
+
 function syncSynthExtension(inst, instEl, doc) {
   const existing = instEl.querySelector('TrackistInstrument');
-  const text = serializeSynthExtension(inst);
+  const text = serializeSynthExtension(inst) ||
+    serializeMetaExtension(inst);
   if (!text) {
     if (existing) instEl.removeChild(existing);
     return;
@@ -55,6 +146,7 @@ function syncSynthExtension(inst, instEl, doc) {
 
 export async function writeXrns(song) {
   rebakeSynthFallbacks(song);
+  bakeMetaFallbacks(song);
   let doc = song.rawXmlDoc;
 
   if (!doc) {
@@ -483,6 +575,9 @@ function syncInstruments(song, instsNode, doc) {
         while (samplesNode.children.length > inst.samples.length) {
           samplesNode.removeChild(samplesNode.children[samplesNode.children.length - 1]);
         }
+        const oldSplit = instEl.querySelector('SampleSplitMap');
+        if (oldSplit) instEl.removeChild(oldSplit);
+        instEl.appendChild(buildSplitMapElement(inst, doc));
         syncSynthExtension(inst, instEl, doc);
       }
     } else {
@@ -511,29 +606,39 @@ function buildInstrumentElement(inst, doc) {
   });
   instEl.appendChild(samplesNode);
 
-  // SampleSplitMap
-  const splitMapEl = doc.createElement('SampleSplitMap');
-  const noteOnMappingsEl = doc.createElement('NoteOnMappings');
-  const mappingEl = doc.createElement('NoteOnMapping');
-  const sIdxEl = doc.createElement('SampleIndex');
-  sIdxEl.textContent = '0';
-  const bNoteEl = doc.createElement('BaseNote');
-  bNoteEl.textContent = inst.samples[0] ? String(inst.samples[0].baseNote) : '48';
-  const nStartEl = doc.createElement('NoteStart');
-  nStartEl.textContent = '0';
-  const nEndEl = doc.createElement('NoteEnd');
-  nEndEl.textContent = '119';
-  mappingEl.appendChild(sIdxEl);
-  mappingEl.appendChild(bNoteEl);
-  mappingEl.appendChild(nStartEl);
-  mappingEl.appendChild(nEndEl);
-  noteOnMappingsEl.appendChild(mappingEl);
-  splitMapEl.appendChild(noteOnMappingsEl);
-  instEl.appendChild(splitMapEl);
+  // SampleSplitMap: authored split map (meta per-pad fallback,
+  // split instruments) or the classic full-range single sample.
+  instEl.appendChild(buildSplitMapElement(inst, doc));
 
   syncSynthExtension(inst, instEl, doc);
 
   return instEl;
+}
+
+
+function buildSplitMapElement(inst, doc) {
+  const splitMapEl = doc.createElement('SampleSplitMap');
+  const noteOnMappingsEl = doc.createElement('NoteOnMappings');
+  const mappings = (inst.splitMap && inst.splitMap.length)
+    ? inst.splitMap
+    : [{ sampleIndex: 0,
+         baseNote: inst.samples[0] ? inst.samples[0].baseNote : 48,
+         noteStart: 0, noteEnd: 119 }];
+  for (const m of mappings) {
+    const mappingEl = doc.createElement('NoteOnMapping');
+    const add = (tag, val) => {
+      const el = doc.createElement(tag);
+      el.textContent = String(val);
+      mappingEl.appendChild(el);
+    };
+    add('SampleIndex', m.sampleIndex || 0);
+    add('BaseNote', m.baseNote !== undefined ? m.baseNote : 48);
+    add('NoteStart', m.noteStart !== undefined ? m.noteStart : 0);
+    add('NoteEnd', m.noteEnd !== undefined ? m.noteEnd : 119);
+    noteOnMappingsEl.appendChild(mappingEl);
+  }
+  splitMapEl.appendChild(noteOnMappingsEl);
+  return splitMapEl;
 }
 
 function buildSampleElement(samp, doc) {

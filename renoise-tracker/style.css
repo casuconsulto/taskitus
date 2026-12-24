@@ -4902,3 +4902,89 @@ html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine
 html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine="nsf"],[data-engine="vgm"]) .player-song-head {
   justify-content: flex-end;
 }
+
+/* meta instruments: consolidated row, indented children */
+.inst-item .inst-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 6px;
+}
+.inst-item.inst-child {
+  margin-left: 18px;
+  border-left: 2px solid var(--border-color);
+}
+.inst-expand {
+  min-width: 44px;
+  min-height: 28px;
+}
+
+/* pads view: touch grid over a meta mapping */
+.pads-header {
+  font-size: 12px;
+  font-weight: bold;
+  padding: 2px 0;
+}
+.pads-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pads-picker-btn {
+  min-height: 36px;
+  padding: 6px 10px;
+  background: var(--bg-surface);
+  color: inherit;
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 11px;
+}
+.pads-picker-btn.active {
+  border-color: var(--accent-cyan);
+  font-weight: bold;
+  text-decoration: underline;
+}
+.pads-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+.pad-btn {
+  min-height: 72px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--bg-surface);
+  color: inherit;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: left;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.pad-btn.active {
+  border-color: var(--accent-cyan);
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: -2px;
+}
+.pad-label {
+  font-size: 13px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.pad-sub {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.pads-hint, .pads-empty {
+  font-size: 11px;
+  opacity: 0.8;
+  padding: 2px 0;
+}

@@ -23,6 +23,8 @@ import {
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
   schemaForEngine, isLiveEngine, synthGenParams,
 } from './synth.js';
+import { isMetaInstrument, resolveMetaNote, mappingChildren }
+  from './meta.js';
 
 // IndexedDB persistence for module autosave & session restore
 const AUTOSAVE_DB_NAME = 'TrackerAutosaveDB';
@@ -3049,13 +3051,36 @@ class WebTrackerApp {
     });
   }
 
+  // instrument list: a meta instrument is one consolidated row
+  // with expand-to-children; children render indented under it
+  // when expanded and stay directly selectable. collapsing is
+  // presentation, not hiding — indices never change.
   renderInstruments() {
     this.dom.instList.innerHTML = '';
     if (!this.song) return;
-
-    this.song.instruments.forEach((inst, i) => {
+    if (!this.expandedMeta) this.expandedMeta = new Set();
+    const instruments = this.song.instruments;
+    // first meta claiming a child owns its row placement
+    const childOf = new Map();
+    instruments.forEach((inst, i) => {
+      if (!isMetaInstrument(inst)) return;
+      for (const child of mappingChildren(inst.meta.mapping)) {
+        if (child !== i && instruments[child] && !childOf.has(child)) {
+          childOf.set(child, i);
+        }
+      }
+    });
+    // a selected child keeps its meta expanded so the active
+    // row is never hidden
+    if (childOf.has(this.currentInstrumentIdx)) {
+      this.expandedMeta.add(childOf.get(this.currentInstrumentIdx));
+    }
+    const renderRow = (inst, i, isChild) => {
       const item = document.createElement('div');
-      item.className = 'inst-item' + (i === this.currentInstrumentIdx ? ' active' : '');
+      item.className = 'inst-item' +
+        (i === this.currentInstrumentIdx ? ' active' : '') +
+        (isChild ? ' inst-child' : '');
+      item.dataset.instIdx = String(i);
 
       const idSpan = document.createElement('span');
       idSpan.className = 'inst-id';
@@ -3064,7 +3089,33 @@ class WebTrackerApp {
       const nameSpan = document.createElement('span');
       nameSpan.className = 'inst-name';
       nameSpan.textContent = (inst.name || `Instrument ${i}`) +
-        (isSynthInstrument(inst) ? ' [synth]' : '');
+        (isSynthInstrument(inst) ? ` [synth:${inst.synth.engine}]` : '') +
+        (isMetaInstrument(inst)
+          ? ` [meta:${inst.meta.mapping.type}]` : '');
+
+      item.appendChild(idSpan);
+      item.appendChild(nameSpan);
+
+      if (isMetaInstrument(inst)) {
+        const children = mappingChildren(inst.meta.mapping)
+          .filter((c) => instruments[c]);
+        const expanded = this.expandedMeta.has(i);
+        const toggle = document.createElement('button');
+        toggle.className = 'btn-mini inst-expand';
+        toggle.type = 'button';
+        toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        toggle.setAttribute('aria-label',
+          `${expanded ? 'collapse' : 'expand'} ${inst.name} children`);
+        toggle.textContent =
+          `${expanded ? '▾' : '▸'} ${children.length}`;
+        toggle.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (expanded) this.expandedMeta.delete(i);
+          else this.expandedMeta.add(i);
+          this.renderInstruments();
+        });
+        item.appendChild(toggle);
+      }
 
       const playBtn = document.createElement('button');
       playBtn.className = 'btn-mini';
@@ -3073,9 +3124,6 @@ class WebTrackerApp {
         e.stopPropagation();
         this.auditionInstrument(i, 48);
       });
-
-      item.appendChild(idSpan);
-      item.appendChild(nameSpan);
       item.appendChild(playBtn);
 
       item.addEventListener('click', () => {
@@ -3084,10 +3132,23 @@ class WebTrackerApp {
         this.dom.instList.querySelectorAll('.inst-item').forEach(el => el.classList.remove('active'));
         item.classList.add('active');
         this.syncSamplerUI();
+        if (window.TrackistPads) window.TrackistPads.render();
       });
 
       this.dom.instList.appendChild(item);
+    };
+    instruments.forEach((inst, i) => {
+      if (childOf.has(i)) return; // rendered under its meta
+      renderRow(inst, i, false);
+      if (isMetaInstrument(inst) && this.expandedMeta.has(i)) {
+        for (const child of mappingChildren(inst.meta.mapping)) {
+          if (instruments[child] && childOf.get(child) === i) {
+            renderRow(instruments[child], child, true);
+          }
+        }
+      }
     });
+    if (window.TrackistPads) window.TrackistPads.render();
   }
 
   renderMixer() {
@@ -3843,16 +3904,49 @@ class WebTrackerApp {
     await this.audio.init();
     if (!this.song || !this.song.instruments[instIdx]) return;
     const inst = this.song.instruments[instIdx];
+    if (isMetaInstrument(inst)) {
+      // meta audition resolves to child auditions; choke
+      // groups stop ringing pad voices in the group first.
+      this.stopAudition(code);
+      const hits = resolveMetaNote(this.song.instruments, instIdx,
+        midiNote, 1, this.audio.synthRuntime.get(instIdx) || {});
+      const subCodes = [];
+      for (const [n, hit] of hits.entries()) {
+        if (hit.chokeKey) {
+          for (const [otherCode, v] of this.auditionVoices.entries()) {
+            if (v && v.chokeKey === hit.chokeKey) {
+              this.stopAudition(otherCode, true);
+            }
+          }
+        }
+        const subCode = `${code}:${n}`;
+        subCodes.push(subCode);
+        await this.startAudition(subCode, hit.child, hit.midi, {
+          gateMs: opts.gateMs,
+          velocityScale: hit.velocity,
+          detuneCents: hit.detuneCents,
+          chokeKey: hit.chokeKey,
+        });
+      }
+      this.auditionVoices.set(code, { group: subCodes });
+      return;
+    }
     if (isSynthInstrument(inst)) {
       this.stopAudition(code);
       const voice = createSynthVoice(this.audio.ctx, inst.synth, {
-        midiNote, velocity: 0.9, pan: 0,
+        midiNote,
+        velocity: 0.9 * (opts.velocityScale !== undefined
+          ? opts.velocityScale : 1) *
+          (inst.volume !== undefined ? inst.volume : 1),
+        pan: ((inst.panning !== undefined ? inst.panning : 0.5) - 0.5) * 2,
         time: this.audio.ctx.currentTime,
         destination: this.audio.masterGain,
         paramOverrides: this.audio.synthRuntime.get(instIdx) || {},
+        detuneCents: opts.detuneCents || 0,
       });
       voice.instIdx = instIdx;
       voice.midiNote = midiNote;
+      voice.chokeKey = opts.chokeKey || null;
       this.auditionVoices.set(code, voice);
       this.armAuditionGate(code, opts.gateMs);
       return;
@@ -3883,7 +3977,7 @@ class WebTrackerApp {
     // Stop any existing audition voice for this key
     this.stopAudition(code);
 
-    const semitones = (midiNote - sample.baseNote) + sample.transpose + (sample.finetune / 128.0);
+    const semitones = (midiNote - sample.baseNote) + sample.transpose + (sample.finetune / 128.0) + (opts.detuneCents || 0) / 100;
     const rate = Math.pow(2, semitones / 12.0);
 
     const src = this.audio.ctx.createBufferSource();
@@ -3899,13 +3993,15 @@ class WebTrackerApp {
     }
 
     const gain = this.audio.ctx.createGain();
-    gain.gain.value = sample.volume;
+    gain.gain.value = sample.volume *
+      (opts.velocityScale !== undefined ? opts.velocityScale : 1);
 
     src.connect(gain);
     gain.connect(this.audio.masterGain);
 
     src.start();
-    this.auditionVoices.set(code, { src, gain, sample, instIdx, midiNote });
+    this.auditionVoices.set(code, { src, gain, sample, instIdx,
+      midiNote, chokeKey: opts.chokeKey || null });
     this.armAuditionGate(code, opts.gateMs);
   }
 
@@ -3915,6 +4011,11 @@ class WebTrackerApp {
     this.clearAuditionGate(code);
     if (this.auditionVoices && this.auditionVoices.has(code)) {
       const v = this.auditionVoices.get(code);
+      if (v && Array.isArray(v.group)) {
+        this.auditionVoices.delete(code);
+        for (const subCode of v.group) this.stopAudition(subCode, hard);
+        return;
+      }
       const t = this.audio.ctx ? this.audio.ctx.currentTime : 0;
       if (v.isSynth) {
         if (hard && v.cut) v.cut(t);

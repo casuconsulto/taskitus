@@ -417,6 +417,7 @@
         <div class="sidebar-tab" id="tab-sampler">SAMPLER</div>
         <div class="sidebar-tab" id="tab-mixer">MIXER</div>
         <div class="sidebar-tab" id="tab-nano">NANO</div>
+        <div class="sidebar-tab" id="tab-pads">PADS</div>
       </div>
 
       <div class="sidebar-content">
@@ -625,8 +626,20 @@
             Opening NANO scopes to your cursor track/pattern/group.
           </div>
         </div>
+<!-- Pads View: touch pads over a meta instrument's
+             mapping (kit/layer/split). audition always; writes
+             with rec armed at the pattern cursor, like the
+             piano. See js/pads.js. -->
+        <div class="sidebar-panel pads-panel" id="panel-pads" style="display: none;">
+          <div class="pads-header" id="pads-title">pads</div>
+          <div class="pads-picker" id="pads-picker"></div>
+          <div class="pads-grid" id="pads-grid"></div>
+          <div class="pads-hint" id="pads-hint"></div>
+        </div>
       </div>
     </aside>
+
+
 
     <!-- Pattern View -->
     <main class="pattern-view-container">
@@ -1432,6 +1445,7 @@
   <script type="module" src="./js/nano.js?v=vgm-1"></script>
   <script type="module" src="./js/chrome.js?v=vgm-1"></script>
   <script type="module" src="./js/piano.js?v=vgm-1"></script>
+  <script type="module" src="./js/pads.js?v=vgm-1"></script>
   <script type="module" src="./js/fields.js?v=vgm-1"></script>
   <script type="module" src="./js/player.js?v=vgm-1"></script>
   <script src="./js/hub-bg.js?v=vgm-1"></script>

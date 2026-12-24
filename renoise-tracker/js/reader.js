@@ -2,6 +2,7 @@ import { readZip } from './zip.js';
 import { parseXml } from './xml.js';
 import { Song, Track, Instrument, Sample, Pattern, PatternTrack, PatternLine, NoteColumn, EffectColumn, SequenceEntry } from './model.js';
 import { parseSynthExtension } from './synth.js';
+import { parseMetaExtension, validateMetaGraph } from './meta.js';
 import { detectAudioFormat, wavToPcm } from './interop/wav-helper.js';
 
 // Finite-number helpers: corrupt Song.xml values must fall back
@@ -117,13 +118,20 @@ export async function readXrns(zipBuffer) {
       const instrument = new Instrument(name, instIdx);
       instrument.rawNode = instEl;
 
-      // live synth extension (unknown element to renoise; the
-      // baked fallback sample below is what other trackers play)
+      // live synth / meta extension (unknown element to
+      // renoise; the baked fallback samples below are what
+      // other trackers play — real-renoise tolerance of the
+      // extension is unverified)
       const extEl = instEl.querySelector('TrackistInstrument');
       const synth = extEl ? parseSynthExtension(extEl.textContent) : null;
+      const meta = !synth && extEl
+        ? parseMetaExtension(extEl.textContent) : null;
       if (synth) {
         instrument.kind = 'synth';
         instrument.synth = synth;
+      } else if (meta) {
+        instrument.kind = 'meta';
+        instrument.meta = meta;
       }
 
       const samplesNode = instEl.querySelector('Samples');
@@ -183,7 +191,12 @@ export async function readXrns(zipBuffer) {
       // Parse SampleSplitMap
       const splitMapNode = instEl.querySelector('SampleSplitMap');
       if (splitMapNode) {
-        const noteOnMappings = splitMapNode.querySelectorAll('NoteOnMapping');
+        // NoteOnMapping sits under NoteOnMappings; xml.js
+        // querySelectorAll matches direct children only.
+        const mappingsNode =
+          splitMapNode.querySelector('NoteOnMappings') || splitMapNode;
+        const noteOnMappings =
+          mappingsNode.querySelectorAll('NoteOnMapping');
         for (const mappingEl of noteOnMappings) {
           instrument.splitMap.push({
             sampleIndex: clamp(int(getText(mappingEl, 'SampleIndex', '0'), 0), 0, 255),
@@ -199,6 +212,19 @@ export async function readXrns(zipBuffer) {
 
       song.instruments.push(instrument);
     });
+  }
+
+  // meta graph validation: an invalid meta (cycle, missing
+  // child, depth) degrades to its baked fallback samples.
+  for (const [i, msgs] of validateMetaGraph(song.instruments)) {
+    const inst = song.instruments[i];
+    for (const msg of msgs) {
+      song.loadWarnings.push(
+        `instrument "${inst.name}" (${i}): meta ${msg} — ` +
+        'playing baked fallback');
+    }
+    inst.kind = 'sample';
+    inst.meta = null;
   }
 
   // Parse PatternSequence

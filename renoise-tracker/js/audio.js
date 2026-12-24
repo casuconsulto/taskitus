@@ -24,6 +24,7 @@ import {
   isSynthInstrument, createSynthVoice, decodeParamCommand,
   isParamCommand, paramById, denormalizeValue,
 } from './synth.js';
+import { isMetaInstrument, resolveMetaNote } from './meta.js';
 
 // Arpeggio semitone for tick t of a row. FT2 (XM) reads its arp
 // LUT back-to-front (countdown), so the second parameter sounds
@@ -129,31 +130,63 @@ export class AudioEngine {
   // started on this line, else ringing voices of the instrument
   // on this track. scope instrument: every ringing voice of the
   // instrument + runtime state for next notes.
-  applyParamCommands(tIdx, effects, time, secondsPerLine, ticksPerLine, newVoices) {
+  applyParamCommands(tIdx, effects, time, secondsPerLine, ticksPerLine, newVoices, lineInstIdx) {
     const paramFx = effects.filter((f) => isParamCommand(f.num));
     if (!paramFx.length || !this.song) return;
-    let instIdx = newVoices.length ? newVoices[0].instIdx
-      : this.lastTrackInstrument.get(tIdx);
+    let instIdx = (lineInstIdx !== undefined && lineInstIdx !== null)
+      ? lineInstIdx
+      : (newVoices.length ? newVoices[0].instIdx
+        : this.lastTrackInstrument.get(tIdx));
     if (instIdx === undefined || instIdx === null) return;
     const inst = this.song.instruments[instIdx];
-    if (!isSynthInstrument(inst)) return;
+    const isMeta = isMetaInstrument(inst);
+    if (!isMeta && !isSynthInstrument(inst)) return;
+    const engine = isMeta ? 'meta' : inst.synth.engine;
+    const paramOrder = isMeta ? inst.meta.paramOrder
+      : inst.synth.paramOrder;
     for (const fx of paramFx) {
-      const cmd = decodeParamCommand(fx.num, fx.valStr, inst.synth.paramOrder);
+      const cmd = decodeParamCommand(fx.num, fx.valStr, paramOrder, engine);
       if (!cmd) continue;
-      const def = paramById(cmd.paramId);
+      const def = paramById(cmd.paramId, engine);
       const slideSeconds = cmd.slide ? secondsPerLine : 0;
       let targets;
-      if (def.scope === 'instrument') {
-        targets = this.synthVoices(null, instIdx);
+      if (def.scope === 'instrument' || isMeta) {
+        // meta params and per-instrument params live in runtime
+        // state for the next notes; ringing synth voices of the
+        // instrument follow too (meta children are other
+        // instruments — their voices are not retargeted).
+        targets = isMeta ? [] : this.synthVoices(null, instIdx);
         const rt = this.synthRuntime.get(instIdx) || {};
         rt[cmd.paramId] = denormalizeValue(def, cmd.normalized);
         this.synthRuntime.set(instIdx, rt);
       } else {
-        targets = newVoices.length ? newVoices
+        targets = newVoices.length
+          ? newVoices.filter((v) => v.instIdx === instIdx)
           : this.synthVoices(tIdx, instIdx).filter((v) => !v.released);
       }
       for (const v of targets) {
         v.applyParam(cmd.paramId, cmd.normalized, time, slideSeconds, ticksPerLine);
+      }
+    }
+  }
+
+  // choke groups (meta kit): a pad hit stops ringing voices in
+  // its group — closed hat chokes open hat — across tracks,
+  // since the kit lane is one instrument wherever it plays.
+  chokeVoices(chokeKey, time) {
+    if (!chokeKey) return;
+    for (const voices of this.activeVoices.values()) {
+      for (const v of voices) {
+        if (v.chokeKey !== chokeKey || v.isStopped) continue;
+        v.isStopped = true;
+        try {
+          if (v.cut) v.cut(time);
+          else {
+            v.gain.gain.cancelScheduledValues(time);
+            v.gain.gain.setTargetAtTime(0.0001, time, 0.003);
+            v.src.stop(time + 0.02);
+          }
+        } catch (e) {}
       }
     }
   }
@@ -867,6 +900,477 @@ export class AudioEngine {
     this.timerId = setTimeout(() => this.scheduleLoop(), this.lookahead);
   }
 
+  // trigger one note on one (non-meta) instrument: live synth
+  // voice or sample voice, with the line's effects. extra
+  // carries meta resolution: {velocityScale, detuneCents,
+  // chokeKey, cutTrack}. returns {triggered, synthVoices}.
+  triggerInstrumentNote(tIdx, instIdx, midiNote, nc, effects,
+      time, secondsPerLine, extra = {}) {
+    const inst = this.song.instruments[instIdx];
+    const trackNode = this.trackNodes[tIdx];
+    let triggered = false;
+    const synthVoices = [];
+    if (!inst || !trackNode) return { triggered, synthVoices };
+    // Live synth instrument: WebAudio voice, parameters
+    // stay alive (fallback sample is for other trackers).
+    if (isSynthInstrument(inst)) {
+      const ticksPerLine = this.song.global.speed || this.song.global.tpl || 6;
+      let lineDelay = 0;
+      if (nc.delay && nc.delay !== '..') {
+        lineDelay = (parseInt(nc.delay, 16) / 256.0) * secondsPerLine;
+      }
+      const delayFx = effects.find(f => f.num === 'ED' || (f.num === '0E' && f.x === 0xD));
+      if (delayFx) {
+        lineDelay = Math.max(lineDelay, (delayFx.y / ticksPerLine) * secondsPerLine);
+      }
+      const startTime = time + lineDelay;
+
+      let velocity = 1;
+      if (nc.volume && nc.volume !== '..') {
+        velocity = Math.min(128, parseInt(nc.volume, 16)) / 128.0;
+      }
+      const setVolFx = effects.find(f => f.num === '0C' || f.num === 'C');
+      if (setVolFx) velocity = Math.min(64, setVolFx.val) / 64.0;
+
+      let panVal = 0;
+      if (nc.panning && nc.panning !== '..') {
+        const hexPan = parseInt(nc.panning, 16);
+        if (!isNaN(hexPan)) panVal = Math.max(-1, Math.min(1, (hexPan - 64) / 64.0));
+      }
+      const setPanFx = effects.find(f => f.num === '08' || f.num === '8');
+      if (setPanFx) panVal = Math.max(-1, Math.min(1, (setPanFx.val - 128) / 128.0));
+
+      // tone portamento: glide ringing synth voice, no retrigger
+      const tonePortaFx = effects.find(f => f.num === '03' || f.num === '3' || f.num === '05' || f.num === '5');
+      const prevSynth = tonePortaFx
+        ? this.synthVoices(tIdx, instIdx).filter((v) => !v.released).pop()
+        : null;
+      if (prevSynth) {
+        const targetFreq = 440 * Math.pow(2, (midiNote - 69) / 12);
+        let portaSpeed = tonePortaFx.val;
+        if (portaSpeed === 0) portaSpeed = this.lastTonePortaSpeed.get(tIdx) || 16;
+        else this.lastTonePortaSpeed.set(tIdx, portaSpeed);
+        const glideTime = (portaSpeed >= 0xE0) ? 0.005
+          : Math.max(0.01, Math.min(secondsPerLine, (secondsPerLine * 32.0) / Math.max(1, portaSpeed)));
+        const ratio = targetFreq / (440 * Math.pow(2, (prevSynth.midiNote - 69) / 12));
+        prevSynth.oscs.forEach((osc) => {
+          try {
+            osc.frequency.cancelScheduledValues(startTime);
+            osc.frequency.setValueAtTime(osc.frequency.value, startTime);
+            osc.frequency.exponentialRampToValueAtTime(
+              Math.max(1, osc.frequency.value * ratio), startTime + glideTime);
+          } catch (e) {}
+        });
+        prevSynth.midiNote = midiNote;
+        triggered = true;
+        synthVoices.push(prevSynth);
+        return { triggered, synthVoices };
+      }
+
+      // mono track: new note cuts previous voices on track
+      // (meta children pass cutTrack:false; the meta note cut
+      // once for the whole hit)
+      if (extra.cutTrack !== false) this.cutTrackVoices(tIdx, time);
+      this.stealSynthVoicesIfNeeded(startTime);
+      velocity *= (extra.velocityScale !== undefined
+        ? extra.velocityScale : 1) * (inst.volume !== undefined
+        ? inst.volume : 1);
+      panVal = Math.max(-1, Math.min(1,
+        panVal + ((inst.panning !== undefined ? inst.panning : 0.5) - 0.5) * 2));
+      const voice = createSynthVoice(this.ctx, inst.synth, {
+        midiNote, velocity, pan: panVal, time: startTime,
+        destination: trackNode.input,
+        paramOverrides: this.synthRuntime.get(instIdx) || {},
+        detuneCents: extra.detuneCents || 0,
+      });
+      voice.instIdx = instIdx;
+      voice.trackIdx = tIdx;
+      voice.chokeKey = extra.chokeKey || null;
+      if (!this.activeVoices.has(tIdx)) this.activeVoices.set(tIdx, []);
+      this.activeVoices.get(tIdx).push(voice);
+      triggered = true;
+      synthVoices.push(voice);
+      return { triggered, synthVoices };
+    }
+
+    // Resolve sample: check splitMap or default to first active sample
+    let sample = null;
+    if (inst.splitMap && inst.splitMap.length > 0) {
+      const mapping = inst.splitMap.find(m => midiNote >= m.noteStart && midiNote <= m.noteEnd);
+      if (mapping && inst.samples[mapping.sampleIndex]) {
+        sample = inst.samples[mapping.sampleIndex];
+      }
+    }
+    if (!sample) {
+      sample = inst.samples.find(s => s.audioBuffer || (s.data && s.data.length > 0)) || inst.samples[0];
+    }
+
+    if (sample && sample.audioBuffer) {
+      // Compute delay if any
+      let lineDelay = 0;
+      if (nc.delay && nc.delay !== '..') {
+        lineDelay = (parseInt(nc.delay, 16) / 256.0) * secondsPerLine;
+      }
+      const ticksPerLine = this.song.global.speed || this.song.global.tpl || 6;
+      const delayFx = effects.find(f => f.num === 'ED' || (f.num === '0E' && f.x === 0xD));
+      if (delayFx) {
+        lineDelay = Math.max(lineDelay, (delayFx.y / ticksPerLine) * secondsPerLine);
+      }
+      const startTime = time + lineDelay;
+
+      // Tone portamento check: if 03xx, slide from previous note pitch rather than cutting
+      const tonePortaFx = effects.find(f => f.num === '03' || f.num === '3' || f.num === '05' || f.num === '5');
+      const arpFx = effects.find(f => (f.num === '00' || f.num === '0' || f.num === '0J' || f.num === 'J') && (f.x > 0 || f.y > 0));
+      const candidateVoice = tonePortaFx ? this.getLastActiveVoice(tIdx) : null;
+      const isAlive = candidateVoice && !candidateVoice.isStopped && (candidateVoice.vol === undefined || candidateVoice.vol > 0.001) && (!candidateVoice.stopTime || candidateVoice.stopTime > startTime + 0.005);
+      const prevVoice = isAlive ? candidateVoice : null;
+
+      if (tonePortaFx && prevVoice) {
+        // 03xx Tone Portamento on ongoing voice:
+        // Seamlessly glide running voice to targetRate, DO NOT spawn duplicate voice!
+        const targetSample = prevVoice.sample || sample;
+        const semitones = (midiNote - targetSample.baseNote) + targetSample.transpose + (targetSample.finetune / 128.0);
+        const targetRate = Math.pow(2, semitones / 12.0);
+
+        let portaSpeed = tonePortaFx.val;
+        if (portaSpeed === 0) {
+          portaSpeed = this.lastTonePortaSpeed.get(tIdx) || 16;
+        } else {
+          this.lastTonePortaSpeed.set(tIdx, portaSpeed);
+        }
+
+        const glideTime = (portaSpeed >= 0xE0) ? 0.005 : Math.max(0.01, Math.min(secondsPerLine, (secondsPerLine * 32.0) / Math.max(1, portaSpeed)));
+
+        try {
+          prevVoice.src.playbackRate.cancelScheduledValues(startTime);
+          prevVoice.src.playbackRate.setValueAtTime(prevVoice.rate, startTime);
+          prevVoice.src.playbackRate.linearRampToValueAtTime(targetRate, startTime + glideTime);
+        } catch (e) {}
+
+        prevVoice.rate = targetRate;
+        prevVoice.baseRate = targetRate;
+        prevVoice.targetRate = targetRate;
+
+        if (nc.volume && nc.volume !== '..') {
+          const hexVal = parseInt(nc.volume, 16);
+          const newVol = (Math.min(128, hexVal) / 128.0) * targetSample.volume;
+          try {
+            prevVoice.gain.gain.cancelScheduledValues(startTime);
+            prevVoice.gain.gain.setValueAtTime(newVol, startTime);
+          } catch (e) {}
+          prevVoice.vol = newVol;
+        }
+        const setVolFx = effects.find(f => f.num === '0C' || f.num === 'C');
+        if (setVolFx) {
+          const newVol = (Math.min(64, setVolFx.val) / 64.0) * targetSample.volume;
+          try {
+            prevVoice.gain.gain.cancelScheduledValues(startTime);
+            prevVoice.gain.gain.setValueAtTime(newVol, startTime);
+          } catch (e) {}
+          prevVoice.vol = newVol;
+        }
+
+        triggered = true;
+        return { triggered, synthVoices };
+      }
+
+      // Normal note triggering: cut any previous voices on this track
+      if (extra.cutTrack !== false) this.cutTrackVoices(tIdx, time);
+      triggered = true;
+
+      if (tonePortaFx && tonePortaFx.val > 0) {
+        this.lastTonePortaSpeed.set(tIdx, tonePortaFx.val);
+      }
+
+      // Compute pitch / playback rate
+      const semitones = (midiNote - sample.baseNote) + sample.transpose + (sample.finetune / 128.0) + (extra.detuneCents || 0) / 100;
+      const targetRate = Math.pow(2, semitones / 12.0);
+      const startRate = targetRate;
+
+      // Compute volume
+      let vol = sample.volume;
+      if (nc.volume && nc.volume !== '..') {
+        const hexVal = parseInt(nc.volume, 16);
+        vol = (Math.min(128, hexVal) / 128.0) * sample.volume;
+      }
+      const setVolFx = effects.find(f => f.num === '0C' || f.num === 'C');
+      if (setVolFx) {
+        vol = (Math.min(64, setVolFx.val) / 64.0) * sample.volume;
+      }
+
+      vol *= (extra.velocityScale !== undefined
+        ? extra.velocityScale : 1);
+
+      // Check 09xx / 0Sxx Sample Offset
+      let offsetSeconds = 0;
+      const offsetFx = effects.find(f => f.num === '09' || f.num === '9' || f.num === '0S' || f.num === 'S');
+      if (offsetFx) {
+        offsetSeconds = (offsetFx.val / 256.0) * sample.audioBuffer.duration;
+      }
+
+      // Check Retrigger: 0Rxy (Renoise) or 0E9y (Classic Tracker)
+      const retriggerFx = effects.find(f =>
+        f.num === '0R' || f.num === 'R' ||
+        f.num === 'E9' || f.num === '0E9' ||
+        (f.num === '0E' && f.x === 0x9)
+      );
+
+      let retriggerInterval = 0;
+      let retriggerVolMod = 0;
+      if (retriggerFx) {
+        if (retriggerFx.num === '0R' || retriggerFx.num === 'R') {
+          retriggerVolMod = retriggerFx.x; // 0..F volume change per retrigger
+          retriggerInterval = Math.max(1, retriggerFx.y); // 1..F tick interval
+        } else {
+          retriggerInterval = Math.max(1, retriggerFx.y || (retriggerFx.val & 0x0F));
+        }
+      }
+
+      // Create voice node
+      const src = this.ctx.createBufferSource();
+      src.buffer = sample.audioBuffer;
+      src.playbackRate.setValueAtTime(startRate, startTime);
+
+      const lfoNodes = [];
+
+      // Apply pitch effects to this voice
+      if (arpFx) {
+        const tickLen = secondsPerLine / ticksPerLine;
+        for (let t = 0; t < ticksPerLine; t++) {
+          const semi = arpSemitone(arpFx, t, ticksPerLine, this.song.global.sourceFormat);
+          const tickTime = startTime + t * tickLen;
+          src.playbackRate.setValueAtTime(targetRate * Math.pow(2, semi / 12.0), tickTime);
+        }
+      }
+
+        // 01xx Portamento Up
+        const portaUp = effects.find(f => f.num === '01' || f.num === '1');
+        if (portaUp && portaUp.val > 0) {
+          src.playbackRate.linearRampToValueAtTime(targetRate * (1 + portaUp.val * 0.005), startTime + secondsPerLine);
+        }
+
+        // 02xx Portamento Down
+        const portaDown = effects.find(f => f.num === '02' || f.num === '2');
+        if (portaDown && portaDown.val > 0) {
+          src.playbackRate.linearRampToValueAtTime(targetRate * Math.max(0.05, 1 - portaDown.val * 0.005), startTime + secondsPerLine);
+        }
+
+        // 04xy Vibrato; 06xy (IT K) is vibrato + volume
+        // slide, vibrato parameters from memory. a zero
+        // nibble in 04 recalls that nibble (IT Hxy memory).
+        const vibFx = effects.find(f => f.num === '04' || f.num === '4'
+          || f.num === '06' || f.num === '6');
+        let vibX = 0, vibY = 0;
+        if (vibFx) {
+          const last = this.lastVibrato.get(tIdx) || { x: 0, y: 0 };
+          if (vibFx.num === '04' || vibFx.num === '4') {
+            vibX = vibFx.x || last.x;
+            vibY = vibFx.y || last.y;
+            if (vibX > 0 || vibY > 0) {
+              this.lastVibrato.set(tIdx, { x: vibX, y: vibY });
+            }
+          } else {
+            vibX = last.x;
+            vibY = last.y;
+          }
+        }
+        if (vibFx && vibY > 0) {
+          const vibSpeed = Math.max(0.1, (ticksPerLine / secondsPerLine) * vibX / 64.0);
+          const vibDepth = (vibY / 15.0) * 0.04 * targetRate;
+          const lfo = this.ctx.createOscillator();
+          lfo.frequency.setValueAtTime(vibSpeed, startTime);
+          const lfoGain = this.ctx.createGain();
+          lfoGain.gain.setValueAtTime(vibDepth, startTime);
+          lfo.connect(lfoGain);
+          lfoGain.connect(src.playbackRate);
+          lfo.start(startTime);
+          lfoNodes.push(lfo);
+        }
+
+      // Loop settings
+      if (['Forward', 'PingPong'].includes(sample.loopMode) && sample.loopEnd > sample.loopStart) {
+        src.loop = true;
+        const origRate = sample.sampleRate || (sample.audioBuffer ? sample.audioBuffer.sampleRate : 44100);
+        const dur = sample.audioBuffer.duration;
+        src.loopStart = Math.max(0, Math.min(dur - 0.0001, sample.loopStart / origRate));
+        src.loopEnd = Math.max(src.loopStart + 0.0001, Math.min(dur, sample.loopEnd / origRate));
+      }
+
+      // EA/EB fine volume slide on the note row (IT
+      // volume-column a/b): one step, like ongoing rows.
+      const fineVol = effects.find(f => f.num === 'EA' || f.num === 'EB'
+        || f.num === '0EA' || f.num === '0EB'
+        || (f.num === '0E' && (f.x === 0xA || f.x === 0xB)));
+      if (fineVol) {
+        const up = fineVol.num === 'EA' || fineVol.num === '0EA'
+          || (fineVol.num === '0E' && fineVol.x === 0xA);
+        vol = Math.max(0.0, Math.min(1.0,
+          vol + ((up ? fineVol.y : -fineVol.y) / 64.0)));
+      }
+
+      const voiceGain = this.ctx.createGain();
+      voiceGain.gain.setValueAtTime(vol, startTime);
+
+      // 0Axy / 05xy / 06xy Volume Slide
+      let stopScheduledTime = null;
+      const volSlide = effects.find(f => f.num === '0A' || f.num === 'A' || f.num === '05' || f.num === '5' || f.num === '06' || f.num === '6');
+      if (volSlide) {
+        let slideX = volSlide.x;
+        let slideY = volSlide.y;
+        if (slideX === 0 && slideY === 0) {
+          const last = this.lastVolSlide.get(tIdx);
+          if (last) { slideX = last.x; slideY = last.y; }
+        } else {
+          this.lastVolSlide.set(tIdx, { x: slideX, y: slideY });
+        }
+
+        if (slideX > 0 || slideY > 0) {
+          const divisor = (volSlide.valStr && volSlide.valStr.length > 2) ? 255.0 : 64.0;
+          const delta = ((slideX > 0 ? slideX : -slideY) * Math.max(1, ticksPerLine - 1)) / divisor;
+          const targetVol = Math.max(0.0, Math.min(1.0, vol + delta));
+          if (targetVol <= 0.001) {
+            const fadeDuration = Math.max(0.005, (vol / Math.max(0.001, Math.abs(delta))) * secondsPerLine);
+            const rampTime = startTime + Math.min(secondsPerLine, fadeDuration);
+            try {
+              voiceGain.gain.setValueAtTime(Math.max(0.0001, vol), startTime);
+              voiceGain.gain.linearRampToValueAtTime(0.0001, Math.max(startTime + 0.005, rampTime));
+            } catch (e) {}
+            stopScheduledTime = Math.max(startTime + 0.008, rampTime + 0.003);
+          } else {
+            try {
+              voiceGain.gain.setValueAtTime(Math.max(0.0001, vol), startTime);
+              voiceGain.gain.linearRampToValueAtTime(targetVol, startTime + secondsPerLine);
+            } catch (e) {}
+          }
+          vol = targetVol;
+        }
+      }
+
+      // 07xy Tremolo
+      const tremFx = effects.find(f => f.num === '07' || f.num === '7');
+      if (tremFx && (tremFx.x > 0 || tremFx.y > 0)) {
+        const tremSpeed = Math.max(0.1, (ticksPerLine / secondsPerLine) * tremFx.x / 64.0);
+        const tremDepth = (tremFx.y / 15.0) * 0.3 * vol;
+        const lfo = this.ctx.createOscillator();
+        lfo.frequency.setValueAtTime(tremSpeed, startTime);
+        const lfoGain = this.ctx.createGain();
+        lfoGain.gain.setValueAtTime(tremDepth, startTime);
+        lfo.connect(lfoGain);
+        lfoGain.connect(voiceGain.gain);
+        lfo.start(startTime);
+        lfoNodes.push(lfo);
+      }
+
+      // 0ECx Note Cut
+      const cutFx = effects.find(f => f.num === 'EC' || f.num === '0EC' || (f.num === '0E' && f.x === 0xC));
+      if (cutFx) {
+        const cutTicks = cutFx.y || 1;
+        const cutTime = startTime + (cutTicks / ticksPerLine) * secondsPerLine;
+        voiceGain.gain.setValueAtTime(vol, cutTime);
+        voiceGain.gain.linearRampToValueAtTime(0.0001, cutTime + 0.005);
+        src.stop(cutTime + 0.005);
+      }
+
+      // Panning: check note column panning + 08xx effect
+      let panVal = null;
+      if (nc.panning && nc.panning !== '..') {
+        const hexPan = parseInt(nc.panning, 16);
+        if (!isNaN(hexPan)) panVal = Math.max(-1, Math.min(1, (hexPan - 64) / 64.0));
+      }
+      const setPanFx = effects.find(f => f.num === '08' || f.num === '8');
+      if (setPanFx) {
+        panVal = Math.max(-1, Math.min(1, (setPanFx.val - 128) / 128.0));
+      }
+      if (panVal === null && sample.panning !== undefined && sample.panning !== null && sample.panning !== 0.5) {
+        panVal = (sample.panning - 0.5) * 2.0;
+      }
+
+      let panNode = null;
+      if (panVal !== null && this.ctx.createStereoPanner) {
+        panNode = this.ctx.createStereoPanner();
+        panNode.pan.setValueAtTime(panVal, startTime);
+      }
+
+      src.connect(voiceGain);
+      if (panNode) {
+        voiceGain.connect(panNode);
+        panNode.connect(trackNode.input);
+      } else {
+        voiceGain.connect(trackNode.input);
+      }
+
+      if (!this.activeVoices.has(tIdx)) {
+        this.activeVoices.set(tIdx, []);
+      }
+
+      if (retriggerInterval > 0) {
+        const ticksPerLine = 12;
+        const tickTime = secondsPerLine / ticksPerLine;
+        let currentVoiceVol = vol;
+
+        for (let tick = 0; tick < ticksPerLine; tick += retriggerInterval) {
+          const triggerTime = startTime + tick * tickTime;
+          const nextTriggerTime = Math.min(startTime + secondsPerLine, triggerTime + retriggerInterval * tickTime);
+
+          // Compute volume modifier if x != 0
+          if (tick > 0 && retriggerVolMod > 0) {
+            if (retriggerVolMod >= 1 && retriggerVolMod <= 5) {
+              currentVoiceVol = Math.max(0.01, currentVoiceVol * (1.0 - retriggerVolMod * 0.1));
+            } else if (retriggerVolMod === 6) {
+              currentVoiceVol = currentVoiceVol * (2.0 / 3.0);
+            } else if (retriggerVolMod === 7) {
+              currentVoiceVol = currentVoiceVol * 0.5;
+            } else if (retriggerVolMod >= 9 && retriggerVolMod <= 13) {
+              currentVoiceVol = Math.min(1.0, currentVoiceVol * (1.0 + (retriggerVolMod - 8) * 0.15));
+            } else if (retriggerVolMod === 14) {
+              currentVoiceVol = Math.min(1.0, currentVoiceVol * 1.5);
+            } else if (retriggerVolMod === 15) {
+              currentVoiceVol = Math.min(1.0, currentVoiceVol * 2.0);
+            }
+          }
+
+          const rSrc = this.ctx.createBufferSource();
+          rSrc.buffer = sample.audioBuffer;
+          rSrc.playbackRate.setValueAtTime(targetRate, triggerTime);
+
+          const rGain = this.ctx.createGain();
+          rGain.gain.setValueAtTime(currentVoiceVol, triggerTime);
+          rGain.gain.setValueAtTime(currentVoiceVol, Math.max(triggerTime, nextTriggerTime - 0.003));
+          rGain.gain.linearRampToValueAtTime(0.0001, nextTriggerTime);
+
+          rSrc.connect(rGain);
+          if (panNode) {
+            rGain.connect(panNode);
+          } else {
+            rGain.connect(trackNode.input);
+          }
+
+          rSrc.start(triggerTime, offsetSeconds);
+          rSrc.stop(nextTriggerTime);
+
+          this.activeVoices.get(tIdx).push({
+            src: rSrc, gain: rGain, panner: panNode, stopTime: nextTriggerTime,
+            rate: targetRate, baseRate: targetRate, vol: currentVoiceVol, sample, lfoNodes,
+            isArp: !!arpFx, instIdx, trackIdx: tIdx,
+            chokeKey: extra.chokeKey || null
+          });
+        }
+      } else {
+        src.start(startTime, offsetSeconds);
+        if (stopScheduledTime) {
+          try { src.stop(stopScheduledTime); } catch (e) {}
+        }
+        this.activeVoices.get(tIdx).push({
+          src, gain: voiceGain, panner: panNode, stopTime: stopScheduledTime || null,
+          rate: targetRate, baseRate: targetRate, vol, sample, lfoNodes,
+          isArp: !!arpFx, instIdx, trackIdx: tIdx,
+          chokeKey: extra.chokeKey || null
+        });
+      }
+    }
+    return { triggered, synthVoices };
+  }
+
   scheduleCurrentLine(time) {
     if (!this.song || this.currentSeqIndex >= this.song.sequence.length) return;
 
@@ -982,6 +1486,7 @@ export class AudioEngine {
 
       let newVoiceTriggered = false;
       const newSynthVoices = [];
+      let lineInstIdx = null;
 
       // 2. Process Note Columns
       if (line.noteColumns) {
@@ -1032,456 +1537,53 @@ export class AudioEngine {
           const inst = this.song.instruments[instIdx];
           if (!inst) continue;
 
-          // Live synth instrument: WebAudio voice, parameters
-          // stay alive (fallback sample is for other trackers).
-          if (isSynthInstrument(inst)) {
-            const ticksPerLine = this.song.global.speed || this.song.global.tpl || 6;
-            let lineDelay = 0;
-            if (nc.delay && nc.delay !== '..') {
-              lineDelay = (parseInt(nc.delay, 16) / 256.0) * secondsPerLine;
-            }
-            const delayFx = effects.find(f => f.num === 'ED' || (f.num === '0E' && f.x === 0xD));
-            if (delayFx) {
-              lineDelay = Math.max(lineDelay, (delayFx.y / ticksPerLine) * secondsPerLine);
-            }
-            const startTime = time + lineDelay;
-
+          if (lineInstIdx === null) lineInstIdx = instIdx;
+          if (isMetaInstrument(inst)) {
+            // meta note -> child note-ons (kit/layer/split).
+            // unmapped pad / out-of-zone note is silent.
             let velocity = 1;
             if (nc.volume && nc.volume !== '..') {
               velocity = Math.min(128, parseInt(nc.volume, 16)) / 128.0;
             }
             const setVolFx = effects.find(f => f.num === '0C' || f.num === 'C');
             if (setVolFx) velocity = Math.min(64, setVolFx.val) / 64.0;
-
-            let panVal = 0;
-            if (nc.panning && nc.panning !== '..') {
-              const hexPan = parseInt(nc.panning, 16);
-              if (!isNaN(hexPan)) panVal = Math.max(-1, Math.min(1, (hexPan - 64) / 64.0));
+            const hits = resolveMetaNote(this.song.instruments,
+              instIdx, midiNote, velocity,
+              this.synthRuntime.get(instIdx) || {});
+            if (hits.length) {
+              for (const hit of hits) {
+                if (hit.chokeKey) this.chokeVoices(hit.chokeKey, time);
+              }
+              // mono track: one cut for the whole meta hit,
+              // children layer without cutting each other.
+              this.cutTrackVoices(tIdx, time);
+              for (const hit of hits) {
+                const r = this.triggerInstrumentNote(tIdx,
+                  hit.child, hit.midi, nc, effects, time,
+                  secondsPerLine, {
+                    velocityScale: hit.velocity,
+                    detuneCents: hit.detuneCents,
+                    chokeKey: hit.chokeKey,
+                    cutTrack: false,
+                  });
+                if (r.triggered) newVoiceTriggered = true;
+                newSynthVoices.push(...r.synthVoices);
+              }
             }
-            const setPanFx = effects.find(f => f.num === '08' || f.num === '8');
-            if (setPanFx) panVal = Math.max(-1, Math.min(1, (setPanFx.val - 128) / 128.0));
-
-            // tone portamento: glide ringing synth voice, no retrigger
-            const tonePortaFx = effects.find(f => f.num === '03' || f.num === '3' || f.num === '05' || f.num === '5');
-            const prevSynth = tonePortaFx
-              ? this.synthVoices(tIdx, instIdx).filter((v) => !v.released).pop()
-              : null;
-            if (prevSynth) {
-              const targetFreq = 440 * Math.pow(2, (midiNote - 69) / 12);
-              let portaSpeed = tonePortaFx.val;
-              if (portaSpeed === 0) portaSpeed = this.lastTonePortaSpeed.get(tIdx) || 16;
-              else this.lastTonePortaSpeed.set(tIdx, portaSpeed);
-              const glideTime = (portaSpeed >= 0xE0) ? 0.005
-                : Math.max(0.01, Math.min(secondsPerLine, (secondsPerLine * 32.0) / Math.max(1, portaSpeed)));
-              const ratio = targetFreq / (440 * Math.pow(2, (prevSynth.midiNote - 69) / 12));
-              prevSynth.oscs.forEach((osc) => {
-                try {
-                  osc.frequency.cancelScheduledValues(startTime);
-                  osc.frequency.setValueAtTime(osc.frequency.value, startTime);
-                  osc.frequency.exponentialRampToValueAtTime(
-                    Math.max(1, osc.frequency.value * ratio), startTime + glideTime);
-                } catch (e) {}
-              });
-              prevSynth.midiNote = midiNote;
-              newVoiceTriggered = true;
-              newSynthVoices.push(prevSynth);
-              continue;
-            }
-
-            // mono track: new note cuts previous voices on track
-            this.cutTrackVoices(tIdx, time);
-            this.stealSynthVoicesIfNeeded(startTime);
-            const voice = createSynthVoice(this.ctx, inst.synth, {
-              midiNote, velocity, pan: panVal, time: startTime,
-              destination: trackNode.input,
-              paramOverrides: this.synthRuntime.get(instIdx) || {},
-            });
-            voice.instIdx = instIdx;
-            voice.trackIdx = tIdx;
-            if (!this.activeVoices.has(tIdx)) this.activeVoices.set(tIdx, []);
-            this.activeVoices.get(tIdx).push(voice);
-            newVoiceTriggered = true;
-            newSynthVoices.push(voice);
             continue;
           }
-
-          // Resolve sample: check splitMap or default to first active sample
-          let sample = null;
-          if (inst.splitMap && inst.splitMap.length > 0) {
-            const mapping = inst.splitMap.find(m => midiNote >= m.noteStart && midiNote <= m.noteEnd);
-            if (mapping && inst.samples[mapping.sampleIndex]) {
-              sample = inst.samples[mapping.sampleIndex];
-            }
-          }
-          if (!sample) {
-            sample = inst.samples.find(s => s.audioBuffer || (s.data && s.data.length > 0)) || inst.samples[0];
-          }
-
-          if (sample && sample.audioBuffer) {
-            // Compute delay if any
-            let lineDelay = 0;
-            if (nc.delay && nc.delay !== '..') {
-              lineDelay = (parseInt(nc.delay, 16) / 256.0) * secondsPerLine;
-            }
-            const ticksPerLine = this.song.global.speed || this.song.global.tpl || 6;
-            const delayFx = effects.find(f => f.num === 'ED' || (f.num === '0E' && f.x === 0xD));
-            if (delayFx) {
-              lineDelay = Math.max(lineDelay, (delayFx.y / ticksPerLine) * secondsPerLine);
-            }
-            const startTime = time + lineDelay;
-
-            // Tone portamento check: if 03xx, slide from previous note pitch rather than cutting
-            const tonePortaFx = effects.find(f => f.num === '03' || f.num === '3' || f.num === '05' || f.num === '5');
-            const arpFx = effects.find(f => (f.num === '00' || f.num === '0' || f.num === '0J' || f.num === 'J') && (f.x > 0 || f.y > 0));
-            const candidateVoice = tonePortaFx ? this.getLastActiveVoice(tIdx) : null;
-            const isAlive = candidateVoice && !candidateVoice.isStopped && (candidateVoice.vol === undefined || candidateVoice.vol > 0.001) && (!candidateVoice.stopTime || candidateVoice.stopTime > startTime + 0.005);
-            const prevVoice = isAlive ? candidateVoice : null;
-
-            if (tonePortaFx && prevVoice) {
-              // 03xx Tone Portamento on ongoing voice:
-              // Seamlessly glide running voice to targetRate, DO NOT spawn duplicate voice!
-              const targetSample = prevVoice.sample || sample;
-              const semitones = (midiNote - targetSample.baseNote) + targetSample.transpose + (targetSample.finetune / 128.0);
-              const targetRate = Math.pow(2, semitones / 12.0);
-
-              let portaSpeed = tonePortaFx.val;
-              if (portaSpeed === 0) {
-                portaSpeed = this.lastTonePortaSpeed.get(tIdx) || 16;
-              } else {
-                this.lastTonePortaSpeed.set(tIdx, portaSpeed);
-              }
-
-              const glideTime = (portaSpeed >= 0xE0) ? 0.005 : Math.max(0.01, Math.min(secondsPerLine, (secondsPerLine * 32.0) / Math.max(1, portaSpeed)));
-
-              try {
-                prevVoice.src.playbackRate.cancelScheduledValues(startTime);
-                prevVoice.src.playbackRate.setValueAtTime(prevVoice.rate, startTime);
-                prevVoice.src.playbackRate.linearRampToValueAtTime(targetRate, startTime + glideTime);
-              } catch (e) {}
-
-              prevVoice.rate = targetRate;
-              prevVoice.baseRate = targetRate;
-              prevVoice.targetRate = targetRate;
-
-              if (nc.volume && nc.volume !== '..') {
-                const hexVal = parseInt(nc.volume, 16);
-                const newVol = (Math.min(128, hexVal) / 128.0) * targetSample.volume;
-                try {
-                  prevVoice.gain.gain.cancelScheduledValues(startTime);
-                  prevVoice.gain.gain.setValueAtTime(newVol, startTime);
-                } catch (e) {}
-                prevVoice.vol = newVol;
-              }
-              const setVolFx = effects.find(f => f.num === '0C' || f.num === 'C');
-              if (setVolFx) {
-                const newVol = (Math.min(64, setVolFx.val) / 64.0) * targetSample.volume;
-                try {
-                  prevVoice.gain.gain.cancelScheduledValues(startTime);
-                  prevVoice.gain.gain.setValueAtTime(newVol, startTime);
-                } catch (e) {}
-                prevVoice.vol = newVol;
-              }
-
-              newVoiceTriggered = true;
-              continue;
-            }
-
-            // Normal note triggering: cut any previous voices on this track
-            this.cutTrackVoices(tIdx, time);
-            newVoiceTriggered = true;
-
-            if (tonePortaFx && tonePortaFx.val > 0) {
-              this.lastTonePortaSpeed.set(tIdx, tonePortaFx.val);
-            }
-
-            // Compute pitch / playback rate
-            const semitones = (midiNote - sample.baseNote) + sample.transpose + (sample.finetune / 128.0);
-            const targetRate = Math.pow(2, semitones / 12.0);
-            const startRate = targetRate;
-
-            // Compute volume
-            let vol = sample.volume;
-            if (nc.volume && nc.volume !== '..') {
-              const hexVal = parseInt(nc.volume, 16);
-              vol = (Math.min(128, hexVal) / 128.0) * sample.volume;
-            }
-            const setVolFx = effects.find(f => f.num === '0C' || f.num === 'C');
-            if (setVolFx) {
-              vol = (Math.min(64, setVolFx.val) / 64.0) * sample.volume;
-            }
-
-            // Check 09xx / 0Sxx Sample Offset
-            let offsetSeconds = 0;
-            const offsetFx = effects.find(f => f.num === '09' || f.num === '9' || f.num === '0S' || f.num === 'S');
-            if (offsetFx) {
-              offsetSeconds = (offsetFx.val / 256.0) * sample.audioBuffer.duration;
-            }
-
-            // Check Retrigger: 0Rxy (Renoise) or 0E9y (Classic Tracker)
-            const retriggerFx = effects.find(f =>
-              f.num === '0R' || f.num === 'R' ||
-              f.num === 'E9' || f.num === '0E9' ||
-              (f.num === '0E' && f.x === 0x9)
-            );
-
-            let retriggerInterval = 0;
-            let retriggerVolMod = 0;
-            if (retriggerFx) {
-              if (retriggerFx.num === '0R' || retriggerFx.num === 'R') {
-                retriggerVolMod = retriggerFx.x; // 0..F volume change per retrigger
-                retriggerInterval = Math.max(1, retriggerFx.y); // 1..F tick interval
-              } else {
-                retriggerInterval = Math.max(1, retriggerFx.y || (retriggerFx.val & 0x0F));
-              }
-            }
-
-            // Create voice node
-            const src = this.ctx.createBufferSource();
-            src.buffer = sample.audioBuffer;
-            src.playbackRate.setValueAtTime(startRate, startTime);
-
-            const lfoNodes = [];
-
-            // Apply pitch effects to this voice
-            if (arpFx) {
-              const tickLen = secondsPerLine / ticksPerLine;
-              for (let t = 0; t < ticksPerLine; t++) {
-                const semi = arpSemitone(arpFx, t, ticksPerLine, this.song.global.sourceFormat);
-                const tickTime = startTime + t * tickLen;
-                src.playbackRate.setValueAtTime(targetRate * Math.pow(2, semi / 12.0), tickTime);
-              }
-            }
-
-              // 01xx Portamento Up
-              const portaUp = effects.find(f => f.num === '01' || f.num === '1');
-              if (portaUp && portaUp.val > 0) {
-                src.playbackRate.linearRampToValueAtTime(targetRate * (1 + portaUp.val * 0.005), startTime + secondsPerLine);
-              }
-
-              // 02xx Portamento Down
-              const portaDown = effects.find(f => f.num === '02' || f.num === '2');
-              if (portaDown && portaDown.val > 0) {
-                src.playbackRate.linearRampToValueAtTime(targetRate * Math.max(0.05, 1 - portaDown.val * 0.005), startTime + secondsPerLine);
-              }
-
-              // 04xy Vibrato; 06xy (IT K) is vibrato + volume
-              // slide, vibrato parameters from memory. a zero
-              // nibble in 04 recalls that nibble (IT Hxy memory).
-              const vibFx = effects.find(f => f.num === '04' || f.num === '4'
-                || f.num === '06' || f.num === '6');
-              let vibX = 0, vibY = 0;
-              if (vibFx) {
-                const last = this.lastVibrato.get(tIdx) || { x: 0, y: 0 };
-                if (vibFx.num === '04' || vibFx.num === '4') {
-                  vibX = vibFx.x || last.x;
-                  vibY = vibFx.y || last.y;
-                  if (vibX > 0 || vibY > 0) {
-                    this.lastVibrato.set(tIdx, { x: vibX, y: vibY });
-                  }
-                } else {
-                  vibX = last.x;
-                  vibY = last.y;
-                }
-              }
-              if (vibFx && vibY > 0) {
-                const vibSpeed = Math.max(0.1, (ticksPerLine / secondsPerLine) * vibX / 64.0);
-                const vibDepth = (vibY / 15.0) * 0.04 * targetRate;
-                const lfo = this.ctx.createOscillator();
-                lfo.frequency.setValueAtTime(vibSpeed, startTime);
-                const lfoGain = this.ctx.createGain();
-                lfoGain.gain.setValueAtTime(vibDepth, startTime);
-                lfo.connect(lfoGain);
-                lfoGain.connect(src.playbackRate);
-                lfo.start(startTime);
-                lfoNodes.push(lfo);
-              }
-
-            // Loop settings
-            if (['Forward', 'PingPong'].includes(sample.loopMode) && sample.loopEnd > sample.loopStart) {
-              src.loop = true;
-              const origRate = sample.sampleRate || (sample.audioBuffer ? sample.audioBuffer.sampleRate : 44100);
-              const dur = sample.audioBuffer.duration;
-              src.loopStart = Math.max(0, Math.min(dur - 0.0001, sample.loopStart / origRate));
-              src.loopEnd = Math.max(src.loopStart + 0.0001, Math.min(dur, sample.loopEnd / origRate));
-            }
-
-            // EA/EB fine volume slide on the note row (IT
-            // volume-column a/b): one step, like ongoing rows.
-            const fineVol = effects.find(f => f.num === 'EA' || f.num === 'EB'
-              || f.num === '0EA' || f.num === '0EB'
-              || (f.num === '0E' && (f.x === 0xA || f.x === 0xB)));
-            if (fineVol) {
-              const up = fineVol.num === 'EA' || fineVol.num === '0EA'
-                || (fineVol.num === '0E' && fineVol.x === 0xA);
-              vol = Math.max(0.0, Math.min(1.0,
-                vol + ((up ? fineVol.y : -fineVol.y) / 64.0)));
-            }
-
-            const voiceGain = this.ctx.createGain();
-            voiceGain.gain.setValueAtTime(vol, startTime);
-
-            // 0Axy / 05xy / 06xy Volume Slide
-            let stopScheduledTime = null;
-            const volSlide = effects.find(f => f.num === '0A' || f.num === 'A' || f.num === '05' || f.num === '5' || f.num === '06' || f.num === '6');
-            if (volSlide) {
-              let slideX = volSlide.x;
-              let slideY = volSlide.y;
-              if (slideX === 0 && slideY === 0) {
-                const last = this.lastVolSlide.get(tIdx);
-                if (last) { slideX = last.x; slideY = last.y; }
-              } else {
-                this.lastVolSlide.set(tIdx, { x: slideX, y: slideY });
-              }
-
-              if (slideX > 0 || slideY > 0) {
-                const divisor = (volSlide.valStr && volSlide.valStr.length > 2) ? 255.0 : 64.0;
-                const delta = ((slideX > 0 ? slideX : -slideY) * Math.max(1, ticksPerLine - 1)) / divisor;
-                const targetVol = Math.max(0.0, Math.min(1.0, vol + delta));
-                if (targetVol <= 0.001) {
-                  const fadeDuration = Math.max(0.005, (vol / Math.max(0.001, Math.abs(delta))) * secondsPerLine);
-                  const rampTime = startTime + Math.min(secondsPerLine, fadeDuration);
-                  try {
-                    voiceGain.gain.setValueAtTime(Math.max(0.0001, vol), startTime);
-                    voiceGain.gain.linearRampToValueAtTime(0.0001, Math.max(startTime + 0.005, rampTime));
-                  } catch (e) {}
-                  stopScheduledTime = Math.max(startTime + 0.008, rampTime + 0.003);
-                } else {
-                  try {
-                    voiceGain.gain.setValueAtTime(Math.max(0.0001, vol), startTime);
-                    voiceGain.gain.linearRampToValueAtTime(targetVol, startTime + secondsPerLine);
-                  } catch (e) {}
-                }
-                vol = targetVol;
-              }
-            }
-
-            // 07xy Tremolo
-            const tremFx = effects.find(f => f.num === '07' || f.num === '7');
-            if (tremFx && (tremFx.x > 0 || tremFx.y > 0)) {
-              const tremSpeed = Math.max(0.1, (ticksPerLine / secondsPerLine) * tremFx.x / 64.0);
-              const tremDepth = (tremFx.y / 15.0) * 0.3 * vol;
-              const lfo = this.ctx.createOscillator();
-              lfo.frequency.setValueAtTime(tremSpeed, startTime);
-              const lfoGain = this.ctx.createGain();
-              lfoGain.gain.setValueAtTime(tremDepth, startTime);
-              lfo.connect(lfoGain);
-              lfoGain.connect(voiceGain.gain);
-              lfo.start(startTime);
-              lfoNodes.push(lfo);
-            }
-
-            // 0ECx Note Cut
-            const cutFx = effects.find(f => f.num === 'EC' || f.num === '0EC' || (f.num === '0E' && f.x === 0xC));
-            if (cutFx) {
-              const cutTicks = cutFx.y || 1;
-              const cutTime = startTime + (cutTicks / ticksPerLine) * secondsPerLine;
-              voiceGain.gain.setValueAtTime(vol, cutTime);
-              voiceGain.gain.linearRampToValueAtTime(0.0001, cutTime + 0.005);
-              src.stop(cutTime + 0.005);
-            }
-
-            // Panning: check note column panning + 08xx effect
-            let panVal = null;
-            if (nc.panning && nc.panning !== '..') {
-              const hexPan = parseInt(nc.panning, 16);
-              if (!isNaN(hexPan)) panVal = Math.max(-1, Math.min(1, (hexPan - 64) / 64.0));
-            }
-            const setPanFx = effects.find(f => f.num === '08' || f.num === '8');
-            if (setPanFx) {
-              panVal = Math.max(-1, Math.min(1, (setPanFx.val - 128) / 128.0));
-            }
-            if (panVal === null && sample.panning !== undefined && sample.panning !== null && sample.panning !== 0.5) {
-              panVal = (sample.panning - 0.5) * 2.0;
-            }
-
-            let panNode = null;
-            if (panVal !== null && this.ctx.createStereoPanner) {
-              panNode = this.ctx.createStereoPanner();
-              panNode.pan.setValueAtTime(panVal, startTime);
-            }
-
-            src.connect(voiceGain);
-            if (panNode) {
-              voiceGain.connect(panNode);
-              panNode.connect(trackNode.input);
-            } else {
-              voiceGain.connect(trackNode.input);
-            }
-
-            if (!this.activeVoices.has(tIdx)) {
-              this.activeVoices.set(tIdx, []);
-            }
-
-            if (retriggerInterval > 0) {
-              const ticksPerLine = 12;
-              const tickTime = secondsPerLine / ticksPerLine;
-              let currentVoiceVol = vol;
-
-              for (let tick = 0; tick < ticksPerLine; tick += retriggerInterval) {
-                const triggerTime = startTime + tick * tickTime;
-                const nextTriggerTime = Math.min(startTime + secondsPerLine, triggerTime + retriggerInterval * tickTime);
-
-                // Compute volume modifier if x != 0
-                if (tick > 0 && retriggerVolMod > 0) {
-                  if (retriggerVolMod >= 1 && retriggerVolMod <= 5) {
-                    currentVoiceVol = Math.max(0.01, currentVoiceVol * (1.0 - retriggerVolMod * 0.1));
-                  } else if (retriggerVolMod === 6) {
-                    currentVoiceVol = currentVoiceVol * (2.0 / 3.0);
-                  } else if (retriggerVolMod === 7) {
-                    currentVoiceVol = currentVoiceVol * 0.5;
-                  } else if (retriggerVolMod >= 9 && retriggerVolMod <= 13) {
-                    currentVoiceVol = Math.min(1.0, currentVoiceVol * (1.0 + (retriggerVolMod - 8) * 0.15));
-                  } else if (retriggerVolMod === 14) {
-                    currentVoiceVol = Math.min(1.0, currentVoiceVol * 1.5);
-                  } else if (retriggerVolMod === 15) {
-                    currentVoiceVol = Math.min(1.0, currentVoiceVol * 2.0);
-                  }
-                }
-
-                const rSrc = this.ctx.createBufferSource();
-                rSrc.buffer = sample.audioBuffer;
-                rSrc.playbackRate.setValueAtTime(targetRate, triggerTime);
-
-                const rGain = this.ctx.createGain();
-                rGain.gain.setValueAtTime(currentVoiceVol, triggerTime);
-                rGain.gain.setValueAtTime(currentVoiceVol, Math.max(triggerTime, nextTriggerTime - 0.003));
-                rGain.gain.linearRampToValueAtTime(0.0001, nextTriggerTime);
-
-                rSrc.connect(rGain);
-                if (panNode) {
-                  rGain.connect(panNode);
-                } else {
-                  rGain.connect(trackNode.input);
-                }
-
-                rSrc.start(triggerTime, offsetSeconds);
-                rSrc.stop(nextTriggerTime);
-
-                this.activeVoices.get(tIdx).push({
-                  src: rSrc, gain: rGain, panner: panNode, stopTime: nextTriggerTime,
-                  rate: targetRate, baseRate: targetRate, vol: currentVoiceVol, sample, lfoNodes,
-                  isArp: !!arpFx
-                });
-              }
-            } else {
-              src.start(startTime, offsetSeconds);
-              if (stopScheduledTime) {
-                try { src.stop(stopScheduledTime); } catch (e) {}
-              }
-              this.activeVoices.get(tIdx).push({
-                src, gain: voiceGain, panner: panNode, stopTime: stopScheduledTime || null,
-                rate: targetRate, baseRate: targetRate, vol, sample, lfoNodes,
-                isArp: !!arpFx
-              });
-            }
-          }
+          const r = this.triggerInstrumentNote(tIdx, instIdx,
+            midiNote, nc, effects, time, secondsPerLine, {});
+          if (r.triggered) newVoiceTriggered = true;
+          newSynthVoices.push(...r.synthVoices);
         }
       }
 
       // 2b. Parameter commands (P/Q): after notes, so a command
       // on a note line hits the voice that line started.
       this.applyParamCommands(tIdx, effects, time, secondsPerLine,
-        this.song.global.speed || this.song.global.tpl || 6, newSynthVoices);
+        this.song.global.speed || this.song.global.tpl || 6,
+        newSynthVoices, lineInstIdx);
 
       // 3. What if NO new note, but effects were present on this track?
       if (!newVoiceTriggered) {

@@ -299,17 +299,38 @@ function chainJourneys(optionLists) {
   return journeys;
 }
 
+// Stop labels for notes + per-leg detail. The home stop is never
+// named: leg 1 board (outbound) / last alight (return) is "home stop".
+function legLabels(j, index, homeFirst) {
+  return j.legs.map((l, i) => ({
+    board: (homeFirst && i === 0) ? 'home stop'
+      : (index.stopNames[l.boardStop] || 'transfer stop').toLowerCase(),
+    alight: (!homeFirst && i === j.legs.length - 1) ? 'home stop'
+      : (index.stopNames[l.alightStop] || 'destination stop').toLowerCase(),
+  }));
+}
+
 function journeyNote(j, index, homeFirst) {
-  // Notes name routes/headsigns and non-home stops only. The home stop
-  // is never named: leg 1 board (outbound) / last alight (return).
+  const labels = legLabels(j, index, homeFirst);
   return j.legs.map((l, i) => {
-    const isHomeBoard = homeFirst && i === 0;
-    const isHomeAlight = !homeFirst && i === j.legs.length - 1;
-    const board = isHomeBoard ? 'home stop' : (index.stopNames[l.boardStop] || 'transfer stop').toLowerCase();
-    const alight = isHomeAlight ? 'home stop' : (index.stopNames[l.alightStop] || 'destination stop').toLowerCase();
     const head = l.headsign ? ` toward ${l.headsign.replace(/^\S+\s+/, '').replace(/\s+[NS]B$/, '').toLowerCase()}` : '';
-    return `${l.route}${head} from ${board}, off at ${alight}`;
+    return `${l.route}${head} from ${labels[i].board}, off at ${labels[i].alight}`;
   }).join('; transfer: ');
+}
+
+// Per-bus detail (oz dec 24, 2026): every bus's depart + scheduled
+// arrival, not just out-the-door / final arrive. Times are the
+// RT-overlaid boardDep/alightArr when predictions were used.
+function journeyLegs(j, index, homeFirst) {
+  const labels = legLabels(j, index, homeFirst);
+  return j.legs.map((l, i) => ({
+    route: l.route,
+    depart: fmtMin(l.boardDep),
+    arrive: fmtMin(l.alightArr),
+    board: labels[i].board,
+    alight: labels[i].alight,
+    realtime: !!l.realtime,
+  }));
 }
 
 // Plan one direction. mode 'out': latest departure arriving by
@@ -338,11 +359,13 @@ function planDirection(index, cfg, dest, dir, opts) {
   }
   const next = journeys.filter((j) => j.boardDep - walkStart >= opts.nowMin).slice(0, 3)
     .map((j) => ({ leave: fmtMin(j.boardDep - walkStart), arrive: fmtMin(j.alightArr + walkEnd),
-      route: j.legs.map((l) => l.route).join(' → '), realtime: !!j.realtime }));
+      route: j.legs.map((l) => l.route).join(' → '), realtime: !!j.realtime,
+      legs: journeyLegs(j, index, dir === 'out') }));
   return {
     leave: fmtMin(chosen.boardDep - walkStart),
     arrive: fmtMin(chosen.alightArr + walkEnd),
     route: chosen.legs.map((l) => l.route).join(' → '),
+    legs: journeyLegs(chosen, index, dir === 'out'),
     note: journeyNote(chosen, index, dir === 'out') +
       (chosen.realtime ? ' · live times' : ' · scheduled times'),
     realtime: !!chosen.realtime,
@@ -514,7 +537,7 @@ function defaultKvDeps() {
   } catch { return null; }
 }
 
-async function getRealtime(fetchImpl, cfg) {
+async function getRealtime(fetchImpl, cfg, nowMs) {
   if (cache.rt && Date.now() - cache.rtAt < RT_TTL_MS) return cache.rt;
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 8000);
@@ -523,7 +546,10 @@ async function getRealtime(fetchImpl, cfg) {
       headers: { 'User-Agent': 'casuconsulto-dashboard' } });
     if (!r.ok) throw new Error(`upstream ${r.status}`);
     const rt = parseTripUpdates(Buffer.from(await r.arrayBuffer()), configStopIds(cfg));
-    if (!rt.timestamp || Date.now() - rt.timestamp * 1000 > RT_MAX_AGE_MS) return null;
+    // freshness vs the caller's now (deps.now in tests), not the wall
+    // clock — otherwise the RT overlay test time-bombs 10 min after
+    // its fixture date (pre-existing failure noted dec 17, 2026).
+    if (!rt.timestamp || (nowMs || Date.now()) - rt.timestamp * 1000 > RT_MAX_AGE_MS) return null;
     cache.rt = rt; cache.rtAt = Date.now();
     return rt;
   } finally { clearTimeout(t); }
@@ -553,7 +579,7 @@ async function fetchTravel(deps) {
   const work = (async () => {
     const [index, rt] = await Promise.all([
       getIndex(fetchImpl, cfg, dateStr, deps.kvDeps !== undefined ? deps.kvDeps : defaultKvDeps()),
-      getRealtime(fetchImpl, cfg).catch(() => null),
+      getRealtime(fetchImpl, cfg, now.getTime()).catch(() => null),
     ]);
     return planTravel(index, cfg, events, nowMin, rt);
   })();

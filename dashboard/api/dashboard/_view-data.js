@@ -66,11 +66,25 @@ function scrub(v) {
   return v;
 }
 
+// per-bus legs (oz dec 24, 2026): route/depart/arrive/board/alight/
+// realtime only. board/alight labels are already home-stop-safe from
+// _travel-live.js ("home stop", never the name); note still excluded.
+function publicJourneyLegs(legs) {
+  if (!Array.isArray(legs)) return undefined;
+  return legs.map((l) => pick(l, ['route', 'depart', 'arrive', 'board', 'alight', 'realtime']));
+}
 function publicLeg(leg) {
   if (!leg || typeof leg !== 'object') return leg;
   const out = pick(leg, ['leave', 'arrive', 'route', 'realtime', 'unverified']);
+  const legs = publicJourneyLegs(leg.legs);
+  if (legs) out.legs = legs;
   if (Array.isArray(leg.next)) {
-    out.next = leg.next.map((n) => pick(n, ['leave', 'arrive', 'route', 'realtime']));
+    out.next = leg.next.map((n) => {
+      const p = pick(n, ['leave', 'arrive', 'route', 'realtime']);
+      const nl = publicJourneyLegs(n && n.legs);
+      if (nl) p.legs = nl;
+      return p;
+    });
   }
   return out;
 }
@@ -130,7 +144,8 @@ function publicSubset(data) {
     // travel is allowlisted field by field, NOT scrubbed through:
     // snapshot travel notes name oz's home stop, and live notes are
     // private-dashboard detail too. Public /view gets times, route,
-    // destination place and next departures — never notes, never
+    // destination place, per-bus leg times and next departures —
+    // never notes, never
     // home-stop detail. (Narrower than the old scrub pass-through.)
     travel: publicTravel(data.travel),
 

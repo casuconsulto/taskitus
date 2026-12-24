@@ -63,6 +63,29 @@ assert.strictEqual(plan.items[1].out.route, '310 → 1'); // transfer chain
 assert.strictEqual(plan.items[1].out.leave, '16:10');
 assert.strictEqual(plan.items[1].back.route, '801 → 310');
 assert.strictEqual(plan.items[1].back.arrive, '22:04'); // 21:11 bus misses 21:15 connection
+// per-bus legs (oz dec 24, 2026): depart + scheduled arrival for
+// every bus, chosen and next[], home stop never named.
+assert.deepStrictEqual(plan.items[0].out.legs,
+  [{ route: '7', depart: '16:49', arrive: '17:08', board: 'home stop',
+     alight: 'hall stop nb', realtime: false }]);
+assert.deepStrictEqual(plan.items[0].back.legs,
+  [{ route: '7', depart: '18:51', arrive: '19:08', board: 'hall stop sb',
+     alight: 'home stop', realtime: false }]);
+assert.deepStrictEqual(plan.items[1].out.legs, [
+  { route: '310', depart: '16:18', arrive: '16:31', board: 'home stop',
+    alight: 'bay b', realtime: false },
+  { route: '1', depart: '16:33', arrive: '16:41', board: 'bay c',
+    alight: 'clinic stop', realtime: false }]);
+assert.deepStrictEqual(plan.items[1].back.legs, [
+  { route: '801', depart: '21:11', arrive: '21:18', board: 'clinic rapid',
+    alight: 'bay j', realtime: false },
+  { route: '310', depart: '21:45', arrive: '21:56', board: 'bay b',
+    alight: 'home stop', realtime: false }]);
+assert.strictEqual(plan.items[0].out.next[0].leave, '16:25');
+assert.deepStrictEqual(plan.items[0].out.next[0].legs,
+  [{ route: '7', depart: '16:33', arrive: '16:52', board: 'home stop',
+     alight: 'hall stop nb', realtime: false }]);
+assert.strictEqual(plan.items[1].out.next[0].legs.length, 2);
 assert.throws(() => buildIndex(entryBufs, cfg, '2027-06-01'), /no GTFS service/);
 
 // --- GTFS-RT protobuf: T2 predicted 5m late at H1 (16:54 CST) ---
@@ -93,6 +116,8 @@ const rtPlan = planTravel(index, cfg,
   [{ name: 'hall group', start: '17:30', end: '18:30', dest: 'hall' }], 14 * 60, rt);
 assert.strictEqual(rtPlan.items[0].out.leave, '16:46'); // live prediction moves leave time
 assert.strictEqual(rtPlan.items[0].out.realtime, true);
+assert.strictEqual(rtPlan.items[0].out.legs[0].depart, '16:54'); // RT shifts per-bus depart too
+assert.strictEqual(rtPlan.items[0].out.legs[0].realtime, true);
 
 // --- zip via range requests (stored entries, parser ignores CRC) ---
 function makeZip(entries) {
@@ -176,12 +201,44 @@ function fakeFetch(url, opts = {}) {
   const pub = publicTravel({ date: '2026-12-12', items: [{
     name: 'hall group', start: '17:30', end: '18:30', place: 'hall, 1 main st',
     out: { leave: '16:41', arrive: '17:18', route: '7', realtime: true,
-      note: 'walk to 999 Home Street', next: [{ leave: '15:05', arrive: '15:42', route: '7', realtime: true, note: 'x' }] },
-    back: { leave: '18:41', arrive: '19:16', route: '7', note: 'off at 998 Home Street' },
+      note: 'walk to 999 Home Street',
+      legs: [{ route: '7', depart: '16:49', arrive: '17:08', board: 'home stop',
+        alight: 'hall stop nb', realtime: true, headsign: 'secret', note: 'x' }],
+      next: [{ leave: '15:05', arrive: '15:42', route: '7', realtime: true, note: 'x',
+        legs: [{ route: '7', depart: '15:13', arrive: '15:32', board: 'home stop',
+          alight: 'hall stop nb', realtime: false, tripId: 'secret' }] }] },
+    back: { leave: '18:41', arrive: '19:16', route: '7', note: 'off at 998 Home Street',
+      legs: [{ route: '7', depart: '18:51', arrive: '19:08', board: 'hall stop sb',
+        alight: 'home stop', realtime: false }] },
     fallback: 'walk 60 min' }] });
   assert.ok(!JSON.stringify(pub).includes('Home Street'));
   assert.ok(!JSON.stringify(pub).includes('note'));
+  assert.ok(!JSON.stringify(pub).includes('secret'), 'leg extras must not leave the server');
   assert.strictEqual(pub.items[0].out.next[0].leave, '15:05');
+  assert.deepStrictEqual(pub.items[0].out.legs,
+    [{ route: '7', depart: '16:49', arrive: '17:08', board: 'home stop',
+       alight: 'hall stop nb', realtime: true }]);
+  assert.deepStrictEqual(pub.items[0].out.next[0].legs,
+    [{ route: '7', depart: '15:13', arrive: '15:32', board: 'home stop',
+       alight: 'hall stop nb', realtime: false }]);
+  assert.strictEqual(pub.items[0].back.legs[0].alight, 'home stop');
+
+  // shells carry the per-bus rendering + 5-min travel refetch on
+  // each shell's own endpoint (build-shell.py adaptations; a morning
+  // rebuild dropping them must fail here and in dashboard_sync.py).
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const shell = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const viewShell = fs.readFileSync(path.join(__dirname, '..', 'view.html'), 'utf8');
+  for (const [name, html, endpoint] of [
+    ['index', shell, '/api/dashboard/data'],
+    ['view', viewShell, '/api/dashboard/view-data']]) {
+    assert.ok(html.includes('per-bus depart/arrive (oz dec 24, 2026)'), `${name} lost per-bus legs`);
+    assert.ok(html.includes('travel live refresh (oz dec 24, 2026)'), `${name} lost travel refresh`);
+    assert.ok(html.includes(`TRAVEL_ENDPOINT = '${endpoint}'`), `${name} travel endpoint wrong`);
+    assert.ok(html.includes('setInterval(refreshTravel, 5 * 60 * 1000)'), `${name} travel interval wrong`);
+    assert.ok(html.includes("departs '+esc(b.depart)"), `${name} does not render bus depart`);
+  }
 
   console.log('travel-live: all pass');
 })().catch((e) => { console.error(e); process.exit(1); });

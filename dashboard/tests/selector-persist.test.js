@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert'),fs=require('node:f
 for(const f of ['index.html','view.html']){
   test(f+' selector does not close on pick',()=>{
     const s=fs.readFileSync(f,'utf8');
-    assert.match(s,/picks persist immediately \(oz dec 18 2026\)/);
+    assert.match(s,/onApply: null/); // export carries persist-on-select natively now
     assert.ok(!/onApply: mode==='both'/.test(s),
       'onApply must not close the sheet on select');
   });

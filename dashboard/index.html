@@ -4767,6 +4767,10 @@ img,canvas,video,svg{max-width:100%}
   .chart-wrap{padding:12px 6px 6px}
 }
 
+/* ---- per-bus leg lines (oz, dec 24, 2026): indented under the
+   leave/arrive line, wraps inside the card at phone width ---- */
+.tv-bus{font-size:12.5px;color:var(--muted);margin:2px 0 0 8px;padding-left:10px;border-left:2px solid var(--line);overflow-wrap:break-word}
+
 /* ---- affect readout (track-1 shadow, dec 21 2026): labels + arrows
    + words, never color alone (protanomaly); 2-col minmax(0,1fr) grid
    so 390px never overflows ---- */
@@ -5530,10 +5534,19 @@ function renderProjects(){
 }
 /* today's travel — reads DATA.travel only here, at render time, never at top level */
 var travelHasData=false;
+/* per-bus depart/arrive (oz dec 24, 2026): every bus under the
+   out-the-door line; legs[] absent (snapshot fallback) renders
+   the old single line unchanged. */
 function travelLegHTML(leg,dir,arriveWord){
   if(!leg) return '';
   if(leg.unverified) return '<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span class="tv-unv">bus time couldn\u2019t be verified</span></div>';
-  var s='<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span>leave '+esc(leg.leave)+' \u00B7 '+arriveWord+' '+esc(leg.arrive)+' \u00B7 bus '+esc(leg.route)+'</span></div>';
+  var buses='';
+  if(leg.legs && leg.legs.length){
+    buses=leg.legs.map(function(b){
+      return '<div class="tv-bus">bus '+esc(b.route)+' departs '+esc(b.depart)+' from '+esc(b.board)+' \u00B7 arrives '+esc(b.arrive)+' at '+esc(b.alight)+(b.realtime?' \u00B7 live':'')+'</div>';
+    }).join('');
+  }
+  var s='<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span>leave '+esc(leg.leave)+' \u00B7 '+arriveWord+' '+esc(leg.arrive)+(buses?'':' \u00B7 bus '+esc(leg.route))+'</span></div>'+buses;
   if(leg.note) s+='<div class="tv-note">'+esc(leg.note)+'</div>';
   return s;
 }
@@ -6200,6 +6213,37 @@ function applyDerivedCounts(){
   });
 })();
 
+/* travel live refresh (oz dec 24, 2026): refetch this shell's data
+   endpoint every 5 min while visible; re-render only travel when
+   it changed. silent failure keeps last good; gate up = no fetch. */
+(function(){
+  var TRAVEL_ENDPOINT = '/api/dashboard/data';
+  var inFlight = false, lastFetch = Date.now();
+  function refreshTravel(){
+    if(inFlight || document.hidden) return;
+    if(typeof DATA === 'undefined' || !DATA) return;
+    var app = document.getElementById('app');
+    if(app && app.classList.contains('hidden')) return;
+    inFlight = true;
+    fetch(TRAVEL_ENDPOINT, {credentials:'same-origin', cache:'no-store'})
+      .then(function(r){ if(!r.ok) throw new Error('server said ' + r.status); return r.json(); })
+      .then(function(j){
+        var d = (j && j.data) || j;
+        if(!d || !d.travel) return;
+        var travel = (typeof lowerOz === 'function') ? lowerOz(d.travel) : d.travel;
+        if(JSON.stringify(travel) !== JSON.stringify(DATA.travel)){
+          DATA.travel = travel;
+          renderTravel();
+        }
+      })
+      .catch(function(){ /* keep last good travel */ })
+      .then(function(){ inFlight = false; lastFetch = Date.now(); });
+  }
+  setInterval(refreshTravel, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden && Date.now() - lastFetch > 60 * 1000) refreshTravel();
+  });
+})();
 
 /* affect readout (track-1 slice B, shadow only, dec 21 2026):
    renders DATA.affect from the authed data route. shadow-labeled,
@@ -6257,6 +6301,7 @@ function renderAffect(){
   var origRenderAll = renderAll;
   renderAll = function(){ origRenderAll(); renderAffect(); };
 })();
+
 /* ---------- auth + data (shell wiring; the dash itself renders from DATA) ---------- */
 /* login hardening (dec 11, 2026): oz pasted the passcode manually and
    submit appeared to do nothing. three fixes: (1) the submitted code is

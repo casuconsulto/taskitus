@@ -429,6 +429,42 @@ js = js.replace(
     "the line connects scored points across entries where a dimension wasn\\'t scored, and breaks only where scored points are more than 36 hours apart, instead of pretending an unscored dimension was zero.")
 assert 'connects scored points across entries' in js, 'battery note rewrite missing'
 
+# Dec 24, 2026 (oz): bus times show every bus, not just out-the-door.
+# "not only time out the door but the time the bus departs at, for
+# every bus, as well as scheduled arrival times" + populated
+# programmatically, updating through the day. _travel-live.js emits
+# legs[] per direction (and per next[] journey); render each bus
+# under the leave/arrive line. snapshot fallback legs without legs[]
+# keep today's single line. the 5-minute visible-only refetch lives
+# in travel_refresh_js below (per-shell endpoint). fail loud if the
+# export shape moves — a rebuild must never silently drop this.
+_old_travel_leg = """function travelLegHTML(leg,dir,arriveWord){
+  if(!leg) return '';
+  if(leg.unverified) return '<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span class="tv-unv">bus time couldn\\u2019t be verified</span></div>';
+  var s='<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span>leave '+esc(leg.leave)+' \\u00B7 '+arriveWord+' '+esc(leg.arrive)+' \\u00B7 bus '+esc(leg.route)+'</span></div>';
+  if(leg.note) s+='<div class="tv-note">'+esc(leg.note)+'</div>';
+  return s;
+}"""
+_new_travel_leg = """/* per-bus depart/arrive (oz dec 24, 2026): every bus under the
+   out-the-door line; legs[] absent (snapshot fallback) renders
+   the old single line unchanged. */
+function travelLegHTML(leg,dir,arriveWord){
+  if(!leg) return '';
+  if(leg.unverified) return '<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span class="tv-unv">bus time couldn\\u2019t be verified</span></div>';
+  var buses='';
+  if(leg.legs && leg.legs.length){
+    buses=leg.legs.map(function(b){
+      return '<div class="tv-bus">bus '+esc(b.route)+' departs '+esc(b.depart)+' from '+esc(b.board)+' \\u00B7 arrives '+esc(b.arrive)+' at '+esc(b.alight)+(b.realtime?' \\u00B7 live':'')+'</div>';
+    }).join('');
+  }
+  var s='<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span>leave '+esc(leg.leave)+' \\u00B7 '+arriveWord+' '+esc(leg.arrive)+(buses?'':' \\u00B7 bus '+esc(leg.route))+'</span></div>'+buses;
+  if(leg.note) s+='<div class="tv-note">'+esc(leg.note)+'</div>';
+  return s;
+}"""
+assert _old_travel_leg in js or _new_travel_leg in js, 'travelLegHTML shape moved in export js'
+js = js.replace(_old_travel_leg, _new_travel_leg)
+assert 'per-bus depart/arrive (oz dec 24, 2026)' in js, 'per-bus travel rewrite missing'
+
 
 # ---------- export body HTML, with the CAD/PEMS wide-sec added ----------
 m = re.search(r'<body>(.*?)<script[\s>]', export, re.S)
@@ -630,6 +666,56 @@ refresh_js = """
   });
 })();
 """
+
+travel_css = """
+/* ---- per-bus leg lines (oz, dec 24, 2026): indented under the
+   leave/arrive line, wraps inside the card at phone width ---- */
+.tv-bus{font-size:12.5px;color:var(--muted);margin:2px 0 0 8px;padding-left:10px;border-left:2px solid var(--line);overflow-wrap:break-word}
+"""
+
+def travel_refresh_js(endpoint):
+    # Dec 24, 2026 (oz): travel updates through the day. the data
+    # routes recompute travel at request time (GTFS-RT overlay, 90s
+    # server cache), but an open page fetched once and sat stale.
+    # refetch the shell's own data endpoint every 5 min while
+    # visible (and on return to visible after a minute away),
+    # re-render only the travel section when it changed — no
+    # renderAll, no scroll/expanded-state disruption. silent
+    # failure keeps the last good travel. DATA null / app hidden
+    # (auth gate up) = no fetch, so it cannot fight the gate.
+    return """
+/* travel live refresh (oz dec 24, 2026): refetch this shell's data
+   endpoint every 5 min while visible; re-render only travel when
+   it changed. silent failure keeps last good; gate up = no fetch. */
+(function(){
+  var TRAVEL_ENDPOINT = '__TRAVEL_ENDPOINT__';
+  var inFlight = false, lastFetch = Date.now();
+  function refreshTravel(){
+    if(inFlight || document.hidden) return;
+    if(typeof DATA === 'undefined' || !DATA) return;
+    var app = document.getElementById('app');
+    if(app && app.classList.contains('hidden')) return;
+    inFlight = true;
+    fetch(TRAVEL_ENDPOINT, {credentials:'same-origin', cache:'no-store'})
+      .then(function(r){ if(!r.ok) throw new Error('server said ' + r.status); return r.json(); })
+      .then(function(j){
+        var d = (j && j.data) || j;
+        if(!d || !d.travel) return;
+        var travel = (typeof lowerOz === 'function') ? lowerOz(d.travel) : d.travel;
+        if(JSON.stringify(travel) !== JSON.stringify(DATA.travel)){
+          DATA.travel = travel;
+          renderTravel();
+        }
+      })
+      .catch(function(){ /* keep last good travel */ })
+      .then(function(){ inFlight = false; lastFetch = Date.now(); });
+  }
+  setInterval(refreshTravel, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden && Date.now() - lastFetch > 60 * 1000) refreshTravel();
+  });
+})();
+""".replace('__TRAVEL_ENDPOINT__', endpoint)
 
 
 # tacitus pet (oz, dec 16 2026): shared module vendored at
@@ -953,7 +1039,7 @@ html = """<!doctype html>
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <title>your muse dash</title>
 """ + head_theme_script + """<style>
-""" + export_css + extra_vars + gate_css + cad_css + refresh_css + affect_css + """</style>
+""" + export_css + extra_vars + gate_css + cad_css + refresh_css + travel_css + affect_css + """</style>
 """ + EMBED_HEAD + """</head>
 <body>
 """ + gate_html + body + """<script>
@@ -963,7 +1049,7 @@ html = """<!doctype html>
    layout, colours, copy and rendering logic are a faithful copy of the
    in-app muse dash artifact (slug your-muse-dash),
    plus the passcode gate and the CAD/PEMS section (shell additions). */
-""" + js + cad_js + counts_js + refresh_js + affect_js + auth_js + """</script>
+""" + js + cad_js + counts_js + refresh_js + travel_refresh_js('/api/dashboard/data') + affect_js + auth_js + """</script>
 </body>
 </html>
 """
@@ -983,6 +1069,8 @@ assert 'og:title' in html and 'rel="canonical"' in html and 'href="data:,"' not 
 assert ".value.trim()" in html, 'gated shell lost passcode trim'
 assert html.index('id="gateErr"') < html.index('id="gateForm"'), 'gate error must sit above the form'
 assert 'failed to render' in html and "session didn't stick" in html, 'gated shell lost visible load-failure errors'
+assert 'per-bus depart/arrive (oz dec 24, 2026)' in html, 'gated shell lost per-bus travel legs'
+assert 'travel live refresh (oz dec 24, 2026)' in html and "TRAVEL_ENDPOINT = '/api/dashboard/data'" in html, 'gated shell lost travel live refresh'
 
 # ---------- read-only view (Dec 10, 2026; public since oz's correction the same day) ----------
 # view.html: the same fresh export, identical shell, but:
@@ -1092,7 +1180,7 @@ view_html = """<!doctype html>
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <title>your muse dash (read-only)</title>
 """ + head_theme_script + """<style>
-""" + export_css + extra_vars + view_css + cad_css + refresh_css + """</style>
+""" + export_css + extra_vars + view_css + cad_css + refresh_css + travel_css + """</style>
 """ + EMBED_HEAD + """</head>
 <body>
 """ + view_err_html + view_body + """<script>
@@ -1106,7 +1194,7 @@ window.DASH_READONLY = true;
    artifact (slug your-muse-dash), plus the CAD/PEMS section. the
    DASH_READONLY flag above is read by the artifact JS: with it on, no
    action affordance renders at all. */
-""" + js + cad_js + counts_js + refresh_js + view_js + """</script>
+""" + js + cad_js + counts_js + refresh_js + travel_refresh_js('/api/dashboard/view-data') + view_js + """</script>
 </body>
 </html>
 """
@@ -1116,6 +1204,8 @@ assert 'id="gate"' not in view_html and 'gateForm' not in view_html, 'view shell
 assert 'affectReadout' not in view_html and 'renderAffect' not in view_html, 'view shell must not contain the authed-only affect readout'
 assert 'DASHBOARD_' not in view_html, 'view shell must not contain DASHBOARD_ env names'
 assert '/api/dashboard/view-data' in view_html, 'view shell missing view-data wiring'
+assert 'per-bus depart/arrive (oz dec 24, 2026)' in view_html, 'view shell lost per-bus travel legs'
+assert 'travel live refresh (oz dec 24, 2026)' in view_html and "TRAVEL_ENDPOINT = '/api/dashboard/view-data'" in view_html, 'view shell lost travel live refresh'
 assert '?token=' not in view_html and 'view-token' not in view_html, 'view shell must not contain any token wiring (public since Dec 10, 2026)'
 assert 'Copied. Paste it into Muse' not in view_html, 'view shell must not carry the copy toast string (Dec 10, 2026)'
 assert 'id="toast"' not in view_html, 'view shell must not contain the toast element (Dec 10, 2026)'

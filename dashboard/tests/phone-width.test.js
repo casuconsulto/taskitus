@@ -4,7 +4,7 @@ for(const f of ['index.html','view.html','build-shell.py']){
   test(f+' phone-width rules',()=>{
     const s=fs.readFileSync(f,'utf8');
     assert.match(s,/phone width \(oz, dec 18/);
-    assert.match(s,/html,body\{overflow-x:clip/);
+    assert.match(s,/html,body\{overflow-x:hidden;overflow-x:clip/); // hidden fallback + clip (ios lock, dec 18 16:03)
     assert.match(s,/\.topbar\{flex-wrap:wrap\}/);
     assert.match(s,/\.topbar \.btn\{flex:1 1 0/);
     assert.match(s,/\.pills,\.week-strip\{flex-wrap:wrap;overflow-x:visible\}/);

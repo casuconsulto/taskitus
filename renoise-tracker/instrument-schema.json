@@ -1,0 +1,1445 @@
+{
+  "schema": "trackist-instrument-schema/1",
+  "engines": {
+    "drum": {
+      "live": true,
+      "params": [
+        {
+          "id": "basePitch",
+          "label": "base pitch",
+          "min": 20,
+          "max": 2000,
+          "curve": "log",
+          "default": 48,
+          "scope": "voice",
+          "unit": "hz"
+        },
+        {
+          "id": "startPitch",
+          "label": "start pitch",
+          "min": 20,
+          "max": 4000,
+          "curve": "log",
+          "default": 180,
+          "scope": "voice",
+          "unit": "hz"
+        },
+        {
+          "id": "pitchDecay",
+          "label": "pitch decay",
+          "min": 1,
+          "max": 200,
+          "curve": "log",
+          "default": 28,
+          "scope": "voice",
+          "unit": "/s"
+        },
+        {
+          "id": "toneDecay",
+          "label": "tone decay",
+          "min": 0.5,
+          "max": 120,
+          "curve": "log",
+          "default": 4,
+          "scope": "voice",
+          "unit": "/s"
+        },
+        {
+          "id": "toneMix",
+          "label": "tone mix",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.8,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "noiseCutoff",
+          "label": "noise cutoff",
+          "min": 100,
+          "max": 16000,
+          "curve": "log",
+          "default": 3200,
+          "scope": "voice",
+          "unit": "hz"
+        },
+        {
+          "id": "noiseReso",
+          "label": "noise reso",
+          "min": 0.5,
+          "max": 20,
+          "curve": "log",
+          "default": 1.5,
+          "scope": "voice",
+          "unit": "q"
+        },
+        {
+          "id": "noiseDecay",
+          "label": "noise decay",
+          "min": 0.5,
+          "max": 160,
+          "curve": "log",
+          "default": 14,
+          "scope": "voice",
+          "unit": "/s"
+        },
+        {
+          "id": "noiseMix",
+          "label": "noise mix",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.5,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "clickLevel",
+          "label": "click",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.4,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "snap",
+          "label": "snap",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.5,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "drive",
+          "label": "drive",
+          "min": 1,
+          "max": 4,
+          "curve": "linear",
+          "default": 1.3,
+          "scope": "instrument",
+          "unit": "x"
+        },
+        {
+          "id": "bodyDecay",
+          "label": "body decay",
+          "min": 0.5,
+          "max": 120,
+          "curve": "log",
+          "default": 3.5,
+          "scope": "voice",
+          "unit": "/s"
+        }
+      ],
+      "settings": {
+        "model": [
+          "kick",
+          "snare",
+          "hihat-closed",
+          "hihat-open",
+          "clap",
+          "tom",
+          "rimshot",
+          "crash"
+        ],
+        "toneWave": [
+          "sine",
+          "triangle",
+          "square",
+          "saw",
+          "metallic",
+          "fm"
+        ],
+        "noiseType": [
+          "white",
+          "pink",
+          "metallic"
+        ],
+        "noiseFilterType": [
+          "lp",
+          "bp",
+          "hp"
+        ]
+      },
+      "presets": [
+        {
+          "id": "808-kick",
+          "name": "808 Sub Kick",
+          "params": {
+            "basePitch": 48,
+            "startPitch": 160,
+            "pitchDecay": 28,
+            "bodyDecay": 3,
+            "clickLevel": 0.5,
+            "drive": 1.4
+          },
+          "settings": {
+            "model": "kick"
+          }
+        },
+        {
+          "id": "909-kick",
+          "name": "909 Punch Kick",
+          "params": {
+            "basePitch": 54,
+            "startPitch": 240,
+            "pitchDecay": 35,
+            "bodyDecay": 4.5,
+            "clickLevel": 0.9,
+            "drive": 1.6
+          },
+          "settings": {
+            "model": "kick"
+          }
+        },
+        {
+          "id": "808-snare",
+          "name": "808 Snare",
+          "params": {
+            "basePitch": 180,
+            "bodyDecay": 22,
+            "noiseDecay": 14,
+            "snap": 0.7,
+            "noiseCutoff": 2600
+          },
+          "settings": {
+            "model": "snare"
+          }
+        },
+        {
+          "id": "acoustic-snare",
+          "name": "Tight Snare",
+          "params": {
+            "basePitch": 220,
+            "bodyDecay": 30,
+            "noiseDecay": 20,
+            "snap": 0.85,
+            "noiseCutoff": 3800
+          },
+          "settings": {
+            "model": "snare"
+          }
+        },
+        {
+          "id": "closed-hat",
+          "name": "Closed Hi-Hat",
+          "params": {
+            "toneDecay": 38,
+            "noiseDecay": 38,
+            "bodyDecay": 38,
+            "noiseCutoff": 7500
+          },
+          "settings": {
+            "model": "hihat-closed"
+          }
+        },
+        {
+          "id": "open-hat",
+          "name": "Open Hi-Hat",
+          "params": {
+            "toneDecay": 5.5,
+            "noiseDecay": 5.5,
+            "bodyDecay": 5.5,
+            "noiseCutoff": 7200
+          },
+          "settings": {
+            "model": "hihat-open"
+          }
+        },
+        {
+          "id": "808-clap",
+          "name": "808 Hand Clap",
+          "params": {
+            "toneDecay": 8,
+            "noiseDecay": 8,
+            "bodyDecay": 8,
+            "noiseCutoff": 1400
+          },
+          "settings": {
+            "model": "clap"
+          }
+        },
+        {
+          "id": "low-tom",
+          "name": "Low Tom",
+          "params": {
+            "basePitch": 98,
+            "toneDecay": 4.5,
+            "noiseDecay": 4.5,
+            "bodyDecay": 4.5,
+            "startPitch": 313.6
+          },
+          "settings": {
+            "model": "tom"
+          }
+        },
+        {
+          "id": "hi-tom",
+          "name": "High Tom",
+          "params": {
+            "basePitch": 165,
+            "toneDecay": 5.5,
+            "noiseDecay": 5.5,
+            "bodyDecay": 5.5,
+            "startPitch": 461.99999999999994
+          },
+          "settings": {
+            "model": "tom"
+          }
+        },
+        {
+          "id": "rimshot",
+          "name": "Rimshot Ping",
+          "params": {
+            "basePitch": 1650
+          },
+          "settings": {
+            "model": "rimshot"
+          }
+        },
+        {
+          "id": "crash-cymbal",
+          "name": "Crash Cymbal",
+          "params": {
+            "toneDecay": 1.8,
+            "noiseDecay": 1.8,
+            "bodyDecay": 1.8,
+            "noiseCutoff": 5500
+          },
+          "settings": {
+            "model": "crash"
+          }
+        }
+      ]
+    },
+    "subtractive": {
+      "live": true,
+      "params": [
+        {
+          "id": "cutoff",
+          "label": "cutoff",
+          "min": 40,
+          "max": 12000,
+          "curve": "log",
+          "default": 1800,
+          "scope": "voice",
+          "unit": "hz"
+        },
+        {
+          "id": "resonance",
+          "label": "resonance",
+          "min": 0.5,
+          "max": 20,
+          "curve": "log",
+          "default": 3,
+          "scope": "voice",
+          "unit": "q"
+        },
+        {
+          "id": "filterEnvAmt",
+          "label": "filter env",
+          "min": -1,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.6,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "filterDecay",
+          "label": "filter decay",
+          "min": 0.01,
+          "max": 4,
+          "curve": "log",
+          "default": 0.6,
+          "scope": "voice",
+          "unit": "s"
+        },
+        {
+          "id": "drive",
+          "label": "drive",
+          "min": 1,
+          "max": 4,
+          "curve": "linear",
+          "default": 1,
+          "scope": "instrument",
+          "unit": "x"
+        },
+        {
+          "id": "osc2Mix",
+          "label": "osc2 mix",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.5,
+          "scope": "instrument",
+          "unit": ""
+        },
+        {
+          "id": "osc2Detune",
+          "label": "osc2 detune",
+          "min": -50,
+          "max": 50,
+          "curve": "linear",
+          "default": 12,
+          "scope": "instrument",
+          "unit": "cents"
+        },
+        {
+          "id": "subLevel",
+          "label": "sub level",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.2,
+          "scope": "instrument",
+          "unit": ""
+        },
+        {
+          "id": "ampAttack",
+          "label": "amp attack",
+          "min": 0.001,
+          "max": 2,
+          "curve": "log",
+          "default": 0.01,
+          "scope": "voice",
+          "unit": "s"
+        },
+        {
+          "id": "ampDecay",
+          "label": "amp decay",
+          "min": 0.01,
+          "max": 4,
+          "curve": "log",
+          "default": 0.5,
+          "scope": "voice",
+          "unit": "s"
+        },
+        {
+          "id": "ampSustain",
+          "label": "amp sustain",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.7,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "ampRelease",
+          "label": "amp release",
+          "min": 0.01,
+          "max": 4,
+          "curve": "log",
+          "default": 0.3,
+          "scope": "voice",
+          "unit": "s"
+        }
+      ],
+      "settings": {
+        "osc1Type": [
+          "saw",
+          "square",
+          "sine",
+          "triangle",
+          "pulse"
+        ],
+        "osc2Type": [
+          "saw",
+          "square",
+          "sine",
+          "triangle",
+          "pulse"
+        ],
+        "filterType": [
+          "lp",
+          "hp",
+          "bp"
+        ],
+        "subOctave": [
+          1,
+          2
+        ]
+      },
+      "presets": [
+        {
+          "id": "reese-bass",
+          "name": "Reese Bass",
+          "params": {
+            "osc2Mix": 0.5,
+            "subLevel": 0.4,
+            "cutoff": 900,
+            "resonance": 2.5,
+            "filterEnvAmt": 0.4,
+            "filterDecay": 0.8,
+            "ampSustain": 0.8,
+            "drive": 1.4,
+            "osc2Detune": 18
+          },
+          "settings": {
+            "osc1Type": "saw",
+            "osc2Type": "saw"
+          }
+        },
+        {
+          "id": "acid-303",
+          "name": "Acid 303 Saw",
+          "params": {
+            "osc2Mix": 0,
+            "subLevel": 0,
+            "cutoff": 650,
+            "resonance": 6,
+            "filterEnvAmt": 0.9,
+            "filterDecay": 0.35,
+            "ampSustain": 0.4,
+            "drive": 1.8
+          },
+          "settings": {
+            "osc1Type": "saw",
+            "osc2Type": "saw"
+          }
+        },
+        {
+          "id": "warm-pad",
+          "name": "Warm Analog Pad",
+          "params": {
+            "osc2Mix": 0.4,
+            "subLevel": 0.2,
+            "cutoff": 1400,
+            "resonance": 1.5,
+            "filterEnvAmt": 0.3,
+            "filterDecay": 1,
+            "ampAttack": 0.2,
+            "ampSustain": 0.85,
+            "ampRelease": 0.5,
+            "osc2Detune": 12
+          },
+          "settings": {
+            "osc1Type": "saw",
+            "osc2Type": "triangle"
+          }
+        },
+        {
+          "id": "vintage-brass",
+          "name": "Vintage Brass",
+          "params": {
+            "osc2Mix": 0.5,
+            "subLevel": 0,
+            "cutoff": 1200,
+            "resonance": 2.2,
+            "filterEnvAmt": 0.7,
+            "filterDecay": 0.6,
+            "ampAttack": 0.06,
+            "ampSustain": 0.7,
+            "osc2Detune": 8
+          },
+          "settings": {
+            "osc1Type": "saw",
+            "osc2Type": "saw"
+          }
+        },
+        {
+          "id": "synth-pluck",
+          "name": "80s Synth Pluck",
+          "params": {
+            "osc2Mix": 0.4,
+            "subLevel": 0.2,
+            "cutoff": 800,
+            "resonance": 4,
+            "filterEnvAmt": 0.85,
+            "filterDecay": 0.3,
+            "ampSustain": 0,
+            "drive": 1.1,
+            "osc2Detune": 10
+          },
+          "settings": {
+            "osc1Type": "square",
+            "osc2Type": "saw"
+          }
+        }
+      ]
+    },
+    "additive": {
+      "live": false,
+      "params": [
+        {
+          "id": "h1",
+          "label": "partial 1",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 1,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "h2",
+          "label": "partial 2",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.5,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "h3",
+          "label": "partial 3",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.25,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "h4",
+          "label": "partial 4",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.15,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "h5",
+          "label": "partial 5",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.1,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "h6",
+          "label": "partial 6",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.05,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "h7",
+          "label": "partial 7",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.02,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "h8",
+          "label": "partial 8",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.01,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "inharmonicity",
+          "label": "inharmonicity",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "damping",
+          "label": "damping",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.25,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "decay",
+          "label": "decay",
+          "min": 0.05,
+          "max": 4,
+          "curve": "log",
+          "default": 1.2,
+          "scope": "voice",
+          "unit": "s"
+        },
+        {
+          "id": "sustain",
+          "label": "sustain",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.4,
+          "scope": "voice",
+          "unit": ""
+        }
+      ],
+      "settings": {},
+      "presets": [
+        {
+          "id": "drawbar-organ",
+          "name": "Drawbar Organ",
+          "params": {
+            "inharmonicity": 0,
+            "damping": 0.05,
+            "decay": 1.5,
+            "sustain": 0.85,
+            "h1": 1,
+            "h2": 0.8,
+            "h3": 0.7,
+            "h4": 0.9,
+            "h5": 0.5,
+            "h6": 0.4,
+            "h7": 0.2,
+            "h8": 0.1
+          },
+          "settings": {}
+        },
+        {
+          "id": "church-bell",
+          "name": "Tubular Bell",
+          "params": {
+            "inharmonicity": 0.45,
+            "damping": 0.4,
+            "decay": 1.8,
+            "sustain": 0,
+            "h1": 1,
+            "h2": 0.9,
+            "h3": 0.7,
+            "h4": 0.5,
+            "h5": 0.4,
+            "h6": 0.3,
+            "h7": 0.2,
+            "h8": 0.15
+          },
+          "settings": {}
+        },
+        {
+          "id": "electric-piano",
+          "name": "EP Tine",
+          "params": {
+            "inharmonicity": 0.08,
+            "damping": 0.5,
+            "decay": 1.2,
+            "sustain": 0.3,
+            "h1": 1,
+            "h2": 0.7,
+            "h3": 0.1,
+            "h4": 0.4,
+            "h5": 0.05,
+            "h6": 0.15,
+            "h7": 0.02,
+            "h8": 0.01
+          },
+          "settings": {}
+        },
+        {
+          "id": "gamelan-chime",
+          "name": "Gamelan Chime",
+          "params": {
+            "inharmonicity": 0.7,
+            "damping": 0.3,
+            "decay": 1.6,
+            "sustain": 0.05,
+            "h1": 1,
+            "h2": 0.8,
+            "h3": 0.6,
+            "h4": 0.5,
+            "h5": 0.7,
+            "h6": 0.4,
+            "h7": 0.3,
+            "h8": 0.2
+          },
+          "settings": {}
+        },
+        {
+          "id": "pure-sine",
+          "name": "Harmonic Flute",
+          "params": {
+            "inharmonicity": 0,
+            "damping": 0.1,
+            "decay": 1,
+            "sustain": 0.7,
+            "h1": 1,
+            "h2": 0.3,
+            "h3": 0.1,
+            "h4": 0.05,
+            "h5": 0,
+            "h6": 0,
+            "h7": 0,
+            "h8": 0
+          },
+          "settings": {}
+        }
+      ]
+    },
+    "fm": {
+      "live": false,
+      "params": [
+        {
+          "id": "ratio",
+          "label": "mod ratio",
+          "min": 0.25,
+          "max": 16,
+          "curve": "log",
+          "default": 1,
+          "scope": "voice",
+          "unit": "x"
+        },
+        {
+          "id": "modIndex",
+          "label": "mod index",
+          "min": 0,
+          "max": 12,
+          "curve": "linear",
+          "default": 3.5,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "modDecay",
+          "label": "mod decay",
+          "min": 0.01,
+          "max": 4,
+          "curve": "log",
+          "default": 0.8,
+          "scope": "voice",
+          "unit": "s"
+        },
+        {
+          "id": "feedback",
+          "label": "feedback",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "ampAttack",
+          "label": "amp attack",
+          "min": 0.001,
+          "max": 2,
+          "curve": "log",
+          "default": 0.005,
+          "scope": "voice",
+          "unit": "s"
+        },
+        {
+          "id": "ampDecay",
+          "label": "amp decay",
+          "min": 0.01,
+          "max": 4,
+          "curve": "log",
+          "default": 0.8,
+          "scope": "voice",
+          "unit": "s"
+        },
+        {
+          "id": "ampSustain",
+          "label": "amp sustain",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.3,
+          "scope": "voice",
+          "unit": ""
+        }
+      ],
+      "settings": {},
+      "presets": [
+        {
+          "id": "solid-bass",
+          "name": "Solid FM Bass",
+          "params": {
+            "ratio": 1,
+            "modIndex": 4.5,
+            "modDecay": 0.35,
+            "feedback": 0.2,
+            "ampAttack": 0.005,
+            "ampDecay": 0.5,
+            "ampSustain": 0.2
+          },
+          "settings": {}
+        },
+        {
+          "id": "fm-bell",
+          "name": "FM Tubular Bell",
+          "params": {
+            "ratio": 3.5,
+            "modIndex": 6,
+            "modDecay": 0.8,
+            "feedback": 0.1,
+            "ampAttack": 0.002,
+            "ampDecay": 1.4,
+            "ampSustain": 0
+          },
+          "settings": {}
+        },
+        {
+          "id": "fm-marimba",
+          "name": "FM Marimba",
+          "params": {
+            "ratio": 4,
+            "modIndex": 5,
+            "modDecay": 0.15,
+            "feedback": 0,
+            "ampAttack": 0.002,
+            "ampDecay": 0.4,
+            "ampSustain": 0
+          },
+          "settings": {}
+        },
+        {
+          "id": "dark-drone",
+          "name": "Dark Metallic Drone",
+          "params": {
+            "ratio": 1.414,
+            "modIndex": 3,
+            "modDecay": 1.5,
+            "feedback": 0.5,
+            "ampAttack": 0.1,
+            "ampDecay": 1.2,
+            "ampSustain": 0.8
+          },
+          "settings": {}
+        },
+        {
+          "id": "fm-epiano",
+          "name": "DX Electric Piano",
+          "params": {
+            "ratio": 2,
+            "modIndex": 3.2,
+            "modDecay": 0.6,
+            "feedback": 0.15,
+            "ampAttack": 0.005,
+            "ampDecay": 1,
+            "ampSustain": 0.4
+          },
+          "settings": {}
+        }
+      ]
+    },
+    "basic": {
+      "live": false,
+      "params": [
+        {
+          "id": "pulseWidth",
+          "label": "pulse width",
+          "min": 0.05,
+          "max": 0.95,
+          "curve": "linear",
+          "default": 0.5,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "pitchModSt",
+          "label": "pitch mod",
+          "min": -36,
+          "max": 36,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": "st"
+        },
+        {
+          "id": "pitchModSpeed",
+          "label": "pitch mod speed",
+          "min": 1,
+          "max": 100,
+          "curve": "log",
+          "default": 20,
+          "scope": "voice",
+          "unit": "/s"
+        },
+        {
+          "id": "ampAttack",
+          "label": "amp attack",
+          "min": 0.001,
+          "max": 2,
+          "curve": "log",
+          "default": 0.005,
+          "scope": "voice",
+          "unit": "s"
+        },
+        {
+          "id": "ampDecay",
+          "label": "amp decay",
+          "min": 0.01,
+          "max": 4,
+          "curve": "log",
+          "default": 0.6,
+          "scope": "voice",
+          "unit": "s"
+        },
+        {
+          "id": "ampSustain",
+          "label": "amp sustain",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.5,
+          "scope": "voice",
+          "unit": ""
+        }
+      ],
+      "settings": {
+        "wave": [
+          "sine",
+          "saw",
+          "square",
+          "pulse",
+          "triangle",
+          "noise"
+        ]
+      },
+      "presets": [
+        {
+          "id": "pure-sub",
+          "name": "Pure Sine Sub",
+          "params": {
+            "ampAttack": 0.01,
+            "ampDecay": 0.8,
+            "ampSustain": 0.85
+          },
+          "settings": {
+            "wave": "sine"
+          }
+        },
+        {
+          "id": "saw-lead",
+          "name": "Classic Saw Lead",
+          "params": {
+            "ampAttack": 0.02,
+            "ampDecay": 0.6,
+            "ampSustain": 0.75
+          },
+          "settings": {
+            "wave": "saw"
+          }
+        },
+        {
+          "id": "chip-pulse-25",
+          "name": "Chip Pulse (25%)",
+          "params": {
+            "pulseWidth": 0.25,
+            "ampAttack": 0.005,
+            "ampDecay": 0.4,
+            "ampSustain": 0.6
+          },
+          "settings": {
+            "wave": "pulse"
+          }
+        },
+        {
+          "id": "square-pluck",
+          "name": "Square Pluck",
+          "params": {
+            "ampAttack": 0.002,
+            "ampDecay": 0.25,
+            "ampSustain": 0
+          },
+          "settings": {
+            "wave": "square"
+          }
+        },
+        {
+          "id": "pitch-drop-laser",
+          "name": "Pitch Drop Laser",
+          "params": {
+            "pitchModSt": 24,
+            "pitchModSpeed": 35,
+            "ampAttack": 0.002,
+            "ampDecay": 0.35,
+            "ampSustain": 0
+          },
+          "settings": {
+            "wave": "triangle"
+          }
+        }
+      ]
+    },
+    "sfxr": {
+      "live": false,
+      "params": [
+        {
+          "id": "p_base_freq",
+          "label": "base freq",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.3,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_freq_limit",
+          "label": "freq limit",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_freq_ramp",
+          "label": "freq ramp",
+          "min": -1,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_freq_dramp",
+          "label": "freq dramp",
+          "min": -1,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_duty",
+          "label": "duty",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_duty_ramp",
+          "label": "duty ramp",
+          "min": -1,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_vib_strength",
+          "label": "vib strength",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_vib_speed",
+          "label": "vib speed",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_env_attack",
+          "label": "env attack",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_env_sustain",
+          "label": "env sustain",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.25,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_env_decay",
+          "label": "env decay",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0.35,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_env_punch",
+          "label": "env punch",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_lpf_resonance",
+          "label": "lpf resonance",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_lpf_freq",
+          "label": "lpf freq",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 1,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_lpf_ramp",
+          "label": "lpf ramp",
+          "min": -1,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_hpf_freq",
+          "label": "hpf freq",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_hpf_ramp",
+          "label": "hpf ramp",
+          "min": -1,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_pha_offset",
+          "label": "pha offset",
+          "min": -1,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_pha_ramp",
+          "label": "pha ramp",
+          "min": -1,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_repeat_speed",
+          "label": "repeat speed",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_arp_speed",
+          "label": "arp speed",
+          "min": 0,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        },
+        {
+          "id": "p_arp_mod",
+          "label": "arp mod",
+          "min": -1,
+          "max": 1,
+          "curve": "linear",
+          "default": 0,
+          "scope": "voice",
+          "unit": ""
+        }
+      ],
+      "settings": {
+        "waveType": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "presets": [
+        {
+          "id": "coin",
+          "name": "SFXR Coin",
+          "params": {
+            "p_base_freq": 0.5,
+            "p_duty": 0.3,
+            "p_env_sustain": 0.08,
+            "p_env_decay": 0.275,
+            "p_arp_speed": 0.575,
+            "p_arp_mod": 0.7
+          },
+          "settings": {
+            "waveType": 0
+          }
+        },
+        {
+          "id": "laser",
+          "name": "SFXR Laser",
+          "params": {
+            "p_base_freq": 0.725,
+            "p_freq_limit": 0.15,
+            "p_freq_ramp": -0.475,
+            "p_duty": 0.25,
+            "p_env_sustain": 0.12,
+            "p_env_decay": 0.17
+          },
+          "settings": {
+            "waveType": 1
+          }
+        },
+        {
+          "id": "explosion",
+          "name": "SFXR Explosion",
+          "params": {
+            "p_base_freq": 0.25,
+            "p_freq_ramp": 0,
+            "p_env_sustain": 0.195,
+            "p_env_punch": 0.6,
+            "p_env_decay": 0.525,
+            "p_lpf_freq": 0.7,
+            "p_lpf_ramp": -0.25
+          },
+          "settings": {
+            "waveType": 3
+          }
+        },
+        {
+          "id": "powerup",
+          "name": "SFXR Powerup",
+          "params": {
+            "p_base_freq": 0.345,
+            "p_freq_ramp": 0.46,
+            "p_duty": 0.2,
+            "p_env_sustain": 0.255,
+            "p_env_decay": 0.225
+          },
+          "settings": {
+            "waveType": 0
+          }
+        },
+        {
+          "id": "hit",
+          "name": "SFXR Hit",
+          "params": {
+            "p_base_freq": 0.6,
+            "p_freq_ramp": -0.5,
+            "p_duty": 0.1,
+            "p_env_sustain": 0.075,
+            "p_env_punch": 0.2,
+            "p_env_decay": 0.14
+          },
+          "settings": {
+            "waveType": 3
+          }
+        },
+        {
+          "id": "jump",
+          "name": "SFXR Jump",
+          "params": {
+            "p_base_freq": 0.45,
+            "p_freq_ramp": 0.45,
+            "p_duty": 0.3,
+            "p_env_sustain": 0.15,
+            "p_env_decay": 0.225
+          },
+          "settings": {
+            "waveType": 0
+          }
+        },
+        {
+          "id": "blip",
+          "name": "SFXR Blip",
+          "params": {
+            "p_base_freq": 0.525,
+            "p_duty": 0.2,
+            "p_env_sustain": 0.075,
+            "p_env_decay": 0.09
+          },
+          "settings": {
+            "waveType": 0
+          }
+        }
+      ]
+    }
+  },
+  "meta": {
+    "params": [
+      {
+        "id": "velocityCurve",
+        "label": "velocity curve",
+        "min": 0,
+        "max": 1,
+        "curve": "linear",
+        "default": 0.5,
+        "scope": "instrument",
+        "unit": ""
+      },
+      {
+        "id": "layerMix",
+        "label": "layer mix",
+        "min": 0,
+        "max": 1,
+        "curve": "linear",
+        "default": 1,
+        "scope": "instrument",
+        "unit": ""
+      }
+    ],
+    "mapping_types": [
+      "kit",
+      "layer",
+      "split"
+    ]
+  }
+}

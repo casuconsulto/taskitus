@@ -6,18 +6,20 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=inst-4';
-import { isSpcBytes } from './engines/spc-core.js?v=inst-4';
-import { SpcPlayer } from './engines/spc-player.js?v=inst-4';
-import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=inst-4';
-import { GbsPlayer } from './engines/gbs-player.js?v=inst-4';
-import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=inst-4';
-import { NsfPlayer } from './engines/nsf-player.js?v=inst-4';
-import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=inst-4';
-import { VgmPlayer } from './engines/vgm-player.js?v=inst-4';
-import { createSpcStage } from './spc-stage.js?v=inst-4';
-import { projectSongToSong, isProjectId, PROJECT_API_BASE, loadProjectAssets, loadInstrumentIndex } from './project-song.js?v=inst-4';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=inst-4';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=sid-inst-1';
+import { isSpcBytes } from './engines/spc-core.js?v=sid-inst-1';
+import { SpcPlayer } from './engines/spc-player.js?v=sid-inst-1';
+import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=sid-inst-1';
+import { GbsPlayer } from './engines/gbs-player.js?v=sid-inst-1';
+import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=sid-inst-1';
+import { NsfPlayer } from './engines/nsf-player.js?v=sid-inst-1';
+import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=sid-inst-1';
+import { VgmPlayer } from './engines/vgm-player.js?v=sid-inst-1';
+import { isSidBytes, parseSidHeader } from './engines/sid-core.js?v=sid-inst-1';
+import { SidPlayer } from './engines/sid-player.js?v=sid-inst-1';
+import { createSpcStage } from './spc-stage.js?v=sid-inst-1';
+import { projectSongToSong, isProjectId, PROJECT_API_BASE, loadProjectAssets, loadInstrumentIndex } from './project-song.js?v=sid-inst-1';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=sid-inst-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -342,6 +344,10 @@ class WebTrackerApp {
     // register-log playback, memory only like the other sets.
     this.vgmSets = [];
     this.currentVgmTrackId = null;
+    // user .sid sets (oz dec 23 naxt): psid/rsid subsongs,
+    // memory only like the other engine sets.
+    this.sidSets = [];
+    this.currentSidTrackId = null;
     this.bindEvents();
     this.initSynthLab();
     this.setupAudioCallbacks();
@@ -793,7 +799,7 @@ class WebTrackerApp {
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         const file = e.dataTransfer.files[0];
         const buf = await file.arrayBuffer();
-        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc|rsn|rar|gbs|nsf|nsfe|vgm|vgz)$/i)) {
+        if (file.name.match(/\.(xrns|mod|xm|s3m|it|spc|rsn|rar|gbs|nsf|nsfe|vgm|vgz|sid)$/i)) {
           this.setCurrentLibraryItem(null);
           this.loadXrnsData(new Uint8Array(buf), file.name);
         } else if (file.name.match(/\.(wav|flac|ogg|mp3)$/i)) {
@@ -2652,6 +2658,116 @@ class WebTrackerApp {
   }
 
 
+  // .sid c64 set (oz dec 23 naxt): one file, subsongs are
+  // queue rows. player mode plays via SidPlayer; editor mode
+  // lists subsongs + metadata and refuses editing plainly.
+  buildSidSet(uint8Array, fileName) {
+    const h = parseSidHeader(uint8Array);
+    const base = String(fileName || 'set.sid').replace(/\.sid$/i, '');
+    let hash = 2166136261;
+    const seed = `${fileName}|${uint8Array.length}|${h.title}|${h.songs}`;
+    for (let i = 0; i < seed.length; i++) {
+      hash ^= seed.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const setId = `sid-${(hash >>> 0).toString(36)}`;
+    const containerTitle = h.title || base;
+    const tracks = Array.from({ length: h.songs }, (_, i) => ({
+      id: `${setId}:${i}`,
+      source: 'sid',
+      format: 'sid',
+      name: fileName,
+      title: h.songs > 1 ? `${containerTitle} #${i + 1}` : containerTitle,
+      game: containerTitle,
+      artist: h.artist || '',
+      durationMs: h.subsongs?.[i]?.durationMs || 0,
+      size: uint8Array.length,
+      path: `sid://${setId}/${i}`,
+      containerId: setId,
+      containerTitle,
+      subsongIndex: i,
+      channels: h.chips.length * 3,
+      bytes: uint8Array,
+    }));
+    return { setId, containerTitle, fileName, tracks,
+      firstSong: h.startSong || 0,
+      header: h };
+  }
+
+  async loadSidData(uint8Array, fileName, opts = {}) {
+    let set = opts.sidItem
+      ? (this.sidSets || []).find((gs) =>
+          gs.tracks.some((t) => t.id === opts.sidItem.id))
+      : null;
+    if (!set) {
+      set = this.buildSidSet(uint8Array, fileName);
+      this.sidSets = [set,
+        ...(this.sidSets || []).filter((gs) => gs.setId !== set.setId)];
+    }
+    const track = opts.sidItem || set.tracks[set.firstSong];
+    this.vfsExpandedGroups.add(libraryGroupKeyForItem(track));
+    if (!opts.sidItem) {
+      this.setCurrentLibraryItem(null);
+      this.vfsFilterFmt = 'ALL';
+      if (this.dom.vfsFilterPills) {
+        this.dom.vfsFilterPills.forEach((pill) =>
+          pill.classList.toggle('active',
+            (pill.dataset.fmt || 'ALL') === 'ALL'));
+      }
+      this.renderVfsTree();
+      window.dispatchEvent(new CustomEvent('trackist:sid-loaded',
+        { detail: { fileName, setId: set.setId,
+          containerTitle: set.containerTitle,
+          trackCount: set.tracks.length,
+          firstSong: set.firstSong } }));
+      this.selectVfsItem(track);
+      if (this.isPlayerMode()) return this.loadSelectedVfsItem();
+      alert(`"${fileName}" is a sid c64 set: playable in ` +
+        'player mode, not editable as a tracker song. its ' +
+        `${set.tracks.length} subsong(s) are listed in the ` +
+        'explorer; metadata only in the editor.');
+      return true;
+    }
+    if (!this.isPlayerMode()) {
+      alert(`"${fileName}" is a sid c64 set: playable in ` +
+        'player mode, not editable as a tracker song.');
+      return false;
+    }
+    this.audio.stop();
+    if (this.enginePlayer) this.enginePlayer.dispose();
+    this.enginePlayer = new SidPlayer(this.audio, uint8Array,
+      fileName, track.subsongIndex);
+    this.engineKind = 'sid';
+    // embedded v5 duration when present; else policy cap so
+    // advance; repeat-one restarts the subsong at the cap.
+    this.enginePlayer.policySeconds = 180;
+    const m = this.enginePlayer.metadata || {};
+    const title = (track.title || m.title || fileName).toLowerCase();
+    const artist = (m.artist || 'commodore 64').toLowerCase();
+    this.dom.songTitle.textContent = `${title} — ${artist} (sid)`;
+    document.title = `${title} — ${artist} · trackist player`;
+    this.enginePlayer.onEnded = () => {
+      window.dispatchEvent(new CustomEvent('trackist:engine-ended',
+        { detail: { engine: 'sid' } }));
+    };
+    this.enginePlayer.onStateChange = (playing) => {
+      this.audio.isPlaying = playing;
+      this.audio._mediaPlayWanted = playing;
+      if (this.dom.btnPlay) {
+        this.dom.btnPlay.classList.toggle('active', playing);
+        this.dom.btnPlay.textContent = playing ? '⏸ PAUSE' : '▶ PLAY';
+      }
+    };
+    this.currentSidTrackId = track.id;
+    this.renderEnginePanel({ ...m, title: track.title,
+      game: set.containerTitle }, fileName);
+    window.dispatchEvent(new CustomEvent('trackist:sid-track-loaded',
+      { detail: { fileName, trackId: track.id,
+        subsongIndex: track.subsongIndex, metadata: m } }));
+    return true;
+  }
+
+
   // .vgm/.vgz register log (oz dec 23 "next"): one track per
   // file, sn76489+ym2612 subset engine, gd3 metadata, intrinsic
   // total+loop duration. player mode plays via VgmPlayer;
@@ -2777,7 +2893,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=inst-4');
+      const { decodeRsnSet } = await import('./rsn.js?v=sid-inst-1');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];
@@ -2827,9 +2943,13 @@ class WebTrackerApp {
       if (!opts.gbsItem) this.currentGbsTrackId = null;
       if (!opts.nsfItem) this.currentNsfTrackId = null;
       if (!opts.vgmItem) this.currentVgmTrackId = null;
+      if (!opts.sidItem) this.currentSidTrackId = null;
       if (opts.vgmItem || isVgmBytes(uint8Array) ||
           /\.vg[zm]$/i.test(fileName || '')) {
         return this.loadVgmData(uint8Array, fileName, opts);
+      }
+      if (opts.sidItem || isSidBytes(uint8Array) || /\.sid$/i.test(fileName || '')) {
+        return this.loadSidData(uint8Array, fileName, opts);
       }
       if (isNsfBytes(uint8Array) || /\.nsfe?$/i.test(fileName || '')) {
         return this.loadNsfData(uint8Array, fileName, opts);
@@ -4458,6 +4578,11 @@ class WebTrackerApp {
         gs.tracks.some((t) => t.id === this.currentVgmTrackId));
       if (set) return set.tracks.filter(matchesQuery);
     }
+    if (this.currentSidTrackId) {
+      const set = (this.sidSets || []).find((gs) =>
+        gs.tracks.some((t) => t.id === this.currentSidTrackId));
+      if (set) return set.tracks.filter(matchesQuery);
+    }
     let items;
     if (filterFmt === 'DEMO') items = this.demoItemsAll().filter(matchesQuery);
     else if (filterFmt === 'USER') {
@@ -4466,7 +4591,8 @@ class WebTrackerApp {
         ...(this.rsnSets || []).flatMap((rs) => rs.tracks),
         ...(this.gbsSets || []).flatMap((gs) => gs.tracks),
         ...(this.nsfSets || []).flatMap((gs) => gs.tracks),
-        ...(this.vgmSets || []).flatMap((gs) => gs.tracks)]
+        ...(this.vgmSets || []).flatMap((gs) => gs.tracks),
+        ...(this.sidSets || []).flatMap((gs) => gs.tracks)]
         .filter(matchesQuery);
     } else if (filterFmt === 'ALL') {
       items = [...this.librarySearchMatches(query)];
@@ -4541,6 +4667,7 @@ class WebTrackerApp {
     this.currentGbsTrackId = null;
     this.currentNsfTrackId = null;
     this.currentVgmTrackId = null;
+    this.currentSidTrackId = null;
     this.song = projectSongToSong(project);
     const item = { id, source: 'project',
       title: project.title || this.song.global.songName,
@@ -4908,7 +5035,9 @@ class WebTrackerApp {
         (this.currentNsfTrackId && group.tracks.some(
           (t) => t.id === this.currentNsfTrackId)) ||
         (this.currentVgmTrackId && group.tracks.some(
-          (t) => t.id === this.currentVgmTrackId)));
+          (t) => t.id === this.currentVgmTrackId)) ||
+        (this.currentSidTrackId && group.tracks.some(
+          (t) => t.id === this.currentSidTrackId)));
       entry.label.textContent = group.label;
       entry.sub.textContent = group.sublabel || '';
       entry.sub.hidden = !group.sublabel;
@@ -5125,6 +5254,37 @@ class WebTrackerApp {
       container.appendChild(vgmFolder);
     }
 
+    // 1f. user .sid/.vgz files (memory only, oz dec 23): one
+    // track per file through the same grouped hierarchy.
+    if ((this.sidSets || []).length &&
+        ['ALL', 'USER', 'SID'].includes(filterFmt)) {
+      const sidFolder = document.createElement('div');
+      sidFolder.className = 'vfs-tree-group vfs-sid-group';
+      const sidHeader = document.createElement('div');
+      sidHeader.className = 'vfs-tree-item vfs-folder-header';
+      const sidCount = this.sidSets.reduce(
+        (a, gs) => a + gs.tracks.length, 0);
+      sidHeader.innerHTML =
+        '<span class="vfs-folder-toggle">▼</span>' +
+        '<span class="vfs-icon">🕹️</span>' +
+        '<span class="vfs-name">your .sid sets (memory only)</span>' +
+        `<span class="vfs-meta">${sidCount}</span>`;
+      sidFolder.appendChild(sidHeader);
+      const sidBody = document.createElement('div');
+      sidBody.className = 'vfs-folder-contents';
+      const sidTracks = this.sidSets.flatMap((gs) => gs.tracks)
+        .filter(matchesQuery);
+      if (sidTracks.length) appendGrouped(sidBody, sidTracks);
+      else {
+        const empty = document.createElement('div');
+        empty.className = 'vfs-empty';
+        empty.textContent = 'no matching .sid subsongs';
+        sidBody.appendChild(empty);
+      }
+      sidFolder.appendChild(sidBody);
+      container.appendChild(sidFolder);
+    }
+
     // 2. Library Folder (not under USER/DEMO collection filters)
     if (filterFmt !== 'USER' && filterFmt !== 'DEMO') {
       const libFolder = document.createElement('div');
@@ -5174,7 +5334,7 @@ class WebTrackerApp {
           if (grouped.length) appendGrouped(body, grouped);
         } else {
           // Group by format subfolders
-          const formats = ['MOD', 'XM', 'S3M', 'IT', 'SPC', 'GBS', 'NSF', 'VGM'];
+          const formats = ['MOD', 'XM', 'S3M', 'IT', 'SPC', 'GBS', 'NSF', 'VGM', 'SID'];
           formats.forEach(f => {
             const fItems = libItems.filter(item => (item.format || '').toUpperCase() === f);
             if (fItems.length === 0) return;
@@ -5293,6 +5453,8 @@ class WebTrackerApp {
           ? '.nsf set (memory only)'
           : item.source === 'vgm'
           ? '.vgm file (memory only)'
+          : item.source === 'sid'
+          ? '.sid set (memory only)'
           : item.source === 'user' ? 'User Files (IndexedDB)'
           : (item.demo ? 'Demo' : 'Chiptune Library');
         this.dom.vfsDetailStorage.textContent = `${formatBytes(item.size)} • ${srcTag}`;
@@ -5327,7 +5489,7 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf' || item.source === 'vgm') {
+      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf' || item.source === 'vgm' || item.source === 'sid') {
         uint8Data = item.bytes;
       } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);
@@ -5359,7 +5521,8 @@ class WebTrackerApp {
         item.source === 'rsn' ? { rsnItem: item }
           : item.source === 'gbs' ? { gbsItem: item }
           : item.source === 'nsf' ? { nsfItem: item }
-          : item.source === 'vgm' ? { vgmItem: item } : {});
+          : item.source === 'vgm' ? { vgmItem: item }
+          : item.source === 'sid' ? { sidItem: item } : {});
       if (ok) {
         window.dispatchEvent(new CustomEvent('trackist:song-loaded',
           { detail: { item,
@@ -5387,7 +5550,7 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf' || item.source === 'vgm') {
+      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf' || item.source === 'vgm' || item.source === 'sid') {
         uint8Data = item.bytes;
       } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);
@@ -5438,7 +5601,7 @@ class WebTrackerApp {
 
     try {
       let uint8Data = null;
-      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf' || item.source === 'vgm') {
+      if (item.source === 'rsn' || item.source === 'gbs' || item.source === 'nsf' || item.source === 'vgm' || item.source === 'sid') {
         uint8Data = item.bytes;
       } else if (item.source === 'user') {
         const record = await vfs.readFile(item.path);

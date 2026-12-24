@@ -213,11 +213,26 @@ generated synth saw, named in the load warning with why.
   children with detune/velocity offsets), split (note range
   -> child). children stay ordinary, visible, editable
   instruments; the meta row consolidates them with
-  expand-to-children. pads pane (sidebar PADS tab) is the
-  touch surface over a kit: pads audition with choke, and
-  with rec armed write pad notes at the pattern cursor like
-  the piano. velocityCurve/layerMix are P/Q-addressable meta
-  params. cycle/depth (cap 4) validated on load.
+  expand-to-children. note input follows the selected
+  instrument: a meta instrument turns the footer button and
+  bottom sheet into labelled pads (child + note + choke;
+  split zones and layer stacks get pads too), anything else
+  keeps the piano/scale board. pads audition with choke and
+  write under the piano's rules (rec + note column, or a
+  selected nano step). opening a project selects the cursor
+  track's defaultInstrument, and switching tracks (keyboard,
+  tap/click, nano picker) selects that track's default — a
+  kit template opens on the kit with the pads button up, not
+  on child 00. manual selection sticks until the next track
+  switch; tracks without a default leave selection alone.
+  velocityCurve/layerMix are P/Q-addressable meta params.
+  cycle/depth (cap 4) validated on load.
+- **nano wheel**: scrolling over a nano step scrubs the EDIT
+  parameter by the drag quanta (one notch = one unit: pitch
+  semitone, volume/pan 0x08, delay 0x10, instrument one,
+  effect one type, effect value 0x04); trackpad deltas
+  accumulate, ctrl+wheel stays browser zoom, empty steps
+  place-then-adjust like drag, wheel never removes.
 - **xrns export**: live synth and meta data ride in the
   `TrackistInstrument` extension element; meta exports also
   bake a per-pad fallback — one sample per mapped pad in a
@@ -235,8 +250,8 @@ tests: `node tools/test-instrument-schema.js` (contract),
 `tools/test-drum-synth.js` (drum voice/commands),
 `tools/test-meta.js` (mapping/choke/cycle/pads/export),
 `tools/test-instruments-browser.js` (headless: specified
-project opens distinct + warning-free, pads write, kit
-playback). drum/meta feel is oz's ear/eyeball check.
+project opens distinct + warning-free, load/track-switch
+selection, sheet pads write, nano wheel, kit playback). drum/meta feel is oz's ear/eyeball check.
 
 ## material layer
 

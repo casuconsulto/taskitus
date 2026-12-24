@@ -6,18 +6,18 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=inst-1';
-import { isSpcBytes } from './engines/spc-core.js?v=inst-1';
-import { SpcPlayer } from './engines/spc-player.js?v=inst-1';
-import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=inst-1';
-import { GbsPlayer } from './engines/gbs-player.js?v=inst-1';
-import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=inst-1';
-import { NsfPlayer } from './engines/nsf-player.js?v=inst-1';
-import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=inst-1';
-import { VgmPlayer } from './engines/vgm-player.js?v=inst-1';
-import { createSpcStage } from './spc-stage.js?v=inst-1';
-import { projectSongToSong, isProjectId, PROJECT_API_BASE, loadProjectAssets } from './project-song.js?v=inst-1';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=inst-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=inst-2';
+import { isSpcBytes } from './engines/spc-core.js?v=inst-2';
+import { SpcPlayer } from './engines/spc-player.js?v=inst-2';
+import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=inst-2';
+import { GbsPlayer } from './engines/gbs-player.js?v=inst-2';
+import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=inst-2';
+import { NsfPlayer } from './engines/nsf-player.js?v=inst-2';
+import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=inst-2';
+import { VgmPlayer } from './engines/vgm-player.js?v=inst-2';
+import { createSpcStage } from './spc-stage.js?v=inst-2';
+import { projectSongToSong, isProjectId, PROJECT_API_BASE, loadProjectAssets, loadInstrumentIndex } from './project-song.js?v=inst-2';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=inst-2';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -1026,6 +1026,28 @@ class WebTrackerApp {
   getCurrentInstrument() {
     if (!this.song) return null;
     return this.song.instruments[this.currentInstrumentIdx] || null;
+  }
+
+  // track switch selects the track's defaultInstrument (oz,
+  // dec 23 2026): entering/playing a note in a track plays that
+  // track's instrument, and the bottom sheet follows (drums
+  // track -> kit -> pads button). no default = selection
+  // unchanged. manual selection afterwards sticks until the
+  // next track switch — this only runs on switch, never on
+  // render. returns whether selection changed.
+  selectTrackDefaultInstrument(trackIdx) {
+    const di = loadInstrumentIndex(this.song, trackIdx);
+    if (di === null || di === this.currentInstrumentIdx) {
+      if (di !== null && window.TrackistPiano) {
+        window.TrackistPiano.refreshModality();
+      }
+      return false;
+    }
+    this.currentInstrumentIdx = di;
+    this.currentSampleIdx = 0;
+    this.renderInstruments(); // also refreshes sheet modality
+    this.syncSamplerUI();
+    return true;
   }
 
   getCurrentSample() {
@@ -2609,7 +2631,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=inst-1');
+      const { decodeRsnSet } = await import('./rsn.js?v=inst-2');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];
@@ -3132,7 +3154,7 @@ class WebTrackerApp {
         this.dom.instList.querySelectorAll('.inst-item').forEach(el => el.classList.remove('active'));
         item.classList.add('active');
         this.syncSamplerUI();
-        if (window.TrackistPads) window.TrackistPads.render();
+        if (window.TrackistPiano) window.TrackistPiano.refreshModality();
       });
 
       this.dom.instList.appendChild(item);
@@ -3148,7 +3170,7 @@ class WebTrackerApp {
         }
       }
     });
-    if (window.TrackistPads) window.TrackistPads.render();
+    if (window.TrackistPiano) window.TrackistPiano.refreshModality();
   }
 
   renderMixer() {
@@ -3218,7 +3240,11 @@ class WebTrackerApp {
         const m = /^token-(\d+)-(\d+)-([A-Za-z]+)-(\d+)$/
           .exec(token.id || '');
         if (!m) return;
+        const prevTrack = this.cursor.trackIdx;
         this.cursor.trackIdx = Number(m[1]);
+        if (this.cursor.trackIdx !== prevTrack) {
+          this.selectTrackDefaultInstrument(this.cursor.trackIdx);
+        }
         this.cursor.lineIdx = Number(m[2]);
         this.cursor.colType = m[3];
         this.cursor.colIndex = Number(m[4]);
@@ -3727,6 +3753,7 @@ class WebTrackerApp {
       if (this.cursor.trackIdx > 0) {
         this.cursor.trackIdx--;
         idx = colOrder.length - 1;
+        this.selectTrackDefaultInstrument(this.cursor.trackIdx);
       } else {
         idx = 0;
       }
@@ -3734,6 +3761,7 @@ class WebTrackerApp {
       if (this.cursor.trackIdx < this.song.tracks.length - 1) {
         this.cursor.trackIdx++;
         idx = 0;
+        this.selectTrackDefaultInstrument(this.cursor.trackIdx);
       } else {
         idx = colOrder.length - 1;
       }
@@ -4255,6 +4283,12 @@ class WebTrackerApp {
     }
     this.cursor.lineIdx = 0;
     this.cursor.trackIdx = 0;
+    // selection follows the cursor track's defaultInstrument:
+    // a kit template opens with the kit selected (bottom sheet
+    // shows pads), not index 0 / a previous song's selection.
+    this.currentInstrumentIdx =
+      loadInstrumentIndex(this.song, 0) ?? 0;
+    this.currentSampleIdx = 0;
     try {
       // sample instruments fetch their asset same-origin
       // before decode; a missing asset degrades that one

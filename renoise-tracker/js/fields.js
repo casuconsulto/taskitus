@@ -519,7 +519,13 @@ function auditionCell(field) {
 function tapField(field, pointerType) {
   const a = app();
   if (!a) return;
+  const prevTrack = a.cursor.trackIdx;
   Object.assign(a.cursor, field, { subCol: 0 });
+  // tapping into another track selects its defaultInstrument
+  if (field.trackIdx !== prevTrack &&
+      typeof a.selectTrackDefaultInstrument === 'function') {
+    a.selectTrackDefaultInstrument(field.trackIdx);
+  }
   syncCursor();
   const touchLike = pointerType === 'touch' || pointerType === 'pen';
   if (field.colType === 'note') {

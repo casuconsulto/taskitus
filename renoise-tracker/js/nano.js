@@ -64,6 +64,19 @@
 // EFFECT VALUE mode selects (placing the last-used effect if the
 // step has none) and never clears the effect or touches the note.
 //
+// mouse wheel over a step is the desktop form of the drag
+// (oz, dec 23 2026): hover a step, scroll scrubs the EDIT
+// parameter by the drag quanta — one wheel notch (100px, or 3
+// lines, or a page) is one unit: pitch a semitone, volume/pan
+// 0x08, delay 0x10, instrument one, effect one type in the
+// cycle, effect value 0x04. trackpad deltas accumulate toward
+// the notch so a two-finger swipe scrubs smoothly. wheel up
+// raises, like dragging up. preventDefault only over the step
+// grid; ctrl+wheel stays browser zoom. empty-step placement
+// mirrors drag start (place-then-adjust; pan/delay set the
+// column only; effect modes touch the effect only) and wheel
+// never removes. pitch scrubs audition the note, throttled.
+//
 // integration: this module does not touch app.js. it waits for
 // window.trackerApp, wraps switchSidebarTab / renderPattern /
 // highlightPlayingLine, and owns the NANO tab + panel.
@@ -416,6 +429,8 @@ function renderGrid() {
     btn.addEventListener('pointerup', (e) => onStepPointerUp(e, i, btn));
     btn.addEventListener('pointercancel', (e) => onStepPointerUp(e, i, btn));
     btn.addEventListener('click', () => onStepClick(i));
+    btn.addEventListener('wheel', (e) => onStepWheel(e, i, btn),
+      { passive: false });
     grid.appendChild(btn);
   }
   updateGroupUI();
@@ -853,6 +868,137 @@ function onStepPointerUp(e, step, btn) {
   // not dragging: fall through to the click event = tap semantics
 }
 
+// ---- wheel input: scroll over a step scrubs the EDIT parameter,
+// the mouse form of drag up/down. one notch = one drag quantum.
+// pure accumulator, exported for tests: returns whole units to
+// apply (wheel up positive) and the leftover fraction to carry.
+const WHEEL_NOTCH_PX = 100;
+function wheelUnits(acc, deltaY, deltaMode) {
+  const px = deltaMode === 1 ? deltaY * (WHEEL_NOTCH_PX / 3)
+    : deltaMode === 2 ? deltaY * WHEEL_NOTCH_PX
+    : deltaY;
+  const total = acc - px / WHEEL_NOTCH_PX; // up (negative) raises
+  const units = Math.trunc(total);
+  return { units, acc: total - units };
+}
+
+let wheelAcc = { step: null, param: null, acc: 0 };
+let wheelCommitTimer = null;
+let wheelAuditionAt = 0;
+
+function onStepWheel(e, step, btn) {
+  if (e.ctrlKey || btn.disabled || !song()) return; // zoom stays zoom
+  e.preventDefault();
+  if (wheelAcc.step !== step || wheelAcc.param !== state.param) {
+    wheelAcc = { step, param: state.param, acc: 0 };
+  }
+  const { units, acc } = wheelUnits(wheelAcc.acc,
+    e.deltaY || 0, e.deltaMode || 0);
+  wheelAcc.acc = acc;
+  if (!units) return;
+  applyWheelUnits(step, btn, units);
+}
+
+// placement + base loading mirror drag start, then apply units
+// with the drag quanta. readout paints on the step; the grid
+// re-render + autosave debounce to the end of the scrub so the
+// hovered button is not destroyed mid-gesture.
+function applyWheelUnits(step, btn, units) {
+  state.selectedStep = step;
+  let col = stepColumn(step);
+  const filled = !!(col && col.note && col.note !== '---');
+  if (state.param === 'effect' || state.param === 'effect-value') {
+    const ec = ensureEffect(step);
+    if (!ec) return;
+    if (effectIsEmpty(ec)) {
+      const fx = EFFECTS[Math.max(0, effectIndex(state.effectNum))];
+      ec.number = fx.num;
+      ec.value = fx.def;
+      state.effectNum = fx.num;
+      state.effectValue = fx.def;
+    } else if (effectIndex(ec.number) >= 0) {
+      state.effectNum = EFFECTS[effectIndex(ec.number)].num;
+      const v = parseInt(ec.value, 16);
+      if (!Number.isNaN(v)) state.effectValue = hex2(v);
+    }
+    if (state.param === 'effect') {
+      const base = effectIndex(ec.number) >= 0
+        ? effectIndex(ec.number)
+        : Math.max(0, effectIndex(state.effectNum));
+      const fx = EFFECTS[((base + units) % EFFECTS.length +
+        EFFECTS.length) % EFFECTS.length];
+      ec.number = fx.num;
+      ec.value = fx.def;
+      state.effectNum = fx.num;
+      state.effectValue = fx.def;
+    } else {
+      const v = Math.max(0, Math.min(0xFF,
+        (parseInt(state.effectValue, 16) || 0) + units * 0x04));
+      ec.value = hex2(v);
+      state.effectValue = ec.value;
+    }
+    col = col || { note: '---' };
+  } else if (state.param === 'pan' || state.param === 'delay') {
+    col = ensureColumn(step);
+    if (!col) return;
+    const key = state.param === 'pan' ? 'panning' : 'delay';
+    const cur = parseInt(col[key], 16);
+    const base = Number.isNaN(cur)
+      ? parseInt(state[state.param], 16) || 0 : cur;
+    const quantum = state.param === 'pan' ? 0x08 : 0x10;
+    const cap = state.param === 'pan' ? 0x80 : 0xFF;
+    col[key] = hex2(Math.max(0, Math.min(cap, base + units * quantum)));
+    state[state.param] = col[key];
+  } else {
+    if (!filled) {
+      col = ensureColumn(step);
+      if (!col) return;
+      state.instrument = laneInstrument();
+      col.note = midiNoteToString(state.pitch);
+      col.instrument = hex2(state.instrument);
+      col.volume = state.volume;
+      col.panning = '..';
+      col.delay = '..';
+    }
+    if (state.param === 'pitch') {
+      const midi = Math.max(0, Math.min(119,
+        (stringToMidiNote(col.note) >= 0
+          ? stringToMidiNote(col.note) : state.pitch) + units));
+      col.note = midiNoteToString(midi);
+      state.pitch = midi;
+      const now = Date.now();
+      const a = app();
+      if (a && typeof a.startAudition === 'function' &&
+          now - wheelAuditionAt >= 120) {
+        wheelAuditionAt = now;
+        const inst = parseInt(col.instrument, 16);
+        a.startAudition('nano-wheel',
+          Number.isNaN(inst) ? state.instrument : inst, midi,
+          { gateMs: 350 });
+      }
+    } else if (state.param === 'volume') {
+      const cur = parseInt(col.volume, 16);
+      const base = Number.isNaN(cur) ? parseInt(state.volume, 16) || 0 : cur;
+      col.volume = hex2(Math.max(0, Math.min(0x80, base + units * 0x08)));
+      state.volume = col.volume;
+    } else if (state.param === 'instrument') {
+      const cur = parseInt(col.instrument, 16);
+      const base = Number.isNaN(cur) ? state.instrument : cur;
+      const inst = Math.max(0, Math.min(maxInstrument(), base + units));
+      col.instrument = hex2(inst);
+      state.instrument = inst;
+      if (app()) app().currentInstrumentIdx = inst;
+    }
+  }
+  paintDragButton(btn, col, step);
+  updateEditDisplays();
+  if (wheelCommitTimer) clearTimeout(wheelCommitTimer);
+  wheelCommitTimer = setTimeout(() => {
+    wheelCommitTimer = null;
+    afterEdit(); // one render + autosave per scrub burst
+  }, 250);
+}
+
 function onStepClick(step) {
   if (suppressClick && suppressClick.step === step &&
       Date.now() - suppressClick.at < 500) {
@@ -862,16 +1008,20 @@ function onStepClick(step) {
   onStepTap(step);
 }
 
-// api for the on-screen piano (js/piano.js): write a note onto the
+// api for the bottom sheet (js/piano.js): write a note onto the
 // selected step. returns false when no step is selected, so the
-// piano can stay audition-only instead of guessing a step.
-function placeNoteOnSelected(midi) {
+// sheet can stay audition-only instead of guessing a step.
+// instIdx (meta pad writes) pins the instrument to the meta;
+// without it the lane instrument rule applies as before.
+function placeNoteOnSelected(midi, instIdx) {
   if (state.selectedStep === null || !song()) return false;
   const nc = ensureColumn(state.selectedStep);
   if (!nc) return false;
   const hadNote = !!(nc.note && nc.note !== '---' && nc.instrument && nc.instrument !== '..');
   nc.note = midiNoteToString(midi);
-  if (!hadNote) nc.instrument = hex2(laneInstrument());
+  if (instIdx !== undefined && instIdx !== null) {
+    nc.instrument = hex2(instIdx);
+  } else if (!hadNote) nc.instrument = hex2(laneInstrument());
   if (!nc.volume || nc.volume === '..') nc.volume = state.volume;
   nc.panning = nc.panning || '..';
   nc.delay = nc.delay || '..';
@@ -980,9 +1130,16 @@ function wire(appInstance) {
   const paramSel = el('nano-param');
   if (trackSel) {
     trackSel.addEventListener('change', () => {
+      const prevTrack = state.trackIdx;
       state.trackIdx = Number(trackSel.value);
       state.group = 0;
       state.selectedStep = null;
+      // nano track switch selects the track's defaultInstrument,
+      // same as moving the pattern cursor into the track
+      if (state.trackIdx !== prevTrack && app() &&
+          typeof app().selectTrackDefaultInstrument === 'function') {
+        app().selectTrackDefaultInstrument(state.trackIdx);
+      }
       renderGrid();
     });
   }
@@ -1045,5 +1202,6 @@ function waitForApp(tries = 0) {
   if (tries < 100) setTimeout(() => waitForApp(tries + 1), 100);
 }
 
-window.TrackistNano = { placeNoteOnSelected, getState: getNanoState, effects: EFFECTS };
+window.TrackistNano = { placeNoteOnSelected, getState: getNanoState,
+  effects: EFFECTS, wheelUnits, onStepWheel };
 waitForApp();

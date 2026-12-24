@@ -4921,36 +4921,15 @@ html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine
   min-height: 28px;
 }
 
-/* pads view: touch grid over a meta mapping */
-.pads-header {
-  font-size: 12px;
-  font-weight: bold;
-  padding: 2px 0;
-}
-.pads-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.pads-picker-btn {
-  min-height: 36px;
-  padding: 6px 10px;
-  background: var(--bg-surface);
-  color: inherit;
-  border: 1px solid var(--border-color);
-  border-radius: 3px;
-  cursor: pointer;
-  font-size: 11px;
-}
-.pads-picker-btn.active {
-  border-color: var(--accent-cyan);
-  font-weight: bold;
-  text-decoration: underline;
-}
-.pads-grid {
+/* meta pads board in the bottom sheet (js/piano.js): modality
+   follows the selected instrument; pads are labelled with child
+   name + note + choke group, never color alone. */
+.piano-keys.pads-board {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
   gap: 6px;
+  height: auto;
+  min-height: 96px;
 }
 .pad-btn {
   min-height: 72px;
@@ -4982,9 +4961,4 @@ html[data-mode="player"]:is([data-engine="spc"],[data-engine="gbs"],[data-engine
 .pad-sub {
   font-size: 11px;
   opacity: 0.75;
-}
-.pads-hint, .pads-empty {
-  font-size: 11px;
-  opacity: 0.8;
-  padding: 2px 0;
 }

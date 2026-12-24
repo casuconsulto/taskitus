@@ -10,7 +10,7 @@ function check(name, cond, extra) {
 }
 async function main() {
   const { projectSongToSong, isProjectId, normalizeNote,
-    loadProjectAssets } =
+    loadProjectAssets, loadInstrumentIndex } =
     await import(pathToFileURL(path.resolve(__dirname, '../js/project-song.js')).href);
 
   check('isProjectId p-/proj- only',
@@ -309,6 +309,30 @@ async function main() {
   check('template: flag + notes passthrough, no warning',
     tpl.template === true && /sections/.test(tpl.templateNotes) &&
     tpl.loadWarnings.length === 0);
+
+  // load selection: cursor track defaultInstrument wins, so a
+  // kit template opens on the kit, not child index 0
+  const kitSong = projectSongToSong({ song: {
+    schema: 'trackist-project-song/1', title: 'kit load',
+    tracks: [{ name: 'drums', defaultInstrument: 1 },
+      { name: 'bass', defaultInstrument: 2 }, { name: 'bare' }],
+    instruments: [
+      { name: 'kick', kind: 'synth', engine: 'drum', preset: '808-kick' },
+      { name: 'kit', kind: 'meta', children: [0],
+        mapping: { type: 'kit', pads: [{ note: 'C-4', child: 0 }] } },
+      { name: 'bass', kind: 'synth', engine: 'subtractive',
+        preset: 'acid-303' } ],
+    patterns: [{ lines: {} }], sequence: [0],
+  } });
+  check('loadInstrumentIndex: track default selected on open',
+    loadInstrumentIndex(kitSong, 0) === 1 &&
+    loadInstrumentIndex(kitSong, 1) === 2);
+  check('loadInstrumentIndex: no default -> null (unchanged)',
+    loadInstrumentIndex(kitSong, 2) === null &&
+    loadInstrumentIndex(smoke, 0) === null &&
+    loadInstrumentIndex(null, 0) === null &&
+    loadInstrumentIndex({ instruments: [{}],
+      tracks: [{ defaultInstrument: 9 }] }, 0) === null);
 
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);

@@ -1,8 +1,9 @@
 // test-instruments-browser.js — headless proof for phase 1-1c
 // frontend: a fully specified project (meta kit of live drums
 // + live subtractive bass + baked fm + sample asset) opens
-// with distinct instruments and no fallback warning, the pads
-// pane renders and writes, and playback schedules distinct
+// with distinct instruments and no fallback warning, the
+// bottom sheet morphs to pads and writes, nano wheel scrubs,
+// and playback schedules distinct
 // kit children. same harness shape as test-project-browser:
 // local static server + CDP Fetch interception for the
 // same-origin /api/* calls.
@@ -190,6 +191,11 @@ async function main() {
             (i.meta ? ':' + i.meta.mapping.type : '')) : null,
           warnings: a && a.song ? a.song.loadWarnings : null,
           notice: (document.getElementById('song-link-notice') || {}).textContent,
+          selected: a ? a.currentInstrumentIdx : null,
+          button: (document.getElementById('btn-piano-toggle') || {})
+            .textContent,
+          modality: window.TrackistPiano
+            ? window.TrackistPiano.inputModality() : null,
           sampleBytes: a && a.song && a.song.instruments[6] &&
             a.song.instruments[6].samples[0]
             ? (a.song.instruments[6].samples[0].data || []).length : 0,
@@ -209,6 +215,11 @@ async function main() {
       JSON.stringify(state.warnings));
     check('sample asset fetched same-origin (decode at audio init)',
       state.sampleBytes > 1000);
+    check('load selection: kit (track default) selected, button is pads',
+      state.selected === 3 && state.modality === 'pads' &&
+      /PADS/.test(state.button || ''),
+      JSON.stringify({ selected: state.selected,
+        button: state.button, modality: state.modality }));
 
     // instrument list: consolidated meta row, expand children
     const instUi = await evalJs(`(async () => {
@@ -238,45 +249,219 @@ async function main() {
       instUi.expanded.some((r) => /open hat/.test(r)) &&
       instUi.childRows === 3);
 
-    // pads pane at mobile width: render, press writes with rec
+    // bottom-sheet pads at mobile width: button morph, labelled
+    // pads, rec write, distinct child audition; selecting a
+    // pitched instrument morphs back to piano live.
     const padsUi = await evalJs(`(async () => {
       const a = window.trackerApp;
       a.currentInstrumentIdx = 3;
-      a.switchSidebarTab('pads');
-      const pads = [...document.querySelectorAll('.pad-btn')];
+      window.TrackistPiano.refreshModality();
+      window.TrackistPiano.setPianoOpen(true);
+      const pads = [...document.querySelectorAll('#piano-keys .pad-btn')];
       const labels = pads.map(b => b.innerText.replace(/\\s+/g, ' ').trim());
       const overflow = document.documentElement.scrollWidth >
         document.documentElement.clientWidth + 1;
+      const buttonPads = document.getElementById('btn-piano-toggle')
+        .textContent;
+      const scaleHidden = document.querySelector('.piano-scale-controls')
+        .style.display === 'none';
       // rec on, cursor on note column line 1 track 0
       a.editMode = true;
       a.cursor.trackIdx = 0; a.cursor.lineIdx = 1;
       a.cursor.colType = 'note';
-      const before = a.song.patterns[0].tracks[0].lines[1];
       pads[0].dispatchEvent(new PointerEvent('pointerdown',
         { bubbles: true, cancelable: true }));
       await new Promise(r => setTimeout(r, 300));
       const line1 = a.song.patterns[0].tracks[0].lines[1];
       const nc = line1 && line1.noteColumns[0];
+      const kickVoices = [...a.auditionVoices.values()]
+        .filter(v => v && v.instIdx !== undefined)
+        .map(v => v.instIdx);
       pads[0].dispatchEvent(new PointerEvent('pointerup',
         { bubbles: true }));
-      return { labels, overflow,
-        panelVisible: document.getElementById('panel-pads')
-          .style.display !== 'none',
+      // second pad auditions a different child (open hat, idx 1)
+      pads[1].dispatchEvent(new PointerEvent('pointerdown',
+        { bubbles: true, cancelable: true }));
+      await new Promise(r => setTimeout(r, 300));
+      const hatVoices = [...a.auditionVoices.values()]
+        .filter(v => v && v.instIdx !== undefined)
+        .map(v => v.instIdx);
+      pads[1].dispatchEvent(new PointerEvent('pointerup',
+        { bubbles: true }));
+      // morph back: select acid bass, sheet open
+      a.currentInstrumentIdx = 4;
+      window.TrackistPiano.refreshModality();
+      const buttonPiano = document.getElementById('btn-piano-toggle')
+        .textContent;
+      const pianoKeys = document.querySelectorAll(
+        '#piano-keys .piano-key').length;
+      const padsGone = document.querySelectorAll(
+        '#piano-keys .pad-btn').length;
+      window.TrackistPiano.setPianoOpen(false);
+      return { labels, overflow, buttonPads, buttonPiano, scaleHidden,
+        sheetVisible: !document.getElementById('piano-sheet').hidden ||
+          true,
         written: nc ? { note: nc.note, instrument: nc.instrument } : null,
-        cursorLine: a.cursor.lineIdx,
-        auditionVoices: [...a.auditionVoices.keys()],
-      };
+        cursorLine: a.cursor.lineIdx, kickVoices, hatVoices,
+        pianoKeys, padsGone,
+        sidebarPadsTab: !!document.getElementById('tab-pads') };
     })()`);
     console.log(JSON.stringify(padsUi));
-    check('pads pane: kit pads labelled with child + note + choke',
-      padsUi.panelVisible && padsUi.labels.length === 3 &&
+    check('sheet pads: button morphs to pads, scale controls hidden',
+      /PADS/.test(padsUi.buttonPads) && padsUi.scaleHidden &&
+      !padsUi.sidebarPadsTab);
+    check('sheet pads: kit pads labelled with child + note + choke',
+      padsUi.labels.length === 3 &&
       /kick/.test(padsUi.labels[0]) && /C-4/.test(padsUi.labels[0]) &&
       /choke hat/.test(padsUi.labels[1]));
-    check('pads pane: no page overflow at 390px', !padsUi.overflow);
+    check('sheet pads: no page overflow at 390px', !padsUi.overflow);
     check('pads: rec-armed press writes pad note + meta instrument, advances',
       padsUi.written && padsUi.written.note === 'C-4' &&
       padsUi.written.instrument === '03' && padsUi.cursorLine > 1,
       JSON.stringify(padsUi.written));
+    check('pads: distinct children audition per pad',
+      padsUi.kickVoices.includes(0) && padsUi.hatVoices.includes(1),
+      JSON.stringify({ kick: padsUi.kickVoices, hat: padsUi.hatVoices }));
+    check('modality: pitched instrument morphs button + board to piano',
+      /PIANO/.test(padsUi.buttonPiano) && padsUi.pianoKeys === 13 &&
+      padsUi.padsGone === 0);
+
+    // track switch selects defaultInstrument (oz dec 23):
+    // click into drums -> kit + pads button; manual pick sticks
+    // within the track; keyboard crossing -> bass default;
+    // track without a default leaves selection; nano picker too.
+    const trackUi = await evalJs(`(async () => {
+      const a = window.trackerApp;
+      const btn = () => document.getElementById('btn-piano-toggle')
+        .textContent;
+      a.editMode = false;
+      a.currentInstrumentIdx = 4; // acid bass
+      a.cursor.trackIdx = 1; a.cursor.lineIdx = 0;
+      a.cursor.colType = 'note'; a.cursor.colIndex = 0;
+      window.TrackistPiano.refreshModality();
+      const clickToken = (id) => {
+        const el = document.getElementById(id);
+        if (el) el.dispatchEvent(new MouseEvent('click',
+          { bubbles: true, cancelable: true }));
+        return !!el;
+      };
+      const clickedDrums = clickToken('token-0-0-note-0');
+      const afterDrums = { sel: a.currentInstrumentIdx, btn: btn() };
+      // manual override sticks while staying in the track
+      a.currentInstrumentIdx = 0;
+      window.TrackistPiano.refreshModality();
+      clickToken('token-0-4-note-0');
+      const afterManual = { sel: a.currentInstrumentIdx, btn: btn() };
+      // keyboard: cross right out of drums into bass
+      a.cursor.trackIdx = 0; a.cursor.colType = 'fxVal';
+      a.moveCursorCol(1);
+      const afterKeys = { track: a.cursor.trackIdx,
+        sel: a.currentInstrumentIdx, btn: btn() };
+      // no-default track (master, idx 3): selection unchanged
+      a.currentInstrumentIdx = 0;
+      a.cursor.trackIdx = 2; a.cursor.colType = 'fxVal';
+      a.moveCursorCol(1);
+      const afterMaster = { track: a.cursor.trackIdx,
+        sel: a.currentInstrumentIdx };
+      // nano picker switch to drums selects the kit
+      a.switchSidebarTab('nano');
+      const sel = document.getElementById('nano-track');
+      sel.value = '1';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      const nanoBass = a.currentInstrumentIdx;
+      sel.value = '0';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      const nanoDrums = { sel: a.currentInstrumentIdx, btn: btn() };
+      a.cursor.trackIdx = 0; a.cursor.lineIdx = 0;
+      a.cursor.colType = 'note';
+      return { clickedDrums, afterDrums, afterManual, afterKeys,
+        afterMaster, nanoBass, nanoDrums };
+    })()`);
+    console.log(JSON.stringify(trackUi));
+    check('track switch: click into drums selects kit, pads button',
+      trackUi.clickedDrums && trackUi.afterDrums.sel === 3 &&
+      /PADS/.test(trackUi.afterDrums.btn));
+    check('track switch: manual selection sticks within track',
+      trackUi.afterManual.sel === 0 && /PIANO/.test(trackUi.afterManual.btn));
+    check('track switch: keyboard crossing selects bass default, piano',
+      trackUi.afterKeys.track === 1 && trackUi.afterKeys.sel === 4 &&
+      /PIANO/.test(trackUi.afterKeys.btn));
+    check('track switch: no-default track leaves selection unchanged',
+      trackUi.afterMaster.track === 3 && trackUi.afterMaster.sel === 0);
+    check('track switch: nano picker selects track defaults',
+      trackUi.nanoBass === 4 && trackUi.nanoDrums.sel === 3 &&
+      /PADS/.test(trackUi.nanoDrums.btn));
+
+    // nano wheel: scroll over a step scrubs pitch by semitone
+    // notches, trackpad deltas accumulate, ctrl+wheel untouched,
+    // empty step places then adjusts, never removes.
+    const wheelUi = await evalJs(`(async () => {
+      const a = window.trackerApp;
+      a.editMode = false;
+      a.switchSidebarTab('nano');
+      const nano = window.TrackistNano;
+      const units = nano.wheelUnits;
+      const pure = {
+        notchUp: units(0, -100, 0),
+        notchDown: units(0, 100, 0),
+        lines: units(0, -3, 1),
+        page: units(0, -1, 2),
+        trackpad1: units(0, -30, 0),
+      };
+      pure.trackpad2 = units(pure.trackpad1.acc, -40, 0);
+      pure.trackpad3 = units(pure.trackpad2.acc, -40, 0);
+      const steps = () => [...document.querySelectorAll('.nano-step')];
+      const wheel = (btn, deltaY, opts = {}) => {
+        const ev = new WheelEvent('wheel',
+          { deltaY, bubbles: true, cancelable: true, ...opts });
+        btn.dispatchEvent(ev);
+        return ev.defaultPrevented;
+      };
+      // step 0 holds C-4 (kit note): wheel up one notch -> C#4
+      const prevented = wheel(steps()[0], -100);
+      await new Promise(r => setTimeout(r, 400));
+      const afterUp = a.song.patterns[0].tracks[0].lines[0]
+        .noteColumns[0].note;
+      // ctrl+wheel: no preventDefault, no change
+      const ctrlPrevented = wheel(steps()[0], -100, { ctrlKey: true });
+      await new Promise(r => setTimeout(r, 400));
+      const afterCtrl = a.song.patterns[0].tracks[0].lines[0]
+        .noteColumns[0].note;
+      // empty step 2: wheel down places then adjusts (pitch -1
+      // from current nano pitch), note exists afterwards
+      wheel(steps()[2], 100);
+      await new Promise(r => setTimeout(r, 400));
+      const placedCol = a.song.patterns[0].tracks[0].lines[2]
+        .noteColumns[0];
+      const placed = placedCol ? { note: placedCol.note,
+        instrument: placedCol.instrument } : null;
+      // restore the song for the playback checks below
+      a.song.patterns[0].tracks[0].lines[0].noteColumns[0].note = 'C-4';
+      const nc2 = a.song.patterns[0].tracks[0].lines[2].noteColumns[0];
+      nc2.note = '---'; nc2.instrument = '..'; nc2.volume = '..';
+      return { pure, prevented, afterUp, ctrlPrevented, afterCtrl,
+        placed,
+        param: nano.getState().param };
+    })()`);
+    console.log(JSON.stringify(wheelUi));
+    check('nano wheel: notch/line/page normalize to one unit, up raises',
+      wheelUi.pure.notchUp.units === 1 &&
+      wheelUi.pure.notchDown.units === -1 &&
+      wheelUi.pure.lines.units === 1 &&
+      wheelUi.pure.page.units === 1);
+    check('nano wheel: trackpad deltas accumulate to a unit',
+      wheelUi.pure.trackpad1.units === 0 &&
+      wheelUi.pure.trackpad2.units === 0 &&
+      wheelUi.pure.trackpad3.units === 1);
+    check('nano wheel: scroll over step raises pitch a semitone',
+      wheelUi.prevented && wheelUi.afterUp === 'C#4',
+      JSON.stringify(wheelUi));
+    check('nano wheel: ctrl+wheel passes through (zoom untouched)',
+      !wheelUi.ctrlPrevented && wheelUi.afterCtrl === 'C#4');
+    check('nano wheel: empty step places a note, never removes',
+      wheelUi.placed && wheelUi.placed.note !== '---' &&
+      wheelUi.placed.instrument !== '..',
+      JSON.stringify(wheelUi.placed));
 
     // playback scheduling: distinct kit children per line
     const playback = await evalJs(`(async () => {

@@ -54,6 +54,23 @@ export const PROJECT_API_BASE = (() => {
   return m ? m[0] : '';
 })();
 
+// instrument to select when a project opens: the cursor
+// track's defaultInstrument, so a kit template opens with the
+// kit selected (pads in the bottom sheet) instead of whatever
+// index a previous song left behind — index 0 is usually a kit
+// child, and piano notes on it are one drum transposed.
+// returns null when the track declares no usable default;
+// callers fall back to 0 for projects, leave library loads
+// untouched.
+export function loadInstrumentIndex(song, trackIdx = 0) {
+  if (!song || !Array.isArray(song.instruments)) return null;
+  const track = (song.tracks || [])[trackIdx];
+  const di = track ? track.defaultInstrument : null;
+  if (Number.isInteger(di) && di >= 0 &&
+      di < song.instruments.length) return di;
+  return null;
+}
+
 export function isProjectId(id) {
   return /^(p|proj)-[a-z0-9]+$/i.test(String(id || ''));
 }

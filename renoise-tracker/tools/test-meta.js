@@ -296,18 +296,25 @@ function mockCtx() {
     back.instruments[0].kind === 'synth' &&
     back.instruments[0].synth.engine === 'drum');
 
-  // ---- pads write/audition logic ----
-  const padsMod = await imp('js/pads.js');
+  // ---- sheet pads write/audition logic (js/piano.js modality) ----
   const writes = [];
   const auditions = [];
   const fakeApp = {
     song, editMode: true, cursor: { colType: 'note' },
+    currentInstrumentIdx: 3, activeSidebarTab: 'inst',
     setCellData: (col, val) => writes.push([col, val]),
     advanceEditCursor: () => writes.push(['advance']),
     startAudition: (code, instIdx, midi) =>
       auditions.push([code, instIdx, midi]),
   };
-  let result = padsMod.pressPad(fakeApp, pads[1], 3, 'pad-3-50');
+  globalThis.window = { trackerApp: fakeApp };
+  const pianoMod = await imp('js/piano.js');
+  check('modality: meta kit selected -> pads, child -> piano',
+    pianoMod.inputModality() === 'pads' &&
+    (fakeApp.currentInstrumentIdx = 0,
+     pianoMod.inputModality() === 'piano') &&
+    (fakeApp.currentInstrumentIdx = 3, true));
+  let result = pianoMod.pressPad(pads[1], 'pad-3-50');
   check('pads: rec on + note cursor writes pad note + meta inst, advances',
     result === 'pattern' &&
     JSON.stringify(writes) ===
@@ -317,19 +324,21 @@ function mockCtx() {
     JSON.stringify({ writes, auditions }));
   writes.length = 0;
   fakeApp.editMode = false;
-  result = padsMod.pressPad(fakeApp, pads[0], 3, 'pad-3-48');
+  result = pianoMod.pressPad(pads[0], 'pad-3-48');
   check('pads: rec off is audition only, writes nothing',
     result === 'audition' && writes.length === 0 &&
     auditions.length === 2);
   fakeApp.editMode = true;
   fakeApp.cursor = { colType: 'vol' };
-  result = padsMod.pressPad(fakeApp, pads[0], 3, 'pad-3-48');
+  result = pianoMod.pressPad(pads[0], 'pad-3-48');
   check('pads: cursor off note column is audition only',
     result === 'audition' && writes.length === 0);
+  fakeApp.cursor = { colType: 'note' };
   check('pads: hint names the write state in words',
-    /rec on/.test(padsMod.padsHintText(
-      { editMode: true, cursor: { colType: 'note' } })) &&
-    /audition only/.test(padsMod.padsHintText({ editMode: false })));
+    /REC on: pads write/.test(pianoMod.pianoHintText()) &&
+    (fakeApp.editMode = false,
+     /Audition only/.test(pianoMod.pianoHintText())));
+  delete globalThis.window;
 
   console.log(`\n${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);

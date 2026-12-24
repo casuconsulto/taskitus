@@ -45,8 +45,19 @@
 // both, kp4/kp6 transpose it, and every change fires
 // 'trackist-scale-change' for anything tracking root/scale.
 //
+// input modality follows the selected instrument (oz, dec 23
+// 2026): a meta instrument (kit/layer/split) selected turns the
+// footer button and this sheet into pads — one labelled pad per
+// mapped child/zone/stack, tap auditions through the meta
+// (choke groups apply) and writes the pad note + meta instrument
+// under the same rules below. any other instrument (sample,
+// live synth, a drum child) keeps the piano/scale board. the
+// button morphs live when selection changes kind, sheet open or
+// not. pads used to be a sidebar tab; the sheet is where note
+// input lives, so the tab folded into here.
+//
 // write rules (also shown in the sheet hint, never silent),
-// identical for chromatic keys and scale pads:
+// identical for chromatic keys, scale pads, and meta pads:
 //  - tapping a key always auditions it with the current instrument,
 //    held for as long as the key is held;
 //  - in the NANO view, a tap writes the note onto the selected
@@ -60,6 +71,7 @@
 
 import { midiNoteToString } from './model.js';
 import { SCALES, CUSTOM_DEGREES, scaleById, customScale } from './scales.js';
+import { isMetaInstrument, metaPads } from './meta.js';
 
 const SEMITONES = [
   { semi: 0, name: 'C', black: false }, { semi: 1, name: 'C#', black: true },
@@ -76,7 +88,10 @@ const LS_ROOT = 'trackistPianoRoot';
 const LS_SCALE = 'trackistPianoScale';
 const LS_CUSTOMS = 'trackistPianoCustomScales';
 
-function el(id) { return document.getElementById(id); }
+function el(id) {
+  return typeof document !== 'undefined'
+    ? document.getElementById(id) : null;
+}
 function app() { return window.trackerApp || null; }
 function lsGet(key) {
   try { return window.localStorage.getItem(key); } catch { return null; }
@@ -176,18 +191,73 @@ function setOctave(oct) {
   emitScaleChange();
 }
 
-function writeNote(midi) {
+// ---- input modality: piano board vs meta pads -------------------
+// 'pads' when the selected instrument is a meta instrument,
+// 'piano' otherwise. the footer button, sheet title, and board
+// all follow this; refreshModality() re-syncs after selection
+// or song changes.
+export function inputModality() {
+  const a = app();
+  if (!a || !a.song) return 'piano';
+  const inst = a.song.instruments[a.currentInstrumentIdx || 0];
+  return isMetaInstrument(inst) ? 'pads' : 'piano';
+}
+
+let lastModalityKey = null;
+
+export function refreshModality() {
+  const a = app();
+  const modality = inputModality();
+  const metaIdx = modality === 'pads' ? (a.currentInstrumentIdx || 0) : null;
+  const toggle = el('btn-piano-toggle');
+  if (toggle) {
+    toggle.textContent = modality === 'pads' ? '🥁 PADS' : '🎹 PIANO';
+    toggle.title = modality === 'pads'
+      ? 'Toggle drum pads' : 'Toggle on-screen piano';
+    toggle.setAttribute('aria-label', toggle.title);
+    toggle.dataset.modality = modality;
+  }
+  const sheet = el('piano-sheet');
+  if (sheet) {
+    sheet.setAttribute('aria-label',
+      modality === 'pads' ? 'Drum pads' : 'On-screen piano');
+    sheet.dataset.modality = modality;
+  }
+  const title = document.querySelector('.piano-title');
+  if (title) title.textContent = modality === 'pads' ? 'PADS' : 'PIANO';
+  // scale/octave controls steer the piano board only; pad notes
+  // are fixed by the mapping.
+  const scaleControls = document.querySelector('.piano-scale-controls');
+  if (scaleControls) {
+    scaleControls.style.display = modality === 'pads' ? 'none' : '';
+  }
+  const octave = document.querySelector('.piano-octave');
+  if (octave) octave.style.display = modality === 'pads' ? 'none' : '';
+  const custom = el('piano-custom');
+  if (custom && modality === 'pads') custom.hidden = true;
+  const key = `${modality}:${metaIdx}`;
+  if (key !== lastModalityKey) {
+    lastModalityKey = key;
+    renderKeys();
+  }
+  updateHint();
+  return modality;
+}
+
+function writeNote(midi, instIdx) {
   const a = app();
   if (!a || !a.song) return 'audition';
   if (a.activeSidebarTab === 'nano') {
     const nano = window.TrackistNano;
-    if (nano && nano.placeNoteOnSelected(midi)) return 'nano';
+    if (nano && nano.placeNoteOnSelected(midi, instIdx)) return 'nano';
     return 'audition';
   }
   if (a.editMode && a.cursor && a.cursor.colType === 'note' &&
       typeof a.setCellData === 'function') {
     a.setCellData('note', midiNoteToString(midi));
-    a.setCellData('inst', String(a.currentInstrumentIdx || 0).padStart(2, '0'));
+    a.setCellData('inst',
+      String(instIdx !== undefined ? instIdx
+        : (a.currentInstrumentIdx || 0)).padStart(2, '0'));
     if (typeof a.advanceEditCursor === 'function') a.advanceEditCursor();
     return 'pattern';
   }
@@ -202,6 +272,25 @@ function keyboardHintText() {
 
 export function pianoHintText() {
   const a = app();
+  if (inputModality() === 'pads') {
+    const inst = a.song.instruments[a.currentInstrumentIdx || 0];
+    const who = `${String(a.currentInstrumentIdx || 0).padStart(2, '0')} ` +
+      `${inst.name} (${inst.meta.mapping.type})`;
+    if (a.activeSidebarTab === 'nano') {
+      const nano = window.TrackistNano;
+      const selected = nano && nano.getState().selectedStep !== null;
+      return selected
+        ? `NANO: pads write onto the selected step. ${who}`
+        : `NANO audition only — tap a step to select it, then pads write there. ${who}`;
+    }
+    if (a.editMode && a.cursor && a.cursor.colType === 'note') {
+      return `REC on: pads write at the pattern cursor and advance. ${who}`;
+    }
+    if (a.editMode) {
+      return `Audition only — move the cursor to a note column to write. ${who}`;
+    }
+    return `Audition only — turn REC on to write notes, or select a NANO step. ${who}`;
+  }
   if (a && a.activeSidebarTab === 'nano') {
     const nano = window.TrackistNano;
     const selected = nano && nano.getState().selectedStep !== null;
@@ -237,6 +326,22 @@ function pressKey(midi, code) {
     a.auditionInstrument(a.currentInstrumentIdx || 0, midi);
   }
   const result = writeNote(midi);
+  updateHint();
+  return result;
+}
+
+// pad press: audition through the meta instrument (choke groups
+// resolve in app.startAudition), write pad note + meta index.
+export function pressPad(pad, code) {
+  const a = app();
+  if (!a || !a.song) return 'audition';
+  const metaIdx = a.currentInstrumentIdx || 0;
+  if (typeof a.startAudition === 'function') {
+    a.startAudition(code || `pad-${metaIdx}-${pad.midi}`, metaIdx, pad.midi);
+  } else if (typeof a.auditionInstrument === 'function') {
+    a.auditionInstrument(metaIdx, pad.midi);
+  }
+  const result = writeNote(pad.midi, metaIdx);
   updateHint();
   return result;
 }
@@ -328,10 +433,55 @@ function renderScaleBoard(wrap) {
   }
 }
 
+// meta pads board: one large labelled pad per mapping entry —
+// child name + note (+ choke group) as text, never color alone.
+function renderMetaPads(wrap) {
+  const a = app();
+  const metaIdx = a.currentInstrumentIdx || 0;
+  for (const pad of metaPads(a.song.instruments, metaIdx)) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pad-btn';
+    btn.dataset.midi = String(pad.midi);
+    btn.dataset.note = pad.note;
+    btn.dataset.child = String(pad.child);
+    btn.setAttribute('aria-label',
+      `pad ${pad.label}, note ${pad.note}` +
+      (pad.choke ? `, choke group ${pad.choke}` : ''));
+    const label = document.createElement('span');
+    label.className = 'pad-label';
+    label.textContent = pad.label;
+    const sub = document.createElement('span');
+    sub.className = 'pad-sub';
+    sub.textContent = pad.note + (pad.choke ? ` · choke ${pad.choke}` : '');
+    btn.appendChild(label);
+    btn.appendChild(sub);
+    const code = `pad-${metaIdx}-${pad.midi}`;
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      btn.classList.add('active');
+      pressPad(pad, code);
+    });
+    const release = () => { btn.classList.remove('active'); releaseKey(code); };
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointerleave', release);
+    btn.addEventListener('pointercancel', release);
+    wrap.appendChild(btn);
+  }
+}
+
 function renderKeys() {
   const wrap = el('piano-keys');
   if (!wrap) return;
   wrap.textContent = '';
+  if (inputModality() === 'pads') {
+    wrap.classList.remove('scale-board');
+    wrap.classList.add('pads-board');
+    renderMetaPads(wrap);
+    updateHint();
+    return;
+  }
+  wrap.classList.remove('pads-board');
   const chromatic = scaleId === 'chromatic';
   wrap.classList.toggle('scale-board', !chromatic);
   if (chromatic) renderChromatic(wrap);
@@ -545,7 +695,7 @@ export function setPianoOpen(open) {
     toggle.setAttribute('aria-pressed', String(open));
     toggle.classList.toggle('active', open);
   }
-  if (open) { renderKeys(); updateHint(); }
+  if (open) { refreshModality(); renderKeys(); updateHint(); }
 }
 
 function init() {
@@ -576,14 +726,27 @@ function init() {
   if (deleteBtn) deleteBtn.addEventListener('click', deleteCustom);
   // rec/tab state changes the write rule — refresh the hint after
   // clicks that could change it (rec toggle, sidebar tabs).
-  document.addEventListener('click', () => setTimeout(updateHint, 0));
+  // instrument selection also rides clicks (inst list, nano
+  // instrument mode): modality follows it live, sheet open or not.
+  document.addEventListener('click', () => setTimeout(() => {
+    refreshModality();
+    updateHint();
+  }, 0));
+  window.addEventListener('trackist:song-loaded', () => {
+    lastModalityKey = null;
+    refreshModality();
+  });
   refreshScaleControls();
+  refreshModality();
   renderKeys();
 }
 
-window.TrackistPiano = {
-  setPianoOpen, isPianoOpen, pressKey, pianoHintText,
-  getScaleState, setRoot, setScale, setOctave, saveCustom, deleteCustom,
-  scales: SCALES,
-};
-init();
+if (typeof window !== 'undefined') {
+  window.TrackistPiano = {
+    setPianoOpen, isPianoOpen, pressKey, pressPad, pianoHintText,
+    inputModality, refreshModality,
+    getScaleState, setRoot, setScale, setOctave, saveCustom, deleteCustom,
+    scales: SCALES,
+  };
+  if (typeof document !== 'undefined') init();
+}

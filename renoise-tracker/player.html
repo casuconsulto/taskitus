@@ -97,17 +97,17 @@
       d.dataset.font = font;
     })();
   </script>
-  <link rel="stylesheet" href="./style.css?v=inst-1">
-  <link rel="stylesheet" href="./fonts.css?v=inst-1">
+  <link rel="stylesheet" href="./style.css?v=inst-2">
+  <link rel="stylesheet" href="./fonts.css?v=inst-2">
   <!-- material layer (dec 13 2026 pilot + batch): central
        material vars for all eleven themes, then local colors,
        then the vendored
        material.css + trackist role bindings. bindings are
        single-class weight so bespoke reskins in style.css win. -->
-  <link rel="stylesheet" href="./themes-material.css?v=inst-1">
-  <link rel="stylesheet" href="./themes.css?v=inst-1">
-  <link rel="stylesheet" href="./material.css?v=inst-1">
-  <link rel="stylesheet" href="./material-bindings.css?v=inst-1">
+  <link rel="stylesheet" href="./themes-material.css?v=inst-2">
+  <link rel="stylesheet" href="./themes.css?v=inst-2">
+  <link rel="stylesheet" href="./material.css?v=inst-2">
+  <link rel="stylesheet" href="./material-bindings.css?v=inst-2">
 <!-- casu embed identity (casu.json embed.identity) -->
 <link rel="canonical" href="https://trackist.casuconsulto.click/" />
 <link rel="icon" type="image/png" href="/assets/apple-touch-icon.png" />
@@ -417,7 +417,6 @@
         <div class="sidebar-tab" id="tab-sampler">SAMPLER</div>
         <div class="sidebar-tab" id="tab-mixer">MIXER</div>
         <div class="sidebar-tab" id="tab-nano">NANO</div>
-        <div class="sidebar-tab" id="tab-pads">PADS</div>
       </div>
 
       <div class="sidebar-content">
@@ -620,21 +619,11 @@
           </div>
           <div class="nano-hint">
             <b>Tap</b> place/select, tap again removes (pan/delay/effect
-            modes toggle only their own value). <b>Drag up/down</b> edits
+            modes toggle only their own value). <b>Drag up/down</b> or <b>scroll</b> over a step edits
             the EDIT parameter; EFFECT drag cycles the effect type,
             EFFECT VALUE drag sets its value. ‹ › pages 16-line groups.
             Opening NANO scopes to your cursor track/pattern/group.
           </div>
-        </div>
-<!-- Pads View: touch pads over a meta instrument's
-             mapping (kit/layer/split). audition always; writes
-             with rec armed at the pattern cursor, like the
-             piano. See js/pads.js. -->
-        <div class="sidebar-panel pads-panel" id="panel-pads" style="display: none;">
-          <div class="pads-header" id="pads-title">pads</div>
-          <div class="pads-picker" id="pads-picker"></div>
-          <div class="pads-grid" id="pads-grid"></div>
-          <div class="pads-hint" id="pads-hint"></div>
         </div>
       </div>
     </aside>
@@ -665,8 +654,11 @@
     <div class="player-mixer" id="player-mixer" aria-label="Channel mixer"></div>
   </section>
 
-  <!-- On-screen piano (js/piano.js + js/scales.js): audition
-       always; writes only in REC mode (pattern cursor) or onto a
+  <!-- Bottom-sheet note input (js/piano.js + js/scales.js):
+       modality follows the selected instrument — meta kit/layer/
+       split turns the footer button and sheet into labelled pads,
+       anything else is the piano/scale board. audition always;
+       writes only in REC mode (pattern cursor) or onto a
        selected NANO step. root + scale turn the board into scale
        pads; regular piano keeps the classic layout, chromatic
        (flat) is a 12-degree scale with pads. the typing keyboard
@@ -1440,14 +1432,13 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=inst-1"></script>
-  <script type="module" src="./js/themes.js?v=inst-1"></script>
-  <script type="module" src="./js/nano.js?v=inst-1"></script>
-  <script type="module" src="./js/chrome.js?v=inst-1"></script>
-  <script type="module" src="./js/piano.js?v=inst-1"></script>
-  <script type="module" src="./js/pads.js?v=inst-1"></script>
-  <script type="module" src="./js/fields.js?v=inst-1"></script>
-  <script type="module" src="./js/player.js?v=inst-1"></script>
-  <script src="./js/hub-bg.js?v=inst-1"></script>
+  <script type="module" src="./js/app.js?v=inst-2"></script>
+  <script type="module" src="./js/themes.js?v=inst-2"></script>
+  <script type="module" src="./js/nano.js?v=inst-2"></script>
+  <script type="module" src="./js/chrome.js?v=inst-2"></script>
+  <script type="module" src="./js/piano.js?v=inst-2"></script>
+  <script type="module" src="./js/fields.js?v=inst-2"></script>
+  <script type="module" src="./js/player.js?v=inst-2"></script>
+  <script src="./js/hub-bg.js?v=inst-2"></script>
 </body>
 </html>

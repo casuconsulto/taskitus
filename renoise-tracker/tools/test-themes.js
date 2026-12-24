@@ -273,10 +273,10 @@ check('nano modes: pan/delay/effect/effect-value options + controls, no effect p
    'nano-fx-val', 'nano-fxvalue-down', 'nano-fxvalue-up', 'nano-fxvalue-val']
     .every((id) => indexHtml.includes(id)) &&
   !indexHtml.includes('id="nano-effect"'));
-check('cache: css/js version bumped from player-1 and consistent, 15 refs',
+check('cache: css/js version bumped from player-1 and consistent, 14 refs',
   (() => {
     const versions = [...indexHtml.matchAll(/\?v=([A-Za-z0-9-]+)/g)].map((m) => m[1]);
-    return versions.length === 15 && new Set(versions).size === 1 &&
+    return versions.length === 14 && new Set(versions).size === 1 &&
       versions[0] !== '93812d9' && versions[0] !== 'nano-effect-1' &&
       versions[0] !== 'nano-effect-2' && versions[0] !== 'piano-scales-1' &&
       versions[0] !== 'deep-themes-4' && versions[0] !== 'deep-themes-6' &&
@@ -287,7 +287,7 @@ check('cache: css/js version bumped from player-1 and consistent, 15 refs',
       versions[0] !== 'player-toast-1' &&
       versions[0] !== 'player-shortid-1' &&
       versions[0] !== 'player-repeat-off-1' && versions[0] !== 'scale-keys-1' &&
-      versions[0] !== 'dec21-fixes-1';
+      versions[0] !== 'dec21-fixes-1' && versions[0] !== 'inst-1';
   })());
 check('player: shell rewrites (/player/:id api, catch-all ssr) + no-cache, pre-paint mode, toggle + view markup',
   (() => {
@@ -340,7 +340,7 @@ check('keys hint: footer describes scale rows, backquote loop, keypad (lowercase
   indexHtml.includes('kp2/kp8 octave') && indexHtml.includes('kp4/kp6 transpose') &&
   !indexHtml.includes('audio keys'));
 check('keyboard.js: app imports classifier, backquote loop + text-field bypass present',
-  read('js/app.js').includes("from './keyboard.js?v=inst-1'") &&
+  read('js/app.js').includes("from './keyboard.js?v=inst-2'") &&
   read('js/keyboard.js').includes("'Backquote'") &&
   read('js/app.js').includes('isContentEditable') &&
   read('js/player.js').includes("'Backquote'"));
@@ -742,8 +742,15 @@ const nanoSrc = nanoJs
 inject(nanoSrc);
 inject(stripExports(chromeJs));
 inject(stripExports(scalesJs));
+window.__meta = {
+  isMetaInstrument: (inst) => !!(inst && inst.kind === 'meta' &&
+    inst.meta && inst.meta.mapping),
+  metaPads: () => [],
+};
 inject(stripExports(pianoJs.replace(/^import.*$/gm, '')
-  .replace(/\bmidiNoteToString\b/g, 'window.__model.midiNoteToString')));
+  .replace(/\bmidiNoteToString\b/g, 'window.__model.midiNoteToString')
+  .replace(/\bisMetaInstrument\b/g, 'window.__meta.isMetaInstrument')
+  .replace(/\bmetaPads\b/g, 'window.__meta.metaPads')));
 // fields.js top-level names (el/app/clamp) collide with piano/nano
 // in the shared jsdom global scope — wrap it in an IIFE, which is
 // what module scope does in the real browser anyway.
@@ -1137,7 +1144,10 @@ setTimeout(() => {
   };
   inject2(stripExports(modelJs));
   inject2(stripExports(scalesJs));
-  inject2(stripExports(pianoJs.replace(/^import.*$/gm, '')));
+  dom2.window.__meta = window.__meta;
+  inject2(stripExports(pianoJs.replace(/^import.*$/gm, '')
+    .replace(/\bisMetaInstrument\b/g, 'window.__meta.isMetaInstrument')
+    .replace(/\bmetaPads\b/g, 'window.__meta.metaPads')));
   check('piano scales: root + custom scale persist and restore on load (F#, 11 pads)',
     dom2.window.document.getElementById('piano-root').value === '6' &&
     dom2.window.document.getElementById('piano-scale').value === 'custom:test minor' &&

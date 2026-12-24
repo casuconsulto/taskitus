@@ -25,6 +25,7 @@ import {
   isParamCommand, paramById, denormalizeValue,
 } from './synth.js';
 import { isMetaInstrument, resolveMetaNote } from './meta.js';
+import { parentIndex, trackAudible } from './tracks.js';
 
 // Arpeggio semitone for tick t of a row. FT2 (XM) reads its arp
 // LUT back-to-front (countdown), so the second parameter sounds
@@ -524,6 +525,7 @@ export class AudioEngine {
     // Disconnect old nodes
     for (const tn of this.trackNodes) {
       if (tn.gain) tn.gain.disconnect();
+      if (tn.fxChain) tn.fxChain.disconnect();
       if (tn.panner) tn.panner.disconnect();
       if (tn.analyser) tn.analyser.disconnect();
       if (tn.splitter) tn.splitter.disconnect();
@@ -542,20 +544,29 @@ export class AudioEngine {
       this.sendNodes.push(gain);
     }
 
-    // Create track channels
+    // Create track channels. graph per track: voices -> input
+    // (panner) -> gain -> fxChain -> destination. fxChain is the
+    // named post-effect insertion point (eq/compression later;
+    // an empty chain node today). a group child's destination
+    // is its group channel input, so children sum through the
+    // group volume/panning/mute/solo; everything else lands on
+    // master. channels are created first, routed second, so a
+    // child can connect into its group regardless of order.
     this.song.tracks.forEach((track, i) => {
       const gain = this.ctx.createGain();
       gain.gain.value = track.state === 'Mute' ? 0.0 : track.volume;
+      const fxChain = this.ctx.createGain();
+      fxChain.gain.value = 1.0;
+      gain.connect(fxChain);
 
       let panner = null;
       if (this.ctx.createStereoPanner) {
         panner = this.ctx.createStereoPanner();
-        panner.pan.value = (track.panning - 0.5) * 2;
+        panner.pan.value = ((track.panning ?? 0.5) - 0.5) * 2;
         panner.connect(gain);
       }
 
       const inputNode = panner || gain;
-      gain.connect(this.masterGain);
 
       // per-channel meter tap: post-gain, so mute/solo/volume are
       // reflected in the meter. analyser is a dead-end tap (not
@@ -567,7 +578,14 @@ export class AudioEngine {
         gain.connect(analyser);
       }
 
-      this.trackNodes.push({ input: inputNode, gain, panner, analyser });
+      this.trackNodes.push(
+        { input: inputNode, gain, panner, analyser, fxChain });
+    });
+    this.song.tracks.forEach((track, i) => {
+      const parent = parentIndex(this.song, i);
+      const dest = parent >= 0 && this.trackNodes[parent]
+        ? this.trackNodes[parent].input : this.masterGain;
+      this.trackNodes[i].fxChain.connect(dest);
     });
     this.applyTrackGains();
   }
@@ -575,13 +593,8 @@ export class AudioEngine {
   // effective audibility: song track state (tracker header mute),
   // song solo flags, and player-mode session mute/solo all count.
   isTrackAudible(i) {
-    const track = this.song && this.song.tracks[i];
-    if (!track) return false;
-    if (track.state === 'Mute' || this.mutedTracks.has(i)) return false;
-    const anySolo = this.soloTracks.size > 0 ||
-      this.song.tracks.some((t) => t.soloed);
-    if (anySolo && !this.soloTracks.has(i) && !track.soloed) return false;
-    return true;
+    return trackAudible(this.song, i,
+      this.mutedTracks, this.soloTracks);
   }
 
   applyTrackGains() {
@@ -589,7 +602,11 @@ export class AudioEngine {
     this.trackNodes.forEach((tn, i) => {
       const track = this.song.tracks[i];
       if (!tn.gain || !track) return;
-      tn.gain.gain.value = this.isTrackAudible(i) ? track.volume : 0.0;
+      tn.gain.gain.value = this.isTrackAudible(i)
+        ? (track.volume ?? 1) : 0.0;
+      if (tn.panner) {
+        tn.panner.pan.value = ((track.panning ?? 0.5) - 0.5) * 2;
+      }
     });
   }
 
@@ -943,7 +960,9 @@ export class AudioEngine {
       // tone portamento: glide ringing synth voice, no retrigger
       const tonePortaFx = effects.find(f => f.num === '03' || f.num === '3' || f.num === '05' || f.num === '5');
       const prevSynth = tonePortaFx
-        ? this.synthVoices(tIdx, instIdx).filter((v) => !v.released).pop()
+        ? this.synthVoices(tIdx, instIdx)
+            .filter((v) => !v.released &&
+              (v.colIndex || 0) === (extra.colIndex || 0)).pop()
         : null;
       if (prevSynth) {
         const targetFreq = 440 * Math.pow(2, (midiNote - 69) / 12);
@@ -967,10 +986,13 @@ export class AudioEngine {
         return { triggered, synthVoices };
       }
 
-      // mono track: new note cuts previous voices on track
-      // (meta children pass cutTrack:false; the meta note cut
-      // once for the whole hit)
-      if (extra.cutTrack !== false) this.cutTrackVoices(tIdx, time);
+      // mono column: a new note cuts previous voices in its
+      // own note column only — sibling columns keep ringing
+      // (kick+hat+cowbell on one line). meta children pass
+      // cutTrack:false; the meta note cuts its column once.
+      if (extra.cutTrack !== false) {
+        this.cutColumnVoices(tIdx, extra.colIndex || 0, time);
+      }
       this.stealSynthVoicesIfNeeded(startTime);
       velocity *= (extra.velocityScale !== undefined
         ? extra.velocityScale : 1) * (inst.volume !== undefined
@@ -985,6 +1007,7 @@ export class AudioEngine {
       });
       voice.instIdx = instIdx;
       voice.trackIdx = tIdx;
+      voice.colIndex = extra.colIndex || 0;
       voice.chokeKey = extra.chokeKey || null;
       if (!this.activeVoices.has(tIdx)) this.activeVoices.set(tIdx, []);
       this.activeVoices.get(tIdx).push(voice);
@@ -1021,7 +1044,11 @@ export class AudioEngine {
       // Tone portamento check: if 03xx, slide from previous note pitch rather than cutting
       const tonePortaFx = effects.find(f => f.num === '03' || f.num === '3' || f.num === '05' || f.num === '5');
       const arpFx = effects.find(f => (f.num === '00' || f.num === '0' || f.num === '0J' || f.num === 'J') && (f.x > 0 || f.y > 0));
-      const candidateVoice = tonePortaFx ? this.getLastActiveVoice(tIdx) : null;
+      const candidateVoice = tonePortaFx
+        ? [...(this.activeVoices.get(tIdx) || [])].reverse()
+            .find((v) => (v.colIndex || 0) ===
+              (extra.colIndex || 0)) || null
+        : null;
       const isAlive = candidateVoice && !candidateVoice.isStopped && (candidateVoice.vol === undefined || candidateVoice.vol > 0.001) && (!candidateVoice.stopTime || candidateVoice.stopTime > startTime + 0.005);
       const prevVoice = isAlive ? candidateVoice : null;
 
@@ -1074,8 +1101,11 @@ export class AudioEngine {
         return { triggered, synthVoices };
       }
 
-      // Normal note triggering: cut any previous voices on this track
-      if (extra.cutTrack !== false) this.cutTrackVoices(tIdx, time);
+      // Normal note triggering: cut previous voices in this
+      // note column only (sibling columns are polyphonic).
+      if (extra.cutTrack !== false) {
+        this.cutColumnVoices(tIdx, extra.colIndex || 0, time);
+      }
       triggered = true;
 
       if (tonePortaFx && tonePortaFx.val > 0) {
@@ -1352,6 +1382,7 @@ export class AudioEngine {
             src: rSrc, gain: rGain, panner: panNode, stopTime: nextTriggerTime,
             rate: targetRate, baseRate: targetRate, vol: currentVoiceVol, sample, lfoNodes,
             isArp: !!arpFx, instIdx, trackIdx: tIdx,
+            colIndex: extra.colIndex || 0,
             chokeKey: extra.chokeKey || null
           });
         }
@@ -1364,6 +1395,7 @@ export class AudioEngine {
           src, gain: voiceGain, panner: panNode, stopTime: stopScheduledTime || null,
           rate: targetRate, baseRate: targetRate, vol, sample, lfoNodes,
           isArp: !!arpFx, instIdx, trackIdx: tIdx,
+          colIndex: extra.colIndex || 0,
           chokeKey: extra.chokeKey || null
         });
       }
@@ -1488,16 +1520,23 @@ export class AudioEngine {
       const newSynthVoices = [];
       let lineInstIdx = null;
 
-      // 2. Process Note Columns
+      // 2. Process Note Columns: each column is its own
+      // monophonic lane; columns on the same line sound
+      // together and never cut each other.
       if (line.noteColumns) {
-        for (const nc of line.noteColumns) {
+        for (let colIdx = 0; colIdx < line.noteColumns.length; colIdx++) {
+          const nc = line.noteColumns[colIdx];
+          if (!nc) continue;
           if (nc.note === 'OFF') {
-            // synth voices release (amp ADSR), samples cut
-            const synthOnTrack = this.synthVoices(tIdx);
-            if (synthOnTrack.length) {
-              for (const v of synthOnTrack) v.release(time);
+            // OFF releases/cuts its own column only: synth
+            // voices release (amp ADSR), samples cut.
+            const inColumn = (v) => (v.colIndex || 0) === colIdx;
+            const synthInColumn = this.synthVoices(tIdx)
+              .filter(inColumn);
+            if (synthInColumn.length) {
+              for (const v of synthInColumn) v.release(time);
               const rest = (this.activeVoices.get(tIdx) || [])
-                .filter((v) => !v.isSynth);
+                .filter((v) => !v.isSynth && inColumn(v));
               if (rest.length) {
                 const keep = this.activeVoices.get(tIdx);
                 this.activeVoices.set(tIdx, rest);
@@ -1505,7 +1544,7 @@ export class AudioEngine {
                 this.activeVoices.set(tIdx, keep);
               }
             } else {
-              this.cutTrackVoices(tIdx, time);
+              this.cutColumnVoices(tIdx, colIdx, time);
             }
             continue;
           }
@@ -1528,10 +1567,17 @@ export class AudioEngine {
               }
             }
             if (!isNaN(instIdx)) {
+              // instrument inheritance is per column, like
+              // voice ownership; the bare track key remains
+              // for effect-command scoping.
               this.lastTrackInstrument.set(tIdx, instIdx);
+              this.lastTrackInstrument.set(
+                `${tIdx}:${colIdx}`, instIdx);
             }
           } else {
-            instIdx = this.lastTrackInstrument.get(tIdx) ?? 0;
+            instIdx = this.lastTrackInstrument.get(
+              `${tIdx}:${colIdx}`) ??
+              this.lastTrackInstrument.get(tIdx) ?? 0;
           }
           if (isNaN(instIdx) || instIdx < 0) instIdx = 0;
           const inst = this.song.instruments[instIdx];
@@ -1554,9 +1600,10 @@ export class AudioEngine {
               for (const hit of hits) {
                 if (hit.chokeKey) this.chokeVoices(hit.chokeKey, time);
               }
-              // mono track: one cut for the whole meta hit,
-              // children layer without cutting each other.
-              this.cutTrackVoices(tIdx, time);
+              // mono column: one cut for the whole meta hit,
+              // children layer without cutting each other,
+              // sibling columns keep ringing.
+              this.cutColumnVoices(tIdx, colIdx, time);
               for (const hit of hits) {
                 const r = this.triggerInstrumentNote(tIdx,
                   hit.child, hit.midi, nc, effects, time,
@@ -1565,6 +1612,7 @@ export class AudioEngine {
                     detuneCents: hit.detuneCents,
                     chokeKey: hit.chokeKey,
                     cutTrack: false,
+                    colIndex: colIdx,
                   });
                 if (r.triggered) newVoiceTriggered = true;
                 newSynthVoices.push(...r.synthVoices);
@@ -1573,7 +1621,8 @@ export class AudioEngine {
             continue;
           }
           const r = this.triggerInstrumentNote(tIdx, instIdx,
-            midiNote, nc, effects, time, secondsPerLine, {});
+            midiNote, nc, effects, time, secondsPerLine,
+            { colIndex: colIdx });
           if (r.triggered) newVoiceTriggered = true;
           newSynthVoices.push(...r.synthVoices);
         }
@@ -1759,7 +1808,8 @@ export class AudioEngine {
               let currentVoiceVol = activeVoice.vol;
               const sample = activeVoice.sample;
               if (sample && sample.audioBuffer) {
-                this.cutTrackVoices(tIdx, time);
+                this.cutColumnVoices(tIdx,
+                  activeVoice.colIndex || 0, time);
                 for (let tick = 0; tick < ticksPerLine; tick += interval) {
                   const triggerTime = time + tick * tickTime;
                   const nextTriggerTime = Math.min(time + secondsPerLine, triggerTime + interval * tickTime);
@@ -1791,7 +1841,9 @@ export class AudioEngine {
 
                   this.activeVoices.get(tIdx).push({
                     src: rSrc, gain: rGain, panner: activeVoice.panner, stopTime: nextTriggerTime,
-                    rate: activeVoice.rate, vol: currentVoiceVol, sample
+                    rate: activeVoice.rate, vol: currentVoiceVol, sample,
+                    colIndex: activeVoice.colIndex || 0,
+                    instIdx: activeVoice.instIdx, trackIdx: tIdx
                   });
                 }
               }
@@ -1924,6 +1976,21 @@ export class AudioEngine {
     const list = this.activeVoices.get(trackIndex);
     if (!list || list.length === 0) return null;
     return list[list.length - 1];
+  }
+
+  // cut only one note column's voices on a track; sibling
+  // columns (and their scheduled-ahead voices) keep ringing.
+  cutColumnVoices(trackIndex, colIndex, time) {
+    const voices = this.activeVoices.get(trackIndex);
+    if (!voices || !voices.length) return;
+    const mine = voices.filter(
+      (v) => (v.colIndex || 0) === (colIndex || 0));
+    if (!mine.length) return;
+    const rest = voices.filter(
+      (v) => (v.colIndex || 0) !== (colIndex || 0));
+    this.activeVoices.set(trackIndex, mine);
+    this.cutTrackVoices(trackIndex, time);
+    this.activeVoices.set(trackIndex, rest);
   }
 
   cutTrackVoices(trackIndex, time) {

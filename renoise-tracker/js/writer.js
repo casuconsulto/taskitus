@@ -5,6 +5,8 @@ import { isSynthInstrument, serializeSynthExtension,
 import { generateSampleFromEngine } from './synth-gen.js';
 import { isMetaInstrument, serializeMetaExtension,
   resolveMetaNote, resolveChildRef } from './meta.js';
+import { flattenChannels, isGroupTrack, noteColumnCount,
+  parentIndex, patternTrackType } from './tracks.js';
 
 // live synth instruments carry a baked fallback sample so
 // renoise/other trackers (which ignore the TrackistInstrument
@@ -239,21 +241,27 @@ function syncModelToXml(song, doc) {
     updateText('SignatureDenominator', song.global.signatureDenominator);
   }
 
-  // Sync Tracks basic properties
+  // Sync Tracks: structure (count/types/order, e.g. after a
+  // group edit) rebuilds the node; otherwise fields update in
+  // place so device chains and other renoise data survive.
   const tracksNode = root.querySelector('Tracks');
   if (tracksNode) {
-    song.tracks.forEach((track, i) => {
-      const trackEl = tracksNode.children[i];
-      if (trackEl) {
-        const updateText = (tag, val) => {
-          let el = trackEl.querySelector(tag);
-          if (el) el.textContent = String(val);
-        };
-        updateText('Name', track.name);
-        updateText('State', track.state);
-        updateText('Soloed', track.soloed ? 'true' : 'false');
+    const structureMatches =
+      tracksNode.children.length === song.tracks.length &&
+      song.tracks.every((track, i) =>
+        tracksNode.children[i].tagName === track.type);
+    if (!structureMatches) {
+      for (const el of [...tracksNode.children]) {
+        tracksNode.removeChild(el);
       }
-    });
+      song.tracks.forEach((track, i) => {
+        tracksNode.appendChild(buildTrackElement(song, track, i, doc));
+      });
+    } else {
+      song.tracks.forEach((track, i) => {
+        syncTrackElement(song, track, i, tracksNode.children[i], doc);
+      });
+    }
   }
 
   // Sync Instruments
@@ -306,12 +314,27 @@ function syncModelToXml(song, doc) {
 
           const pTracksNode = patEl.querySelector('Tracks');
           if (pTracksNode) {
-            pat.tracks.forEach((pTrack, tIdx) => {
-              const pTrackEl = pTracksNode.children[tIdx];
-              if (pTrackEl) {
-                syncPatternTrackLines(pTrack, pTrackEl, doc);
+            const structureMatches =
+              pTracksNode.children.length === pat.tracks.length &&
+              pat.tracks.every((pTrack, tIdx) =>
+                pTracksNode.children[tIdx].tagName ===
+                  patternTrackType(song.tracks[tIdx]));
+            if (!structureMatches) {
+              for (const el of [...pTracksNode.children]) {
+                pTracksNode.removeChild(el);
               }
-            });
+              pat.tracks.forEach((pTrack, tIdx) => {
+                pTracksNode.appendChild(
+                  buildPatternTrackElement(pTrack, doc));
+              });
+            } else {
+              pat.tracks.forEach((pTrack, tIdx) => {
+                const pTrackEl = pTracksNode.children[tIdx];
+                if (pTrackEl) {
+                  syncPatternTrackLines(pTrack, pTrackEl, doc);
+                }
+              });
+            }
           }
         }
       });
@@ -402,6 +425,149 @@ function syncPatternTrackLines(pTrack, pTrackEl, doc) {
   }
 }
 
+
+// one track element, renoise shape: flat list, group children
+// carry GroupNestingLevel 1, visible column counts explicit.
+// TrackistTrack extension carries defaultInstrument (unknown
+// element to renoise, same contract as TrackistInstrument).
+function buildTrackElement(song, track, trackIdx, doc) {
+  const isMaster = track.type === 'SequencerMasterTrack';
+  const tEl = doc.createElement(track.type);
+  tEl.setAttribute('type', track.type);
+  const add = (tag, val) => {
+    const el = doc.createElement(tag);
+    el.textContent = String(val);
+    tEl.appendChild(el);
+    return el;
+  };
+  add('Name', track.name);
+  add('Color', track.color ||
+    (isMaster ? '194,194,168' : '152,229,137'));
+  add('State', track.state || 'Active');
+  add('Soloed', track.soloed ? 'true' : 'false');
+  const noteCols = noteColumnCount(track);
+  const noteStates = doc.createElement('NoteColumnStates');
+  for (let i = 0; i < Math.max(noteCols, 1); i++) {
+    const st = doc.createElement('NoteColumnState');
+    st.textContent = 'Active';
+    noteStates.appendChild(st);
+  }
+  tEl.appendChild(noteStates);
+  const fxCols = Math.max(0,
+    Math.min(8, track.visibleEffectColumns || 1));
+  const fxStates = doc.createElement('EffectColumnStates');
+  for (let i = 0; i < Math.max(fxCols, 1); i++) {
+    const st = doc.createElement('EffectColumnState');
+    st.textContent = 'Active';
+    fxStates.appendChild(st);
+  }
+  tEl.appendChild(fxStates);
+  add('NumberOfVisibleNoteColumns', noteCols);
+  add('NumberOfVisibleEffectColumns', fxCols);
+  add('GroupNestingLevel',
+    parentIndex(song, trackIdx) >= 0 ? 1 : 0);
+  add('Collapsed', track.collapsed ? 'true' : 'false');
+  if (Number.isInteger(track.defaultInstrument)) {
+    add('TrackistTrack', JSON.stringify(
+      { defaultInstrument: track.defaultInstrument }));
+  }
+  const filterDevsEl = doc.createElement('FilterDevices');
+  const devicesEl = doc.createElement('Devices');
+  const devType = isMaster ? 'SequencerMasterTrackDevice'
+    : isGroupTrack(track) ? 'SequencerGroupTrackDevice'
+    : track.type === 'SequencerSendTrack'
+      ? 'SequencerSendTrackDevice' : 'SequencerTrackDevice';
+  const devEl = doc.createElement(devType);
+  devEl.setAttribute('type', devType);
+  const devAdd = (tag, val) => {
+    const el = doc.createElement(tag);
+    el.textContent = String(val);
+    devEl.appendChild(el);
+  };
+  devAdd('IsActive', 'true');
+  const panEl = doc.createElement('Panning');
+  const panValEl = doc.createElement('Value');
+  panValEl.textContent = String(track.panning ?? 0.5);
+  panEl.appendChild(panValEl);
+  devEl.appendChild(panEl);
+  const volEl = doc.createElement('Volume');
+  const volValEl = doc.createElement('Value');
+  volValEl.textContent = String(track.volume ?? 1.0);
+  volEl.appendChild(volValEl);
+  devEl.appendChild(volEl);
+  devicesEl.appendChild(devEl);
+  filterDevsEl.appendChild(devicesEl);
+  tEl.appendChild(filterDevsEl);
+  return tEl;
+}
+
+// in-place field sync for an existing track element: name,
+// state, solo, visible columns, nesting, collapsed, device
+// volume/panning, extension. direct children only — a bare
+// querySelector('Volume') would hit the device element.
+function syncTrackElement(song, track, trackIdx, trackEl, doc) {
+  const child = (tag) =>
+    trackEl.children.find((el) => el.tagName === tag) || null;
+  const set = (tag, val) => {
+    let el = child(tag);
+    if (!el) {
+      el = doc.createElement(tag);
+      trackEl.appendChild(el);
+    }
+    el.textContent = String(val);
+  };
+  set('Name', track.name);
+  set('State', track.state || 'Active');
+  set('Soloed', track.soloed ? 'true' : 'false');
+  set('NumberOfVisibleNoteColumns', noteColumnCount(track));
+  set('NumberOfVisibleEffectColumns',
+    Math.max(0, Math.min(8, track.visibleEffectColumns || 1)));
+  set('GroupNestingLevel',
+    parentIndex(song, trackIdx) >= 0 ? 1 : 0);
+  set('Collapsed', track.collapsed ? 'true' : 'false');
+  const ext = child('TrackistTrack');
+  if (Number.isInteger(track.defaultInstrument)) {
+    set('TrackistTrack', JSON.stringify(
+      { defaultInstrument: track.defaultInstrument }));
+  } else if (ext) {
+    trackEl.removeChild(ext);
+  }
+  const devices = trackEl.querySelector('FilterDevices > Devices');
+  const device = devices && devices.children[0];
+  if (device) {
+    const setDev = (tag, val) => {
+      const holder = device.children.find(
+        (el) => el.tagName === tag);
+      const valueEl = holder && holder.children.find(
+        (el) => el.tagName === 'Value');
+      if (valueEl) valueEl.textContent = String(val);
+    };
+    setDev('Volume', track.volume ?? 1.0);
+    setDev('Panning', track.panning ?? 0.5);
+  }
+}
+
+function buildPatternTrackElement(pTrack, doc) {
+  const pTrackEl = doc.createElement(pTrack.type);
+  pTrackEl.setAttribute('type', pTrack.type);
+  const aliasEl = doc.createElement('AliasPatternIndex');
+  aliasEl.textContent = String(
+    pTrack.aliasPatternIndex !== undefined
+      ? pTrack.aliasPatternIndex : -1);
+  pTrackEl.appendChild(aliasEl);
+  const colEnEl = doc.createElement('ColorEnabled');
+  colEnEl.textContent = 'false';
+  pTrackEl.appendChild(colEnEl);
+  const colEl = doc.createElement('Color');
+  colEl.textContent = '0,0,0';
+  pTrackEl.appendChild(colEl);
+  const wasDirty = pTrack._dirty;
+  pTrack._dirty = true;
+  syncPatternTrackLines(pTrack, pTrackEl, doc);
+  pTrack._dirty = wasDirty;
+  return pTrackEl;
+}
+
 function createDefaultSongXmlDoc(song) {
   const doc = parseXml(`<?xml version="1.0" encoding="UTF-8"?>
 <RenoiseSong doc_version="37">
@@ -438,48 +604,8 @@ function createDefaultSongXmlDoc(song) {
   const seqNode = root.querySelector('PatternSequence > SequenceEntries');
 
   // Build Tracks
-  song.tracks.forEach(t => {
-    const isMaster = t.type === 'SequencerMasterTrack';
-    const tEl = doc.createElement(t.type);
-    tEl.setAttribute('type', t.type);
-
-    const nameEl = doc.createElement('Name');
-    nameEl.textContent = t.name;
-    const colorEl = doc.createElement('Color');
-    colorEl.textContent = t.color || (isMaster ? '194,194,168' : '152,229,137');
-    const stateEl = doc.createElement('State');
-    stateEl.textContent = t.state;
-    tEl.appendChild(nameEl);
-    tEl.appendChild(colorEl);
-    tEl.appendChild(stateEl);
-
-    // Track FilterDevices (required by Renoise DSP engine)
-    const filterDevsEl = doc.createElement('FilterDevices');
-    const devicesEl = doc.createElement('Devices');
-    const devType = isMaster ? 'SequencerMasterTrackDevice' : 'SequencerTrackDevice';
-    const devEl = doc.createElement(devType);
-    devEl.setAttribute('type', devType);
-
-    const isActEl = doc.createElement('IsActive');
-    isActEl.textContent = 'true';
-    const panEl = doc.createElement('Panning');
-    const panValEl = doc.createElement('Value');
-    panValEl.textContent = String(t.panning || 0.5);
-    panEl.appendChild(panValEl);
-
-    const volEl = doc.createElement('Volume');
-    const volValEl = doc.createElement('Value');
-    volValEl.textContent = String(t.volume || 1.0);
-    volEl.appendChild(volValEl);
-
-    devEl.appendChild(isActEl);
-    devEl.appendChild(panEl);
-    devEl.appendChild(volEl);
-    devicesEl.appendChild(devEl);
-    filterDevsEl.appendChild(devicesEl);
-    tEl.appendChild(filterDevsEl);
-
-    tracksNode.appendChild(tEl);
+  song.tracks.forEach((t, i) => {
+    tracksNode.appendChild(buildTrackElement(song, t, i, doc));
   });
 
   // Build Instruments
@@ -514,25 +640,10 @@ function createDefaultSongXmlDoc(song) {
     patEl.appendChild(numLinesEl);
 
     const pTracksNode = doc.createElement('Tracks');
-    pat.tracks.forEach(pTrack => {
-      const pTrackEl = doc.createElement(pTrack.type);
-      pTrackEl.setAttribute('type', pTrack.type);
-
-      const aliasEl = doc.createElement('AliasPatternIndex');
-      aliasEl.textContent = String(pTrack.aliasPatternIndex !== undefined ? pTrack.aliasPatternIndex : -1);
-      pTrackEl.appendChild(aliasEl);
-
-      const colEnEl = doc.createElement('ColorEnabled');
-      colEnEl.textContent = 'false';
-      pTrackEl.appendChild(colEnEl);
-
-      const colEl = doc.createElement('Color');
-      colEl.textContent = '0,0,0';
-      pTrackEl.appendChild(colEl);
-
-      pTrack._dirty = true;
-      syncPatternTrackLines(pTrack, pTrackEl, doc);
-      pTracksNode.appendChild(pTrackEl);
+    pat.tracks.forEach((pTrack, tIdx) => {
+      pTrack.type = patternTrackType(song.tracks[tIdx]);
+      pTracksNode.appendChild(
+        buildPatternTrackElement(pTrack, doc));
     });
     patEl.appendChild(pTracksNode);
     poolNode.appendChild(patEl);
@@ -686,9 +797,13 @@ function buildSampleElement(samp, doc) {
 // samples[0]): flatten meta notes in a cloned song — pattern
 // notes on a meta rewrite to the resolved sub instrument
 // (kit pad / split zone / first layer), pool subs export as
-// real instruments deduplicated by construction. choke and
-// layer stacking do not survive; validateSongForExport names
-// that loss. the live song is never mutated.
+// real instruments deduplicated by construction. note columns
+// and track groups flatten to channels: one channel per note
+// column, group volume/panning/mute folded into children,
+// effect columns ride the first channel of their track. choke,
+// layer stacking, grouping, and column structure do not
+// survive; validateSongForExport names those losses. the live
+// song is never mutated.
 export function flattenForExport(song) {
   const clone = { ...song,
     instruments: song.instruments.map((inst) => ({ ...inst })),
@@ -724,6 +839,58 @@ export function flattenForExport(song) {
       }
     }
   }
+  // expand columns/groups to plain channels + master, pattern
+  // tracks aligned 1:1 (the interop writers index pat.tracks
+  // by channel).
+  const channels = flattenChannels(clone);
+  const master = clone.tracks.find(
+    (t) => t.type === 'SequencerMasterTrack');
+  const flatTracks = channels.map((ch) => {
+    const src = clone.tracks[ch.trackIdx];
+    return { ...src, name: ch.name, type: 'SequencerTrack',
+      parentGroup: null, collapsed: false,
+      visibleNoteColumns: 1, volume: ch.volume,
+      panning: ch.panning,
+      state: ch.muted ? 'Mute' : src.state, soloed: false };
+  });
+  if (master) flatTracks.push({ ...master });
+  clone.patterns = clone.patterns.map((pat) => {
+    const flatPatTracks = channels.map((ch, ci) => {
+      const src = pat.tracks[ch.trackIdx];
+      const lines = {};
+      if (src) {
+        for (const [lineKey, line] of
+            Object.entries(src.lines || {})) {
+          const nc = (line.noteColumns || [])[ch.colIdx];
+          const effectColumns = ch.colIdx === 0
+            ? (line.effectColumns || []) : [];
+          const ncEmpty = !nc || !nc.note || nc.note === '---';
+          if (!ncEmpty || effectColumns.length) {
+            lines[lineKey] = {
+              noteColumns: nc ? [nc] : [],
+              effectColumns,
+            };
+          }
+        }
+      }
+      return { trackIndex: ci, type: 'PatternTrack',
+        aliasPatternIndex: -1, lines, automations: [] };
+    });
+    if (master) {
+      flatPatTracks.push({ trackIndex: flatPatTracks.length,
+        type: 'PatternMasterTrack', aliasPatternIndex: -1,
+        lines: {}, automations: [] });
+    }
+    return { ...pat, tracks: flatPatTracks };
+  });
+  clone.tracks = flatTracks;
+  // sequencerTracks is a getter on Song; the clone is a plain
+  // object spread, so define the flattened view explicitly.
+  Object.defineProperty(clone, 'sequencerTracks', {
+    value: flatTracks.filter(
+      (t) => t.type === 'SequencerTrack'),
+    configurable: true,
+  });
   return clone;
 }
 

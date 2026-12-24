@@ -74,6 +74,11 @@ export class Track {
     // project songs: note without instrument resolves here,
     // then instrument 0. null = no default authored.
     this.defaultInstrument = null;
+    // track groups (js/tracks.js): a SequencerGroupTrack owns
+    // the contiguous following tracks whose parentGroup points
+    // at it; collapsed hides children in grid/mixer only.
+    this.parentGroup = null;
+    this.collapsed = false;
     this.rawNode = null;
   }
 }

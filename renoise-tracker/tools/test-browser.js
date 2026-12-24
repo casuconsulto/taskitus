@@ -2272,8 +2272,10 @@ async function main() {
       out.pureFx = pure.tracks[0].visibleFx;
       out.pureFxOnly = pure.tracks[1].visibleFx;
       out.pureEmpty = pure.emptyColumns;
-      // DOM on demo.xrns (oz screenshot): 12 note columns,
-      // empty ones hidden, EMPTY restores, restore re-hides
+      // DOM on demo.xrns: 7 visible note columns declared
+      // (NumberOfVisibleNoteColumns is authoritative; the
+      // file carries 12 NoteColumnState entries), empty ones
+      // hidden, EMPTY restores, restore re-hides
       out.emptyCols = Number(
         document.documentElement.dataset.playerEmptyColumns);
       const shownCols = () => {
@@ -2304,8 +2306,8 @@ async function main() {
       columns && JSON.stringify(columns.pureNote) === '[0]' &&
       JSON.stringify(columns.pureFx) === '[]' &&
       JSON.stringify(columns.pureFxOnly) === '[1]' &&
-      columns.pureEmpty === 15 && columns.emptyCols >= 11 &&
-      columns.dom.total === 12 && columns.fxShown === 0 &&
+      columns.pureEmpty === 15 && columns.emptyCols >= 7 &&
+      columns.dom.total === 7 && columns.fxShown === 0 &&
       columns.dom.shown >= 1 && columns.dom.shown < columns.dom.total &&
       columns.domEmptyOn.shown === columns.domEmptyOn.total &&
       columns.domRestored.shown === columns.dom.shown &&

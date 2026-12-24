@@ -5,6 +5,7 @@ import { parseSynthExtension } from './synth.js';
 import { parseMetaExtension, validateMetaGraph, makeMetaData,
   poolIdForName, mappingChildren } from './meta.js';
 import { detectAudioFormat, wavToPcm } from './interop/wav-helper.js';
+import { normalizeGroups } from './tracks.js';
 
 // Finite-number helpers: corrupt Song.xml values must fall back
 // or clamp, never propagate NaN/huge counts into render/audio.
@@ -79,16 +80,90 @@ export async function readXrns(zipBuffer) {
       track.soloed = getText('Soloed', 'false') === 'true';
       track.rawNode = trackEl;
 
+      // visible columns: NumberOfVisible* is authoritative;
+      // the state lists carry every column renoise knows
+      // (demo.xrns: 7 visible of 12 states). fall back to the
+      // state count only when the number is absent.
+      const visNote = trackEl.querySelector(
+        'NumberOfVisibleNoteColumns');
       const noteStates = trackEl.querySelector('NoteColumnStates');
-      if (noteStates) {
-        track.visibleNoteColumns = clamp(noteStates.querySelectorAll('NoteColumnState').length, 1, 12);
+      if (visNote) {
+        track.visibleNoteColumns = clamp(
+          int(visNote.textContent.trim(), 1), 0, 12);
+      } else if (noteStates) {
+        track.visibleNoteColumns = clamp(
+          noteStates.querySelectorAll('NoteColumnState').length,
+          1, 12);
       }
+      if (type === 'SequencerTrack') {
+        track.visibleNoteColumns =
+          Math.max(1, track.visibleNoteColumns || 1);
+      }
+      const visFx = trackEl.querySelector(
+        'NumberOfVisibleEffectColumns');
       const effectStates = trackEl.querySelector('EffectColumnStates');
-      if (effectStates) {
-        track.visibleEffectColumns = clamp(effectStates.querySelectorAll('EffectColumnState').length, 1, 8);
+      if (visFx) {
+        track.visibleEffectColumns = clamp(
+          int(visFx.textContent.trim(), 1), 0, 8);
+      } else if (effectStates) {
+        track.visibleEffectColumns = clamp(
+          effectStates.querySelectorAll('EffectColumnState').length,
+          1, 8);
+      }
+      track.collapsed =
+        getText('Collapsed', 'false') === 'true';
+      // group nesting: flat list, children carry level 1 and
+      // belong to the most recent group track.
+      track._nestingLevel = int(
+        getText('GroupNestingLevel', '0'), 0);
+      // mixer volume/panning live on the track device.
+      const device = trackEl.querySelector(
+        'FilterDevices > Devices > *');
+      if (device) {
+        const devText = (tag, def) => {
+          const el = device.querySelector(`${tag} > Value`);
+          return el && el.textContent.trim()
+            ? el.textContent.trim() : def;
+        };
+        track.volume = clamp(num(devText('Volume', '1'), 1), 0, 4);
+        track.panning = clamp(num(devText('Panning', '0.5'), 0.5),
+          0, 1);
+      }
+      // trackist extension: defaultInstrument (unknown element
+      // to renoise, same contract as TrackistInstrument).
+      const extEl = trackEl.querySelector('TrackistTrack');
+      if (extEl) {
+        try {
+          const ext = JSON.parse(extEl.textContent);
+          if (Number.isInteger(ext.defaultInstrument)) {
+            track.defaultInstrument = ext.defaultInstrument;
+          }
+        } catch (e) { /* not json: ignore */ }
       }
 
       song.tracks.push(track);
+    }
+  }
+
+  // resolve group parents from nesting levels, then normalize
+  // (contiguity, one level) with named warnings.
+  {
+    let currentGroup = -1;
+    song.tracks.forEach((track, i) => {
+      if (track.type === 'SequencerGroupTrack') {
+        currentGroup = i;
+        track.parentGroup = null;
+      } else if (track._nestingLevel > 0 && currentGroup >= 0 &&
+          track.type === 'SequencerTrack') {
+        track.parentGroup = currentGroup;
+      } else {
+        track.parentGroup = null;
+        if (track.type !== 'SequencerTrack') currentGroup = -1;
+      }
+      delete track._nestingLevel;
+    });
+    for (const message of normalizeGroups(song)) {
+      song.loadWarnings.push(message);
     }
   }
 

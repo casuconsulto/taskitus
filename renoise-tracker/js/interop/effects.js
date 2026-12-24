@@ -3,6 +3,8 @@
 // ProTracker (MOD), Scream Tracker 3 (S3M), and Impulse Tracker (IT).
 
 import { SUBTRACTIVE_SCHEMA } from '../synth.js';
+import { flattenChannels, hasExtraColumns, hasGroups }
+  from '../tracks.js';
 
 export const FORMAT_LIMITS = {
   xrns: { maxChannels: 512, maxInstruments: 256, maxPatterns: 1000 },
@@ -773,14 +775,17 @@ export function validateSongForExport(song, format) {
     return { valid: false, reasons: ['No song loaded'], unsupportedEffects: [] };
   }
 
-  // 1. Channel count validation
+  // 1. Channel count validation. mod/xm/s3m count flattened
+  // channels (one per note column, groups dissolved); xrns
+  // keeps the native structure.
   const seqTracks = song.sequencerTracks || song.tracks.filter(t => t.type !== 'SequencerMasterTrack' && t.type !== 'Master');
-  const numChannels = seqTracks.length;
+  const numChannels = fmt === 'xrns'
+    ? seqTracks.length : flattenChannels(song).length;
 
   if (limits) {
     if (fmt === 'mod') {
       if (numChannels > 8) {
-        reasons.push(`Song has ${numChannels} channels; ProTracker (MOD) supports a maximum of 8 channels (typically 4).`);
+        reasons.push(`Song flattens to ${numChannels} channels (note columns/groups become channels); ProTracker (MOD) supports a maximum of 8 channels (typically 4).`);
       } else if (limits.allowedChannelCounts && !limits.allowedChannelCounts.includes(numChannels)) {
         // Channels will be padded or clamped, but note it
         if (numChannels > 4 && numChannels < 6) {
@@ -789,8 +794,8 @@ export function validateSongForExport(song, format) {
           reasons.push(`Song has 7 channels; MOD standard tags support 4, 6, or 8 channels.`);
         }
       }
-    } else if (numChannels > limits.maxChannels) {
-      reasons.push(`Song has ${numChannels} channels, but ${fmt.toUpperCase()} supports a maximum of ${limits.maxChannels} channels.`);
+    } else if (fmt !== 'xrns' && numChannels > limits.maxChannels) {
+      reasons.push(`Song flattens to ${numChannels} channels (note columns/groups become channels), but ${fmt.toUpperCase()} supports a maximum of ${limits.maxChannels} channels.`);
     }
 
     // 2. Instrument count validation
@@ -850,6 +855,16 @@ export function validateSongForExport(song, format) {
       losses.push(`"${inst.name}": meta kit flattens — pattern ` +
         `notes rewrite to pool sub-instruments in ${fmt.toUpperCase()}`);
     }
+  }
+  if (fmt !== 'xrns' && hasExtraColumns(song)) {
+    losses.push(`note columns flatten to separate channels in ` +
+      `${fmt.toUpperCase()} (${numChannels} channels total); ` +
+      'column structure does not survive');
+  }
+  if (fmt !== 'xrns' && hasGroups(song)) {
+    losses.push(`track groups dissolve in ${fmt.toUpperCase()}: ` +
+      'children become plain channels with group ' +
+      'volume/panning/mute folded in');
   }
   const poolCount = (song.instruments || [])
     .filter((i) => i.pool).length;

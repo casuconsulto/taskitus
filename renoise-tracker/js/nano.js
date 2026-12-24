@@ -131,6 +131,7 @@ function canonicalEffect(num) {
 const state = {
   app: null,
   trackIdx: 0,
+  colIdx: 0, // note column within the track (cursor-scoped)
   patIdx: 0,
   group: 0, // 16-line group within the pattern: 0 = lines 00-15, 1 = 16-31, ...
   selectedStep: null, // step within the shown group, not an absolute line
@@ -190,15 +191,18 @@ function stepColumn(step) {
   const pt = patternTrack();
   if (!pt) return null;
   const line = pt.lines[lineForStep(step)];
-  return line && line.noteColumns ? line.noteColumns[0] || null : null;
+  return line && line.noteColumns
+    ? line.noteColumns[state.colIdx] || null : null;
 }
 
 function ensureColumn(step) {
   const pt = patternTrack();
   if (!pt) return null;
   const line = pt.getOrCreateLine(lineForStep(step));
-  if (!line.noteColumns[0]) line.noteColumns[0] = new NoteColumn();
-  return line.noteColumns[0];
+  while (line.noteColumns.length <= state.colIdx) {
+    line.noteColumns.push(new NoteColumn());
+  }
+  return line.noteColumns[state.colIdx];
 }
 
 function stepEffect(step) {
@@ -261,7 +265,8 @@ function laneInstrument() {
   const counts = new Map(); // inst -> {count, lastLine}
   if (pt && pt.lines) {
     for (const [lineIdx, line] of Object.entries(pt.lines)) {
-      const col = line && line.noteColumns ? line.noteColumns[0] : null;
+      const col = line && line.noteColumns
+        ? line.noteColumns[state.colIdx] : null;
       if (!col || !col.note || col.note === '---') continue;
       const inst = parseInt(col.instrument, 16);
       if (Number.isNaN(inst)) continue;
@@ -295,7 +300,14 @@ function scopeToCursor() {
   if (!a || !s) return;
   const cursor = a.cursor || {};
   const track = s.tracks[cursor.trackIdx];
-  if (track && track.type === 'SequencerTrack') state.trackIdx = cursor.trackIdx;
+  if (track && track.type === 'SequencerTrack') {
+    state.trackIdx = cursor.trackIdx;
+    // nano edits the cursor's note column, so a drums track's
+    // hat column is a lane of its own here too.
+    const cols = Math.max(1, track.visibleNoteColumns || 1);
+    state.colIdx = Math.min(cols - 1,
+      Math.max(0, cursor.colIndex || 0));
+  }
   if (Number.isInteger(a.currentPatIdx) && s.patterns[a.currentPatIdx]) {
     state.patIdx = a.currentPatIdx;
   }
@@ -363,7 +375,9 @@ function renderGrid() {
   const track = s ? s.tracks[state.trackIdx] : null;
   if (chanLabel) {
     chanLabel.textContent = track
-      ? `CH ${String(state.trackIdx + 1).padStart(2, '0')} ${track.name}`.slice(0, 24)
+      ? `CH ${String(state.trackIdx + 1).padStart(2, '0')} ${track.name}` +
+        ((track.visibleNoteColumns || 1) > 1
+          ? ` · col ${state.colIdx + 1}` : '')
       : 'CH --';
   }
   if (paramLabel) paramLabel.textContent = modeLabel();

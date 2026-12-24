@@ -154,7 +154,11 @@ themes). real keypad/feel is a device check.
 
 oz, dec 13 2026: prototype one live synth + parameter commands
 first, then spec the instrument system
-(`docs/instrument-system-SPEC.md`). `js/synth.js` is the core,
+(`docs/instrument-system-SPEC.md`). feature inventory +
+adapter mapping matrix (what each module format can hold,
+transform, bake, or lose):
+`docs/feature-inventory-adapter-matrix.md`, companion to
+`docs/native-core-adapters.md`. `js/synth.js` is the core,
 `tests/spec/live-synth.ptest` the cases,
 `tools/test-synth.js` the translated suite.
 

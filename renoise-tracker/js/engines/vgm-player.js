@@ -3,7 +3,7 @@
 // core is deterministic and worklet-ready (no dom/audio deps).
 // one track per file; duration is intrinsic (total + one loop
 // replay, see vgm-core), seek = restart + fast-forward.
-import { VgmEngine, VGM_SAMPLE_RATE } from './vgm-core.js?v=vgm-1';
+import { VgmEngine, VGM_SAMPLE_RATE } from './vgm-core.js?v=inst-1';
 
 export class VgmPlayer {
   constructor(audioEngine, bytes, fileName = '') {

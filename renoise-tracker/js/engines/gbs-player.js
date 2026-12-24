@@ -1,7 +1,7 @@
 // gbs player host: chunked main-thread rendering into shared
 // master chain, same proof-stage shape as spc-player. core is
 // deterministic and worklet-ready (no dom/audio deps).
-import { GbsEngine, GBS_SAMPLE_RATE } from './gbs-core.js?v=vgm-1';
+import { GbsEngine, GBS_SAMPLE_RATE } from './gbs-core.js?v=inst-1';
 
 export class GbsPlayer {
   constructor(audioEngine, bytes, fileName = '', songIndex = null) {

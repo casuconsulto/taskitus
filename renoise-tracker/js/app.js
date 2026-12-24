@@ -6,18 +6,18 @@ import { generateSynthSample, generateSampleFromEngine, SYNTH_PRESETS, SFXR_PRES
 import { pcm16ToWav } from './interop/wav-helper.js';
 import { vfs } from './vfs.js';
 import { semanticIdFor } from './short-ids.js?v=player-share-variants-1';
-import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=vgm-1';
-import { isSpcBytes } from './engines/spc-core.js?v=vgm-1';
-import { SpcPlayer } from './engines/spc-player.js?v=vgm-1';
-import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=vgm-1';
-import { GbsPlayer } from './engines/gbs-player.js?v=vgm-1';
-import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=vgm-1';
-import { NsfPlayer } from './engines/nsf-player.js?v=vgm-1';
-import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=vgm-1';
-import { VgmPlayer } from './engines/vgm-player.js?v=vgm-1';
-import { createSpcStage } from './spc-stage.js?v=vgm-1';
-import { projectSongToSong, isProjectId, PROJECT_API_BASE, loadProjectAssets } from './project-song.js?v=vgm-1';
-import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=vgm-1';
+import { classifyKey, transposeRoot, clampOctave } from './keyboard.js?v=inst-1';
+import { isSpcBytes } from './engines/spc-core.js?v=inst-1';
+import { SpcPlayer } from './engines/spc-player.js?v=inst-1';
+import { isGbsBytes, parseGbsHeader } from './engines/gbs-core.js?v=inst-1';
+import { GbsPlayer } from './engines/gbs-player.js?v=inst-1';
+import { isNsfBytes, parseNsfHeader } from './engines/nsf-core.js?v=inst-1';
+import { NsfPlayer } from './engines/nsf-player.js?v=inst-1';
+import { isVgmBytes, isVgzBytes, parseVgmHeader, maybeDecompressVgm } from './engines/vgm-core.js?v=inst-1';
+import { VgmPlayer } from './engines/vgm-player.js?v=inst-1';
+import { createSpcStage } from './spc-stage.js?v=inst-1';
+import { projectSongToSong, isProjectId, PROJECT_API_BASE, loadProjectAssets } from './project-song.js?v=inst-1';
+import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, libraryGroupKeyForItem, librarySearchTextForItem, normalizeLibraryText } from './library-groups.js?v=inst-1';
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
@@ -2609,7 +2609,7 @@ class WebTrackerApp {
   // track keeps the spc extraction offer. named errors only.
   async loadRsnData(uint8Array, fileName) {
     try {
-      const { decodeRsnSet } = await import('./rsn.js?v=vgm-1');
+      const { decodeRsnSet } = await import('./rsn.js?v=inst-1');
       const set = await decodeRsnSet(uint8Array, fileName);
       this.rsnSets = [set,
         ...this.rsnSets.filter((s) => s.setId !== set.setId)];

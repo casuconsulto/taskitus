@@ -97,17 +97,17 @@
       d.dataset.font = font;
     })();
   </script>
-  <link rel="stylesheet" href="./style.css?v=vgm-1">
-  <link rel="stylesheet" href="./fonts.css?v=vgm-1">
+  <link rel="stylesheet" href="./style.css?v=inst-1">
+  <link rel="stylesheet" href="./fonts.css?v=inst-1">
   <!-- material layer (dec 13 2026 pilot + batch): central
        material vars for all eleven themes, then local colors,
        then the vendored
        material.css + trackist role bindings. bindings are
        single-class weight so bespoke reskins in style.css win. -->
-  <link rel="stylesheet" href="./themes-material.css?v=vgm-1">
-  <link rel="stylesheet" href="./themes.css?v=vgm-1">
-  <link rel="stylesheet" href="./material.css?v=vgm-1">
-  <link rel="stylesheet" href="./material-bindings.css?v=vgm-1">
+  <link rel="stylesheet" href="./themes-material.css?v=inst-1">
+  <link rel="stylesheet" href="./themes.css?v=inst-1">
+  <link rel="stylesheet" href="./material.css?v=inst-1">
+  <link rel="stylesheet" href="./material-bindings.css?v=inst-1">
 <!-- casu embed identity (casu.json embed.identity) -->
 <link rel="canonical" href="https://trackist.casuconsulto.click/" />
 <link rel="icon" type="image/png" href="/assets/apple-touch-icon.png" />
@@ -417,6 +417,7 @@
         <div class="sidebar-tab" id="tab-sampler">SAMPLER</div>
         <div class="sidebar-tab" id="tab-mixer">MIXER</div>
         <div class="sidebar-tab" id="tab-nano">NANO</div>
+        <div class="sidebar-tab" id="tab-pads">PADS</div>
       </div>
 
       <div class="sidebar-content">
@@ -625,8 +626,20 @@
             Opening NANO scopes to your cursor track/pattern/group.
           </div>
         </div>
+<!-- Pads View: touch pads over a meta instrument's
+             mapping (kit/layer/split). audition always; writes
+             with rec armed at the pattern cursor, like the
+             piano. See js/pads.js. -->
+        <div class="sidebar-panel pads-panel" id="panel-pads" style="display: none;">
+          <div class="pads-header" id="pads-title">pads</div>
+          <div class="pads-picker" id="pads-picker"></div>
+          <div class="pads-grid" id="pads-grid"></div>
+          <div class="pads-hint" id="pads-hint"></div>
+        </div>
       </div>
     </aside>
+
+
 
     <!-- Pattern View -->
     <main class="pattern-view-container">
@@ -1387,7 +1400,7 @@
         </div>
         <div class="footer-right">
           <button id="btn-synth-lab-test" class="btn-action">🔊 AUDITION</button>
-          <button id="btn-synth-lab-commit-live" class="btn-action" title="subtractive engine only: keep parameters alive as a live synth instrument (P/Q pattern commands drive them), with a baked fallback sample for other trackers">🎹 COMMIT AS LIVE SYNTH</button>
+          <button id="btn-synth-lab-commit-live" class="btn-action" title="subtractive + drum engines: keep parameters alive as a live synth instrument (P/Q pattern commands drive them), with a baked fallback sample for other trackers">🎹 COMMIT AS LIVE SYNTH</button>
           <button id="btn-synth-lab-commit" class="btn-action primary">⚡ GENERATE INTO INSTRUMENT</button>
         </div>
       </div>
@@ -1427,13 +1440,14 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=vgm-1"></script>
-  <script type="module" src="./js/themes.js?v=vgm-1"></script>
-  <script type="module" src="./js/nano.js?v=vgm-1"></script>
-  <script type="module" src="./js/chrome.js?v=vgm-1"></script>
-  <script type="module" src="./js/piano.js?v=vgm-1"></script>
-  <script type="module" src="./js/fields.js?v=vgm-1"></script>
-  <script type="module" src="./js/player.js?v=vgm-1"></script>
-  <script src="./js/hub-bg.js?v=vgm-1"></script>
+  <script type="module" src="./js/app.js?v=inst-1"></script>
+  <script type="module" src="./js/themes.js?v=inst-1"></script>
+  <script type="module" src="./js/nano.js?v=inst-1"></script>
+  <script type="module" src="./js/chrome.js?v=inst-1"></script>
+  <script type="module" src="./js/piano.js?v=inst-1"></script>
+  <script type="module" src="./js/pads.js?v=inst-1"></script>
+  <script type="module" src="./js/fields.js?v=inst-1"></script>
+  <script type="module" src="./js/player.js?v=inst-1"></script>
+  <script src="./js/hub-bg.js?v=inst-1"></script>
 </body>
 </html>

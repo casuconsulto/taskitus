@@ -273,10 +273,10 @@ check('nano modes: pan/delay/effect/effect-value options + controls, no effect p
    'nano-fx-val', 'nano-fxvalue-down', 'nano-fxvalue-up', 'nano-fxvalue-val']
     .every((id) => indexHtml.includes(id)) &&
   !indexHtml.includes('id="nano-effect"'));
-check('cache: css/js version bumped from player-1 and consistent, 14 refs',
+check('cache: css/js version bumped from player-1 and consistent, 15 refs',
   (() => {
     const versions = [...indexHtml.matchAll(/\?v=([A-Za-z0-9-]+)/g)].map((m) => m[1]);
-    return versions.length === 14 && new Set(versions).size === 1 &&
+    return versions.length === 15 && new Set(versions).size === 1 &&
       versions[0] !== '93812d9' && versions[0] !== 'nano-effect-1' &&
       versions[0] !== 'nano-effect-2' && versions[0] !== 'piano-scales-1' &&
       versions[0] !== 'deep-themes-4' && versions[0] !== 'deep-themes-6' &&
@@ -340,7 +340,7 @@ check('keys hint: footer describes scale rows, backquote loop, keypad (lowercase
   indexHtml.includes('kp2/kp8 octave') && indexHtml.includes('kp4/kp6 transpose') &&
   !indexHtml.includes('audio keys'));
 check('keyboard.js: app imports classifier, backquote loop + text-field bypass present',
-  read('js/app.js').includes("from './keyboard.js?v=vgm-1'") &&
+  read('js/app.js').includes("from './keyboard.js?v=inst-1'") &&
   read('js/keyboard.js').includes("'Backquote'") &&
   read('js/app.js').includes('isContentEditable') &&
   read('js/player.js').includes("'Backquote'"));

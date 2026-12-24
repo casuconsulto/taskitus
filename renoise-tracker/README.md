@@ -176,6 +176,68 @@ first, then spec the instrument system
   plain xrns import is unaffected. autosave is xrns, so it
   round-trips the same way.
 
+## project instruments (phase 1-1d)
+
+server projects (`p-<id>`) carry their instruments, not just
+the grid. song json schema `trackist-project-song/1` (the
+loose v0 shape still loads): synth entries with engine +
+params/settings/preset, sample entries referencing
+content-addressed assets (`sha256:<hex>`, fetched same-origin
+from `/api/assets/<hex>`), meta entries triggering child
+instruments, tracks with volume/panning/mute/solo/
+defaultInstrument. a fully specified song opens warning-free;
+only an instrument that actually falls back (v0 name-only,
+unknown engine, missing asset, invalid meta) plays the
+generated synth saw, named in the load warning with why.
+
+- **schema source of truth**: typed param descriptors for all
+  six synth-gen engines (drum, subtractive, additive, fm,
+  basic, sfxr) plus meta params live in
+  `js/instrument-schema.js` and publish as static
+  `instrument-schema.json` at the host root
+  (`node tools/gen-instrument-schema.js` regenerates; the
+  contract test asserts json == descriptors). presets publish
+  with params/settings split. the mcp validator and schema
+  tool read the json; no param tables are copied elsewhere.
+- **live drum synth**: second live engine beside subtractive.
+  one instrument = one drum voice (kick, snare, hihat-closed,
+  hihat-open, clap, tom, rimshot, crash), one-shot webaudio:
+  tone pitch envelope + filtered noise + click + drive + body
+  decay. note pitch transposes from C-4, volume column scales
+  the hit, P/Q commands drive drum params (decay shortening
+  across a fill, cutoff opening on hats). synth lab commits
+  drum presets as live drum instruments; fallback sample
+  re-bakes on save like subtractive.
+- **meta instruments**: kit (note -> child pad, choke groups —
+  closed hat chokes open hat), layer (note -> stacked
+  children with detune/velocity offsets), split (note range
+  -> child). children stay ordinary, visible, editable
+  instruments; the meta row consolidates them with
+  expand-to-children. pads pane (sidebar PADS tab) is the
+  touch surface over a kit: pads audition with choke, and
+  with rec armed write pad notes at the pattern cursor like
+  the piano. velocityCurve/layerMix are P/Q-addressable meta
+  params. cycle/depth (cap 4) validated on load.
+- **xrns export**: live synth and meta data ride in the
+  `TrackistInstrument` extension element; meta exports also
+  bake a per-pad fallback — one sample per mapped pad in a
+  split-mapped instrument — so other trackers play the kit
+  instead of silence. real-renoise tolerance of the extension
+  element is unverified; the baked fallback samples are the
+  part other trackers are known to play.
+- **bake/sample**: baked instruments (server-rendered assets
+  with `baked_from` provenance) load as sample instruments;
+  additive/fm/basic/sfxr synth entries bake in the converter
+  from their specified params.
+
+tests: `node tools/test-instrument-schema.js` (contract),
+`tools/test-project-song.js` (converter per engine),
+`tools/test-drum-synth.js` (drum voice/commands),
+`tools/test-meta.js` (mapping/choke/cycle/pads/export),
+`tools/test-instruments-browser.js` (headless: specified
+project opens distinct + warning-free, pads write, kit
+playback). drum/meta feel is oz's ear/eyeball check.
+
 ## material layer
 
 all ten trackist themes are single shared definitions in

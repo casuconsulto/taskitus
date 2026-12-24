@@ -71,6 +71,9 @@ export class Track {
     this.visibleEffectColumns = 1;
     this.volume = 1.0;
     this.panning = 0.5;
+    // project songs: note without instrument resolves here,
+    // then instrument 0. null = no default authored.
+    this.defaultInstrument = null;
     this.rawNode = null;
   }
 }
@@ -82,11 +85,19 @@ export class Instrument {
     this.samples = [];
     this.splitMap = [];
     // live instruments (js/synth.js): kind 'sample' (default,
-    // classic) or 'synth' with synth data {engine, paramOrder,
-    // params, settings}. a synth instrument still carries a
-    // baked fallback sample in samples[0] for other trackers.
+    // classic), 'synth' with synth data {engine, paramOrder,
+    // params, settings}, or 'meta' (js/meta.js) with meta data
+    // {children, mapping, params, paramOrder}. a synth
+    // instrument still carries a baked fallback sample in
+    // samples[0] for other trackers; a meta instrument's
+    // samples are its per-pad baked fallback (xrns export).
     this.kind = 'sample';
     this.synth = null;
+    this.meta = null;
+    // authored instrument volume/panning defaults (project
+    // songs); sample instruments also carry them on the sample.
+    this.volume = 1.0;
+    this.panning = 0.5;
     this.rawNode = null;
   }
 

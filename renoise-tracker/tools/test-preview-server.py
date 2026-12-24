@@ -164,6 +164,15 @@ class PreviewServerTest(unittest.TestCase):
         self.assertEqual((out['method'], out['cookie'], out['body']),
                          ('POST', 'sess=xyz', '{}'))
 
+    def test_templates_and_assets_proxy(self):
+        # phase 1c/1d: template list + baked-sample assets are
+        # same-origin backend routes, like /api/projects/*
+        for path in ('/api/templates',
+                     '/api/assets/' + 'a' * 64):
+            status, _, body = self.request(ROOT_HOST, 'GET', path)
+            self.assertEqual(status, 200, path)
+            self.assertEqual(json.loads(body)['path'], path)
+
     def test_session_and_login_proxy_prefixed_shape(self):
         for path in ('/trackist/api/session', '/trackist/login'):
             status, _, body = self.request(PREFIX_HOST, 'GET', path)

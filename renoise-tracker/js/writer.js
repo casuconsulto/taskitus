@@ -1,18 +1,22 @@
 import { writeZip } from './zip.js';
 import { serializeXml, parseXml } from './xml.js';
-import { isSynthInstrument, serializeSynthExtension } from './synth.js';
-import { generateSubtractiveSample } from './synth-gen.js';
+import { isSynthInstrument, serializeSynthExtension,
+  synthGenParams } from './synth.js';
+import { generateSampleFromEngine } from './synth-gen.js';
 
 // live synth instruments carry a baked fallback sample so
 // renoise/other trackers (which ignore the TrackistInstrument
 // extension and P/Q parameter commands) still hear the notes.
 // re-baked from current parameters at every save, so slider
-// edits never leave a stale fallback behind.
+// edits never leave a stale fallback behind. real-renoise
+// tolerance of the extension element is unverified; the
+// fallback sample is the part other trackers are known to
+// play.
 function rebakeSynthFallbacks(song) {
   for (const inst of song.instruments) {
     if (!isSynthInstrument(inst)) continue;
-    const result = generateSubtractiveSample({
-      ...inst.synth.params, ...inst.synth.settings,
+    const result = generateSampleFromEngine(inst.synth.engine, {
+      ...synthGenParams(inst.synth),
       name: `${inst.name} (fallback)`,
     });
     let samp = inst.samples[0];

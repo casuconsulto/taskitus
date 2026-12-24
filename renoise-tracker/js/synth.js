@@ -1,12 +1,20 @@
 // Live synth instruments + parameter commands (prototype,
 // oz Dec 13 2026 ~17:01: prototype one live synth + parameter
 // commands first, then spec the instrument system informed by
-// it — docs/instrument-system-SPEC.md).
+// it — docs/instrument-system-SPEC.md; live drum engine added
+// phase 1b, oz dec 23).
 //
 // the synth lab (js/synth-gen.js) bakes parameters into WAV
 // samples; a live synth instrument keeps them alive: typed
 // schema, stable string ids, WebAudio voices, and pattern
 // commands that drive parameters from inside the tracker.
+// live engines: subtractive (pitched voice, amp ADSR) and drum
+// (one-shot voice per hit). other engines bake in the
+// converter/lab until a song wants them live.
+//
+// parameter descriptors live in js/instrument-schema.js (single
+// source, published as instrument-schema.json); this module
+// owns synth data construction, voices, and commands.
 //
 // parameter commands: effect number P<hex index> = set,
 // Q<hex index> = slide over the line (tick-stepped), value
@@ -19,38 +27,48 @@
 // are unknown to renoise/other trackers, which instead play
 // the baked fallback sample stored in the instrument.
 //
-// scope: per-voice parameters (cutoff, resonance, filter env,
-// amp ADSR) live on the voice; a command on a note line hits
-// that note's voice, on an empty line the track's ringing
-// voices of that instrument. per-instrument parameters (drive,
-// osc mix/detune, sub level — the structural ones) hit every
-// ringing voice of the instrument plus runtime state for the
-// next notes; playback never mutates song data (runtime
-// overrides live in the audio engine, reset on stop/load).
+// scope: per-voice parameters live on the voice; a command on
+// a note line hits that note's voice, on an empty line the
+// track's ringing voices of that instrument. per-instrument
+// parameters hit every ringing voice of the instrument plus
+// runtime state for the next notes; playback never mutates
+// song data (runtime overrides live in the audio engine,
+// reset on stop/load).
+
+import {
+  ENGINE_DESCRIPTORS, LIVE_ENGINES, META_PARAMS,
+  DRUM_MODEL_DEFAULTS, SETTING_DEFAULTS, drumModelSettings,
+  translateDrumParams, clampEngineParams, validateEngineSettings,
+} from './instrument-schema.js';
 
 export const SYNTH_SCHEMA_VERSION = 1;
 
-// subtractive engine schema. defaults are the synth-gen
-// engine defaults; acid-303 preset values ride in params.
-export const SUBTRACTIVE_SCHEMA = [
-  { id: 'cutoff',       label: 'cutoff',       min: 40,    max: 12000, curve: 'log',    default: 1800, scope: 'voice',      unit: 'hz' },
-  { id: 'resonance',    label: 'resonance',    min: 0.5,   max: 20,    curve: 'log',    default: 3,    scope: 'voice',      unit: 'q' },
-  { id: 'filterEnvAmt', label: 'filter env',   min: -1,    max: 1,     curve: 'linear', default: 0.6,  scope: 'voice',      unit: '' },
-  { id: 'filterDecay',  label: 'filter decay', min: 0.01,  max: 4,     curve: 'log',    default: 0.6,  scope: 'voice',      unit: 's' },
-  { id: 'drive',        label: 'drive',        min: 1,     max: 4,     curve: 'linear', default: 1,    scope: 'instrument', unit: 'x' },
-  { id: 'osc2Mix',      label: 'osc2 mix',     min: 0,     max: 1,     curve: 'linear', default: 0.5,  scope: 'instrument', unit: '' },
-  { id: 'osc2Detune',   label: 'osc2 detune',  min: -50,   max: 50,    curve: 'linear', default: 12,   scope: 'instrument', unit: 'cents' },
-  { id: 'subLevel',     label: 'sub level',    min: 0,     max: 1,     curve: 'linear', default: 0.2,  scope: 'instrument', unit: '' },
-  { id: 'ampAttack',    label: 'amp attack',   min: 0.001, max: 2,     curve: 'log',    default: 0.01, scope: 'voice',      unit: 's' },
-  { id: 'ampDecay',     label: 'amp decay',    min: 0.01,  max: 4,     curve: 'log',    default: 0.5,  scope: 'voice',      unit: 's' },
-  { id: 'ampSustain',   label: 'amp sustain',  min: 0,     max: 1,     curve: 'linear', default: 0.7,  scope: 'voice',      unit: '' },
-  { id: 'ampRelease',   label: 'amp release',  min: 0.01,  max: 4,     curve: 'log',    default: 0.3,  scope: 'voice',      unit: 's' },
-];
+export const SUBTRACTIVE_SCHEMA = ENGINE_DESCRIPTORS.subtractive.params;
+export const DRUM_SCHEMA = ENGINE_DESCRIPTORS.drum.params;
 
-const BY_ID = new Map(SUBTRACTIVE_SCHEMA.map((p) => [p.id, p]));
-export function paramById(id) { return BY_ID.get(id) || null; }
 export function schemaForEngine(engine) {
-  return engine === 'subtractive' ? SUBTRACTIVE_SCHEMA : [];
+  if (engine === 'meta') return META_PARAMS;
+  const desc = ENGINE_DESCRIPTORS[engine];
+  return desc && desc.live ? desc.params : [];
+}
+
+export function isLiveEngine(engine) {
+  return LIVE_ENGINES.includes(engine);
+}
+
+// param lookup by id. engine given: that engine's descriptor
+// (ids overlap across engines — drive exists in both live
+// schemas). no engine: subtractive first (prototype callers),
+// then drum, then meta.
+export function paramById(id, engine) {
+  if (engine) {
+    return schemaForEngine(engine).find((p) => p.id === id) || null;
+  }
+  for (const e of ['subtractive', 'drum', 'meta']) {
+    const hit = schemaForEngine(e).find((p) => p.id === id);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
@@ -81,31 +99,94 @@ export function byteToNormalized(b) {
 // synth data as stored on instrument.synth (and in the xrns
 // TrackistInstrument extension). params keyed by stable id;
 // settings are the non-automatable structural choices.
-export function makeSynthData(labParams = {}) {
+//
+// makeSynthData(labParams) — subtractive, prototype shape
+// (lab params + settings merged in one object).
+// makeSynthData(engine, merged) — any live engine, params and
+// settings merged; drum simple-vocabulary aliases (decay, tone,
+// pitchDrop) and subtractive osc2DetuneCents are translated.
+// layering: schema defaults <- drum model defaults <-
+// authored. preset inheritance happens in the converter before
+// this call (preset params merged under authored params).
+export function makeSynthData(engineOrParams = {}, maybeParams) {
+  const engine = typeof engineOrParams === 'string'
+    ? engineOrParams : 'subtractive';
+  let merged = { ...(typeof engineOrParams === 'string'
+    ? (maybeParams || {}) : engineOrParams) };
+  if (!isLiveEngine(engine)) {
+    throw new Error(`engine ${engine} is not a live engine`);
+  }
+  if (engine === 'drum') merged = translateDrumParams(merged);
+  if (engine === 'subtractive' &&
+      merged.osc2Detune === undefined &&
+      merged.osc2DetuneCents !== undefined) {
+    merged.osc2Detune = merged.osc2DetuneCents;
+  }
+  const desc = ENGINE_DESCRIPTORS[engine];
+  const { settings: authoredSettings } =
+    validateEngineSettings(engine, merged);
+  const settings = { ...SETTING_DEFAULTS[engine], ...authoredSettings };
+  if (engine === 'drum') {
+    // tone/noise character derives from the model unless the
+    // author (or the lab's full mode) set it explicitly.
+    const derived = drumModelSettings(settings.model);
+    for (const [k, v] of Object.entries(derived)) {
+      if (settings[k] === undefined) settings[k] = v;
+    }
+  }
+  const { params: authored } = clampEngineParams(engine, merged);
   const params = {};
-  for (const def of SUBTRACTIVE_SCHEMA) {
-    const v = labParams[def.id];
-    params[def.id] = (typeof v === 'number' && isFinite(v))
-      ? Math.max(def.min, Math.min(def.max, v)) : def.default;
+  const modelDefaults = engine === 'drum'
+    ? (DRUM_MODEL_DEFAULTS[settings.model] || {}) : {};
+  for (const def of desc.params) {
+    if (authored[def.id] !== undefined) params[def.id] = authored[def.id];
+    else if (modelDefaults[def.id] !== undefined) {
+      params[def.id] = Math.max(def.min,
+        Math.min(def.max, modelDefaults[def.id]));
+    } else params[def.id] = def.default;
+  }
+  if (engine === 'drum' && authored.startPitch === undefined &&
+      modelDefaults.startRatio) {
+    const def = desc.params.find((p) => p.id === 'startPitch');
+    params.startPitch = Math.max(def.min, Math.min(def.max,
+      params.basePitch * modelDefaults.startRatio));
   }
   return {
     kind: 'synth',
-    engine: 'subtractive',
+    engine,
     schemaVersion: SYNTH_SCHEMA_VERSION,
-    paramOrder: SUBTRACTIVE_SCHEMA.map((p) => p.id),
+    paramOrder: desc.params.map((p) => p.id),
     params,
-    settings: {
-      osc1Type: labParams.osc1Type || 'saw',
-      osc2Type: labParams.osc2Type || 'saw',
-      filterType: labParams.filterType || 'lp',
-      subOctave: labParams.subOctave || 1,
-    },
+    settings,
   };
 }
 
 export function isSynthInstrument(inst) {
   return !!(inst && inst.kind === 'synth' && inst.synth &&
-    inst.synth.engine === 'subtractive');
+    isLiveEngine(inst.synth.engine));
+}
+
+// synth-gen bake params for a live instrument's fallback
+// sample: generateSampleFromEngine(engine, synthGenParams(data)).
+// subtractive maps osc2Detune back to the bake name; drum
+// bakes through the advanced drum engine (same vocabulary the
+// live voice speaks), model character in settings.
+export function synthGenParams(data) {
+  if (!data) return {};
+  if (data.engine === 'drum') {
+    return {
+      mode: 'full',
+      ...data.params,
+      toneWave: data.settings.toneWave,
+      noiseType: data.settings.noiseType,
+      noiseFilterType: data.settings.noiseFilterType,
+    };
+  }
+  return {
+    ...data.params,
+    ...data.settings,
+    osc2DetuneCents: data.params.osc2Detune,
+  };
 }
 
 // ---- parameter commands ----
@@ -119,14 +200,14 @@ export function encodeParamCommand(paramOrder, paramId, normalized, slide) {
   };
 }
 
-export function decodeParamCommand(number, value, paramOrder) {
+export function decodeParamCommand(number, value, paramOrder, engine) {
   if (!number || number.length !== 2) return null;
   const head = number[0].toUpperCase();
   if (head !== 'P' && head !== 'Q') return null;
   const idx = parseInt(number[1], 16);
   if (isNaN(idx) || !paramOrder || idx >= paramOrder.length) return null;
   const paramId = paramOrder[idx];
-  if (!paramById(paramId)) return null;
+  if (!paramById(paramId, engine)) return null;
   const byte = parseInt(value || '00', 16);
   return {
     paramId,
@@ -153,14 +234,16 @@ export function parseSynthExtension(text) {
   try {
     const data = JSON.parse(text);
     if (!data || data.kind !== 'synth' ||
-        data.engine !== 'subtractive' ||
+        !isLiveEngine(data.engine) ||
         !Array.isArray(data.paramOrder) ||
         !data.params || typeof data.params !== 'object') return null;
     // re-fill through makeSynthData so missing/new params get
     // defaults and ranges clamp, but keep the stored order:
     // it is the addressing contract for pattern commands.
-    const filled = makeSynthData({ ...data.params, ...(data.settings || {}) });
-    filled.paramOrder = data.paramOrder.filter((id) => paramById(id));
+    const filled = makeSynthData(data.engine,
+      { ...data.params, ...(data.settings || {}) });
+    filled.paramOrder = data.paramOrder
+      .filter((id) => paramById(id, data.engine));
     filled.schemaVersion = data.schemaVersion || SYNTH_SCHEMA_VERSION;
     return filled;
   } catch (e) {
@@ -168,7 +251,7 @@ export function parseSynthExtension(text) {
   }
 }
 
-// ---- live voice ----
+// ---- live voices ----
 
 function driveCurve(drive) {
   const n = 256;
@@ -183,16 +266,26 @@ function driveCurve(drive) {
 const OSC_TYPES = { saw: 'sawtooth', square: 'square', sine: 'sine',
   triangle: 'triangle', pulse: 'square' };
 
+// dispatch on engine. opts: {midiNote, velocity, pan, time,
+// destination, paramOverrides, detuneCents}.
+export function createSynthVoice(ctx, synth, opts = {}) {
+  if (synth && synth.engine === 'drum') {
+    return createDrumVoice(ctx, synth, opts);
+  }
+  return createSubtractiveVoice(ctx, synth, opts);
+}
+
 // one subtractive voice: osc1 + osc2 + sub -> filter -> drive
 // -> amp ADSR -> pan -> destination. voice object is shaped to
 // sit in audio.js activeVoices alongside sample voices
 // (src/gain/panner/vol/sample/lfoNodes), with isSynth marking
 // the places sample assumptions (playbackRate, offset) break.
-export function createSynthVoice(ctx, synth, opts = {}) {
+export function createSubtractiveVoice(ctx, synth, opts = {}) {
   const time = opts.time !== undefined ? opts.time : ctx.currentTime;
   const midiNote = opts.midiNote !== undefined ? opts.midiNote : 48;
   const velocity = opts.velocity !== undefined ? opts.velocity : 1;
   const pan = opts.pan !== undefined ? opts.pan : 0;
+  const detuneCents = opts.detuneCents || 0;
   const params = { ...synth.params, ...(opts.paramOverrides || {}) };
   const settings = synth.settings || {};
   const freq = 440 * Math.pow(2, (midiNote - 69) / 12);
@@ -200,13 +293,15 @@ export function createSynthVoice(ctx, synth, opts = {}) {
   const osc1 = ctx.createOscillator();
   osc1.type = OSC_TYPES[settings.osc1Type] || 'sawtooth';
   osc1.frequency.setValueAtTime(freq, time);
+  if (detuneCents) osc1.detune.setValueAtTime(detuneCents, time);
   const osc2 = ctx.createOscillator();
   osc2.type = OSC_TYPES[settings.osc2Type] || 'sawtooth';
   osc2.frequency.setValueAtTime(freq, time);
-  osc2.detune.setValueAtTime(params.osc2Detune, time);
+  osc2.detune.setValueAtTime(params.osc2Detune + detuneCents, time);
   const sub = ctx.createOscillator();
   sub.type = 'square';
   sub.frequency.setValueAtTime(freq / Math.pow(2, settings.subOctave || 1), time);
+  if (detuneCents) sub.detune.setValueAtTime(detuneCents, time);
 
   const g1 = ctx.createGain();
   g1.gain.setValueAtTime(1 - params.osc2Mix, time);
@@ -256,6 +351,7 @@ export function createSynthVoice(ctx, synth, opts = {}) {
 
   const voice = {
     isSynth: true,
+    engine: 'subtractive',
     src: osc1, // audio.js compat: stop()/cut paths
     gain, panner, filter, driveNode,
     oscs, oscGains: [g1, g2, gSub],
@@ -269,7 +365,7 @@ export function createSynthVoice(ctx, synth, opts = {}) {
   // apply one parameter (normalized) at time; slideSeconds > 0
   // steps through tick-resolution values across the slide.
   voice.applyParam = (paramId, normalized, atTime, slideSeconds = 0, ticks = 12) => {
-    const def = paramById(paramId);
+    const def = paramById(paramId, 'subtractive');
     if (!def) return;
     const from = normalizeValue(def, voice.params[paramId]);
     const steps = slideSeconds > 0 ? Math.max(1, ticks) : 1;
@@ -277,7 +373,7 @@ export function createSynthVoice(ctx, synth, opts = {}) {
       const n = from + (normalized - from) * (s / steps);
       const t = slideSeconds > 0
         ? atTime + slideSeconds * (s / steps) : atTime;
-      applyValue(voice, def, denormalizeValue(def, n), t, s === 1 && slideSeconds > 0);
+      applySubtractiveValue(voice, def, denormalizeValue(def, n), t, s === 1 && slideSeconds > 0);
     }
     voice.params[paramId] = denormalizeValue(def, normalized);
   };
@@ -308,7 +404,7 @@ export function createSynthVoice(ctx, synth, opts = {}) {
   return voice;
 }
 
-function applyValue(voice, def, value, t, anchorFirst) {
+function applySubtractiveValue(voice, def, value, t, anchorFirst) {
   // anchorFirst: pin current value at slide start so the first
   // tick step doesn't jump from a stale scheduled value.
   const set = (param, v) => {
@@ -346,6 +442,281 @@ function applyValue(voice, def, value, t, anchorFirst) {
       // filterEnvAmt/filterDecay/ampAttack/ampDecay/ampRelease:
       // stored on the voice, shape the next envelope phase
       // (release reads ampRelease live). no node to move now.
+      break;
+  }
+}
+
+// ---- drum voice ----
+
+// shared 1s white-noise buffer per context (hats/snare/clap
+// all read it at random offsets).
+const noiseBuffers = new WeakMap();
+function noiseBuffer(ctx) {
+  let buf = noiseBuffers.get(ctx);
+  if (buf) return buf;
+  const rate = ctx.sampleRate || 44100;
+  buf = ctx.createBuffer(1, rate, rate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  noiseBuffers.set(ctx, buf);
+  return buf;
+}
+
+// metallic cluster ratios (synth-gen hat/crash squares),
+// scaled so basePitch 200 = the classic cluster.
+const METALLIC_FREQS = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0];
+
+// one drum voice, one shot: tone oscillator(s) with pitch
+// envelope + filtered noise with its own envelope + click
+// transient, through drive into a body-decay master gain.
+// note pitch transposes from base note 48 (C-4 = as authored),
+// velocity scales the hit. models: kick, snare, hihat-closed,
+// hihat-open, clap, tom, rimshot, crash — model picks the
+// shape (metallic cluster, clap bursts), params shape it.
+// OFF/choke cut it; there is no sustain to release.
+export function createDrumVoice(ctx, synth, opts = {}) {
+  const time = opts.time !== undefined ? opts.time : ctx.currentTime;
+  const midiNote = opts.midiNote !== undefined ? opts.midiNote : 48;
+  const velocity = opts.velocity !== undefined ? opts.velocity : 1;
+  const pan = opts.pan !== undefined ? opts.pan : 0;
+  const params = { ...synth.params, ...(opts.paramOverrides || {}) };
+  const settings = synth.settings || {};
+  const model = settings.model || 'kick';
+  // transpose from C-4, plus any meta-layer detune
+  const ratio = Math.pow(2,
+    ((midiNote - 48) + (opts.detuneCents || 0) / 100) / 12);
+
+  const driveNode = ctx.createWaveShaper();
+  driveNode.curve = driveCurve(params.drive);
+  const gain = ctx.createGain();
+  // body decay + snap punch, mirroring the advanced bake:
+  // peak velocity*(1+snap), exponential fall at bodyDecay rate.
+  const peak = Math.max(0.0001, velocity * (1 + params.snap));
+  gain.gain.setValueAtTime(peak, time);
+  gain.gain.setTargetAtTime(0.0001, time,
+    1 / Math.max(0.5, params.bodyDecay));
+
+  let panner = null;
+  if (ctx.createStereoPanner) {
+    panner = ctx.createStereoPanner();
+    panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), time);
+  }
+  driveNode.connect(gain);
+  if (panner) { gain.connect(panner); panner.connect(opts.destination); }
+  else gain.connect(opts.destination);
+
+  const sources = [];
+  const oscs = [];
+
+  // tone component
+  const toneGain = ctx.createGain();
+  toneGain.gain.setValueAtTime(Math.max(0.0001, params.toneMix), time);
+  toneGain.gain.setTargetAtTime(0.0001, time,
+    1 / Math.max(0.5, params.toneDecay));
+  toneGain.connect(driveNode);
+  if (params.toneMix > 0.001) {
+    if (settings.toneWave === 'metallic') {
+      const scale = ratio * (params.basePitch / 200);
+      for (const f of METALLIC_FREQS) {
+        const osc = ctx.createOscillator();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(Math.max(20, f * scale), time);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(1 / METALLIC_FREQS.length, time);
+        osc.connect(g); g.connect(toneGain);
+        osc.start(time);
+        oscs.push(osc); sources.push(osc);
+      }
+    } else {
+      const osc = ctx.createOscillator();
+      osc.type = OSC_TYPES[settings.toneWave] || 'sine';
+      const startF = Math.max(20, params.startPitch * ratio);
+      const baseF = Math.max(20, params.basePitch * ratio);
+      osc.frequency.setValueAtTime(startF, time);
+      // pitch envelope: exponential fall start -> base at
+      // pitchDecay rate (bake: base + (start-base)*exp(-t*rate))
+      osc.frequency.setTargetAtTime(baseF, time,
+        1 / Math.max(1, params.pitchDecay));
+      if (settings.toneWave === 'fm') {
+        const mod = ctx.createOscillator();
+        mod.type = 'sine';
+        mod.frequency.setValueAtTime(baseF * 1.5, time);
+        const modGain = ctx.createGain();
+        modGain.gain.setValueAtTime(baseF * 2, time);
+        modGain.gain.setTargetAtTime(0.0001, time,
+          1 / Math.max(0.5, params.toneDecay * 1.5));
+        mod.connect(modGain);
+        modGain.connect(osc.frequency);
+        mod.start(time);
+        oscs.push(mod); sources.push(mod);
+      }
+      osc.connect(toneGain);
+      osc.start(time);
+      oscs.push(osc); sources.push(osc);
+    }
+  }
+
+  // noise component
+  const noiseFilter = ctx.createBiquadFilter();
+  noiseFilter.type = { lp: 'lowpass', bp: 'bandpass', hp: 'highpass' }
+    [settings.noiseFilterType] || 'bandpass';
+  noiseFilter.frequency.setValueAtTime(
+    Math.max(40, Math.min(18000, params.noiseCutoff * ratio)), time);
+  noiseFilter.Q.setValueAtTime(params.noiseReso, time);
+  const noiseGain = ctx.createGain();
+  noiseGain.connect(driveNode);
+  noiseFilter.connect(noiseGain);
+  if (model === 'clap') {
+    // multi-burst: three micro hits then the tail (bake shape)
+    const lvl = Math.max(0.0001, params.noiseMix);
+    noiseGain.gain.setValueAtTime(lvl, time);
+    noiseGain.gain.setTargetAtTime(0.0001, time, 1 / 120);
+    noiseGain.gain.setValueAtTime(lvl, time + 0.012);
+    noiseGain.gain.setTargetAtTime(0.0001, time + 0.012, 1 / 110);
+    noiseGain.gain.setValueAtTime(lvl, time + 0.024);
+    noiseGain.gain.setTargetAtTime(0.0001, time + 0.024, 1 / 90);
+    noiseGain.gain.setValueAtTime(lvl, time + 0.036);
+    noiseGain.gain.setTargetAtTime(0.0001, time + 0.036,
+      1 / Math.max(0.5, params.noiseDecay));
+  } else {
+    noiseGain.gain.setValueAtTime(
+      Math.max(0.0001, params.noiseMix), time);
+    noiseGain.gain.setTargetAtTime(0.0001, time,
+      1 / Math.max(0.5, params.noiseDecay));
+  }
+  if (params.noiseMix > 0.001 && ctx.createBufferSource) {
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer(ctx);
+      src.loop = true;
+      src.connect(noiseFilter);
+      src.start(time, Math.random() * 0.5);
+      sources.push(src);
+    } catch (e) { /* no buffer support: tone+click still play */ }
+  }
+
+  // click transient: short highpassed noise burst
+  const clickGain = ctx.createGain();
+  clickGain.gain.setValueAtTime(
+    Math.max(0.0001, params.clickLevel), time);
+  clickGain.gain.setTargetAtTime(0.0001, time, 1 / 140);
+  clickGain.connect(driveNode);
+  if (params.clickLevel > 0.001 && ctx.createBufferSource) {
+    try {
+      const clickFilter = ctx.createBiquadFilter();
+      clickFilter.type = 'highpass';
+      clickFilter.frequency.setValueAtTime(1500, time);
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer(ctx);
+      src.loop = true;
+      src.connect(clickFilter);
+      clickFilter.connect(clickGain);
+      src.start(time, Math.random() * 0.5);
+      sources.push(src);
+    } catch (e) { /* as above */ }
+  }
+
+  // longest audible tail bounds the voice lifetime
+  const tail = Math.min(4, Math.max(0.1,
+    7 / Math.max(0.5, Math.min(params.toneDecay,
+      params.noiseDecay, params.bodyDecay))));
+  const stopAt = time + tail;
+  for (const s of sources) { try { s.stop(stopAt); } catch (e) {} }
+
+  const voice = {
+    isSynth: true,
+    isDrum: true,
+    engine: 'drum',
+    model,
+    src: sources[0] || gain, // audio.js compat: stop()/cut paths
+    gain, panner, driveNode,
+    filter: noiseFilter,
+    toneGain, noiseGain, clickGain,
+    oscs, sources,
+    params, settings, midiNote, velocity,
+    vol: velocity, sample: null, lfoNodes: [],
+    rate: ratio, baseRate: ratio, stopTime: stopAt,
+    released: false, isStopped: false,
+    startedAt: time,
+  };
+
+  voice.applyParam = (paramId, normalized, atTime, slideSeconds = 0, ticks = 12) => {
+    const def = paramById(paramId, 'drum');
+    if (!def) return;
+    const from = normalizeValue(def, voice.params[paramId]);
+    const steps = slideSeconds > 0 ? Math.max(1, ticks) : 1;
+    for (let s = 1; s <= steps; s++) {
+      const n = from + (normalized - from) * (s / steps);
+      const t = slideSeconds > 0
+        ? atTime + slideSeconds * (s / steps) : atTime;
+      applyDrumValue(voice, def, denormalizeValue(def, n), t);
+    }
+    voice.params[paramId] = denormalizeValue(def, normalized);
+  };
+
+  // one-shot: OFF/choke fade it out fast, no release tail
+  voice.release = (atTime) => {
+    if (voice.released) return;
+    voice.released = true;
+    try {
+      gain.gain.cancelScheduledValues(atTime);
+      gain.gain.setTargetAtTime(0.0001, atTime, 0.01);
+    } catch (e) {}
+    voice.stopTime = atTime + 0.05;
+    for (const s of sources) { try { s.stop(atTime + 0.05); } catch (e) {} }
+  };
+
+  voice.cut = (atTime) => {
+    voice.isStopped = true;
+    try {
+      gain.gain.cancelScheduledValues(atTime);
+      gain.gain.setTargetAtTime(0.0001, atTime, 0.003);
+    } catch (e) {}
+    voice.stopTime = atTime + 0.02;
+    for (const s of sources) { try { s.stop(atTime + 0.02); } catch (e) {} }
+  };
+
+  return voice;
+}
+
+function applyDrumValue(voice, def, value, t) {
+  switch (def.id) {
+    case 'noiseCutoff':
+      voice.filter.frequency.setValueAtTime(
+        Math.max(40, Math.min(18000, value)), t);
+      break;
+    case 'noiseReso':
+      voice.filter.Q.setValueAtTime(value, t);
+      break;
+    case 'drive':
+      voice.driveNode.curve = driveCurve(value);
+      break;
+    case 'toneMix':
+      voice.toneGain.gain.setValueAtTime(Math.max(0.0001, value), t);
+      break;
+    case 'noiseMix':
+      voice.noiseGain.gain.setValueAtTime(Math.max(0.0001, value), t);
+      break;
+    case 'clickLevel':
+      voice.clickGain.gain.setValueAtTime(Math.max(0.0001, value), t);
+      break;
+    case 'toneDecay':
+      // re-aim the decay: ringing tone falls at the new rate
+      voice.toneGain.gain.setTargetAtTime(0.0001, t,
+        1 / Math.max(0.5, value));
+      break;
+    case 'noiseDecay':
+      voice.noiseGain.gain.setTargetAtTime(0.0001, t,
+        1 / Math.max(0.5, value));
+      break;
+    case 'bodyDecay':
+      voice.gain.gain.setTargetAtTime(0.0001, t,
+        1 / Math.max(0.5, value));
+      break;
+    default:
+      // basePitch/startPitch/pitchDecay/snap: stored on the
+      // voice; shape the next hit via runtime state when the
+      // command scope carries them there.
       break;
   }
 }

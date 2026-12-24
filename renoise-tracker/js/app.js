@@ -21,6 +21,7 @@ import { groupLibraryTracks, buildLibrarySearchIndex, searchLibraryIndex, librar
 import {
   SUBTRACTIVE_SCHEMA, makeSynthData, isSynthInstrument,
   createSynthVoice, normalizeValue, denormalizeValue, acidDemoLines,
+  schemaForEngine, isLiveEngine, synthGenParams,
 } from './synth.js';
 
 // IndexedDB persistence for module autosave & session restore
@@ -1712,9 +1713,9 @@ class WebTrackerApp {
     if (!inst) return;
 
     const params = this.collectLabParams(this.currentLabEngine);
-    if (live && this.currentLabEngine !== 'subtractive') {
-      // prototype: only the subtractive engine is live; other
-      // engines still bake. switch tabs rather than silently bake.
+    if (live && !isLiveEngine(this.currentLabEngine)) {
+      // subtractive + drum are live; other engines still bake.
+      // switch tabs rather than silently bake.
       this.switchLabEngine('subtractive');
       return;
     }
@@ -1722,7 +1723,14 @@ class WebTrackerApp {
     const presetName = presetSel && presetSel.selectedOptions[0]
       ? presetSel.selectedOptions[0].textContent : null;
     if (live && presetName) params.name = presetName;
-    const result = generateSampleFromEngine(this.currentLabEngine, params);
+    // live commit: synth data first, fallback sample baked from
+    // the same data the voice will play (drum lab params speak
+    // simple/full vocabulary; makeSynthData translates).
+    const liveData = live
+      ? makeSynthData(this.currentLabEngine, params) : null;
+    const result = generateSampleFromEngine(this.currentLabEngine,
+      liveData ? { ...synthGenParams(liveData), name: params.name }
+        : params);
 
     let samp = inst.samples[this.currentSampleIdx];
     if (!samp) {
@@ -1734,12 +1742,14 @@ class WebTrackerApp {
       // live synth: parameters stay alive, baked sample is the
       // fallback other trackers play (re-baked at every save).
       inst.kind = 'synth';
-      inst.synth = makeSynthData(params);
+      inst.synth = liveData;
+      inst.meta = null;
       samp.name = `${result.name} (fallback)`;
     } else {
-      // baking into an instrument replaces any live synth
+      // baking into an instrument replaces any live synth/meta
       inst.kind = 'sample';
       inst.synth = null;
+      inst.meta = null;
       samp.name = result.name;
     }
     samp.data = result.wavBytes;
@@ -1779,7 +1789,7 @@ class WebTrackerApp {
         `live synth — ${inst.synth.engine} (P/Q commands)`;
     }
     box.innerHTML = '';
-    for (const def of SUBTRACTIVE_SCHEMA) {
+    for (const def of schemaForEngine(inst.synth.engine)) {
       const row = document.createElement('div');
       row.className = 'param-row live-synth-row';
       const label = document.createElement('label');
@@ -1794,6 +1804,7 @@ class WebTrackerApp {
       val.className = 'param-badge';
       const fmt = (v) => def.unit === 'hz' ? `${Math.round(v)}hz`
         : def.unit === 's' ? `${v.toFixed(2)}s`
+        : def.unit === '/s' ? `${v.toFixed(1)}/s`
         : def.unit === 'cents' ? `${Math.round(v)}c`
         : def.unit === 'q' || def.unit === 'x' ? v.toFixed(1)
         : v.toFixed(2);

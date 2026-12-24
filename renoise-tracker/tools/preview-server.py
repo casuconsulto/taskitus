@@ -22,7 +22,9 @@ usage: preview-server.py --root dist --port 8010 \
 project api (oz ruling dec 23 2026): projects are part of
 trackist, not their own subdomain. /api/projects/* (plus
 /api/session and /login, which the proposals ui needs
-same-origin) proxy to the trackist-projects backend service
+same-origin; /api/templates and /api/assets/* for template
+list + baked-sample decode, phase 1c/1d) proxy to the
+trackist-projects backend service
 on the same box (--projects-upstream, default 127.0.0.1:8141;
 trackist-projects.dev stays the dev backend host). canonical
 trackist host gets the same routing via the registry caddy
@@ -83,6 +85,8 @@ def inject_meta(page, data, song, semantic_id, mode):
 def is_projects_path(rel):
     return (rel == '/api/projects'
             or rel.startswith('/api/projects/')
+            or rel == '/api/templates'
+            or rel.startswith('/api/assets/')
             or rel in ('/api/session', '/login'))
 
 class Preview(BaseHTTPRequestHandler):

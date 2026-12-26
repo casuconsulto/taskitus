@@ -84,6 +84,23 @@ const tev = travelEventsFromCalendar(cal, MON);
 assert.strictEqual(tev.length, 1);
 assert.deepStrictEqual([tev[0].start, tev[0].end, tev[0].dest],
   ['17:00', '21:00', 'iop']);
+// cfr destination (dec 26 2026): party + volunteering match cfr, and
+// an overlapping bouldin occurrence stays its own plan (honest both).
+const PARTY_SAT = new Date('2026-12-26T15:00:00Z'); // Sat 09:00 CST
+const satCal = [
+  { date: '2026-12-26', time: '17:30', endTime: '18:30', title: 'bouldin group meeting', location: '601 Bouldin Ave, Austin, TX', kind: 'recurring', recurring: true },
+  { date: '2026-12-26', time: '18:00', endTime: '20:30', title: 'Voices of Strength Holiday Party', location: 'Communities for Recovery, 4110 Guadalupe St. # 635, Austin, TX 78751', kind: 'oneoff', recurring: false },
+];
+const satTev = travelEventsFromCalendar(satCal, PARTY_SAT);
+assert.deepStrictEqual(satTev.map((e) => [e.start, e.end, e.dest]),
+  [['17:30', '18:30', 'bouldin'], ['18:00', '20:30', 'cfr']]);
+const CFR_TUE = new Date('2026-12-29T15:00:00Z'); // Tue 09:00 CST
+const tueTev = travelEventsFromCalendar([
+  { date: '2026-12-29', time: '11:30', endTime: '13:00', title: 'co-facilitate all recovery', location: 'Communities for Recovery, 4110 Guadalupe St', kind: 'recurring', recurring: true },
+  { date: '2026-12-29', time: '13:30', endTime: '14:30', title: 'digital literacy volunteering', location: '4110 Guadalupe St, Austin, TX', kind: 'recurring', recurring: true },
+], CFR_TUE);
+assert.deepStrictEqual(tueTev.map((e) => [e.start, e.end, e.dest]),
+  [['11:30', '13:00', 'cfr'], ['13:30', '14:30', 'cfr']]);
 (async () => {
   _clearCache();
   assert.strictEqual(await fetchAgendaEvents({ token: 't', fetchImpl: async () =>

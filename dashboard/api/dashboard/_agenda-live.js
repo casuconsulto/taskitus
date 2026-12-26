@@ -187,6 +187,9 @@ function agendaFromCalendar(events, now) {
 // location/title keywords. Unknown place -> no bus plan (honest, no guess).
 const DEST_MATCHERS = [
   { dest: 'bouldin', re: /bouldin/i },
+  // cfr before iop: "communities for recovery" must not fall through
+  // to any recovery-flavored iop pattern (dec 26 2026 party).
+  { dest: 'cfr', re: /communities for recovery|4110 guadalupe|voices of strength/i },
   { dest: 'iop', re: /recovery unplugged|5419 s congress|\biop\b|alumni/i },
 ];
 function travelEventsFromCalendar(events, now) {

@@ -23,6 +23,12 @@
 //     snapshot history + memory (dec 10-17 2026): iop 310->1 out,
 //     801->310 back; bouldin 7 both ways. wed alumni = iop venue and
 //     bouldin ends 18:30 are agenda assumptions, not config.
+//   - cfr (dec 26 2026): communities for recovery, 4110 guadalupe.
+//     derived from GTFS that day: home stops serve 7/310 only, route
+//     1 serves guadalupe/41st ~220m from the venue, and the iop
+//     310->1 south congress transfer chains northbound. back is the
+//     reverse 1->310. 'guadalupe/41' partial-matches both 41st stop
+//     variants so trip evidence picks the direction-correct one.
 // Usage: node tools/build-travel-config.js [--inputs path] [--out path]
 //        [--snapshots dir] [--dry-run]
 'use strict';
@@ -65,6 +71,19 @@ const DESTINATIONS = {
     snapshotNames: ['bouldin group'],
     out: [{ route: '7', board: 'home:nb', alight: 'vic mathias/auditorium shores' }],
     back: [{ route: '7', board: 'vic mathias/auditorium shores', alight: 'home:sb' }],
+  },
+  cfr: {
+    place: 'communities for recovery, 4110 guadalupe st',
+    venueQuery: '4110 Guadalupe St, Austin, TX 78751',
+    snapshotNames: [],
+    out: [
+      { route: '310', board: 'home:sb', alight: 'south congress' },
+      { route: '1', board: 'south congress', alight: 'guadalupe/41' },
+    ],
+    back: [
+      { route: '1', board: 'guadalupe/41', alight: 'south congress' },
+      { route: '310', board: 'south congress', alight: 'home:nb' },
+    ],
   },
 };
 
@@ -136,6 +155,17 @@ async function geocode(q) {
   const j = await r.json();
   if (!j.length) throw new Error(`geocode no result for ${q}`);
   return { lat: Number(j[0].lat), lon: Number(j[0].lon) };
+}
+
+// Fallback text preservation: snapshot history may be gone (dec 26
+// 2026 regeneration blanked iop/bouldin fallbacks), so an existing
+// config's fallback for the same destination key wins over empty.
+function existingFallback(key) {
+  try {
+    const c = JSON.parse(fs.readFileSync(OUT, 'utf8'));
+    const d = c && c.destinations && c.destinations[key];
+    return d && d.fallback ? String(d.fallback) : '';
+  } catch { return ''; }
 }
 
 function snapshotFallback(names) {
@@ -238,7 +268,7 @@ async function main() {
     destinations[key] = {
       place: d.place,
       walkDestMin,
-      fallback: snapshotFallback(d.snapshotNames),
+      fallback: snapshotFallback(d.snapshotNames) || existingFallback(key),
       out: out.map(({ route, board, alight: a }) => ({ route, board, alight: a })),
       back: back.map(({ route, board, alight: a }) => ({ route, board, alight: a })),
     };

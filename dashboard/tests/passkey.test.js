@@ -241,3 +241,53 @@ test('shell carries passkey gate button + enrollment, passcode stays', () => {
     assert.ok(src.includes('synced provider'), 'one phone enroll with synced provider named');
   }
 });
+
+test('file store reloads external replace, corrupt refuses (oz 2026-12-26)', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const { execFileSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-store-'));
+  const file = path.join(dir, 'store.json');
+  fs.writeFileSync(file, JSON.stringify(
+    { 'dashboard:passkeys': { value: '[]' } }));
+  const script = `
+    const fs = require('fs');
+    const lib = require(${JSON.stringify(path.join(ROOT, 'api/dashboard/_lib.js'))});
+    (async () => {
+      console.log(await lib.kv('GET', 'dashboard:passkeys'));
+      // external replace (flip copy) while resident
+      fs.writeFileSync(process.env.DASHBOARD_STORE_FILE, JSON.stringify(
+        { 'dashboard:passkeys': { value: '[{"rp_id":"dashboard.casuconsulto.click"}]' },
+          'dashboard:data': { value: 'kept' } }));
+      const future = new Date(Date.now() + 5000);
+      fs.utimesSync(process.env.DASHBOARD_STORE_FILE, future, future);
+      console.log(await lib.kv('GET', 'dashboard:passkeys'));
+      await lib.kv('SET', 'x', '1');
+      console.log(await lib.kv('GET', 'dashboard:data'));
+      fs.writeFileSync(process.env.DASHBOARD_STORE_FILE, '{corrupt');
+      const later = new Date(Date.now() + 10000);
+      fs.utimesSync(process.env.DASHBOARD_STORE_FILE, later, later);
+      try { await lib.kv('GET', 'x'); console.log('no-throw'); }
+      catch (e) { console.log('refused', e.status); }
+    })();`;
+  const out = execFileSync(process.execPath, ['-e', script], {
+    env: { ...process.env, DASHBOARD_STORE_FILE: file,
+      KV_REST_API_URL: '', KV_REST_API_TOKEN: '',
+      UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_REST_TOKEN: '' },
+    encoding: 'utf8' });
+  assert.match(out, /\[\]/);
+  assert.match(out, /dashboard\.casuconsulto\.click/);
+  assert.match(out, /kept/);
+  assert.match(out, /refused 503/);
+});
+
+test('register options name this surface (oz 2026-12-26)', async () => {
+  const { json } = await call({ action: 'register-options' },
+    sessionCookie(), 'https://dashboard.casuconsulto.click');
+  assert.strictEqual(json.options.rp.name,
+    'dashboard.casuconsulto.click');
+  assert.strictEqual(json.options.user.name,
+    'oz@dashboard.casuconsulto.click');
+  assert.notStrictEqual(json.options.user.id,
+    Buffer.from('oz').toString('base64url'));
+});

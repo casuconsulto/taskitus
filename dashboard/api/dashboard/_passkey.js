@@ -38,7 +38,14 @@ const lib = require('./_lib');
 
 const RP_NAME = 'casuconsulto';
 const DEFAULT_RP_ID = 'dashboard.casuconsulto.click';
-const USER_ID = Buffer.from('oz').toString('base64url');
+// per-surface user handle + names (oz 2026-12-26 passkeys
+// disappearing): generic rp name 'casuconsulto' + user 'oz' on
+// every surface lets a password manager match one vault item
+// across subdomains and overwrite its passkey on the next
+// surface's enrollment. rp name, user name, and handle all
+// name this host, so each surface is its own item/slot.
+const userIdFor = (rpId) => crypto.createHash('sha256')
+  .update('oz:' + rpId).digest().subarray(0, 16).toString('base64url');
 const KV_KEY = 'dashboard:passkeys';
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const ORIGINS = new Set([
@@ -290,8 +297,9 @@ module.exports = async (req, res) => {
         ok: true, token,
         options: {
           challenge,
-          rp: { id: rpId, name: RP_NAME },
-          user: { id: USER_ID, name: 'oz', displayName: 'oz' },
+          rp: { id: rpId, name: rpId },
+          user: { id: userIdFor(rpId), name: 'oz@' + rpId,
+            displayName: 'oz@' + rpId },
           pubKeyCredParams: ALGS.map((alg) => ({ type: 'public-key', alg })),
           timeout: 60000,
           attestation: 'none',

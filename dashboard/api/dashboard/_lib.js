@@ -46,11 +46,35 @@ function kvConfigured() {
 // DASHBOARD_STORE_FILE is set and no kv creds exist, GET/SET
 // (incl. SET ... EX) run against a json file, atomic rename.
 let storeCache = null;
+let storeStamp = null; // {mtimeMs, size} of the file storeCache came from
 function storeLoad() {
-  if (storeCache) return storeCache;
+  const file = process.env.DASHBOARD_STORE_FILE;
+  let stamp = null;
   try {
-    storeCache = JSON.parse(fs.readFileSync(process.env.DASHBOARD_STORE_FILE, 'utf8'));
-  } catch (e) { storeCache = {}; }
+    const st = fs.statSync(file);
+    stamp = { mtimeMs: st.mtimeMs, size: st.size };
+  } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  // external replace (tenant flip copy, restore) must win over a
+  // resident cache: a stale cache saved later erases whatever
+  // landed on disk after this process loaded (passkeys included,
+  // oz 2026-12-26). reload whenever the file stamp moved.
+  if (storeCache && stamp && storeStamp
+      && stamp.mtimeMs === storeStamp.mtimeMs
+      && stamp.size === storeStamp.size) return storeCache;
+  if (!stamp) { storeCache = {}; storeStamp = null; return storeCache; }
+  // corrupt store is a refusal, never an empty store: treating
+  // parse failure as {} then saving wipes every key.
+  try {
+    storeCache = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    throw Object.assign(new Error('dashboard store corrupt'),
+      { status: 503 });
+  }
+  if (!storeCache || typeof storeCache !== 'object') {
+    throw Object.assign(new Error('dashboard store corrupt'),
+      { status: 503 });
+  }
+  storeStamp = stamp;
   return storeCache;
 }
 function storeSave() {
@@ -59,6 +83,8 @@ function storeSave() {
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(storeCache), { mode: 0o600 });
   fs.renameSync(tmp, file);
+  const st = fs.statSync(file);
+  storeStamp = { mtimeMs: st.mtimeMs, size: st.size };
 }
 function fileKv(command) {
   const store = storeLoad();

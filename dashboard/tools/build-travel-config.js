@@ -24,11 +24,12 @@
 //     801->310 back; bouldin 7 both ways. wed alumni = iop venue and
 //     bouldin ends 18:30 are agenda assumptions, not config.
 //   - cfr (dec 26 2026): communities for recovery, 4110 guadalupe.
-//     derived from GTFS that day: home stops serve 7/310 only, route
-//     1 serves guadalupe/41st ~220m from the venue, and the iop
-//     310->1 south congress transfer chains northbound. back is the
-//     reverse 1->310. 'guadalupe/41' partial-matches both 41st stop
-//     variants so trip evidence picks the direction-correct one.
+//     first cut was 310->1 to guadalupe/41st; same-day GTFS check
+//     showed 310->801 to hyde park station strictly better (leave
+//     30m later saturday, arrive same time; 7->1 and route 3 worse
+//     or unchained). back is the reverse 801->310. 'hyde park
+//     station' + 'south congress' partial-match both direction
+//     variants/bays so trip evidence picks direction-correct stops.
 // Usage: node tools/build-travel-config.js [--inputs path] [--out path]
 //        [--snapshots dir] [--dry-run]
 'use strict';
@@ -75,13 +76,18 @@ const DESTINATIONS = {
   cfr: {
     place: 'communities for recovery, 4110 guadalupe st',
     venueQuery: '4110 Guadalupe St, Austin, TX 78751',
+    // geocode returns the Austin State Hospital campus centroid
+    // (428m from hyde park station nb) — the venue itself is ~256m
+    // from the station, verified against GTFS dec 26 2026. override
+    // beats deriving a walk from a wrong point.
+    walkDestMin: 4,
     snapshotNames: [],
     out: [
       { route: '310', board: 'home:sb', alight: 'south congress' },
-      { route: '1', board: 'south congress', alight: 'guadalupe/41' },
+      { route: '801', board: 'south congress', alight: 'hyde park station' },
     ],
     back: [
-      { route: '1', board: 'guadalupe/41', alight: 'south congress' },
+      { route: '801', board: 'hyde park station', alight: 'south congress' },
       { route: '310', board: 'south congress', alight: 'home:nb' },
     ],
   },
@@ -261,10 +267,14 @@ async function main() {
   for (const [key, d] of Object.entries(DESTINATIONS)) {
     const out = d.out.map(solveLeg);
     const back = d.back.map(solveLeg);
-    const venue = await geocode(d.venueQuery);
     const alight = out[out.length - 1].alightStop;
-    const distM = haversineM(venue, { lat: Number(alight.stop_lat), lon: Number(alight.stop_lon) });
-    const walkDestMin = Math.max(2, Math.ceil(distM * 1.3 / 80));
+    let distM = null;
+    let walkDestMin = d.walkDestMin;
+    if (!walkDestMin) {
+      const venue = await geocode(d.venueQuery);
+      distM = haversineM(venue, { lat: Number(alight.stop_lat), lon: Number(alight.stop_lon) });
+      walkDestMin = Math.max(2, Math.ceil(distM * 1.3 / 80));
+    }
     destinations[key] = {
       place: d.place,
       walkDestMin,
@@ -272,7 +282,7 @@ async function main() {
       out: out.map(({ route, board, alight: a }) => ({ route, board, alight: a })),
       back: back.map(({ route, board, alight: a }) => ({ route, board, alight: a })),
     };
-    report.push(`${key}: walkDest ${walkDestMin}m (${Math.round(distM)}m straight-line), ` +
+    report.push(`${key}: walkDest ${walkDestMin}m (${distM === null ? 'override' : `${Math.round(distM)}m straight-line`}), ` +
       `legs ${[...out, ...back].map((l) => `${l.route}(${l.n} trips)`).join(' ')}`);
   }
 

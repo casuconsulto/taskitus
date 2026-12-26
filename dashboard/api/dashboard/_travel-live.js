@@ -142,25 +142,30 @@ function buildIndex(entries, cfg, dateStr) {
     if (stopIds.has(r.stop_id) && !homeStops.has(r.stop_id)) stopNames[r.stop_id] = r.stop_name;
   }
 
-  // stop_times: 46MB, no quoted fields. Extract 4th field (stop_id)
-  // by comma positions; split only matching lines.
+  // stop_times: 46MB, no quoted fields. Scan the Buffer in place
+  // (oz 2026-12-26 dashboard 502): toString() + per-line slice put
+  // a 46MB string plus retained slices on the heap and OOM-aborted
+  // the shared lazy-node-host (heap112) on the first /data load of
+  // each day, when the per-date KV index key missed. Buffer bytes
+  // are external memory; only matching lines are ever decoded.
   const byTrip = new Map(); // tripId -> Map stopId -> {arr, dep, seq}
-  const text = entries['stop_times.txt'].toString('utf8');
-  let start = text.indexOf('\n') + 1;
-  while (start < text.length) {
-    let end = text.indexOf('\n', start);
-    if (end === -1) end = text.length;
-    const line = text.slice(start, end);
+  const buf = entries['stop_times.txt'];
+  let start = buf.indexOf(0x0a) + 1;
+  while (start > 0 && start < buf.length) {
+    let end = buf.indexOf(0x0a, start);
+    if (end === -1) end = buf.length;
+    const lineStart = start;
     start = end + 1;
-    if (!line) continue;
-    const c1 = line.indexOf(',');
-    const c2 = line.indexOf(',', c1 + 1);
-    const c3 = line.indexOf(',', c2 + 1);
-    const c4 = line.indexOf(',', c3 + 1);
-    if (c4 === -1) continue;
-    const stopId = line.slice(c3 + 1, c4);
+    if (end === lineStart) continue;
+    const c1 = buf.indexOf(0x2c, lineStart);
+    if (c1 === -1 || c1 >= end) continue;
+    const c2 = buf.indexOf(0x2c, c1 + 1);
+    const c3 = c2 === -1 ? -1 : buf.indexOf(0x2c, c2 + 1);
+    const c4 = c3 === -1 ? -1 : buf.indexOf(0x2c, c3 + 1);
+    if (c4 === -1 || c4 >= end) continue;
+    const stopId = buf.toString('utf8', c3 + 1, c4);
     if (!stopIds.has(stopId)) continue;
-    const f = line.split(',');
+    const f = buf.toString('utf8', lineStart, end).split(',');
     let m = byTrip.get(f[0]);
     if (!m) { m = new Map(); byTrip.set(f[0], m); }
     m.set(stopId, { arr: gtfsMinutes(f[1]), dep: gtfsMinutes(f[2]), seq: Number(f[4]) });

@@ -4840,7 +4840,7 @@ img,canvas,video,svg{max-width:100%}
 <script src="/assets/pet.js" defer></script>
     <p class="eyebrow" id="dateLabel"></p>
     <h1 id="pageTitle"></h1>
-    <p class="sub">everything your Muse is doing for you today</p>
+    
     <div class="updated"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span id="updatedAt"></span></div>
   </header>
 
@@ -4876,13 +4876,13 @@ img,canvas,video,svg{max-width:100%}
         <div class="pills" id="pills" role="group" aria-label="Filter by status"></div>
         <button class="btn searchbtn" id="searchToggle" type="button" aria-label="Search"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg></button>
       </div>
-      <div class="searchrow" id="searchRow"><input id="searchInput" type="search" placeholder="Find something I&rsquo;m tracking&hellip;" aria-label="Find something I&rsquo;m tracking" /></div>
+      <div class="searchrow" id="searchRow"><input id="searchInput" type="search" placeholder="search" aria-label="search" /></div>
 
       <section class="task-location task-location-needs" id="needsYouLocation" aria-labelledby="needsYouTitle">
         <div class="task-location-head">
           <div class="task-location-copy">
             <h3 class="task-location-title" id="needsYouTitle">Needs you</h3>
-            <p class="task-location-sub">Pending your input or work.</p>
+            
           </div>
           <span class="task-location-count" id="needsYouCount"></span>
         </div>
@@ -4893,16 +4893,15 @@ img,canvas,video,svg{max-width:100%}
         <div class="board-head">
           <div class="task-location-copy">
             <h3 class="task-location-title" id="stillOnBoardTitle">Still on the board</h3>
-            <p class="task-location-sub">Working, waiting, or watching &mdash; not waiting on you.</p>
+            
           </div>
           <span class="task-location-count" id="stillOnBoardCount"></span>
         </div>
         <div class="board-subgroups" id="groupsStillOnBoard"></div>
       </section>
       <div class="empty" id="emptyState">
-        <p class="et">A little space for what&rsquo;s next.</p>
-        <p>Nothing matches this view right now.</p>
-        <button class="btn primary" id="emptyReset" type="button">Choose something to track</button>
+        <p class="et">nothing matches.</p>
+        <button class="btn primary" id="emptyReset" type="button">reset</button>
       </div>
 
       <section class="glance" id="glanceSec">
@@ -4921,7 +4920,7 @@ img,canvas,video,svg{max-width:100%}
       <section class="rcard pause" id="pauseSec">
         <button class="rhead" type="button" data-collapse-static="pauseBody" aria-expanded="true"><span class="rt">A small pause</span><svg class="ic sm chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><div class="rbody" id="pauseBody">
         <div class="xw-preview" id="xwPreview"></div>
-        <p class="pd">4 &times; 4 &middot; A minute for you</p>
+        <p class="pd">4 &times; 4</p>
         <button class="btn" id="playBtn" type="button" style="margin-top:10px">Play</button>
         </div>
       </section>
@@ -4931,7 +4930,7 @@ img,canvas,video,svg{max-width:100%}
       <section class="wide-sec" id="travelSec" style="display:none">
         <div class="wcard">
           <button class="whead" type="button" data-collapse-static="travelBody" aria-expanded="true"><span class="isq tone-blue"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="13.5" rx="2"/><path d="M4 10.5h16"/><circle cx="8.2" cy="13.8" r=".5"/><circle cx="15.8" cy="13.8" r=".5"/><path d="M7.5 20.5l1-3.5M16.5 20.5l-1-3.5"/></svg></span><span class="wtitle">today&rsquo;s travel</span><span class="wcount" id="travelCount"></span><svg class="ic sm chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
-          <p class="wsub">leave times and buses for today&rsquo;s appointments, both ways</p>
+          
           <div class="wbody" id="travelBody"></div>
         </div>
       </section>
@@ -4947,7 +4946,7 @@ img,canvas,video,svg{max-width:100%}
       <section class="wide-sec" id="githubSec">
         <div class="wcard">
           <button class="whead" type="button" data-collapse-static="githubBody" aria-expanded="true"><span class="isq tone-purple"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="5.5" r="2.5"/><circle cx="6" cy="18.5" r="2.5"/><circle cx="18" cy="7.5" r="2.5"/><path d="M6 8v8M18 10c0 4.5-5 5-8.5 5.5"/></svg></span><span class="wtitle">GitHub repos</span><span class="wcount" id="githubCount"></span><svg class="ic sm chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
-          <p class="wsub" id="githubSub">Latest commit on each repo</p>
+          <p class="wsub" id="githubSub">latest commit on each repo</p>
           <div class="wbody" id="githubBody"></div>
         </div>
       </section>
@@ -4962,7 +4961,7 @@ img,canvas,video,svg{max-width:100%}
 
   <footer>
     <svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/></svg>
-    <span id="builtFor"></span><span class="dot">&middot;</span><span>A snapshot of your day &middot; Updates when Muse republishes</span>
+    <span id="builtFor"></span>
   </footer>
 </div>
 
@@ -5307,7 +5306,7 @@ function renderRail(){
   var agb=a.querySelector('[data-expand="agenda"]');
   if(agb) agb.addEventListener('click',function(){ expandedLists['agenda']=!expandedLists['agenda']; renderRail(); });
   var s=document.getElementById('shared');
-  s.innerHTML = (DATA.shared && DATA.shared.length) ? DATA.shared.map(function(x){ return '<div class="ev"><span><span class="tt">'+esc(x.title||x.label||'')+'</span><br><span class="td">'+esc(x.detail||'')+'</span></span></div>'; }).join('') : '<p class="shared-empty">Spaces shared with you can appear here.</p>';
+  s.innerHTML = (DATA.shared && DATA.shared.length) ? DATA.shared.map(function(x){ return '<div class="ev"><span><span class="tt">'+esc(x.title||x.label||'')+'</span><br><span class="td">'+esc(x.detail||'')+'</span></span></div>'; }).join('') : '<p class="shared-empty">nothing shared right now.</p>';
   var pv=document.getElementById('xwPreview'); var cells='';
   if(DATA.crossword && DATA.crossword.grid){ DATA.crossword.grid.join('').split('').forEach(function(){ cells += '<div></div>'; }); }
   pv.innerHTML=cells;
@@ -5351,7 +5350,7 @@ function loadXW(){ try{ return JSON.parse(localStorage.getItem(XW_KEY)||'[]'); }
 function saveXW(v){ try{ localStorage.setItem(XW_KEY, JSON.stringify(v)); }catch(e){} }
 function openCrossword(){
   var saved=loadXW(); var sol=DATA.crossword.grid;
-  var h='<p class="kicker">A small pause</p><h2>Mini crossword</h2><p class="ssum">4 \u00D7 4 \u00B7 A minute for you</p>';
+  var h='<p class="kicker">A small pause</p><h2>Mini crossword</h2><p class="ssum">4 \u00D7 4</p>';
   h+='<div class="xw-grid" id="xwGrid">';
   for(var r=0;r<4;r++) for(var c=0;c<4;c++){ var idx=r*4+c; h+='<input maxlength="1" data-i="'+idx+'" value="'+esc(saved[idx]||'')+'" aria-label="Row '+(r+1)+' column '+(c+1)+'" autocomplete="off" />'; }
   h+='</div><div class="clues"><div><h4>Across</h4>'+DATA.crossword.across.map(function(x){return '<p>'+esc(x)+'</p>';}).join('')+'</div><div><h4>Down</h4>'+DATA.crossword.down.map(function(x){return '<p>'+esc(x)+'</p>';}).join('')+'</div></div>';
@@ -5517,7 +5516,7 @@ function renderProjects(){
   var needs=list.filter(function(p){return p.status==='needs_you';}).length;
   var moving=list.filter(function(p){return p.status==='working';}).length;
   document.getElementById('projectsCount').textContent = list.length+' projects';
-  document.getElementById('projectsSub').textContent = moving+' in progress \u00B7 '+needs+' need you \u00B7 '+stalled+' stalled or blocked \u2014 stalled and blocked projects first.';
+  document.getElementById('projectsSub').textContent = moving+' in progress \u00B7 '+needs+' need you \u00B7 '+stalled+' stalled or blocked.';
   var isExpanded = !!expandedLists['projects'];
   var vis = isExpanded ? list : list.slice(0,5);
   var h = vis.map(function(p){
@@ -5574,7 +5573,7 @@ function renderRepos(){
   var list=DATA.github;
   document.getElementById('githubCount').textContent = list.length+' repos';
   var snap=snapshotDate();
-  document.getElementById('githubSub').textContent = 'Latest commit on each repo \u00B7 snapshot from GitHub' + (snap ? ', '+snap : '');
+  document.getElementById('githubSub').textContent = 'latest commit on each repo' + (snap ? ', '+snap : '');
   var isExpanded = !!expandedLists['github'];
   var vis = isExpanded ? list : list.slice(0,5);
   var h = vis.map(function(r){
@@ -5993,7 +5992,7 @@ function renderCadpems(c) {
   chartWrap.appendChild(el(buildSplitChart(winEntries, win)));
   chartWrap.appendChild(el('<p class="chart-panel-title">negative</p>'));
   body.appendChild(chartWrap);
-  body.appendChild(el('<p class="note">one graph, split in half \u2014 the positive four on the top half, the negative four on the bottom, both running 0 at the split to 10 at the edges on the same scale, so an inverse pair reads down the split at the same moment. points sit at the actual time each check-in happened, in a growing-then-rolling 30-day window, oldest on the left. the line connects scored points across entries where a dimension wasn\'t scored, and breaks only where scored points are more than 36 hours apart, instead of pretending an unscored dimension was zero. markers are each dimension\'s emoji; the toggle switches them to dots. the chips above are the legend \u2014 tap one to isolate its series, tap it again or hit all to bring everything back.</p>'));
+  body.appendChild(el('<p class="note">tap a chip to isolate its series \u00B7 30 days, oldest left \u00B7 lines break across gaps over 36 hours</p>'));
   /* chip solo wiring: one active chip solos its series across the
      whole graph; every other series hides and its chip dims */
   var soloSlug = null;
@@ -6111,7 +6110,7 @@ function renderCadpems(c) {
   });
 
   document.getElementById("cadpemsCount").textContent = entries.length + " check-ins";
-  document.getElementById("cadpemsSub").textContent = "daily check-in around noon \u00B7 eight dimensions, each 0\u201310, plus pems \u2014 physical, emotional, mental, spiritual \u00B7 " + start + " to " + end + " \u00B7 full history mirrors the tracker.";
+  document.getElementById("cadpemsSub").textContent = start + " to " + end;
   host.appendChild(body);
   host.querySelectorAll('a[href^="#day-"]').forEach(function (a) {
     a.addEventListener("click", function () {
@@ -6136,7 +6135,7 @@ function renderAll(){
   document.getElementById('pageTitle').textContent = DATA.profile.name ? DATA.profile.name + "\u2019s muse dash" : "your muse dash";
   document.getElementById('updatedAt').textContent = 'Updated ' + DATA.updatedAt;
   document.getElementById('trackCount').textContent = allItems.length + " things I\u2019m keeping track of for you.";
-  document.getElementById('builtFor').textContent = 'Built for ' + (DATA.profile.name || 'you');
+  document.getElementById('builtFor').textContent = '';
   DIGEST = (DATA && DATA.digest) ? DATA.digest : null;
   digestEditions = DIGEST ? [DIGEST.previousEdition, DIGEST.edition].filter(function(e){ return !!e; }) : [];
   digestIdx = digestEditions.length - 1;
@@ -6161,22 +6160,22 @@ function applyDerivedCounts(){
     if(mod.kind !== 'streak') return;
     mod.soberStart = SOBER_START; mod.nicotineStart = NICOTINE_START;
     mod.title = sober + (sober === 1 ? ' day sober' : ' days sober');
-    mod.detail = nic + ' days nicotine-free · the daily log is live';
+    mod.detail = nic + ' days nicotine-free';
   });
   DATA.basics = ['Sober day ' + sober, 'Nicotine-free day ' + nic].concat(
     (DATA.basics || []).filter(function(b){ return !/sober|nicotine/i.test(b); }));
   (DATA.groups || []).forEach(function(g){
     (g.items || []).forEach(function(it){
       if(it.id === 'sober-glance'){
-        it.summary = 'One place for both counts — ' + sober + ' days sober, nicotine-free day ' + nic + '.';
-        it.details = sober + ' days sober since Sep 14, 2026 (day 1 Sep 14); nicotine-free day ' + nic + ' since Nov 3, 2026 (day 1 Nov 3).';
+        it.summary = sober + ' days sober · nicotine-free day ' + nic;
+        it.details = 'sober since Sep 14, 2026 · nicotine-free since Nov 3, 2026';
       } else if(it.id === 'quit'){
         it.summary = 'Day ' + nic + ' nicotine-free.';
       }
     });
   });
   (DATA.projects || []).forEach(function(pr){
-    if(pr.id === 'sober-glance') pr.where = 'One place for both counts — ' + sober + ' days sober, nicotine-free day ' + nic + '.';
+    if(pr.id === 'sober-glance') pr.where = sober + ' days sober · nicotine-free day ' + nic;
   });
 }
 (function(){

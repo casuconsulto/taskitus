@@ -97,13 +97,13 @@ function updatedAtLabel(now) {
 
 // standing weekly schedule -> agenda {today, upcoming} for the next 7 days.
 const STANDING = [
-  { dow: 1, time: '17:00', end: '21:00', dest: 'iop', travelName: 'counselor + iop', title: 'Counselor + IOP', detail: 'Mon counselor Tracy 17:00–18:00, then IOP 18:00–21:00 at Recovery Unplugged, 5419 S Congress Ave' },
-  { dow: 2, time: '18:00', end: '21:00', dest: 'iop', travelName: 'iop', title: 'IOP', detail: 'Tue IOP 18:00–21:00 at Recovery Unplugged, 5419 S Congress Ave' },
+  { dow: 1, time: '17:00', end: '21:00', dest: 'iop', travelName: 'counselor + iop', title: 'Counselor + IOP', detail: 'Tracy 17:00–18:00 · IOP 18:00–21:00 · 5419 S Congress Ave' },
+  { dow: 2, time: '18:00', end: '21:00', dest: 'iop', travelName: 'iop', title: 'IOP', detail: '5419 S Congress Ave' },
   // alumni dest reuses the IOP destination (same venue/time per the
   // standing detail); correct the config key here if that changes.
-  { dow: 3, time: '18:00', end: '21:00', dest: 'iop', travelName: 'recovery unplugged alumni', title: 'Recovery Unplugged alumni', detail: 'Wed alumni meeting, basically IOP time' },
-  { dow: 4, time: '18:00', end: '21:00', dest: 'iop', travelName: 'iop', title: 'IOP', detail: 'Thu IOP 18:00–21:00 at Recovery Unplugged, 5419 S Congress Ave' },
-  { dow: 6, time: '17:30', end: '18:30', dest: 'bouldin', travelName: 'bouldin group', title: 'Bouldin Group', detail: 'Sat 17:30 at 601 Bouldin Ave — likely home group' },
+  { dow: 3, time: '18:00', end: '21:00', dest: 'iop', travelName: 'recovery unplugged alumni', title: 'Recovery Unplugged alumni', detail: '5419 S Congress Ave' },
+  { dow: 4, time: '18:00', end: '21:00', dest: 'iop', travelName: 'iop', title: 'IOP', detail: '5419 S Congress Ave' },
+  { dow: 6, time: '17:30', end: '18:30', dest: 'bouldin', travelName: 'bouldin group', title: 'Bouldin Group', detail: '601 Bouldin Ave' },
 ];
 // today's standing events that need a bus plan, for _travel-live.
 function travelEventsToday(now) {
@@ -115,7 +115,7 @@ function travelEventsToday(now) {
 function agendaStanding(now) {
   const p = chicagoParts(now);
   const base = new Date(Date.UTC(+p.year, +p.month - 1, +p.day));
-  const today = [{ time: '12:00', title: 'CAD/PEMS check-in prompt', detail: 'Daily check-in prompt around noon' }];
+  const today = [{ time: '12:00', title: 'CAD/PEMS check-in prompt', detail: '' }];
   const upcoming = [];
   for (let i = 0; i < 8; i++) {
     const d = new Date(base.getTime() + i * 86400000);
@@ -126,7 +126,6 @@ function agendaStanding(now) {
     }
   }
   today.sort((a, b) => a.time.localeCompare(b.time));
-  upcoming.push({ date: 'Weekly', title: 'Standing schedule', detail: 'IOP Mon/Tue/Thu 18:00–21:00 · counselor Mon 17:00–18:00 · alumni Wed · Bouldin Sat 17:30' });
   return { today, upcoming: upcoming.slice(0, 6) };
 }
 
@@ -349,7 +348,7 @@ async function withLiveSections(data, deps = {}) {
 
   const snapModules = Array.isArray(data.modules) ? data.modules : [];
   out.modules = [
-    { kind: 'streak', title: 'days sober', detail: 'the daily log is live', soberStart: SOBER_START, nicotineStart: NICOTINE_START },
+    { kind: 'streak', title: 'days sober', detail: '', soberStart: SOBER_START, nicotineStart: NICOTINE_START },
     weather ? { kind: weather.kind, title: weather.title, detail: weather.detail }
       : snapModules.find((m) => m.kind === 'weather') || { kind: 'weather', title: 'Austin', detail: 'weather unavailable' },
   ];

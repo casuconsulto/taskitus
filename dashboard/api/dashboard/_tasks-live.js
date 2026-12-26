@@ -65,9 +65,8 @@ function shapeGroups(tasks) {
         // to start-date text here; the shell recomputes at render.
         // mirror: dash-refresh/fetch_tasks.py emit().
         if (item.id === 'sober-glance') {
-          item.summary = 'One place for both counts.';
-          item.details = 'sober since Sep 14, 2026 (day 1 Sep 14); ' +
-            'nicotine-free since Nov 3, 2026 (day 1 Nov 3).';
+          item.summary = '';
+          item.details = 'sober since Sep 14, 2026 · nicotine-free since Nov 3, 2026';
         } else if (item.id === 'quit') {
           item.summary = 'nicotine-free.';
         }

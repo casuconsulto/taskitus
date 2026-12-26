@@ -44,7 +44,7 @@ function scrubCounts(data) {
     out.modules = out.modules.map((m) => {
       if (!m || m.kind !== 'streak') return m;
       return { kind: 'streak', title: 'days sober',
-        detail: 'the daily log is live',
+        detail: '',
         soberStart: SOBER_START, nicotineStart: NICOTINE_START };
     });
   }
@@ -67,7 +67,7 @@ function synthesizeBase() {
     basics: [],
     crossword: { grid: [], across: [], down: [] },
     modules: [{ kind: 'streak', title: 'days sober',
-      detail: 'the daily log is live',
+      detail: '',
       soberStart: SOBER_START, nicotineStart: NICOTINE_START }],
     shared: configShared,
     github: [],

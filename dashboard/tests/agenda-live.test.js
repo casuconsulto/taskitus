@@ -30,8 +30,9 @@ const snap = { today: [{ time: 'All day', title: 'X birthday', detail: 'Birthday
   const arza = live.agenda.upcoming.find((e) => /Arza/.test(e.title));
   assert.strictEqual(arza.date, 'Dec 15');
   assert.strictEqual(arza.title, 'Arza volunteer meeting 13:30');
-  assert.strictEqual(live.agenda.upcoming[live.agenda.upcoming.length - 1].date, 'Weekly');
-  const dates = live.agenda.upcoming.slice(0, -1).map((e) => e.date);
+  // dec 26 copy sweep: no trailing Weekly standing-schedule entry
+  assert.ok(!live.agenda.upcoming.some((e) => e.date === 'Weekly'));
+  const dates = live.agenda.upcoming.map((e) => e.date);
   assert.deepStrictEqual(dates, [...dates].sort((a, b) =>
     new Date(`${a} 2026`) - new Date(`${b} 2026`)));
 

@@ -478,7 +478,7 @@ _gh_sub = re.search(r'<p class="wsub">Latest commit on each repo &middot; snapsh
 assert _gh_sub, 'github snapshot caption not found in export body'
 body = body.replace(
     _gh_sub.group(0),
-    '<p class="wsub" id="githubSub">Latest commit on each repo</p>')
+    '<p class="wsub" id="githubSub">latest commit on each repo</p>')
 
 # Dec 7, 2026: the artifact now HAS the CAD/PEMS card, first in <main> (ported Dec 7).
 # the shell uses the export's card as-is — no insert. a missing card means the
@@ -486,6 +486,50 @@ body = body.replace(
 assert 'id="cadpemsSec"' in body, 'CAD/PEMS card missing from export — the artifact port is the source of truth'
 # Dec 9, 2026: same fail-loud rule for the travel card.
 assert 'id="travelSec"' in body, 'travel card missing from export — the artifact port is the source of truth'
+
+# Dec 26, 2026 (oz): tell-not-show copy sweep. finished copy shows the
+# thing itself; it does not narrate what a section is for, how it works,
+# or that it updates. each replacement fails loud if the export shape
+# moves, so a morning rebuild cannot silently restore the gloss.
+_copy_body = [
+    ('<p class="sub">everything your Muse is doing for you today</p>', ''),
+    ('<p class="task-location-sub">Pending your input or work.</p>', ''),
+    ('<p class="task-location-sub">Working, waiting, or watching &mdash; not waiting on you.</p>', ''),
+    ('<p class="et">A little space for what&rsquo;s next.</p>\n        <p>Nothing matches this view right now.</p>',
+     '<p class="et">nothing matches.</p>'),
+    ('>Choose something to track</button>', '>reset</button>'),
+    ('<p class="pd">4 &times; 4 &middot; A minute for you</p>', '<p class="pd">4 &times; 4</p>'),
+    ('<p class="wsub">leave times and buses for today&rsquo;s appointments, both ways</p>', ''),
+    ('<span id="builtFor"></span><span class="dot">&middot;</span><span>A snapshot of your day &middot; Updates when Muse republishes</span>',
+     '<span id="builtFor"></span>'),
+    ('placeholder="Find something I&rsquo;m tracking&hellip;" aria-label="Find something I&rsquo;m tracking"',
+     'placeholder="search" aria-label="search"'),
+]
+for _a, _b in _copy_body:
+    assert _a in body, 'copy sweep: body string moved: ' + _a[:60]
+    body = body.replace(_a, _b)
+_copy_js = [
+    ("' stalled or blocked \\u2014 stalled and blocked projects first.'", "' stalled or blocked.'"),
+    ("'Latest commit on each repo \\u00B7 snapshot from GitHub'", "'latest commit on each repo'"),
+    ('"daily check-in around noon \\u00B7 eight dimensions, each 0\\u201310, plus pems \\u2014 physical, emotional, mental, spiritual \\u00B7 " + start + " to " + end + " \\u00B7 full history mirrors the tracker."',
+     'start + " to " + end'),
+    ("'<p class=\"shared-empty\">Spaces shared with you can appear here.</p>'",
+     "'<p class=\"shared-empty\">nothing shared right now.</p>'"),
+    ("4 \\u00D7 4 \\u00B7 A minute for you", "4 \\u00D7 4"),
+    ("document.getElementById('builtFor').textContent = 'Built for ' + (DATA.profile.name || 'you');",
+     "document.getElementById('builtFor').textContent = '';"),
+]
+for _a, _b in _copy_js:
+    assert _a in js, 'copy sweep: js string moved: ' + _a[:60]
+    js = js.replace(_a, _b)
+# battery graph note: five sentences of mechanism -> the two facts a
+# reader needs (tap to isolate, window/break rule).
+_batt = re.search(r'body\.appendChild\(el\(\'<p class="note">one graph, split in half.*?</p>\'\)\);', js, re.S)
+assert _batt, 'copy sweep: battery note shape moved'
+js = js.replace(_batt.group(0),
+    "body.appendChild(el('<p class=\"note\">tap a chip to isolate its series \\u00B7 30 days, oldest left \\u00B7 lines break across gaps over 36 hours</p>'));")
+assert 'tell-not-show' not in body  # marker sanity, never rendered
+
 
 # ---------- gate (shell addition; shown first, app hidden until auth) ----------
 gate_css = """
@@ -613,22 +657,22 @@ function applyDerivedCounts(){
     if(mod.kind !== 'streak') return;
     mod.soberStart = SOBER_START; mod.nicotineStart = NICOTINE_START;
     mod.title = sober + (sober === 1 ? ' day sober' : ' days sober');
-    mod.detail = nic + ' days nicotine-free \u00B7 the daily log is live';
+    mod.detail = nic + ' days nicotine-free';
   });
   DATA.basics = ['Sober day ' + sober, 'Nicotine-free day ' + nic].concat(
     (DATA.basics || []).filter(function(b){ return !/sober|nicotine/i.test(b); }));
   (DATA.groups || []).forEach(function(g){
     (g.items || []).forEach(function(it){
       if(it.id === 'sober-glance'){
-        it.summary = 'One place for both counts \u2014 ' + sober + ' days sober, nicotine-free day ' + nic + '.';
-        it.details = sober + ' days sober since Sep 14, 2026 (day 1 Sep 14); nicotine-free day ' + nic + ' since Nov 3, 2026 (day 1 Nov 3).';
+        it.summary = sober + ' days sober \u00B7 nicotine-free day ' + nic;
+        it.details = 'sober since Sep 14, 2026 \u00B7 nicotine-free since Nov 3, 2026';
       } else if(it.id === 'quit'){
         it.summary = 'Day ' + nic + ' nicotine-free.';
       }
     });
   });
   (DATA.projects || []).forEach(function(pr){
-    if(pr.id === 'sober-glance') pr.where = 'One place for both counts \u2014 ' + sober + ' days sober, nicotine-free day ' + nic + '.';
+    if(pr.id === 'sober-glance') pr.where = sober + ' days sober \u00B7 nicotine-free day ' + nic;
   });
 }
 (function(){

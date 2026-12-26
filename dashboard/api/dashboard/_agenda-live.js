@@ -167,7 +167,7 @@ function detailOf(e) {
 function agendaFromCalendar(events, now) {
   const todayIso = chicagoToday(now);
   const today = [{ time: '12:00', title: 'CAD/PEMS check-in prompt',
-    detail: 'Daily check-in prompt around noon' }];
+    detail: '' }];
   const upcoming = [];
   for (const e of events) {
     if (e.date === todayIso) {

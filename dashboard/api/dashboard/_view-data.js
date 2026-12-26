@@ -88,14 +88,39 @@ function publicLeg(leg) {
   }
   return out;
 }
+// canonical travel contract (specs/canonical-travel.md slice 1):
+// chains/return_chain allowlisted field by field like the legacy
+// legs; chain note stays server-side, same as leg notes.
+function publicChainLegs(legs) {
+  if (!Array.isArray(legs)) return undefined;
+  return legs.map((l) => pick(l, ['mode', 'route', 'depart', 'arrive', 'from', 'to', 'realtime']));
+}
+function publicChain(chain) {
+  if (!chain || typeof chain !== 'object') return undefined;
+  const out = pick(chain, ['leave', 'arrive_at', 'slack_min', 'realtime']);
+  const legs = publicChainLegs(chain.legs);
+  if (legs) out.legs = legs;
+  return out;
+}
 function publicTravel(travel) {
   if (!travel || typeof travel !== 'object' || Array.isArray(travel)) return {};
   return {
     date: travel.date,
-    items: (Array.isArray(travel.items) ? travel.items : []).map((it) => ({
-      name: it.name, start: it.start, end: it.end, place: it.place,
-      out: publicLeg(it.out), back: publicLeg(it.back), fallback: it.fallback,
-    })),
+    generated_at: travel.generated_at,
+    source: travel.source,
+    items: (Array.isArray(travel.items) ? travel.items : []).map((it) => {
+      const item = {
+        name: it.name, start: it.start, end: it.end, place: it.place,
+        destination_id: it.destination_id, generated_at: it.generated_at,
+        source: it.source,
+        chains: Array.isArray(it.chains) ? it.chains.map(publicChain) : undefined,
+        chosen: it.chosen,
+        out: publicLeg(it.out), back: publicLeg(it.back), fallback: it.fallback,
+      };
+      // return_chain omitted cleanly when the end time is unknown.
+      if (it.return_chain) item.return_chain = publicChain(it.return_chain);
+      return item;
+    }),
   };
 }
 

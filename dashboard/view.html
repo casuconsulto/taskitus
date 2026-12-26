@@ -5508,6 +5508,22 @@ function travelLegHTML(leg,dir,arriveWord){
   if(leg.note) s+='<div class="tv-note">'+esc(leg.note)+'</div>';
   return s;
 }
+/* canonical travel (oz dec 26, 2026): render the endpoint's
+   chains/chosen/return_chain and its generated_at, in local time.
+   no route math in the shell; snapshot items without chains keep
+   the legacy out/back rendering. */
+function travelChainHTML(chain,dir,arriveWord){
+  if(!chain) return '<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span class="tv-unv">bus time couldn\u2019t be verified</span></div>';
+  var buses='';
+  if(chain.legs && chain.legs.length){
+    buses=chain.legs.map(function(b){
+      return '<div class="tv-bus">bus '+esc(b.route)+' departs '+esc(b.depart)+' from '+esc(b.from)+' \u00B7 arrives '+esc(b.arrive)+' at '+esc(b.to)+(b.realtime?' \u00B7 live':'')+'</div>';
+    }).join('');
+  }
+  var s='<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span>leave '+esc(chain.leave)+' \u00B7 '+arriveWord+' '+esc(chain.arrive_at)+'</span></div>'+buses;
+  if(chain.note) s+='<div class="tv-note">'+esc(chain.note)+'</div>';
+  return s;
+}
 function renderTravel(){
   var sec=document.getElementById('travelSec'); if(!sec) return;
   var t=(typeof DATA!=='undefined' && DATA) ? DATA.travel : null;
@@ -5517,11 +5533,22 @@ function renderTravel(){
   sec.style.display='';
   document.getElementById('travelCount').textContent = items.length+(items.length===1?' trip':' trips');
   var body=document.getElementById('travelBody'); if(!body) return;
-  body.innerHTML = items.map(function(it){
-    var h='<div class="tv-row"><div class="tv-top"><span class="tv-name">'+esc(it.name)+'</span><span class="tv-time">'+esc(it.start)+' \u2013 '+esc(it.end)+'</span></div>';
+  var generated='';
+  if(t.generated_at){
+    var gd=new Date(t.generated_at);
+    if(!isNaN(gd)) generated='<div class="tv-place">generated '+String(gd.getHours()).padStart(2,'0')+':'+String(gd.getMinutes()).padStart(2,'0')+'</div>';
+  }
+  body.innerHTML = generated + items.map(function(it){
+    var h='<div class="tv-row"><div class="tv-top"><span class="tv-name">'+esc(it.name)+'</span><span class="tv-time">'+esc(it.start)+(it.end?' \u2013 '+esc(it.end):'')+'</span></div>';
     if(it.place) h+='<div class="tv-place">'+esc(it.place)+'</div>';
-    h+=travelLegHTML(it.out,'there','arrive');
-    h+=travelLegHTML(it.back,'back','arrive home');
+    if(Array.isArray(it.chains)){
+      h+=travelChainHTML(it.chains[it.chosen],'there','arrive');
+      if(it.return_chain) h+=travelChainHTML(it.return_chain,'back','arrive home');
+      else if(it.end) h+=travelChainHTML(null,'back','arrive home');
+    } else {
+      h+=travelLegHTML(it.out,'there','arrive');
+      h+=travelLegHTML(it.back,'back','arrive home');
+    }
     if(it.fallback) h+='<div class="tv-fallback">'+esc(it.fallback)+'</div>';
     h+='</div>';
     return h;

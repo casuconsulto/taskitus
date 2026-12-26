@@ -33,6 +33,28 @@
 //
 // Any failure (no config, feed down, date outside feed validity)
 // returns null and the caller keeps the snapshot travel, stale-marked.
+//
+// Canonical travel contract (specs/canonical-travel.md slice 1,
+// frozen dec 26, 2026): this module is the one travel computation;
+// surfaces render its answer, never compute their own. Each item
+// carries the canonical answer alongside the legacy out/back fields
+// (kept for snapshot-era surfaces until slices 2-3 land):
+//   {destination_id, generated_at, source,
+//    chains: [{legs: [{mode, route, depart, arrive, from, to,
+//                      realtime}],
+//              leave, arrive_at, slack_min, realtime, note}],
+//    chosen: <index into chains, or null when no chain exists>,
+//    return_chain: <same chain shape; present only when the event
+//                   end time is known and a return journey exists,
+//                   omitted cleanly otherwise>}
+// chains = the chosen journey plus up to 3 next departures from
+// now, deduplicated, ranked by arrive_at then slack_min (larger
+// first). slack_min outbound = event start minus arrive_at;
+// return_chain slack_min = first-leg depart minus the earliest
+// boardable time (end + walk to stop). generated_at is the request
+// time (ISO), identical on the payload and every item; surfaces
+// render it next to the answer in local time. Leg from/to are the
+// home-stop-safe labels; the home stop is never named.
 'use strict';
 
 const zlib = require('node:zlib');
@@ -338,6 +360,27 @@ function journeyLegs(j, index, homeFirst) {
   }));
 }
 
+// Canonical chain shape (see header). slackMin is supplied by the
+// caller: outbound minutes between arrive_at and event start,
+// return minutes between earliest boardable time and first depart.
+function journeyChain(j, index, homeFirst, walkStart, walkEnd, slackMin) {
+  const labels = legLabels(j, index, homeFirst);
+  return {
+    legs: j.legs.map((l, i) => ({
+      mode: 'bus', route: l.route,
+      depart: fmtMin(l.boardDep), arrive: fmtMin(l.alightArr),
+      from: labels[i].board, to: labels[i].alight,
+      realtime: !!l.realtime,
+    })),
+    leave: fmtMin(j.boardDep - walkStart),
+    arrive_at: fmtMin(j.alightArr + walkEnd),
+    slack_min: slackMin,
+    realtime: !!j.realtime,
+    note: journeyNote(j, index, homeFirst) +
+      (j.realtime ? ' · live times' : ' · scheduled times'),
+  };
+}
+
 // Plan one direction. mode 'out': latest departure arriving by
 // deadlineMin (alight + walkDest). mode 'back': earliest arrival home
 // departing at/after earliestBoardMin (end + walkDest).
@@ -362,10 +405,31 @@ function planDirection(index, cfg, dest, dir, opts) {
       (j.alightArr < best.alightArr ||
         (j.alightArr === best.alightArr && j.boardDep > best.boardDep)) ? j : best);
   }
-  const next = journeys.filter((j) => j.boardDep - walkStart >= opts.nowMin).slice(0, 3)
+  const nextJourneys = journeys
+    .filter((j) => j.boardDep - walkStart >= opts.nowMin).slice(0, 3);
+  const next = nextJourneys
     .map((j) => ({ leave: fmtMin(j.boardDep - walkStart), arrive: fmtMin(j.alightArr + walkEnd),
       route: j.legs.map((l) => l.route).join(' → '), realtime: !!j.realtime,
       legs: journeyLegs(j, index, dir === 'out') }));
+  // Canonical chains: chosen + next departures, deduplicated by
+  // trip ids, ranked by arrival then slack. chosenIndex points at
+  // the chosen journey inside the ranked list.
+  const slackOf = (j) => dir === 'out'
+    ? opts.eventStartMin - (j.alightArr + walkEnd)
+    : j.boardDep - opts.earliestBoardMin;
+  const seen = new Set();
+  const candidates = [];
+  for (const j of [chosen, ...nextJourneys]) {
+    const key = j.legs.map((l) => l.tripId).join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    candidates.push(j);
+  }
+  candidates.sort((a, b) =>
+    (a.alightArr - b.alightArr) || (slackOf(b) - slackOf(a)) ||
+    (b.boardDep - a.boardDep));
+  const chains = candidates.map((j) =>
+    journeyChain(j, index, dir === 'out', walkStart, walkEnd, slackOf(j)));
   return {
     leave: fmtMin(chosen.boardDep - walkStart),
     arrive: fmtMin(chosen.alightArr + walkEnd),
@@ -375,25 +439,48 @@ function planDirection(index, cfg, dest, dir, opts) {
       (chosen.realtime ? ' · live times' : ' · scheduled times'),
     realtime: !!chosen.realtime,
     next,
+    chains,
+    chosenIndex: candidates.indexOf(chosen),
+    chosenChain: chains[candidates.indexOf(chosen)],
   };
 }
 
-// events: [{name, start:'HH:MM', end:'HH:MM', dest:'<config key>'}]
-function planTravel(index, cfg, events, nowMin, rt) {
+// events: [{name, start:'HH:MM', end:'HH:MM' (optional),
+// dest:'<config key>'}]. opts.generatedAt: ISO request time; the
+// same stamp rides the payload and every item.
+function planTravel(index, cfg, events, nowMin, rt, opts = {}) {
+  const generatedAt = opts.generatedAt || new Date().toISOString();
   const items = [];
   for (const ev of events) {
     const dest = cfg.destinations[ev.dest];
     if (!dest) continue;
-    const startMin = gtfsMinutes(ev.start), endMin = gtfsMinutes(ev.end);
-    const out = planDirection(index, cfg, dest, 'out',
-      { rt, nowMin, deadlineMin: startMin - ARRIVE_BUFFER_MIN });
-    const back = planDirection(index, cfg, dest, 'back',
-      { rt, nowMin, earliestBoardMin: endMin + dest.walkDestMin });
-    items.push({ name: ev.name, start: ev.start, end: ev.end, place: dest.place,
-      out: out || { unverified: true }, back: back || { unverified: true },
-      fallback: dest.fallback });
+    const startMin = gtfsMinutes(ev.start);
+    const endKnown = typeof ev.end === 'string' && /^\d{1,2}:\d{2}$/.test(ev.end);
+    const outPlan = planDirection(index, cfg, dest, 'out',
+      { rt, nowMin, deadlineMin: startMin - ARRIVE_BUFFER_MIN, eventStartMin: startMin });
+    const backPlan = endKnown ? planDirection(index, cfg, dest, 'back',
+      { rt, nowMin, earliestBoardMin: gtfsMinutes(ev.end) + dest.walkDestMin }) : null;
+    // Canonical fields are lifted onto the item; the direction
+    // objects keep only the legacy shape.
+    const strip = (p) => {
+      if (!p) return null;
+      const { chains, chosenIndex, chosenChain, ...legacy } = p;
+      return legacy;
+    };
+    const item = { name: ev.name, start: ev.start, end: ev.end, place: dest.place,
+      destination_id: ev.dest, generated_at: generatedAt, source: 'capmetro-gtfs',
+      chains: outPlan ? outPlan.chains : [],
+      chosen: outPlan ? outPlan.chosenIndex : null,
+      out: strip(outPlan) || { unverified: true },
+      // end unknown: no return answer at all (back null, no
+      // return_chain), never an unverified guess.
+      back: endKnown ? (strip(backPlan) || { unverified: true }) : null,
+      fallback: dest.fallback };
+    if (backPlan) item.return_chain = backPlan.chosenChain;
+    items.push(item);
   }
-  return { date: index.date, items, source: 'capmetro-gtfs', realtime: !!rt };
+  return { date: index.date, generated_at: generatedAt, items,
+    source: 'capmetro-gtfs', realtime: !!rt };
 }
 
 // --- fetching: zip entries via range requests ---
@@ -579,14 +666,16 @@ async function fetchTravel(deps) {
   const dateStr = `${p.year}-${p.month}-${p.day}`;
   const nowMin = (Number(p.hour) % 24) * 60 + Number(p.minute);
   const events = (deps.events || []).filter((e) => cfg.destinations[e.dest]);
-  if (!events.length) return { date: dateStr, items: [], source: 'capmetro-gtfs', realtime: false };
+  if (!events.length) return { date: dateStr, generated_at: now.toISOString(),
+    items: [], source: 'capmetro-gtfs', realtime: false };
 
   const work = (async () => {
     const [index, rt] = await Promise.all([
       getIndex(fetchImpl, cfg, dateStr, deps.kvDeps !== undefined ? deps.kvDeps : defaultKvDeps()),
       getRealtime(fetchImpl, cfg, now.getTime()).catch(() => null),
     ]);
-    return planTravel(index, cfg, events, nowMin, rt);
+    return planTravel(index, cfg, events, nowMin, rt,
+      { generatedAt: now.toISOString() });
   })();
   const budgetMs = deps.budgetMs === undefined ? 8000 : deps.budgetMs;
   let timer;

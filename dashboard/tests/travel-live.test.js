@@ -88,6 +88,69 @@ assert.deepStrictEqual(plan.items[0].out.next[0].legs,
 assert.strictEqual(plan.items[1].out.next[0].legs.length, 2);
 assert.throws(() => buildIndex(entryBufs, cfg, '2027-06-01'), /no GTFS service/);
 
+// --- canonical travel contract (specs/canonical-travel.md slice 1,
+// frozen dec 26, 2026): destination_id, generated_at, chains with
+// legs depart/arrive/from/to, arrive_at, slack_min, chosen, source;
+// return_chain when the event end is known, omitted when not.
+const GEN = '2026-12-12T20:00:00.000Z';
+const cplan = planTravel(index, cfg,
+  [{ name: 'hall group', start: '17:30', end: '18:30', dest: 'hall' },
+   { name: 'clinic', start: '17:00', end: '21:00', dest: 'clinic' }],
+  14 * 60, null, { generatedAt: GEN });
+assert.strictEqual(cplan.generated_at, GEN);
+assert.strictEqual(cplan.source, 'capmetro-gtfs');
+const hall = cplan.items[0];
+assert.strictEqual(hall.destination_id, 'hall');
+assert.strictEqual(hall.generated_at, GEN);
+assert.strictEqual(hall.source, 'capmetro-gtfs');
+// chains: chosen + next departures, ranked by arrive_at then slack
+assert.deepStrictEqual(hall.chains.map((c) => c.arrive_at), ['17:02', '17:18', '17:34']);
+assert.deepStrictEqual(hall.chains.map((c) => c.slack_min), [28, 12, -4]);
+assert.strictEqual(hall.chosen, 1);
+assert.strictEqual(hall.chains[hall.chosen].leave, hall.out.leave);
+assert.deepStrictEqual(Object.keys(hall.chains[hall.chosen]).sort(),
+  ['arrive_at', 'leave', 'legs', 'note', 'realtime', 'slack_min']);
+assert.deepStrictEqual(hall.chains[hall.chosen].legs,
+  [{ mode: 'bus', route: '7', depart: '16:49', arrive: '17:08',
+     from: 'home stop', to: 'hall stop nb', realtime: false }]);
+assert.ok(!('chains' in hall.out), 'canonical fields live on the item, not duplicated in out');
+// return chain: same shape, slack = depart minus earliest boardable
+assert.strictEqual(hall.return_chain.leave, '18:41');
+assert.strictEqual(hall.return_chain.arrive_at, '19:16');
+assert.strictEqual(hall.return_chain.slack_min, 11); // 18:51 - (18:30 + 10m walk)
+assert.deepStrictEqual(hall.return_chain.legs,
+  [{ mode: 'bus', route: '7', depart: '18:51', arrive: '19:08',
+     from: 'hall stop sb', to: 'home stop', realtime: false }]);
+const clinic = cplan.items[1];
+assert.strictEqual(clinic.destination_id, 'clinic');
+assert.deepStrictEqual(clinic.chains[clinic.chosen].legs.map((l) => [l.route, l.from, l.to]),
+  [['310', 'home stop', 'bay b'], ['1', 'bay c', 'clinic stop']]);
+assert.strictEqual(clinic.chains[clinic.chosen].slack_min, 15); // 17:00 - 16:45
+assert.strictEqual(clinic.return_chain.arrive_at, '22:04');
+assert.strictEqual(clinic.return_chain.slack_min, 7); // 21:11 - (21:00 + 4m walk)
+assert.ok(!JSON.stringify(cplan).includes('Home Street'));
+// generated_at always present, even without an explicit stamp
+assert.ok(!isNaN(Date.parse(plan.generated_at)), 'generated_at must be present and parseable');
+assert.strictEqual(plan.items[0].generated_at, plan.generated_at);
+// end time unknown: return_chain omitted cleanly, no back guess
+const noEnd = planTravel(index, cfg,
+  [{ name: 'hall group', start: '17:30', dest: 'hall' }], 14 * 60, null,
+  { generatedAt: GEN });
+assert.ok(noEnd.items[0].chains.length > 0);
+assert.ok(!('return_chain' in noEnd.items[0]), 'return_chain must be omitted when end unknown');
+assert.strictEqual(noEnd.items[0].back, null);
+// no journey exists: chains empty, chosen null, no return_chain
+const cfgNowhere = parseTravelConfig(JSON.stringify({ walkHomeMin: 8, destinations: {
+  nowhere: { place: 'nowhere', walkDestMin: 5, fallback: '',
+    out: [{ route: '999', board: 'H1', alight: 'D1' }],
+    back: [{ route: '999', board: 'D2', alight: 'H2' }] } } }));
+const nowherePlan = planTravel(buildIndex(entryBufs, cfgNowhere, '2026-12-12'),
+  cfgNowhere, [{ name: 'nowhere', start: '17:30', end: '18:30', dest: 'nowhere' }],
+  14 * 60, null, { generatedAt: GEN });
+assert.deepStrictEqual(nowherePlan.items[0].chains, []);
+assert.strictEqual(nowherePlan.items[0].chosen, null);
+assert.ok(!('return_chain' in nowherePlan.items[0]));
+
 // --- GTFS-RT protobuf: T2 predicted 5m late at H1 (16:54 CST) ---
 function varint(n) {
   const bytes = [];
@@ -173,6 +236,11 @@ function fakeFetch(url, opts = {}) {
   const live = await fetchTravel({ fetchImpl: fakeFetch, configRaw: CONFIG, now, kvDeps,
     events: [{ name: 'hall group', start: '17:30', end: '18:30', dest: 'hall' }] });
   assert.ok(live && live.items.length === 1);
+  assert.strictEqual(live.generated_at, now.toISOString());
+  assert.strictEqual(live.items[0].generated_at, now.toISOString());
+  assert.strictEqual(live.items[0].destination_id, 'hall');
+  assert.ok(live.items[0].chains[live.items[0].chosen].legs[0].realtime);
+  assert.ok(live.items[0].return_chain, 'return chain through full stack');
   assert.strictEqual(live.items[0].out.leave, '16:46'); // RT overlay through full stack
   assert.ok(Object.keys(kvStore).length === 1, 'slim index cached to kv');
   assert.ok(!JSON.stringify(kvStore).includes('Home Street'));
@@ -223,6 +291,24 @@ function fakeFetch(url, opts = {}) {
        alight: 'hall stop nb', realtime: false }]);
   assert.strictEqual(pub.items[0].back.legs[0].alight, 'home stop');
 
+  // /view narrowing keeps the canonical contract, strips chain notes
+  const cpub = publicTravel(cplan);
+  assert.strictEqual(cpub.generated_at, GEN);
+  assert.strictEqual(cpub.source, 'capmetro-gtfs');
+  assert.strictEqual(cpub.items[0].destination_id, 'hall');
+  assert.strictEqual(cpub.items[0].chosen, 1);
+  assert.deepStrictEqual(cpub.items[0].chains[1].legs,
+    [{ mode: 'bus', route: '7', depart: '16:49', arrive: '17:08',
+       from: 'home stop', to: 'hall stop nb', realtime: false }]);
+  assert.strictEqual(cpub.items[0].chains[1].arrive_at, '17:18');
+  assert.strictEqual(cpub.items[0].chains[1].slack_min, 12);
+  assert.strictEqual(cpub.items[0].return_chain.arrive_at, '19:16');
+  assert.ok(!JSON.stringify(cpub).includes('note'), 'chain notes must not leave the server');
+  assert.ok(!JSON.stringify(cpub).includes('Home Street'));
+  const cpubNoEnd = publicTravel(noEnd);
+  assert.ok(!('return_chain' in cpubNoEnd.items[0]),
+    'public return_chain omitted when end unknown');
+
   // shells carry the per-bus rendering + 5-min travel refetch on
   // each shell's own endpoint (build-shell.py adaptations; a morning
   // rebuild dropping them must fail here and in dashboard_sync.py).
@@ -238,6 +324,14 @@ function fakeFetch(url, opts = {}) {
     assert.ok(html.includes(`TRAVEL_ENDPOINT = '${endpoint}'`), `${name} travel endpoint wrong`);
     assert.ok(html.includes('setInterval(refreshTravel, 5 * 60 * 1000)'), `${name} travel interval wrong`);
     assert.ok(html.includes("departs '+esc(b.depart)"), `${name} does not render bus depart`);
+    // canonical travel (dec 26, 2026): shell renders the endpoint's
+    // chains/chosen/return_chain + generated_at, computes nothing.
+    assert.ok(html.includes('canonical travel (oz dec 26, 2026)'), `${name} lost canonical travel rendering`);
+    assert.ok(html.includes('it.chains[it.chosen]'), `${name} does not render chosen chain`);
+    assert.ok(html.includes('it.return_chain'), `${name} does not render return chain`);
+    assert.ok(html.includes('t.generated_at'), `${name} does not render generated_at`);
+    assert.ok(!/bus (7|310|801)\b/.test(html), `${name} carries a route literal in travel context`);
+    assert.ok(!/route\s*[:=]\s*['"](7|310|801)['"]/.test(html), `${name} carries a route literal`);
   }
 
   console.log('travel-live: all pass');

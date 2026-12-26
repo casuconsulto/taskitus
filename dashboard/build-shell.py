@@ -465,6 +465,17 @@ assert _old_travel_leg in js or _new_travel_leg in js, 'travelLegHTML shape move
 js = js.replace(_old_travel_leg, _new_travel_leg)
 assert 'per-bus depart/arrive (oz dec 24, 2026)' in js, 'per-bus travel rewrite missing'
 
+# Dec 26, 2026 (oz): canonical travel contract (specs/canonical-
+# travel.md slice 1). the shell renders the endpoint's chains/
+# chosen/return_chain + generated_at; no route math in view code.
+# snapshot items without chains keep legacy out/back rendering.
+# fail loud if the export renderTravel shape moves.
+_old_render_travel = 'function renderTravel(){\n  var sec=document.getElementById(\'travelSec\'); if(!sec) return;\n  var t=(typeof DATA!==\'undefined\' && DATA) ? DATA.travel : null;\n  var items=(t && t.items) ? t.items : [];\n  travelHasData = items.length>0;\n  if(!travelHasData){ sec.style.display=\'none\'; return; }\n  sec.style.display=\'\';\n  document.getElementById(\'travelCount\').textContent = items.length+(items.length===1?\' trip\':\' trips\');\n  var body=document.getElementById(\'travelBody\'); if(!body) return;\n  body.innerHTML = items.map(function(it){\n    var h=\'<div class="tv-row"><div class="tv-top"><span class="tv-name">\'+esc(it.name)+\'</span><span class="tv-time">\'+esc(it.start)+\' \\u2013 \'+esc(it.end)+\'</span></div>\';\n    if(it.place) h+=\'<div class="tv-place">\'+esc(it.place)+\'</div>\';\n    h+=travelLegHTML(it.out,\'there\',\'arrive\');\n    h+=travelLegHTML(it.back,\'back\',\'arrive home\');\n    if(it.fallback) h+=\'<div class="tv-fallback">\'+esc(it.fallback)+\'</div>\';\n    h+=\'</div>\';\n    return h;\n  }).join(\'\');\n}\n'
+_new_render_travel = '/* canonical travel (oz dec 26, 2026): render the endpoint\'s\n   chains/chosen/return_chain and its generated_at, in local time.\n   no route math in the shell; snapshot items without chains keep\n   the legacy out/back rendering. */\nfunction travelChainHTML(chain,dir,arriveWord){\n  if(!chain) return \'<div class="tv-leg"><span class="tv-dir">\'+dir+\'</span><span class="tv-unv">bus time couldn\\u2019t be verified</span></div>\';\n  var buses=\'\';\n  if(chain.legs && chain.legs.length){\n    buses=chain.legs.map(function(b){\n      return \'<div class="tv-bus">bus \'+esc(b.route)+\' departs \'+esc(b.depart)+\' from \'+esc(b.from)+\' \\u00B7 arrives \'+esc(b.arrive)+\' at \'+esc(b.to)+(b.realtime?\' \\u00B7 live\':\'\')+\'</div>\';\n    }).join(\'\');\n  }\n  var s=\'<div class="tv-leg"><span class="tv-dir">\'+dir+\'</span><span>leave \'+esc(chain.leave)+\' \\u00B7 \'+arriveWord+\' \'+esc(chain.arrive_at)+\'</span></div>\'+buses;\n  if(chain.note) s+=\'<div class="tv-note">\'+esc(chain.note)+\'</div>\';\n  return s;\n}\nfunction renderTravel(){\n  var sec=document.getElementById(\'travelSec\'); if(!sec) return;\n  var t=(typeof DATA!==\'undefined\' && DATA) ? DATA.travel : null;\n  var items=(t && t.items) ? t.items : [];\n  travelHasData = items.length>0;\n  if(!travelHasData){ sec.style.display=\'none\'; return; }\n  sec.style.display=\'\';\n  document.getElementById(\'travelCount\').textContent = items.length+(items.length===1?\' trip\':\' trips\');\n  var body=document.getElementById(\'travelBody\'); if(!body) return;\n  var generated=\'\';\n  if(t.generated_at){\n    var gd=new Date(t.generated_at);\n    if(!isNaN(gd)) generated=\'<div class="tv-place">generated \'+String(gd.getHours()).padStart(2,\'0\')+\':\'+String(gd.getMinutes()).padStart(2,\'0\')+\'</div>\';\n  }\n  body.innerHTML = generated + items.map(function(it){\n    var h=\'<div class="tv-row"><div class="tv-top"><span class="tv-name">\'+esc(it.name)+\'</span><span class="tv-time">\'+esc(it.start)+(it.end?\' \\u2013 \'+esc(it.end):\'\')+\'</span></div>\';\n    if(it.place) h+=\'<div class="tv-place">\'+esc(it.place)+\'</div>\';\n    if(Array.isArray(it.chains)){\n      h+=travelChainHTML(it.chains[it.chosen],\'there\',\'arrive\');\n      if(it.return_chain) h+=travelChainHTML(it.return_chain,\'back\',\'arrive home\');\n      else if(it.end) h+=travelChainHTML(null,\'back\',\'arrive home\');\n    } else {\n      h+=travelLegHTML(it.out,\'there\',\'arrive\');\n      h+=travelLegHTML(it.back,\'back\',\'arrive home\');\n    }\n    if(it.fallback) h+=\'<div class="tv-fallback">\'+esc(it.fallback)+\'</div>\';\n    h+=\'</div>\';\n    return h;\n  }).join(\'\');\n}\n'
+assert _old_render_travel in js or _new_render_travel in js, 'renderTravel shape moved in export js'
+js = js.replace(_old_render_travel, _new_render_travel)
+assert 'canonical travel (oz dec 26, 2026)' in js, 'canonical travel rewrite missing'
+
 
 # ---------- export body HTML, with the CAD/PEMS wide-sec added ----------
 m = re.search(r'<body>(.*?)<script[\s>]', export, re.S)
@@ -1114,6 +1125,7 @@ assert ".value.trim()" in html, 'gated shell lost passcode trim'
 assert html.index('id="gateErr"') < html.index('id="gateForm"'), 'gate error must sit above the form'
 assert 'failed to render' in html and "session didn't stick" in html, 'gated shell lost visible load-failure errors'
 assert 'per-bus depart/arrive (oz dec 24, 2026)' in html, 'gated shell lost per-bus travel legs'
+assert 'canonical travel (oz dec 26, 2026)' in html, 'gated shell lost canonical travel rendering'
 assert 'travel live refresh (oz dec 24, 2026)' in html and "TRAVEL_ENDPOINT = '/api/dashboard/data'" in html, 'gated shell lost travel live refresh'
 
 # ---------- read-only view (Dec 10, 2026; public since oz's correction the same day) ----------
@@ -1249,6 +1261,7 @@ assert 'affectReadout' not in view_html and 'renderAffect' not in view_html, 'vi
 assert 'DASHBOARD_' not in view_html, 'view shell must not contain DASHBOARD_ env names'
 assert '/api/dashboard/view-data' in view_html, 'view shell missing view-data wiring'
 assert 'per-bus depart/arrive (oz dec 24, 2026)' in view_html, 'view shell lost per-bus travel legs'
+assert 'canonical travel (oz dec 26, 2026)' in view_html, 'view shell lost canonical travel rendering'
 assert 'travel live refresh (oz dec 24, 2026)' in view_html and "TRAVEL_ENDPOINT = '/api/dashboard/view-data'" in view_html, 'view shell lost travel live refresh'
 assert '?token=' not in view_html and 'view-token' not in view_html, 'view shell must not contain any token wiring (public since Dec 10, 2026)'
 assert 'Copied. Paste it into Muse' not in view_html, 'view shell must not carry the copy toast string (Dec 10, 2026)'

@@ -4753,6 +4753,15 @@ img,canvas,video,svg{max-width:100%}
 
 /* ---- per-bus leg lines (oz, dec 24, 2026): indented under the
    leave/arrive line, wraps inside the card at phone width ---- */
+
+.tv-row[data-travel-idx]{cursor:pointer}
+#agenda .ev{cursor:pointer}
+.tv-pop{border:1px solid var(--line);border-radius:14px;background:var(--card,var(--bg));color:inherit;max-width:min(92vw,480px);width:92vw;max-height:86vh;overflow:auto;padding:18px}
+.tv-pop::backdrop{background:rgba(0,0,0,.45)}
+.tv-pop-x{float:right;border:none;background:none;font-size:22px;line-height:1;cursor:pointer;color:inherit;min-width:44px;min-height:44px}
+.tv-pop-h{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin:16px 0 2px}
+.tv-alt{border-top:1px solid var(--line);padding:8px 0}
+.tv-alt summary{cursor:pointer;font-size:13px;padding:6px 0;min-height:32px}
 .tv-bus{font-size:12.5px;color:var(--muted);margin:2px 0 0 8px;padding-left:10px;border-left:2px solid var(--line);overflow-wrap:break-word}
 </style>
 <!-- casu embed identity (casu.json embed.identity, rendered by build-shell.py) -->
@@ -4865,6 +4874,14 @@ img,canvas,video,svg{max-width:100%}
         
         </div>
       </section>
+<section class="wide-sec" id="travelSec" style="display:none">
+        <div class="wcard">
+          <button class="whead" type="button" data-collapse-static="travelBody" aria-expanded="true"><span class="isq tone-blue"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="13.5" rx="2"/><path d="M4 10.5h16"/><circle cx="8.2" cy="13.8" r=".5"/><circle cx="15.8" cy="13.8" r=".5"/><path d="M7.5 20.5l1-3.5M16.5 20.5l-1-3.5"/></svg></span><span class="wtitle">today&rsquo;s travel</span><span class="wcount" id="travelCount"></span><svg class="ic sm chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          
+          <div class="wbody" id="travelBody"></div>
+        </div>
+      </section>
+
 
     </main>
 
@@ -4882,13 +4899,6 @@ img,canvas,video,svg{max-width:100%}
     </aside>
   </div>
 
-      <section class="wide-sec" id="travelSec" style="display:none">
-        <div class="wcard">
-          <button class="whead" type="button" data-collapse-static="travelBody" aria-expanded="true"><span class="isq tone-blue"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="13.5" rx="2"/><path d="M4 10.5h16"/><circle cx="8.2" cy="13.8" r=".5"/><circle cx="15.8" cy="13.8" r=".5"/><path d="M7.5 20.5l1-3.5M16.5 20.5l-1-3.5"/></svg></span><span class="wtitle">today&rsquo;s travel</span><span class="wcount" id="travelCount"></span><svg class="ic sm chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
-          
-          <div class="wbody" id="travelBody"></div>
-        </div>
-      </section>
 
       <section class="wide-sec" id="projectsSec">
         <div class="wcard">
@@ -5511,19 +5521,94 @@ function travelLegHTML(leg,dir,arriveWord){
 /* canonical travel (oz dec 26, 2026): render the endpoint's
    chains/chosen/return_chain and its generated_at, in local time.
    no route math in the shell; snapshot items without chains keep
-   the legacy out/back rendering. */
+   the legacy out/back rendering. tap an event row (travel block or
+   coming-up list) for directions; other ranked chains collapsed. */
 function travelChainHTML(chain,dir,arriveWord){
-  if(!chain) return '<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span class="tv-unv">bus time couldn\u2019t be verified</span></div>';
+  if(!chain) return '<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span class="tv-unv">bus time couldn’t be verified</span></div>';
   var buses='';
   if(chain.legs && chain.legs.length){
     buses=chain.legs.map(function(b){
-      return '<div class="tv-bus">bus '+esc(b.route)+' departs '+esc(b.depart)+' from '+esc(b.from)+' \u00B7 arrives '+esc(b.arrive)+' at '+esc(b.to)+(b.realtime?' \u00B7 live':'')+'</div>';
+      return '<div class="tv-bus">bus '+esc(b.route)+' departs '+esc(b.depart)+' from '+esc(b.from)+' · arrives '+esc(b.arrive)+' at '+esc(b.to)+(b.realtime?' · live':'')+'</div>';
     }).join('');
   }
-  var s='<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span>leave '+esc(chain.leave)+' \u00B7 '+arriveWord+' '+esc(chain.arrive_at)+'</span></div>'+buses;
-  if(chain.note) s+='<div class="tv-note">'+esc(chain.note)+'</div>';
+  var s='<div class="tv-leg"><span class="tv-dir">'+dir+'</span><span>leave '+esc(chain.leave)+' · '+arriveWord+' '+esc(chain.arrive_at)+'</span></div>'+buses;
+  if(chain.reasons && chain.reasons.length) s+='<div class="tv-note">'+esc(chain.reasons.join(' · '))+'</div>';
+  else if(chain.note) s+='<div class="tv-note">'+esc(chain.note)+'</div>';
   return s;
 }
+function travelGeneratedHTML(t){
+  if(!t || !t.generated_at) return '';
+  var gd=new Date(t.generated_at);
+  if(isNaN(gd)) return '';
+  var hm=String(gd.getHours()).padStart(2,'0')+':'+String(gd.getMinutes()).padStart(2,'0');
+  var stale=(Date.now()-gd.getTime())>30*60*1000;
+  return '<div class="tv-place">'+(stale?'times from '+hm+' — may be out of date':'updated '+hm)+'</div>';
+}
+function openTravelPopout(idx){
+  var t=(typeof DATA!=='undefined' && DATA) ? DATA.travel : null;
+  var it=t && t.items ? t.items[idx] : null;
+  if(!it) return;
+  var dlg=document.getElementById('travelPop');
+  if(!dlg){
+    dlg=document.createElement('dialog');
+    dlg.id='travelPop'; dlg.className='tv-pop';
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click',function(e){ if(e.target===dlg) dlg.close(); });
+  }
+  var h='<button class="tv-pop-x" type="button" aria-label="close">×</button>';
+  h+='<div class="tv-name">'+esc(it.name)+'</div>';
+  h+='<div class="tv-time">'+esc(it.start)+(it.end?' – '+esc(it.end):'')+'</div>';
+  if(it.place) h+='<div class="tv-place">'+esc(it.place)+'</div>';
+  h+=travelGeneratedHTML(t);
+  if(Array.isArray(it.chains) && it.chains.length){
+    h+='<div class="tv-pop-h">directions</div>';
+    h+=travelChainHTML(it.chains[it.chosen],'there','arrive');
+    var others=it.chains.filter(function(c,i){ return i!==it.chosen; });
+    if(others.length){
+      h+='<div class="tv-pop-h">other ways</div>';
+      h+=others.map(function(c){
+        return '<details class="tv-alt"><summary>leave '+esc(c.leave)+' · arrive '+esc(c.arrive_at)+
+          (c.reasons&&c.reasons.length?' · '+esc(c.reasons.join(' · ')):'')+'</summary>'+
+          travelChainHTML(c,'there','arrive')+'</details>';
+      }).join('');
+    }
+    if(it.return_chain){
+      h+='<div class="tv-pop-h">getting back</div>';
+      h+=travelChainHTML(it.return_chain,'back','arrive home');
+      var rOthers=(it.return_chains||[]).filter(function(c){ return c!==it.return_chain; });
+      h+=rOthers.map(function(c){
+        return '<details class="tv-alt"><summary>leave '+esc(c.leave)+' · arrive home '+esc(c.arrive_at)+
+          (c.reasons&&c.reasons.length?' · '+esc(c.reasons.join(' · ')):'')+'</summary>'+
+          travelChainHTML(c,'back','arrive home')+'</details>';
+      }).join('');
+    }
+  } else {
+    h+=travelLegHTML(it.out,'there','arrive');
+    h+=travelLegHTML(it.back,'back','arrive home');
+  }
+  if(it.fallback) h+='<div class="tv-fallback">'+esc(it.fallback)+'</div>';
+  dlg.innerHTML=h;
+  dlg.querySelector('.tv-pop-x').addEventListener('click',function(){ dlg.close(); });
+  if(typeof dlg.showModal==='function') dlg.showModal();
+  else dlg.setAttribute('open','');
+}
+/* event rows are the tap surface: travel rows carry their index;
+   coming-up rows match a travel item by title/start at tap time. */
+document.addEventListener('click',function(e){
+  var row=e.target.closest ? e.target.closest('[data-travel-idx]') : null;
+  if(row){ openTravelPopout(Number(row.getAttribute('data-travel-idx'))); return; }
+  var ev=e.target.closest ? e.target.closest('#agenda .ev') : null;
+  if(!ev) return;
+  var t=(typeof DATA!=='undefined' && DATA) ? DATA.travel : null;
+  if(!t || !t.items) return;
+  var text=(ev.textContent||'').toLowerCase();
+  var idx=t.items.findIndex(function(it){
+    return text.indexOf(String(it.name).toLowerCase())>=0 ||
+      (it.start && text.indexOf(it.start)>=0 &&
+       String(it.name).toLowerCase().split(' ').some(function(w){ return w.length>3 && text.indexOf(w)>=0; }));
+  });
+  if(idx>=0) openTravelPopout(idx);
+});
 function renderTravel(){
   var sec=document.getElementById('travelSec'); if(!sec) return;
   var t=(typeof DATA!=='undefined' && DATA) ? DATA.travel : null;
@@ -5533,13 +5618,8 @@ function renderTravel(){
   sec.style.display='';
   document.getElementById('travelCount').textContent = items.length+(items.length===1?' trip':' trips');
   var body=document.getElementById('travelBody'); if(!body) return;
-  var generated='';
-  if(t.generated_at){
-    var gd=new Date(t.generated_at);
-    if(!isNaN(gd)) generated='<div class="tv-place">generated '+String(gd.getHours()).padStart(2,'0')+':'+String(gd.getMinutes()).padStart(2,'0')+'</div>';
-  }
-  body.innerHTML = generated + items.map(function(it){
-    var h='<div class="tv-row"><div class="tv-top"><span class="tv-name">'+esc(it.name)+'</span><span class="tv-time">'+esc(it.start)+(it.end?' \u2013 '+esc(it.end):'')+'</span></div>';
+  body.innerHTML = travelGeneratedHTML(t) + items.map(function(it,idx){
+    var h='<div class="tv-row" data-travel-idx="'+idx+'" role="button" tabindex="0"><div class="tv-top"><span class="tv-name">'+esc(it.name)+'</span><span class="tv-time">'+esc(it.start)+(it.end?' – '+esc(it.end):'')+'</span></div>';
     if(it.place) h+='<div class="tv-place">'+esc(it.place)+'</div>';
     if(Array.isArray(it.chains)){
       h+=travelChainHTML(it.chains[it.chosen],'there','arrive');

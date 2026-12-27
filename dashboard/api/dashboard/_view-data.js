@@ -97,7 +97,14 @@ function publicChainLegs(legs) {
 }
 function publicChain(chain) {
   if (!chain || typeof chain !== 'object') return undefined;
-  const out = pick(chain, ['leave', 'arrive_at', 'slack_min', 'realtime']);
+  const out = pick(chain, ['leave', 'arrive_at', 'slack_min', 'realtime',
+    'pattern_id', 'score']);
+  if (chain.components && typeof chain.components === 'object')
+    out.components = pick(chain.components, ['slack_min', 'late_min',
+      'duration_min', 'transfers', 'walk_min', 'longest_wait_min',
+      'recovery_min', 'preference']);
+  if (Array.isArray(chain.reasons))
+    out.reasons = chain.reasons.filter((r) => typeof r === 'string');
   const legs = publicChainLegs(chain.legs);
   if (legs) out.legs = legs;
   return out;
@@ -119,6 +126,8 @@ function publicTravel(travel) {
       };
       // return_chain omitted cleanly when the end time is unknown.
       if (it.return_chain) item.return_chain = publicChain(it.return_chain);
+      if (Array.isArray(it.return_chains))
+        item.return_chains = it.return_chains.map(publicChain);
       return item;
     }),
   };

@@ -81,9 +81,9 @@ assert.deepStrictEqual(plan.items[1].back.legs, [
     alight: 'bay j', realtime: false },
   { route: '310', depart: '21:45', arrive: '21:56', board: 'bay b',
     alight: 'home stop', realtime: false }]);
-assert.strictEqual(plan.items[0].out.next[0].leave, '16:25');
+assert.strictEqual(plan.items[0].out.next[0].leave, '16:41'); // ranked top first
 assert.deepStrictEqual(plan.items[0].out.next[0].legs,
-  [{ route: '7', depart: '16:33', arrive: '16:52', board: 'home stop',
+  [{ route: '7', depart: '16:49', arrive: '17:08', board: 'home stop',
      alight: 'hall stop nb', realtime: false }]);
 assert.strictEqual(plan.items[1].out.next[0].legs.length, 2);
 assert.throws(() => buildIndex(entryBufs, cfg, '2027-06-01'), /no GTFS service/);
@@ -103,13 +103,19 @@ const hall = cplan.items[0];
 assert.strictEqual(hall.destination_id, 'hall');
 assert.strictEqual(hall.generated_at, GEN);
 assert.strictEqual(hall.source, 'capmetro-gtfs');
-// chains: chosen + next departures, ranked by arrive_at then slack
-assert.deepStrictEqual(hall.chains.map((c) => c.arrive_at), ['17:02', '17:18', '17:34']);
-assert.deepStrictEqual(hall.chains.map((c) => c.slack_min), [28, 12, -4]);
-assert.strictEqual(hall.chosen, 1);
+// chains: every feasible departure, ranked by score (slice 5);
+// chosen is the top rank, late chain last despite leaving latest
+assert.deepStrictEqual(hall.chains.map((c) => c.arrive_at), ['17:18', '17:02', '17:34']);
+assert.deepStrictEqual(hall.chains.map((c) => c.slack_min), [12, 28, -4]);
+assert.strictEqual(hall.chosen, 0);
+assert.ok(hall.chains.every((c) => typeof c.score === 'number' && c.components &&
+  Array.isArray(c.reasons) && c.pattern_id), 'score components exposed per chain');
+assert.ok(hall.chains[0].score < hall.chains[1].score &&
+  hall.chains[1].score < hall.chains[2].score, 'ranked by score');
 assert.strictEqual(hall.chains[hall.chosen].leave, hall.out.leave);
 assert.deepStrictEqual(Object.keys(hall.chains[hall.chosen]).sort(),
-  ['arrive_at', 'leave', 'legs', 'note', 'realtime', 'slack_min']);
+  ['arrive_at', 'components', 'leave', 'legs', 'note', 'pattern_id',
+   'realtime', 'reasons', 'score', 'slack_min']);
 assert.deepStrictEqual(hall.chains[hall.chosen].legs,
   [{ mode: 'bus', route: '7', depart: '16:49', arrive: '17:08',
      from: 'home stop', to: 'hall stop nb', realtime: false }]);
@@ -296,12 +302,12 @@ function fakeFetch(url, opts = {}) {
   assert.strictEqual(cpub.generated_at, GEN);
   assert.strictEqual(cpub.source, 'capmetro-gtfs');
   assert.strictEqual(cpub.items[0].destination_id, 'hall');
-  assert.strictEqual(cpub.items[0].chosen, 1);
-  assert.deepStrictEqual(cpub.items[0].chains[1].legs,
+  assert.strictEqual(cpub.items[0].chosen, 0);
+  assert.deepStrictEqual(cpub.items[0].chains[0].legs,
     [{ mode: 'bus', route: '7', depart: '16:49', arrive: '17:08',
        from: 'home stop', to: 'hall stop nb', realtime: false }]);
-  assert.strictEqual(cpub.items[0].chains[1].arrive_at, '17:18');
-  assert.strictEqual(cpub.items[0].chains[1].slack_min, 12);
+  assert.strictEqual(cpub.items[0].chains[0].arrive_at, '17:18');
+  assert.strictEqual(cpub.items[0].chains[0].slack_min, 12);
   assert.strictEqual(cpub.items[0].return_chain.arrive_at, '19:16');
   assert.ok(!JSON.stringify(cpub).includes('note'), 'chain notes must not leave the server');
   assert.ok(!JSON.stringify(cpub).includes('Home Street'));
@@ -333,6 +339,76 @@ function fakeFetch(url, opts = {}) {
     assert.ok(!/bus (7|310|801)\b/.test(html), `${name} carries a route literal in travel context`);
     assert.ok(!/route\s*[:=]\s*['"](7|310|801)['"]/.test(html), `${name} carries a route literal`);
   }
+
+
+  // --- slice 5 fixture: 4110 Guadalupe patterns in one payload ---
+  const cfg4110 = (ranking) => parseTravelConfig(JSON.stringify({
+    walkHomeMin: 8, ranking,
+    destinations: { cfr: { place: '4110 Guadalupe', walkDestMin: 4,
+      preference: 0.6, fallback: '',
+      out: [{ route: '310', board: 'H1', alight: 'X1' },
+            { route: '801', board: 'X2', alight: 'HP' }],
+      back: [{ route: '801', board: 'HP2', alight: 'X3' },
+             { route: '310', board: 'X1', alight: 'H2' }],
+      alternatives: [
+        { id: '7-801-vic-mathias', preference: 0.4, walkDestMin: 4,
+          out: [{ route: '7', board: 'H1', alight: 'VM' },
+                { route: '801', board: 'AS', alight: 'HP' }],
+          back: [{ route: '801', board: 'HP2', alight: 'AS2' },
+                 { route: '7', board: 'VM2', alight: 'H2' }] },
+        { id: '7-duval-walk', preference: 0.3, walkDestMin: 14,
+          out: [{ route: '7', board: 'H1', alight: 'DV' }],
+          back: [{ route: '7', board: 'DV2', alight: 'H2' }] },
+      ] } } }));
+  const E4110 = {
+    'calendar_dates.txt': 'service_id,date,exception_type\nS1,20261212,1\n',
+    'routes.txt': 'route_id,route_short_name\n7,7\n310,310\n801,801\n',
+    'stops.txt': 'stop_id,stop_name\nH1,999 Home Street/Hidden\nH2,998 Home Street/Hidden\n' +
+      'X1,Bay B\nX2,Bay C\nX3,Bay J\nHP,Hyde Park Station\nHP2,Hyde Park Station SB\n' +
+      'VM,Vic Mathias/Auditorium Shores\nVM2,Vic Mathias SB\nAS,Auditorium Shores Station\n' +
+      'AS2,Auditorium Shores Station SB\nDV,Duval/41st\nDV2,Duval/41st SB\n',
+    'trips.txt': 'route_id,service_id,trip_id,trip_headsign,direction_id\n' +
+      '310,S1,A1,310 WB,0\n801,S1,A2,801 NB,0\n7,S1,B1,7 NB,0\n801,S1,B2,801 NB,0\n' +
+      '7,S1,C1,7 NB,0\n7,S1,C2,7 NB slow,0\n801,S1,R1,801 SB,1\n310,S1,R2,310 EB,1\n',
+    'stop_times.txt': 'trip_id,arrival_time,departure_time,stop_id,stop_sequence\n' +
+      'A1,10:40:00,10:40:00,H1,1\nA1,10:52:00,10:52:00,X1,5\n' +
+      'A2,10:58:00,10:58:00,X2,1\nA2,11:12:00,11:12:00,HP,5\n' +
+      'A3,11:13:00,11:13:00,X2,1\nA3,11:27:00,11:27:00,HP,5\n' +
+      'B1,10:42:00,10:42:00,H1,1\nB1,10:58:00,10:58:00,VM,9\n' +
+      'B2,11:04:00,11:04:00,AS,1\nB2,11:14:00,11:14:00,HP,5\n' +
+      'C1,10:30:00,10:30:00,H1,1\nC1,11:05:00,11:05:00,DV,7\n' +
+      'C2,10:30:00,10:30:00,H1,1\nC2,11:20:00,11:20:00,DV,7\n' +
+      'R1,14:05:00,14:05:00,HP2,1\nR1,14:19:00,14:19:00,X3,5\n' +
+      'R2,14:25:00,14:25:00,X1,1\nR2,14:37:00,14:37:00,H2,5\n',
+  };
+  const bufs4110 = Object.fromEntries(
+    Object.entries(E4110).map(([k, v]) => [k, Buffer.from(v)]));
+  const ev4110 = [{ name: 'volunteering', start: '11:30', end: '14:00', dest: 'cfr' }];
+  const plan4110 = planTravel(buildIndex(bufs4110, cfg4110(), '2026-12-12'),
+    cfg4110(), ev4110, 9 * 60, null, { generatedAt: GEN });
+  const item4110 = plan4110.items[0];
+  const patterns = [...new Set(item4110.chains.map((c) => c.pattern_id))];
+  assert.deepStrictEqual(patterns.sort(),
+    ['7-801-vic-mathias', '7-duval-walk', 'preferred'],
+    '4110 fixture: all three patterns in one payload');
+  assert.ok(item4110.chains.every((c) => c.reasons.length >= 3),
+    'every chain carries reasons');
+  assert.ok(!item4110.chains.some((c) => c.arrive_at === '11:29'),
+    'dominated slow duval chain must not be listed');
+  assert.ok(item4110.debug.dominated.some((d) => d.pattern_id === '7-duval-walk'),
+    'dominator named in debug output');
+  assert.ok(item4110.return_chains.length >= 1, 'return chains ranked too');
+  // registry weight change re-ranks with no code change: price
+  // transfers out and the no-transfer duval walk wins
+  const cfgNoTransfer = cfg4110({ weights: { transfer: 100 } });
+  const planNT = planTravel(buildIndex(bufs4110, cfgNoTransfer, '2026-12-12'),
+    cfgNoTransfer, ev4110, 9 * 60, null, { generatedAt: GEN });
+  assert.strictEqual(planNT.items[0].chains[0].pattern_id, '7-duval-walk',
+    'weight change in registry data re-ranks');
+  assert.notStrictEqual(item4110.chains[0].pattern_id, '7-duval-walk',
+    'default weights do not pick duval here');
+  // feasibility: grace window excludes arrivals past start+15
+  assert.ok(item4110.chains.every((c) => c.components.late_min <= 15));
 
   console.log('travel-live: all pass');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -37,7 +37,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const { parseTravelConfig } = require('../api/dashboard/_travel-live');
+const { parseTravelConfig, DEFAULT_RANKING } = require('../api/dashboard/_travel-live');
 
 const GTFS_URL = process.env.DASHBOARD_GTFS_STATIC_URL ||
   'https://data.texas.gov/download/r4v4-vz24/application%2Fx-zip-compressed';
@@ -89,6 +89,23 @@ const DESTINATIONS = {
     back: [
       { route: '801', board: 'hyde park station', alight: 'south congress' },
       { route: '310', board: 'south congress', alight: 'home:nb' },
+    ],
+    // ranked alternatives (slice 5): same destination, other
+    // patterns the planner enumerates and scores alongside.
+    preference: 0.6,
+    alternatives: [
+      { id: '7-801-vic-mathias', preference: 0.4, walkDestMin: 4,
+        out: [
+          { route: '7', board: 'home:nb', alight: 'vic mathias/auditorium shores' },
+          { route: '801', board: 'vic mathias/auditorium shores', alight: 'hyde park station' },
+        ],
+        back: [
+          { route: '801', board: 'hyde park station', alight: 'vic mathias/auditorium shores' },
+          { route: '7', board: 'vic mathias/auditorium shores', alight: 'home:sb' },
+        ] },
+      { id: '7-duval-walk', preference: 0.3, walkDestMin: 9,
+        out: [{ route: '7', board: 'home:nb', alight: 'duval/41st' }],
+        back: [{ route: '7', board: 'duval/41st', alight: 'home:sb' }] },
     ],
   },
 };
@@ -223,7 +240,8 @@ async function main() {
   // stop_times scan: only candidate stop ids, keep trip -> stop -> seq
   const wanted = new Set();
   for (const d of Object.values(DESTINATIONS)) {
-    for (const leg of [...d.out, ...d.back]) {
+    const altLegs = (d.alternatives || []).flatMap((a) => [...a.out, ...(a.back || [])]);
+    for (const leg of [...d.out, ...d.back, ...altLegs]) {
       for (const s of [...candidates(leg.board), ...candidates(leg.alight)]) wanted.add(s.stop_id);
     }
   }
@@ -275,18 +293,28 @@ async function main() {
       distM = haversineM(venue, { lat: Number(alight.stop_lat), lon: Number(alight.stop_lon) });
       walkDestMin = Math.max(2, Math.ceil(distM * 1.3 / 80));
     }
+    const strip = (legs) => legs.map(({ route, board, alight: a }) => ({ route, board, alight: a }));
     destinations[key] = {
       place: d.place,
       walkDestMin,
+      ...(d.preference !== undefined ? { preference: d.preference } : {}),
       fallback: snapshotFallback(d.snapshotNames) || existingFallback(key),
-      out: out.map(({ route, board, alight: a }) => ({ route, board, alight: a })),
-      back: back.map(({ route, board, alight: a }) => ({ route, board, alight: a })),
+      out: strip(out),
+      back: strip(back),
+      ...((d.alternatives || []).length ? { alternatives: d.alternatives.map((a) => ({
+        id: a.id, preference: a.preference, walkDestMin: a.walkDestMin,
+        out: strip(a.out.map(solveLeg)),
+        back: a.back ? strip(a.back.map(solveLeg)) : null,
+      })) } : {}),
     };
     report.push(`${key}: walkDest ${walkDestMin}m (${distM === null ? 'override' : `${Math.round(distM)}m straight-line`}), ` +
       `legs ${[...out, ...back].map((l) => `${l.route}(${l.n} trips)`).join(' ')}`);
   }
 
-  const cfg = { walkHomeMin: Number(inputs.walkHomeMin) || 0, destinations };
+  // ranking weights/feasibility are registry data in the generated
+  // config (slice 5), so re-ranking never needs a code change.
+  const cfg = { walkHomeMin: Number(inputs.walkHomeMin) || 0, destinations,
+    ranking: DEFAULT_RANKING };
   const raw = JSON.stringify(cfg);
   if (!parseTravelConfig(raw)) throw new Error('generated config fails parseTravelConfig');
   console.log(report.join('\n'));

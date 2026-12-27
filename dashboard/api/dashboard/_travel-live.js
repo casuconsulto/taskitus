@@ -34,6 +34,19 @@
 // Any failure (no config, feed down, date outside feed validity)
 // returns null and the caller keeps the snapshot travel, stale-marked.
 //
+// Ranked feasible routes (spec slice 5): enumeration over the
+// destination's patterns (preferred chain + registry alternatives),
+// feasibility filters, Pareto reduction, exposed score components.
+// Weights are registry data (cfg.ranking, written by
+// tools/build-travel-config.js); defaults below only fill gaps.
+// Weight rationale: late is the real failure (8/min), early slack
+// near-neutral (0.05/min — waiting at the destination is not the
+// cost, exposed waits en route are, priced under longest_wait),
+// duration 0.5/min, transfer 8 flat, walk 1.5/min, longest wait
+// 0.8/min past 5, missed-connection recovery = headway x
+// exp(-buffer/5) x 0.5 expected minutes, preference capped at
+// 3 points so familiarity only breaks near-ties.
+//
 // Canonical travel contract (specs/canonical-travel.md slice 1,
 // frozen dec 26, 2026): this module is the one travel computation;
 // surfaces render its answer, never compute their own. Each item
@@ -82,22 +95,35 @@ function parseTravelConfig(raw) {
     const legsOk = (legs) => Array.isArray(legs) && legs.length > 0 &&
       legs.every((l) => l && l.route && l.board && l.alight);
     if (!d || !legsOk(d.out) || !legsOk(d.back)) continue;
+    const mapLegs = (legs) => legs.map((l) => ({ route: String(l.route), board: String(l.board), alight: String(l.alight) }));
+    const alternatives = (Array.isArray(d.alternatives) ? d.alternatives : [])
+      .filter((a) => a && a.id && legsOk(a.out))
+      .map((a) => ({ id: String(a.id),
+        preference: Math.min(1, Math.max(0, Number(a.preference) || 0)),
+        walkDestMin: a.walkDestMin === undefined ? undefined : Number(a.walkDestMin) || 0,
+        out: mapLegs(a.out),
+        back: legsOk(a.back) ? mapLegs(a.back) : null }));
     dests[key] = {
       place: String(d.place || key),
       walkDestMin: Number(d.walkDestMin) || 0,
+      preference: Math.min(1, Math.max(0, Number(d.preference ?? 0.5) || 0)),
       fallback: d.fallback ? String(d.fallback) : '',
-      out: d.out.map((l) => ({ route: String(l.route), board: String(l.board), alight: String(l.alight) })),
-      back: d.back.map((l) => ({ route: String(l.route), board: String(l.board), alight: String(l.alight) })),
+      out: mapLegs(d.out),
+      back: mapLegs(d.back),
+      alternatives,
     };
   }
   if (!Object.keys(dests).length) return null;
-  return { walkHomeMin: Number(cfg.walkHomeMin) || 0, destinations: dests };
+  return { walkHomeMin: Number(cfg.walkHomeMin) || 0, destinations: dests,
+    ranking: (cfg.ranking && typeof cfg.ranking === 'object') ? cfg.ranking : {} };
 }
 
 function configStopIds(cfg) {
   const ids = new Set();
   for (const d of Object.values(cfg.destinations)) {
     for (const l of [...d.out, ...d.back]) { ids.add(l.board); ids.add(l.alight); }
+    for (const a of d.alternatives || [])
+      for (const l of [...a.out, ...(a.back || [])]) { ids.add(l.board); ids.add(l.alight); }
   }
   return ids;
 }
@@ -200,7 +226,10 @@ function buildIndex(entries, cfg, dateStr) {
 
   const legOptions = new Map();
   const wanted = [];
-  for (const d of Object.values(cfg.destinations)) wanted.push(...d.out, ...d.back);
+  for (const d of Object.values(cfg.destinations)) {
+    wanted.push(...d.out, ...d.back);
+    for (const a of d.alternatives || []) wanted.push(...a.out, ...(a.back || []));
+  }
   for (const leg of wanted) {
     const key = `${leg.route}|${leg.board}|${leg.alight}`;
     if (legOptions.has(key)) continue;
@@ -381,67 +410,191 @@ function journeyChain(j, index, homeFirst, walkStart, walkEnd, slackMin) {
   };
 }
 
+
+const DEFAULT_RANKING = {
+  weights: { late_min: 8, early_slack_min: 0.05, duration_min: 0.5,
+    transfer: 8, walk_min: 1.5, longest_wait_min: 0.8, recovery: 0.5,
+    preference: 3 },
+  feasibility: { grace_min: 15, max_walk_min: 30, max_transfers: 2,
+    horizon_min: 180, window_min: 240, max_chains: 12, per_pattern: 4 },
+};
+function rankingOf(cfg) {
+  const r = cfg.ranking || {};
+  return { weights: { ...DEFAULT_RANKING.weights, ...(r.weights || {}) },
+    feasibility: { ...DEFAULT_RANKING.feasibility, ...(r.feasibility || {}) } };
+}
+function headwayOf(options) {
+  if (!options || options.length < 2) return null; // unknown headway
+  const gaps = [];
+  for (let i = 1; i < options.length; i++) {
+    const g = options[i].boardDep - options[i - 1].boardDep;
+    if (g > 0 && g <= 120) gaps.push(g);
+  }
+  if (!gaps.length) return null;
+  gaps.sort((a, b) => a - b);
+  return gaps[Math.floor(gaps.length / 2)];
+}
+// All connection combinations for one pattern, bounded: first-leg
+// departures inside the window, later legs any feasible connection
+// (buffer >= headway-scaled minimum), combo cap per first leg.
+function enumeratePattern(lists, headways, feas, firstOk) {
+  const out = [];
+  const walk = (i, legs) => {
+    if (i === lists.length) {
+      out.push({ legs: [...legs], boardDep: legs[0].boardDep,
+        alightArr: legs[legs.length - 1].alightArr,
+        realtime: legs.some((l) => l.realtime) });
+      return;
+    }
+    let taken = 0;
+    for (const o of lists[i]) {
+      if (i === 0) { if (!firstOk(o)) continue; }
+      else {
+        const buffer = o.boardDep - legs[i - 1].alightArr;
+        const minBuffer = headways[i] ? Math.max(TRANSFER_MIN, Math.min(8, headways[i] / 4)) : TRANSFER_MIN;
+        if (buffer < minBuffer) continue;
+        if (buffer > 60) break;
+      }
+      legs.push(o); walk(i + 1, legs); legs.pop();
+      if (i > 0 && ++taken >= 3) break;
+    }
+  };
+  walk(0, []);
+  return out;
+}
+function scoreJourney(j, ctx) {
+  const { dir, walkStart, walkEnd, eventStartMin, earliestBoardMin, headways, preference, weights } = ctx;
+  const leave = j.boardDep - walkStart;
+  const arriveAt = j.alightArr + walkEnd;
+  const slack = dir === 'out' ? eventStartMin - arriveAt : j.boardDep - earliestBoardMin;
+  const waits = [];
+  let recovery = 0;
+  for (let i = 1; i < j.legs.length; i++) {
+    const buffer = j.legs[i].boardDep - j.legs[i - 1].alightArr;
+    waits.push(buffer);
+    recovery += (headways[i] ?? 30) * Math.exp(-buffer / 5) * weights.recovery;
+  }
+  const c = {
+    slack_min: slack,
+    late_min: dir === 'out' ? Math.max(0, -slack) : 0,
+    duration_min: arriveAt - leave,
+    transfers: j.legs.length - 1,
+    walk_min: walkStart + walkEnd,
+    longest_wait_min: waits.length ? Math.max(...waits) : 0,
+    recovery_min: Math.round(recovery * 10) / 10,
+    preference,
+  };
+  const score = c.late_min * weights.late_min +
+    Math.max(0, c.slack_min) * (dir === 'out' ? weights.early_slack_min : 0) +
+    c.duration_min * weights.duration_min +
+    c.transfers * weights.transfer +
+    c.walk_min * weights.walk_min +
+    Math.max(0, c.longest_wait_min - 5) * weights.longest_wait_min +
+    recovery - preference * weights.preference;
+  return { components: c, score: Math.round(score * 100) / 100, leave, arriveAt };
+}
+// Pareto: dominated on arrival, duration, transfers, walk (all <=,
+// one <) is dropped; dominator named for debug output. outbound
+// arrival is capped at event start for dominance: arriving earlier
+// than needed is not better, or the earliest bus would dominate
+// every later departure on the same pattern.
+function paretoReduce(scored) {
+  const kept = [], dominated = [];
+  for (const a of scored) {
+    const dom = scored.find((b) => b !== a &&
+      (b.arrive_key ?? b.arriveAt) <= (a.arrive_key ?? a.arriveAt) && b.components.duration_min <= a.components.duration_min &&
+      b.components.transfers <= a.components.transfers &&
+      b.components.walk_min <= a.components.walk_min && b.leave >= a.leave &&
+      ((b.arrive_key ?? b.arriveAt) < (a.arrive_key ?? a.arriveAt) || b.components.duration_min < a.components.duration_min ||
+       b.components.transfers < a.components.transfers || b.components.walk_min < a.components.walk_min ||
+       b.leave > a.leave));
+    if (dom) dominated.push({ pattern_id: a.pattern_id, leave: fmtMin(a.leave),
+      dominated_by: dom.pattern_id });
+    else kept.push(a);
+  }
+  return { kept, dominated };
+}
+
 // Plan one direction. mode 'out': latest departure arriving by
 // deadlineMin (alight + walkDest). mode 'back': earliest arrival home
 // departing at/after earliestBoardMin (end + walkDest).
 function planDirection(index, cfg, dest, dir, opts) {
-  const legs = dest[dir];
-  const lists = legs.map((leg) => applyRealtime(
-    index.legOptions.get(`${leg.route}|${leg.board}|${leg.alight}`) || [], opts.rt, index.date));
-  if (lists.some((l) => !l.length)) return null;
-  const journeys = chainJourneys(lists);
-  if (!journeys.length) return null;
-  const walkStart = dir === 'out' ? cfg.walkHomeMin : dest.walkDestMin;
-  const walkEnd = dir === 'out' ? dest.walkDestMin : cfg.walkHomeMin;
-  let chosen;
-  if (dir === 'out') {
-    const inTime = journeys.filter((j) => j.alightArr + walkEnd <= opts.deadlineMin);
-    chosen = inTime.length ? inTime[inTime.length - 1]
-      : journeys.reduce((best, j) => (j.alightArr < best.alightArr ? j : best));
-  } else {
-    const feasible = journeys.filter((j) => j.boardDep >= opts.earliestBoardMin);
-    if (!feasible.length) return null;
-    chosen = feasible.reduce((best, j) =>
-      (j.alightArr < best.alightArr ||
-        (j.alightArr === best.alightArr && j.boardDep > best.boardDep)) ? j : best);
+  const { weights, feasibility: feas } = rankingOf(cfg);
+  const patterns = [{ id: 'preferred', preference: dest.preference ?? 0.5,
+      walkDestMin: dest.walkDestMin, legs: dest[dir] },
+    ...(dest.alternatives || []).filter((a) => dir === 'out' || a.back)
+      .map((a) => ({ id: a.id, preference: a.preference,
+        walkDestMin: a.walkDestMin === undefined ? dest.walkDestMin : a.walkDestMin,
+        legs: dir === 'out' ? a.out : a.back }))];
+  const scored = [];
+  for (const pat of patterns) {
+    if (pat.legs.length - 1 > feas.max_transfers) continue;
+    const walkStart = dir === 'out' ? cfg.walkHomeMin : pat.walkDestMin;
+    const walkEnd = dir === 'out' ? pat.walkDestMin : cfg.walkHomeMin;
+    if (walkStart + walkEnd > feas.max_walk_min) continue;
+    const lists = pat.legs.map((leg) => applyRealtime(
+      index.legOptions.get(`${leg.route}|${leg.board}|${leg.alight}`) || [], opts.rt, index.date));
+    if (lists.some((l) => !l.length)) continue;
+    const headways = lists.map(headwayOf);
+    const firstOk = (o) => dir === 'out'
+      ? o.boardDep - walkStart >= opts.nowMin &&
+        o.boardDep >= opts.eventStartMin - feas.window_min
+      : o.boardDep >= opts.earliestBoardMin &&
+        o.boardDep <= opts.earliestBoardMin + feas.horizon_min;
+    for (const j of enumeratePattern(lists, headways, feas, firstOk)) {
+      const arriveAt = j.alightArr + walkEnd;
+      if (dir === 'out' && arriveAt > opts.eventStartMin + feas.grace_min) continue;
+      if (dir === 'back' && arriveAt > opts.earliestBoardMin + feas.horizon_min) continue;
+      const sc = scoreJourney(j, { dir, walkStart, walkEnd,
+        eventStartMin: opts.eventStartMin, earliestBoardMin: opts.earliestBoardMin,
+        headways, preference: pat.preference, weights });
+      scored.push({ j, pattern_id: pat.id, walkStart, walkEnd, ...sc,
+        arrive_key: dir === 'out' ? Math.min(sc.arriveAt, opts.eventStartMin) : sc.arriveAt });
+    }
   }
-  const nextJourneys = journeys
-    .filter((j) => j.boardDep - walkStart >= opts.nowMin).slice(0, 3);
-  const next = nextJourneys
-    .map((j) => ({ leave: fmtMin(j.boardDep - walkStart), arrive: fmtMin(j.alightArr + walkEnd),
-      route: j.legs.map((l) => l.route).join(' → '), realtime: !!j.realtime,
-      legs: journeyLegs(j, index, dir === 'out') }));
-  // Canonical chains: chosen + next departures, deduplicated by
-  // trip ids, ranked by arrival then slack. chosenIndex points at
-  // the chosen journey inside the ranked list.
-  const slackOf = (j) => dir === 'out'
-    ? opts.eventStartMin - (j.alightArr + walkEnd)
-    : j.boardDep - opts.earliestBoardMin;
-  const seen = new Set();
-  const candidates = [];
-  for (const j of [chosen, ...nextJourneys]) {
-    const key = j.legs.map((l) => l.tripId).join('|');
-    if (seen.has(key)) continue;
-    seen.add(key);
-    candidates.push(j);
+  if (!scored.length) return null;
+  const { kept, dominated } = paretoReduce(scored);
+  kept.sort((a, b) => a.score - b.score || a.arriveAt - b.arriveAt || b.leave - a.leave);
+  // per-pattern cap after ranking, then overall cap
+  const perPattern = {}, ranked = [];
+  for (const k of kept) {
+    perPattern[k.pattern_id] = (perPattern[k.pattern_id] || 0) + 1;
+    if (perPattern[k.pattern_id] <= feas.per_pattern) ranked.push(k);
+    if (ranked.length >= feas.max_chains) break;
   }
-  candidates.sort((a, b) =>
-    (a.alightArr - b.alightArr) || (slackOf(b) - slackOf(a)) ||
-    (b.boardDep - a.boardDep));
-  const chains = candidates.map((j) =>
-    journeyChain(j, index, dir === 'out', walkStart, walkEnd, slackOf(j)));
+  const reasons = (k) => {
+    const c = k.components, r = [];
+    if (c.late_min > 0) r.push(`${c.late_min}m late`);
+    else if (dir === 'out') r.push(`${c.slack_min}m slack`);
+    r.push(`${c.duration_min}m door to door`);
+    r.push(c.transfers ? `${c.transfers} transfer${c.transfers > 1 ? 's' : ''}` : 'no transfer');
+    r.push(`${c.walk_min}m walk`);
+    if (c.longest_wait_min > 5) r.push(`longest wait ${c.longest_wait_min}m`);
+    return r;
+  };
+  const chains = ranked.map((k) => ({
+    ...journeyChain(k.j, index, dir === 'out', k.walkStart, k.walkEnd, k.components.slack_min),
+    pattern_id: k.pattern_id, score: k.score, components: k.components,
+    reasons: reasons(k),
+  }));
+  const top = ranked[0], chosen = top.j;
+  const next = ranked.slice(0, 3).map((k) => ({
+    leave: fmtMin(k.leave), arrive: fmtMin(k.arriveAt),
+    route: k.j.legs.map((l) => l.route).join(' \u2192 '), realtime: !!k.j.realtime,
+    legs: journeyLegs(k.j, index, dir === 'out') }));
   return {
-    leave: fmtMin(chosen.boardDep - walkStart),
-    arrive: fmtMin(chosen.alightArr + walkEnd),
-    route: chosen.legs.map((l) => l.route).join(' → '),
+    leave: fmtMin(top.leave),
+    arrive: fmtMin(top.arriveAt),
+    route: chosen.legs.map((l) => l.route).join(' \u2192 '),
     legs: journeyLegs(chosen, index, dir === 'out'),
     note: journeyNote(chosen, index, dir === 'out') +
-      (chosen.realtime ? ' · live times' : ' · scheduled times'),
+      (chosen.realtime ? ' \u00b7 live times' : ' \u00b7 scheduled times'),
     realtime: !!chosen.realtime,
     next,
     chains,
-    chosenIndex: candidates.indexOf(chosen),
-    chosenChain: chains[candidates.indexOf(chosen)],
+    chosenIndex: 0,
+    chosenChain: chains[0],
+    debug_dominated: dominated,
   };
 }
 
@@ -464,7 +617,7 @@ function planTravel(index, cfg, events, nowMin, rt, opts = {}) {
     // objects keep only the legacy shape.
     const strip = (p) => {
       if (!p) return null;
-      const { chains, chosenIndex, chosenChain, ...legacy } = p;
+      const { chains, chosenIndex, chosenChain, debug_dominated, ...legacy } = p;
       return legacy;
     };
     const item = { name: ev.name, start: ev.start, end: ev.end, place: dest.place,
@@ -476,7 +629,10 @@ function planTravel(index, cfg, events, nowMin, rt, opts = {}) {
       // return_chain), never an unverified guess.
       back: endKnown ? (strip(backPlan) || { unverified: true }) : null,
       fallback: dest.fallback };
-    if (backPlan) item.return_chain = backPlan.chosenChain;
+    if (backPlan) { item.return_chain = backPlan.chosenChain;
+      item.return_chains = backPlan.chains; }
+    const dom = [...(outPlan?.debug_dominated || []), ...(backPlan?.debug_dominated || [])];
+    if (dom.length) item.debug = { dominated: dom };
     items.push(item);
   }
   return { date: index.date, generated_at: generatedAt, items,
@@ -686,4 +842,5 @@ async function fetchTravel(deps) {
 }
 
 module.exports = { fetchTravel, parseTravelConfig, buildIndex, parseTripUpdates,
-  planTravel, chainJourneys, entriesFromZipBuffer, fmtMin, _cache: cache };
+  planTravel, chainJourneys, entriesFromZipBuffer, fmtMin, DEFAULT_RANKING,
+  rankingOf, paretoReduce, _cache: cache };

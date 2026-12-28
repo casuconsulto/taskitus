@@ -5,12 +5,12 @@ Vercel project: ozmos/kinesys (prj_qaPZLP5qSCACD5Z0emi28cOjQpAR)
 
 ## What lives here
 
-- `/` — the upload page (Dec 8, 2026): audio + lyric sheet
+- `/` — the upload page: audio + lyric sheet
   (strongly recommended, auto-transcription fallback with a
   warning), submits to the service and redirects straight to
   `/playground?job=<id>`. No redirect to /playground anymore.
 - `/playground` — the prims playground, a faithful port of the Muse
-  fullstack artifact `prims-playground` (v17, Dec 4 2026): strategy lab
+  fullstack artifact `prims-playground`: strategy lab
   (11 prims, any granularity, timeline, presets, save/load/delete,
   JSON + CSS + DSL export, DSL studio tab with highlighting, live
   errors, compile-to-stage, grammar-driven autocomplete with
@@ -161,3 +161,12 @@ is named `build:client`). `vercel.json` sets
 CNAME `kinesys` → `6baf1cdfbf44058a.vercel-dns-017.com.` on Porkbun
 (verified via `vercel domains verify`; project side already
 verified). Nameservers stay Porkbun — do not switch them.
+
+history: [docs/history.md](docs/history.md)
+
+## glossary
+
+| term | meaning |
+|---|---|
+| casuconsulto | the org that owns these projects (and its domain) |
+| oz | the maintainer |

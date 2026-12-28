@@ -8,7 +8,7 @@ cold (no chat history).
 
 ## how it answers
 
-provider preference, oz dec 22 2026 after a blind a/b (ultra 8/12 vs
+provider preference, oz after a blind a/b (ultra 8/12 vs
 negotiated gemini, threshold pre-set at 8): the 343-harness child lane
 entry `nvidia-ultra` is tried first with a 25s timeout, then negotiated
 gemini (cheapest advertised tier first, no model name pinned in code).
@@ -49,3 +49,11 @@ optional `MARKUS_HARNESS_ENTRY`, `MARKUS_HARNESS_TIMEOUT`,
 
 rollback: set `GEMINI_MODEL` to a negotiated-tier model (pin wins,
 harness skipped), or redeploy the previous commit through the driver.
+
+history: [docs/history.md](docs/history.md)
+
+## glossary
+
+| term | meaning |
+|---|---|
+| prod | production, the live public deployment |

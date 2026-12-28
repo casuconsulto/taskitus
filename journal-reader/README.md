@@ -1,6 +1,6 @@
 # journal-reader
 
-Handwritten recovery journal, October 26 – November 25, 2026 — meeting notes, process group, and the words of the day, transcribed in full.
+Handwritten recovery journal, – — meeting notes, process group, and the words of the day, transcribed in full.
 
 live: https://journal.casuconsulto.click/
 preview: https://journal.preview.casuconsulto.click/
@@ -33,5 +33,7 @@ search-source.json
 tests
 ```
 
-readme generated 2026-12-21 (casu doctor missing-docs batch) from
+readme generated from
 verified registry + index.md facts; edit freely, facts over prose.
+
+history: [docs/history.md](docs/history.md)

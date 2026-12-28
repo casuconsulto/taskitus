@@ -31,5 +31,13 @@ static.css
 tests
 ```
 
-readme generated 2026-12-21 (casu doctor missing-docs batch) from
+readme generated from
 verified registry + index.md facts; edit freely, facts over prose.
+
+history: [docs/history.md](docs/history.md)
+
+## glossary
+
+| term | meaning |
+|---|---|
+| oz | the maintainer |

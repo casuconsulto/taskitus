@@ -104,7 +104,7 @@ hand-copy `index.html` over `player.html`.
 ## typing keyboard (scale playing mode)
 
 the computer keyboard is an instrument whose geometry follows
-the scale selection in the piano sheet (oz, dec 13 2026;
+the scale selection in the piano sheet (;
 `js/keyboard.js` is the pure mapping + classifier,
 `tests/spec/typing-keyboard.ptest` the cases,
 `tools/test-keyboard.js` the translated suite):
@@ -133,8 +133,8 @@ the scale selection in the piano sheet (oz, dec 13 2026;
   playback/export of written unmapped notes stay exact
   (silent), audition only. pitched instruments are
   unchanged in both geometries above.
-- context does the work, no armed state and no badge (oz,
-  dec 13 ~16:38): the note lane is the audio keyboard — it
+- context does the work, no armed state and no badge (
+   ~16:38): the note lane is the audio keyboard — it
   always plays there, `l` included (a degree in scale mode, a
   sharp in regular piano), writes only with REC on. everywhere
   else is plain typing/hex entry and `l` does not loop.
@@ -148,7 +148,7 @@ the scale selection in the piano sheet (oz, dec 13 2026;
   numpad digits type hex. note OFF is backslash + KP0 in the
   note lane, plus legacy `a`/`1` in regular mode only.
   delete/backspace clears the cell (REC on).
-- **panic** (oz, dec 13 ~18:15): PANIC button in the
+- **panic**: PANIC button in the
   transport (tracker + player) or shift+esc kills ALL running
   sound immediately — playback, scheduled-ahead lines,
   audition and synth voices, synth lab test tone — and stops
@@ -170,7 +170,7 @@ themes). real keypad/feel is a device check.
 
 ## live synth instruments + parameter commands (prototype)
 
-oz, dec 13 2026: prototype one live synth + parameter commands
+ prototype one live synth + parameter commands
 first, then spec the instrument system
 (`docs/instrument-system-SPEC.md`). feature inventory +
 adapter mapping matrix (what each module format can hold,
@@ -247,7 +247,7 @@ generated synth saw, named in the load warning with why.
   across a fill, cutoff opening on hats). synth lab commits
   drum presets as live drum instruments; fallback sample
   re-bakes on save like subtractive. hats and crash are
-  noise, not tone (oz ear, dec 23 2026): model defaults and
+  noise, not tone: model defaults and
   the closed-hat/open-hat/crash-cymbal presets are
   `toneMix 0, noiseMix 1`, white noise through a highpass
   (7500/7200/5500hz), closed short and open/crash long —
@@ -418,9 +418,9 @@ paste clipping, undo).
 
 all ten trackist themes are single shared definitions in
 ozmos343/themes (origin trackist), plus hub; trackist consumes
-all eleven here (oz, dec 13 2026: material design applies to
+all eleven here (: material design applies to
 trackist too, its themes gain material layers and feel more
-different; lsdj/nanoloop pilot, the rest in the dec 13 batch).
+different; lsdj/nanoloop pilot, the rest in the batch).
 the stack, in link order: `style.css` (base + bespoke deep
 reskins), `themes-material.css` (generated central material
 vars — `python3 tools/gen-themes-material.py`, material tokens
@@ -435,3 +435,14 @@ dashboard, verified both directions for every theme. tests:
 `node tools/test-material.js` (cases
 `tests/spec/material-layer.ptest`); screenshots:
 `node tools/screenshot-material-batch.js`.
+
+history: [docs/history.md](docs/history.md)
+
+## glossary
+
+| term | meaning |
+|---|---|
+| canonical | the public production hostname/address |
+| ec2 | one of the servers (an AWS EC2 instance) |
+| oz | the maintainer |
+| la.* | modules of the local agent (the program on the maintainer's own machine) |

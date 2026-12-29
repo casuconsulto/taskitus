@@ -423,7 +423,8 @@ function fakeFetch(url, opts = {}) {
     ['P64', '16:27', '16:46'], ['P34', '16:57', '17:16'], ['P4', '17:27', '17:46'],
   ];
   const backTrips = [['R13', '13:10', '13:27'], ['R14', '14:40', '14:57'],
-    ['R20', '20:15', '20:32']];
+    // faster ride leaving 30m later, home 37m later: must not win
+    ['R15', '15:10', '15:20'], ['R20', '20:15', '20:32']];
   const slackEntries = {
     'calendar_dates.txt': 'service_id,date,exception_type\nS1,20261212,1\n',
     'routes.txt': 'route_id,route_short_name\n7,7\n',

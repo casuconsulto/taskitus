@@ -493,11 +493,16 @@ function scoreJourney(j, ctx) {
   };
   // outbound slack, v-shaped around the target buffer (see header):
   // excess slack is time surrendered at home, tight slack is risk.
-  // late chains pay late_min only, never tight on top.
-  const slackCost = dir !== 'out' || c.slack_min < 0 ? 0
-    : c.slack_min > targetSlack
-      ? (c.slack_min - targetSlack) * (weights.early_slack_min ?? 0.5)
-      : (targetSlack - c.slack_min) * (weights.tight_slack_min ?? 1);
+  // late chains pay late_min only, never tight on top. Return slack
+  // (minutes between event end and leaving) prices flat at the same
+  // rate, so earliest home arrival wins instead of a shorter ride
+  // that leaves the venue an hour later (dec 29 2026 cfr return).
+  const slackCost = c.slack_min < 0 ? 0
+    : dir === 'back'
+      ? c.slack_min * (weights.early_slack_min ?? 0.5)
+      : c.slack_min > targetSlack
+        ? (c.slack_min - targetSlack) * (weights.early_slack_min ?? 0.5)
+        : (targetSlack - c.slack_min) * (weights.tight_slack_min ?? 1);
   const score = c.late_min * weights.late_min + slackCost +
     c.duration_min * weights.duration_min +
     c.transfers * weights.transfer +

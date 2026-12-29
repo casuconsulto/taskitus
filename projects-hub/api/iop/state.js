@@ -8,18 +8,12 @@
 //   GET  /api/iop/state?demo=1 — latest demo command {ok, cmd, arg, id, ts}
 //   POST /api/iop/state {cmd, arg} — sets a demo command (cmd in
 //          load/play/stop/pause/status/read-aloud/recording/daily-anchor), returns {ok, cmd, arg, id}
-// shared state via the hub's existing vercel kv (upstash rest), same zero-
-// dependency pattern as api/bouncer/_lib.js: global fetch, no npm install.
+// shared state in a local json file under TENANT_DATA_DIR (one-box ec2;
+// vercel kv is gone and the relay kv is not an upstash pipeline api).
 const KEY_SLIDE = 'iop:slide';
 const KEY_DEMO = 'iop:demo';
 const TOTAL = 50;
 const ALLOWED_CMDS = ['load', 'play', 'stop', 'pause', 'status', 'read-aloud', 'recording', 'daily-anchor'];
-
-function kvConfig() {
-  const url = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/$/, '');
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
-  return { url, token };
-}
 
 function sendJson(res, status, obj) {
   res.setHeader('Content-Type', 'application/json');
@@ -27,18 +21,33 @@ function sendJson(res, status, obj) {
   res.status(status).json(obj);
 }
 
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+
+function storeFile() {
+  const dir = process.env.TENANT_DATA_DIR || process.env.IOP_STATE_DIR || os.tmpdir();
+  return path.join(dir, 'iop-state.json');
+}
+function readStore() {
+  try { return JSON.parse(fs.readFileSync(storeFile(), 'utf8')); } catch (e) { return {}; }
+}
+function writeStore(store) {
+  const file = storeFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(store));
+  fs.renameSync(tmp, file);
+}
 async function kvPipeline(commands) {
-  const { url, token } = kvConfig();
-  if (!url || !token) throw Object.assign(new Error('kv not configured'), { status: 503 });
-  const res = await fetch(`${url}/pipeline`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(commands),
+  const store = readStore();
+  const out = commands.map(([op, key, val]) => {
+    if (op === 'GET') return store[key] ?? null;
+    if (op === 'SET') { store[key] = val; return 'OK'; }
+    throw Object.assign(new Error('unknown store op'), { status: 500 });
   });
-  if (!res.ok) throw Object.assign(new Error(`kv pipeline failed: ${res.status}`), { status: 502 });
-  const data = await res.json();
-  if (data.error) throw Object.assign(new Error(`kv error: ${data.error}`), { status: 502 });
-  return (Array.isArray(data) ? data : [data]).map((r) => (r && 'result' in r ? r.result : r));
+  if (commands.some(([op]) => op === 'SET')) writeStore(store);
+  return out;
 }
 
 async function readJson(req) {
@@ -59,7 +68,6 @@ function clamp(n) {
 }
 
 module.exports = async (req, res) => {
-  if (!kvConfig().url || !kvConfig().token) return sendJson(res, 503, { ok: false, error: 'kv not configured' });
   try {
     if (req.method === 'GET') {
       if (req.query && (req.query.demo === '1' || req.query.demo === 1)) {
@@ -92,6 +100,6 @@ module.exports = async (req, res) => {
     res.setHeader('Allow', 'GET, POST');
     return sendJson(res, 405, { ok: false, error: 'method not allowed' });
   } catch (e) {
-    return sendJson(res, e.status || 502, { ok: false, error: 'kv unavailable' });
+    return sendJson(res, e.status || 502, { ok: false, error: 'state unavailable' });
   }
 };

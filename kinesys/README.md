@@ -1,7 +1,6 @@
 # kinesys — kinetic typography lyric-video system (Vercel project)
 
-Live: https://kinesys-amber.vercel.app (custom domain kinesys.casuconsulto.click once DNS is wired)
-Vercel project: ozmos/kinesys (prj_qaPZLP5qSCACD5Z0emi28cOjQpAR)
+kinesys turns an audio track and lyric sheet into a kinetic-typography lyric video. live at https://kinesys.casuconsulto.click/ (preview https://kinesys.preview.casuconsulto.click/).
 
 ## What lives here
 
@@ -91,8 +90,8 @@ Vercel project: ozmos/kinesys (prj_qaPZLP5qSCACD5Z0emi28cOjQpAR)
 
 ## Source of truth
 
-The Muse artifact (`~/workspace/ts-spaces/prims-playground`) is the
-original. This directory is the port: `src/` is the client copied from
+The original Muse artifact (prims-playground) is the
+source. This directory is the port: `src/` is the client copied from
 the artifact with only the host wiring changed —
 
 - `src/api.ts`: posts `{action, args}` to `/api/actions` (was the

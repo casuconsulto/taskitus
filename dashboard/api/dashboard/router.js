@@ -66,6 +66,7 @@ const HANDLERS = {
   'dispatch-status': require('./_dispatch-status'),
   'ingest': require('./_ingest'),
   'view-data': require('./_view-data'),
+  'producer-feed': require('./_producer-feed'),
   'travel': require('./_travel'),
 };
 

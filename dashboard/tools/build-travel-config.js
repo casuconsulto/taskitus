@@ -7,9 +7,15 @@
 // ~/.config/dashboard/travel-inputs.json:
 //   {"homeStops":{"nb":"<stop name>","sb":"<stop name>"},
 //    "walkHomeMin":8})
-// and the generated config is written mode 600 to
-// ~/.config/dashboard/DASHBOARD_TRAVEL_CONFIG, which the deploy
-// driver already ships via the dashboard service manifest env_files.
+// and the generated config is written mode 600 to BOTH live copies
+// (dec 29 2026 drift: vm copy gained cfr alternatives, tenant copy
+// didn't, canonical planned preferred-pattern only):
+//   1. ~/.config/dashboard/DASHBOARD_TRAVEL_CONFIG (vm)
+//   2. ec2 tenant env DASHBOARD_TRAVEL_CONFIG in
+//      ~/lazy-node-host/secrets/dashboard/prod/.env — the copy
+//      canonical actually reads; installed over `casu ssh ec2`
+//      with the config on stdin, .env backed up first, mode 600.
+// --no-tenant skips copy 2 (e.g. custom --out experiments).
 //
 // Derivation, no hand-copied ids:
 //   - stop ids: matched by name in CapMetro GTFS stops.txt, then
@@ -31,7 +37,7 @@
 //     station' + 'south congress' partial-match both direction
 //     variants/bays so trip evidence picks direction-correct stops.
 // Usage: node tools/build-travel-config.js [--inputs path] [--out path]
-//        [--snapshots dir] [--dry-run]
+//        [--snapshots dir] [--dry-run] [--no-tenant]
 'use strict';
 const fs = require('node:fs');
 const os = require('node:os');
@@ -49,6 +55,9 @@ const INPUTS = arg('--inputs', path.join(os.homedir(), '.config/dashboard/travel
 const OUT = arg('--out', path.join(os.homedir(), '.config/dashboard/DASHBOARD_TRAVEL_CONFIG'));
 const SNAPSHOTS = arg('--snapshots', path.join(os.homedir(), 'workspace/dash-refresh'));
 const DRY = process.argv.includes('--dry-run');
+const NO_TENANT = process.argv.includes('--no-tenant');
+const CASU_JS = process.env.CASU_JS ||
+  path.join(os.homedir(), 'workspace/casu/src/casu.js');
 
 // Public venues + standing route plans. `home:nb|sb` resolves from
 // the private inputs file; other strings are GTFS stop-name matches.
@@ -191,6 +200,47 @@ function existingFallback(key) {
   } catch { return ''; }
 }
 
+// Ranking is registry data tuned in the live config (slice 5);
+// regeneration must not clobber tuned weights back to defaults.
+function existingRanking() {
+  try {
+    const c = JSON.parse(fs.readFileSync(OUT, 'utf8'));
+    return c && c.ranking ? c.ranking : null;
+  } catch { return null; }
+}
+
+// Install the same config into the ec2 tenant env canonical reads.
+// Config travels on ssh stdin, never argv/chat/git. Remote side
+// backs up .env (timestamped), replaces only the one line, 600.
+function installTenant(raw) {
+  const { spawnSync } = require('node:child_process');
+  const script = [
+    'import sys, shutil, os, datetime',
+    'raw = sys.stdin.read().strip()',
+    'p = os.path.expanduser("~/lazy-node-host/secrets/dashboard/prod/.env")',
+    'b = p + ".bak-" + datetime.datetime.now().strftime("%Y-%m-%d-%H%M%S")',
+    'shutil.copy2(p, b); os.chmod(b, 0o600)',
+    'out, done = [], False',
+    'for l in open(p).read().splitlines():',
+    '    if l.startswith("DASHBOARD_TRAVEL_CONFIG="):',
+    '        out.append("DASHBOARD_TRAVEL_CONFIG=" + raw); done = True',
+    '    else:',
+    '        out.append(l)',
+    'assert done, "no DASHBOARD_TRAVEL_CONFIG line in tenant env"',
+    'open(p, "w").write("\\n".join(out) + "\\n"); os.chmod(p, 0o600)',
+    'print("tenant env updated, backup " + os.path.basename(b))',
+  ].join('\n');
+  const b64 = Buffer.from(script).toString('base64');
+  const remote = `python3 -c "import base64;exec(base64.b64decode('${b64}'))"`;
+  const r = spawnSync('node', [CASU_JS, 'ssh', 'ec2', '--', remote],
+    { input: raw + '\n', encoding: 'utf8' });
+  if (r.status !== 0) {
+    throw new Error('tenant install failed: ' +
+      String(r.stderr || r.stdout || r.error || '').trim().slice(0, 300));
+  }
+  console.log(String(r.stdout).trim());
+}
+
 function snapshotFallback(names) {
   let best = null;
   let files = [];
@@ -314,7 +364,7 @@ async function main() {
   // ranking weights/feasibility are registry data in the generated
   // config (slice 5), so re-ranking never needs a code change.
   const cfg = { walkHomeMin: Number(inputs.walkHomeMin) || 0, destinations,
-    ranking: DEFAULT_RANKING };
+    ranking: existingRanking() || DEFAULT_RANKING };
   const raw = JSON.stringify(cfg);
   if (!parseTravelConfig(raw)) throw new Error('generated config fails parseTravelConfig');
   console.log(report.join('\n'));
@@ -323,6 +373,7 @@ async function main() {
   fs.writeFileSync(OUT, raw + '\n', { mode: 0o600 });
   fs.chmodSync(OUT, 0o600);
   console.log(`wrote ${OUT} (mode 600, ${raw.length} bytes)`);
+  if (!NO_TENANT) installTenant(raw);
 }
 
 main().catch((e) => { console.error(e.message); process.exit(1); });

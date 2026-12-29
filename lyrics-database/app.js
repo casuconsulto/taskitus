@@ -17,6 +17,25 @@ function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); retu
 function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function $(id) { return document.getElementById(id); }
 function excerpt(body, lines) { return String(body || '').split('\n').slice(0, lines).join('\n'); }
+// Markdown-paragraph bodies (blank line after every lyric line) render as
+// huge gaps in <pre>; collapse those tight, keep one blank before
+// headings/[sections]. Real stanza breaks preserved. Mirrors
+// build/tighten-lyrics.mjs for the static pages.
+function tightBody(body) {
+  var text = String(body || ''), lines = text.split('\n');
+  var nonBlank = lines.filter(function (l) { return l.trim(); }).length;
+  if (nonBlank > 3 && (lines.length - nonBlank) >= nonBlank * 0.6) {
+    var out = [];
+    lines.forEach(function (raw) {
+      var line = raw.replace(/\s+$/, '');
+      if (!line.trim()) return;
+      if (out.length && (/^#{1,6}\s/.test(line) || /^\[.*\]\s*$/.test(line.trim()))) out.push('');
+      out.push(line);
+    });
+    return out.join('\n');
+  }
+  return text.replace(/\n{3,}/g, '\n\n');
+}
 function formatDate(iso) { try { return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(iso)); } catch (e) { return iso; } }
 function formatClock(totalSeconds) { var m = Math.floor(totalSeconds / 60), s = totalSeconds % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
 function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -237,7 +256,7 @@ function showDetail(it, opts) {
   if (it.kind === 'audio' && it.audioDataUrl) h += '<audio controls preload="none" src="' + esc(it.audioDataUrl) + '"></audio>';
   if (it.audioName) h += '<div class="empty">' + esc(it.audioName) + '</div>';
   if (it.synopsis) h += '<div class="syn">' + esc(it.synopsis) + '</div>';
-  h += '<pre>' + esc(it.body) + '</pre>';
+  h += '<pre>' + esc(tightBody(it.body)) + '</pre>';
   if (it.kind === 'lyric') h += '<div class="row"><button type="button" id="pairWith">stick this with another</button></div>';
 
   // sound description (audio seeds only) — original describeAudioSeed +

@@ -68,7 +68,7 @@
   .detail { padding:14px 18px; background:var(--pane-bg); }
   .detail h2 { font-size:18px; text-transform:uppercase; letter-spacing:.02em; color:var(--ink); margin:0 0 4px; }
   .detail .meta { color:var(--muted); font-size:12px; margin-bottom:10px; }
-  .detail pre { white-space:pre-wrap; font-family:var(--font-serif); font-size:16px; line-height:1.7; margin:10px 0; }
+  .detail pre { white-space:pre-wrap; font-family:var(--font-serif); font-size:16px; line-height:1.5; margin:10px 0; }
   .detail .syn { color:var(--muted); font-size:13px; line-height:1.6; border-left:2px solid var(--line); padding-left:10px; margin:12px 0; }
   .box { border:1px solid var(--line); border-radius:4px; padding:10px 12px; margin:0 0 14px; background:var(--pane-bg); }
   .box h3 { font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin:0 0 8px; }

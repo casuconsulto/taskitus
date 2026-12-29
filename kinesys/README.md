@@ -1,6 +1,6 @@
 # kinesys — kinetic typography lyric-video system (Vercel project)
 
-kinesys turns an audio track and lyric sheet into a kinetic-typography lyric video. live at https://kinesys.casuconsulto.click/ (preview https://kinesys.preview.casuconsulto.click/).
+kinesys turns an audio track and lyric sheet into a kinetic-typography lyric video. live at https://kinesys.casuconsulto.click/.
 
 ## What lives here
 

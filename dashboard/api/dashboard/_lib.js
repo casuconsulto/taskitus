@@ -250,6 +250,16 @@ function authedRefresh(req) {
   return timingSafeEqual(auth.slice(7).trim(), token);
 }
 
+// travel-read bearer: DASHBOARD_TRAVEL_TOKEN, timing-safe compare.
+// scoped to GET /api/dashboard/travel only; grants nothing else.
+function authedTravel(req) {
+  const token = process.env.DASHBOARD_TRAVEL_TOKEN || '';
+  if (!token) return false;
+  const auth = req.headers.authorization || '';
+  if (!auth.startsWith('Bearer ')) return false;
+  return timingSafeEqual(auth.slice(7).trim(), token);
+}
+
 function requireRefresh(req, res) {
   if (authedRefresh(req)) return true;
   sendError(res, 401, 'unauthorized');
@@ -280,6 +290,6 @@ module.exports = {
   sendJson, sendError, readJson,
   timingSafeEqual, parseCookies, signSession, verifySession,
   sessionCookie, clearSessionCookie, isHttps,
-  authedUi, requireUi, authedRefresh, requireRefresh, passcodeMatches,
+  authedUi, requireUi, authedRefresh, requireRefresh, authedTravel, passcodeMatches,
   sessionSecret,
 };

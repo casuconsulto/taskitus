@@ -31,7 +31,9 @@ module.exports = async (req, res) => {
     res.setHeader('Allow', 'GET');
     return lib.sendError(res, 405, 'method not allowed');
   }
-  if (!lib.requireUi(req, res)) return;
+  if (!lib.authedUi(req) && !lib.authedTravel(req)) {
+    return lib.sendError(res, 401, 'unauthorized');
+  }
   const now = new Date();
   const calEvents = await fetchAgendaEvents({ fetchImpl: fetch }).catch(() => null);
   const events = calEvents

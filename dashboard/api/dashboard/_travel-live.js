@@ -39,10 +39,15 @@
 // feasibility filters, Pareto reduction, exposed score components.
 // Weights are registry data (cfg.ranking, written by
 // tools/build-travel-config.js); defaults below only fill gaps.
-// Weight rationale: late is the real failure (8/min), early slack
-// near-neutral (0.05/min — waiting at the destination is not the
-// cost, exposed waits en route are, priced under longest_wait),
-// duration 0.5/min, transfer 8 flat, walk 1.5/min, longest wait
+// Weight rationale: late is the real failure (8/min). Slack is
+// v-shaped around a target buffer (15m): slack past the target
+// costs 0.5/min — leaving home an hour early is an hour lost,
+// same rate as duration, or a shorter early chain beats leaving
+// later (dec 29 2026: leave 09:08 for 11:30 chosen over 10:08
+// because slack was priced 0.05/min); slack under the target
+// costs 1/min of delay risk, so a 4m-slack chain does not beat
+// arriving at doors. Duration 0.5/min, transfer 8 flat, walk
+// 1.5/min, longest wait
 // 0.8/min past 5, missed-connection recovery = headway x
 // exp(-buffer/5) x 0.5 expected minutes, preference capped at
 // 3 points so familiarity only breaks near-ties.
@@ -412,11 +417,12 @@ function journeyChain(j, index, homeFirst, walkStart, walkEnd, slackMin) {
 
 
 const DEFAULT_RANKING = {
-  weights: { late_min: 8, early_slack_min: 0.05, duration_min: 0.5,
-    transfer: 8, walk_min: 1.5, longest_wait_min: 0.8, recovery: 0.5,
-    preference: 3 },
+  weights: { late_min: 8, early_slack_min: 0.5, tight_slack_min: 1,
+    duration_min: 0.5, transfer: 8, walk_min: 1.5, longest_wait_min: 0.8,
+    recovery: 0.5, preference: 3 },
   feasibility: { grace_min: 15, max_walk_min: 30, max_transfers: 2,
-    horizon_min: 180, window_min: 240, max_chains: 12, per_pattern: 4 },
+    horizon_min: 180, window_min: 240, max_chains: 12, per_pattern: 4,
+    target_slack_min: 15 },
 };
 function rankingOf(cfg) {
   const r = cfg.ranking || {};
@@ -464,6 +470,7 @@ function enumeratePattern(lists, headways, feas, firstOk) {
 }
 function scoreJourney(j, ctx) {
   const { dir, walkStart, walkEnd, eventStartMin, earliestBoardMin, headways, preference, weights } = ctx;
+  const targetSlack = ctx.targetSlackMin ?? 15;
   const leave = j.boardDep - walkStart;
   const arriveAt = j.alightArr + walkEnd;
   const slack = dir === 'out' ? eventStartMin - arriveAt : j.boardDep - earliestBoardMin;
@@ -484,8 +491,14 @@ function scoreJourney(j, ctx) {
     recovery_min: Math.round(recovery * 10) / 10,
     preference,
   };
-  const score = c.late_min * weights.late_min +
-    Math.max(0, c.slack_min) * (dir === 'out' ? weights.early_slack_min : 0) +
+  // outbound slack, v-shaped around the target buffer (see header):
+  // excess slack is time surrendered at home, tight slack is risk.
+  // late chains pay late_min only, never tight on top.
+  const slackCost = dir !== 'out' || c.slack_min < 0 ? 0
+    : c.slack_min > targetSlack
+      ? (c.slack_min - targetSlack) * (weights.early_slack_min ?? 0.5)
+      : (targetSlack - c.slack_min) * (weights.tight_slack_min ?? 1);
+  const score = c.late_min * weights.late_min + slackCost +
     c.duration_min * weights.duration_min +
     c.transfers * weights.transfer +
     c.walk_min * weights.walk_min +
@@ -547,7 +560,8 @@ function planDirection(index, cfg, dest, dir, opts) {
       if (dir === 'back' && arriveAt > opts.earliestBoardMin + feas.horizon_min) continue;
       const sc = scoreJourney(j, { dir, walkStart, walkEnd,
         eventStartMin: opts.eventStartMin, earliestBoardMin: opts.earliestBoardMin,
-        headways, preference: pat.preference, weights });
+        headways, preference: pat.preference, weights,
+        targetSlackMin: feas.target_slack_min });
       scored.push({ j, pattern_id: pat.id, walkStart, walkEnd, ...sc,
         arrive_key: dir === 'out' ? Math.min(sc.arriveAt, opts.eventStartMin) : sc.arriveAt });
     }
@@ -603,10 +617,9 @@ function planDirection(index, cfg, dest, dir, opts) {
 // same stamp rides the payload and every item.
 function planTravel(index, cfg, events, nowMin, rt, opts = {}) {
   const generatedAt = opts.generatedAt || new Date().toISOString();
-  const items = [];
-  for (const ev of events) {
+  const planOne = (ev) => {
     const dest = cfg.destinations[ev.dest];
-    if (!dest) continue;
+    if (!dest) return null;
     const startMin = gtfsMinutes(ev.start);
     const endKnown = typeof ev.end === 'string' && /^\d{1,2}:\d{2}$/.test(ev.end);
     const outPlan = planDirection(index, cfg, dest, 'out',
@@ -633,9 +646,49 @@ function planTravel(index, cfg, events, nowMin, rt, opts = {}) {
       item.return_chains = backPlan.chains; }
     const dom = [...(outPlan?.debug_dominated || []), ...(backPlan?.debug_dominated || [])];
     if (dom.length) item.debug = { dominated: dom };
-    items.push(item);
+    return item;
+  };
+  // Back-to-back same-destination events (dec 29 2026: cfr
+  // 11:30–13:00 + 13:30–14:30 planned a trip home and back inside
+  // a 30m gap): when the gap between consecutive same-dest events
+  // is shorter than the round trip home and back, they are one
+  // trip — out to the first start, back from the last end, names
+  // joined so the merged span reads as one item. Round trip is
+  // measured from the chosen chains; unverified legs estimate 60m.
+  const legDuration = (item, dir) => {
+    const chain = dir === 'out'
+      ? (item.chains && item.chosen !== null ? item.chains[item.chosen] : null)
+      : item.return_chain;
+    if (!chain) return 60;
+    const d = gtfsMinutes(chain.arrive_at) - gtfsMinutes(chain.leave);
+    return d > 0 ? d : 60;
+  };
+  const sorted = events.map((ev, ord) => ({ ev, ord })).sort((a, b) =>
+    String(a.ev.start).localeCompare(String(b.ev.start)));
+  const items = [];
+  let cur = null; // {ev, item, ord}
+  for (const { ev, ord } of sorted) {
+    if (!cfg.destinations[ev.dest]) continue;
+    const item = planOne(ev);
+    if (cur && cur.ev.dest === ev.dest && cur.ev.end && ev.end) {
+      const gap = gtfsMinutes(ev.start) - gtfsMinutes(cur.ev.end);
+      const roundTrip = legDuration(cur.item, 'back') + legDuration(item, 'out');
+      if (gap < roundTrip) {
+        const mergedEv = { ...cur.ev,
+          name: cur.ev.name.includes(ev.name) ? cur.ev.name
+            : `${cur.ev.name} + ${ev.name}`,
+          end: ev.end > cur.ev.end ? ev.end : cur.ev.end };
+        cur = { ev: mergedEv, item: planOne(mergedEv), ord: cur.ord };
+        continue;
+      }
+    }
+    if (cur) items.push(cur);
+    cur = { ev, item, ord };
   }
-  return { date: index.date, generated_at: generatedAt, items,
+  if (cur) items.push(cur);
+  items.sort((a, b) => a.ord - b.ord);
+  return { date: index.date, generated_at: generatedAt,
+    items: items.map((x) => x.item),
     source: 'capmetro-gtfs', realtime: !!rt };
 }
 

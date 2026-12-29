@@ -410,5 +410,68 @@ function fakeFetch(url, opts = {}) {
   // feasibility: grace window excludes arrivals past start+15
   assert.ok(item4110.chains.every((c) => c.components.late_min <= 15));
 
+  // --- dec 29 2026 defects: absurd-early outbound + same-dest
+  // back-to-back events planning a round trip inside the gap.
+  const cfgSlack = parseTravelConfig(JSON.stringify({ walkHomeMin: 8,
+    destinations: { hall: { place: 'hall', walkDestMin: 10, fallback: '',
+      out: [{ route: '7', board: 'H1', alight: 'D1' }],
+      back: [{ route: '7', board: 'D2', alight: 'H2' }] } } }));
+  const slackTrips = [
+    // start 11:30: arrive_at slack 79 / 49 / 9 (ride 19m, walks 8+10)
+    ['S79', '09:42', '10:01'], ['S49', '10:12', '10:31'], ['S9', '10:52', '11:11'],
+    // start 18:00: slack 64 / 34 / 4
+    ['P64', '16:27', '16:46'], ['P34', '16:57', '17:16'], ['P4', '17:27', '17:46'],
+  ];
+  const backTrips = [['R13', '13:10', '13:27'], ['R14', '14:40', '14:57'],
+    ['R20', '20:15', '20:32']];
+  const slackEntries = {
+    'calendar_dates.txt': 'service_id,date,exception_type\nS1,20261212,1\n',
+    'routes.txt': 'route_id,route_short_name\n7,7\n',
+    'stops.txt': 'stop_id,stop_name\nH1,Home\nH2,Home\nD1,Hall NB\nD2,Hall SB\n',
+    'trips.txt': 'route_id,service_id,trip_id,trip_headsign,direction_id\n' +
+      [...slackTrips, ...backTrips].map(([id]) => `7,S1,${id},7 X,0`).join('\n') + '\n',
+    'stop_times.txt': 'trip_id,arrival_time,departure_time,stop_id,stop_sequence\n' +
+      slackTrips.map(([id, dep, arr]) =>
+        `${id},${dep}:00,${dep}:00,H1,1\n${id},${arr}:00,${arr}:00,D1,5`).join('\n') + '\n' +
+      backTrips.map(([id, dep, arr]) =>
+        `${id},${dep}:00,${dep}:00,D2,1\n${id},${arr}:00,${arr}:00,H2,5`).join('\n') + '\n',
+  };
+  const slackBufs = Object.fromEntries(
+    Object.entries(slackEntries).map(([k, v]) => [k, Buffer.from(v)]));
+  const slackIndex = buildIndex(slackBufs, cfgSlack, '2026-12-12');
+  // latest sane chain wins: slack 9 beats leaving 70m earlier
+  const morning = planTravel(slackIndex, cfgSlack,
+    [{ name: 'co-facilitate', start: '11:30', end: '13:00', dest: 'hall' }],
+    7 * 60, null, { generatedAt: GEN }).items[0];
+  assert.strictEqual(morning.chains[morning.chosen].slack_min, 9,
+    'absurd-early chain must not win on duration alone');
+  assert.strictEqual(morning.out.leave, '10:44');
+  // tight slack still loses to arriving at doors: slack 34 beats 4
+  const party = planTravel(slackIndex, cfgSlack,
+    [{ name: 'party', start: '18:00', end: '20:30', dest: 'hall' }],
+    7 * 60, null, { generatedAt: GEN }).items[0];
+  assert.strictEqual(party.chains[party.chosen].slack_min, 34,
+    '4m-slack chain must not beat the doors-time chain');
+  // same-dest gap shorter than the round trip merges into one trip
+  const merged = planTravel(slackIndex, cfgSlack, [
+    { name: 'co-facilitate', start: '11:30', end: '13:00', dest: 'hall' },
+    { name: 'digital literacy', start: '13:30', end: '14:30', dest: 'hall' },
+  ], 7 * 60, null, { generatedAt: GEN });
+  assert.strictEqual(merged.items.length, 1, 'back-to-back same-dest merges');
+  assert.strictEqual(merged.items[0].name, 'co-facilitate + digital literacy');
+  assert.strictEqual(merged.items[0].start, '11:30');
+  assert.strictEqual(merged.items[0].end, '14:30');
+  assert.strictEqual(merged.items[0].out.leave, '10:44');
+  assert.strictEqual(merged.items[0].return_chain.leave, '14:30',
+    'return planned from last end, not between events');
+  assert.strictEqual(merged.items[0].return_chain.arrive_at, '15:05');
+  // gap longer than the round trip stays two trips
+  const separate = planTravel(slackIndex, cfgSlack, [
+    { name: 'morning', start: '11:30', end: '13:00', dest: 'hall' },
+    { name: 'evening', start: '16:00', end: '17:00', dest: 'hall' },
+  ], 7 * 60, null, { generatedAt: GEN });
+  assert.strictEqual(separate.items.length, 2,
+    'same-dest events with a real gap stay separate');
+
   console.log('travel-live: all pass');
 })().catch((e) => { console.error(e); process.exit(1); });

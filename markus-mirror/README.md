@@ -21,21 +21,21 @@ flash-lite-only rule.
 ## files
 
 - `index.html` — the chat page (message list, input, calibration probes)
-- `api/respond.py` — the mirror engine: POST
+- `api/respond.js` — the mirror engine: POST
   `{"history": [{"role", "text"}], "prompt": "..."}` -> server-sent
-  events (`{"served": ...}`, `{"delta": ...}`, `[DONE]`). stdlib only.
-- `server/app.py` — service wrapper: static page + `/api/respond` +
+  events (`{"served": ...}`, `{"delta": ...}`, `[DONE]`). javascript (bun), no deps.
+- `server/app.js` — service wrapper: static page + `/api/respond` +
   `/healthz` on one port.
 - `MARKUS_SYSTEM_SPEC.md` — the system prompt (also in `api/`, with an
-  embedded fallback copy in `respond.py`).
-- `tests/test_model_negotiation.py` — negotiation + preference/fallback
-  tests: `python3 tests/test_model_negotiation.py`
+  embedded fallback copy in `respond.js`).
+- `tests/test-model-negotiation.mjs` — negotiation + preference/fallback
+  + http parity tests: `bun tests/test-model-negotiation.mjs`
 
 ## run / deploy
 
 ```sh
 HARNESS_TOKEN=... GEMINI_API_KEY=... \
-  python3 server/app.py --root . --port 8130
+  bun server/app.js --root . --port 8130
 ```
 
 deploys go through the casu driver (`markus-mirror` registry entry):
@@ -49,6 +49,9 @@ optional `MARKUS_HARNESS_ENTRY`, `MARKUS_HARNESS_TIMEOUT`,
 
 rollback: set `GEMINI_MODEL` to a negotiated-tier model (pin wins,
 harness skipped), or redeploy the previous commit through the driver.
+the pre-port python service (`server/app.py` + `api/respond.py`) is in
+git history before the 2026-12-31 javascript port; cloudzy copies were
+retired as stale duplicates (all three environments canonical on ec2).
 
 history: [docs/history.md](docs/history.md)
 

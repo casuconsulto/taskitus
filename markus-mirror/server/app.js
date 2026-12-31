@@ -121,9 +121,60 @@ export async function createHandler(root) {
   };
 }
 
+// socket-activated mode (preview/dev environments are on-demand tenants,
+// oz 2026-12-31: spun up on request, idle-evicted, not resident; prod
+// stays loaded): systemd passes the listen socket as fd 3 and this
+// process idle-exits after MARKUS_IDLE_EXIT_SECONDS (default 600) with
+// no active request. bun.serve cannot take an fd, so adapt the fetch
+// handler onto node:http, which can.
+async function serveSocketActivated(handler) {
+  const { createServer } = await import("node:http");
+  const idleSeconds = parseInt(process.env.MARKUS_IDLE_EXIT_SECONDS || "600", 10);
+  let active = 0;
+  let lastActivity = Date.now();
+  const timer = setInterval(() => {
+    if (active === 0 && Date.now() - lastActivity > idleSeconds * 1000) {
+      process.exit(0);
+    }
+  }, 5000);
+  timer.unref?.();
+  const server = createServer(async (req, res) => {
+    active++;
+    lastActivity = Date.now();
+    try {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = Buffer.concat(chunks);
+      const request = new Request(`http://127.0.0.1${req.url}`, {
+        method: req.method,
+        headers: req.headers,
+        body: ["GET", "HEAD"].includes(req.method) || body.length === 0
+          ? undefined : body,
+      });
+      const response = await handler(request);
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      if (response.body) {
+        for await (const chunk of response.body) res.write(chunk);
+      }
+      res.end();
+    } catch {
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    } finally {
+      active--;
+      lastActivity = Date.now();
+    }
+  });
+  server.listen({ fd: 3 });
+}
+
 if (import.meta.main) {
   const args = parseArgs(process.argv.slice(2));
   loadEnvFile(args.env);
   const handler = await createHandler(args.root);
-  Bun.serve({ hostname: "127.0.0.1", port: args.port, fetch: handler });
+  if (parseInt(process.env.LISTEN_FDS || "0", 10) >= 1) {
+    await serveSocketActivated(handler);
+  } else {
+    Bun.serve({ hostname: "127.0.0.1", port: args.port, fetch: handler });
+  }
 }

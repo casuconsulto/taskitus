@@ -23,6 +23,7 @@ build-embed-head.py
 build-themes.py
 casu-plugin.js
 casu.json
+data-50f40d023e8b.json
 embed.html
 icon-192.png
 icon-512.png

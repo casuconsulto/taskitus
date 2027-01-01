@@ -16,6 +16,7 @@ top level:
 - build-themes.py: file.
 - casu-plugin.js: vendored casu plug-in declaration.
 - casu.json: file.
+- data-50f40d023e8b.json: graph data, content-hashed (split out of index.html dec 31, 2026; name = sha256 prefix, immutable cache tier).
 - embed.html: file.
 - icon-192.png: file.
 - icon-512.png: file.

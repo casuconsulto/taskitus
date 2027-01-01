@@ -147,15 +147,15 @@ check('discontent avg over non-null only (Skip key read)', stats.Discontent.avg 
 const scored = (ts, scores) => ({
   date: ts.slice(0, 10), time: ts.slice(11, 16) + ' CST', timestamp: ts,
   scores: Object.assign({
-    Cravings: null, Anxiety: null, Depression: null, Discontent: null,
+    Cravings: null, NicotineCraving: null, Anxiety: null, Depression: null, Discontent: null,
     Satisfaction: null, Comfort: null, Inspiration: null, Contentment: null,
   }, scores),
   CADS: { Cravings: null, Anxiety: null, Depression: null, Discontent: null },
   PEMS: {},
 });
 const batteryEntries = [
-  scored('2026-12-10T12:00:00-06:00', { Cravings: 2, Satisfaction: 6, Comfort: 7 }),
-  scored('2026-12-11T12:00:00-06:00', { Cravings: 1, Satisfaction: 8, Inspiration: 9 }),
+  scored('2026-12-10T12:00:00-06:00', { Cravings: 2, NicotineCraving: 4, Satisfaction: 6, Comfort: 7 }),
+  scored('2026-12-11T12:00:00-06:00', { Cravings: 1, NicotineCraving: 5, Satisfaction: 8, Inspiration: 9 }),
   // legacy CADS with Discontent key, no scores at all
   { date: '2026-12-11', time: '18:00 CST', timestamp: '2026-12-11T18:00:00-06:00',
     CADS: { Cravings: 0, Anxiety: 1, Depression: 0, Discontent: 3 }, PEMS: {} },
@@ -169,6 +169,11 @@ check('positives plot in top half only',
   !negPanel.includes('Satisfaction') && !negPanel.includes('😌 satisfaction'));
 check('negatives plot in bottom half only',
   negPanel.includes('data-series="Cravings"') && !posPanel.includes('data-series="Cravings"'));
+check('nicotine plots bottom, dashed, needle distinct',
+  negPanel.includes('data-series="NicotineCraving"') &&
+  negPanel.includes('🚬 nicotine craving 5') &&
+  negPanel.includes('stroke-dasharray="7 4"') &&
+  !posPanel.includes('NicotineCraving'));
 check('CADS Discontent key plots', negPanel.includes('⏭️ discontent 3'));
 check('discontent label replaces skip', !bsvg.includes('⏭️ skip') &&
   bsvg.includes('⏭️ discontent'));
@@ -199,10 +204,11 @@ check('positive stats count only measured',
   R.dimensionStats(batteryEntries).Satisfaction.count === 2 &&
   R.dimensionStats(batteryEntries).Contentment.count === 0 &&
   R.dimensionStats(batteryEntries).Contentment.avg === null);
-check('latest readout covers all eight',
+check('latest readout covers all nine',
   R.latestReadout(batteryEntries).Inspiration.value === 9 &&
   R.latestReadout(batteryEntries).Contentment === null &&
-  R.latestReadout(batteryEntries).Discontent.value === 3);
+  R.latestReadout(batteryEntries).Discontent.value === 3 &&
+  R.latestReadout(batteryEntries).NicotineCraving.value === 5);
 // shared window/x: same-timestamp pair points share an x across panels
 const cxOf = (panel, label) => {
   const m = panel.match(new RegExp('<circle class="pt-dot" cx="([\\d.]+)"[^>]*><title>' + label));
@@ -228,7 +234,7 @@ check('dense panel shrinks emoji glyphs', glyphs.length > 200 &&
 // full page: battery name, 8 readout cells pair-grouped, 8 chips
 const page = R.renderCadPemsPage({
   entries: [scored('2026-12-11T12:00:00-06:00',
-    { Cravings: 1, Anxiety: 2, Depression: 3, Discontent: 4,
+    { Cravings: 1, NicotineCraving: 4, Anxiety: 2, Depression: 3, Discontent: 4,
       Satisfaction: 5, Comfort: 6, Inspiration: 7, Contentment: 8 })],
   lifelog: [], apiBase: 'https://fixture.invalid/cads',
   lifelogUrl: 'https://fixture.invalid/lifelog.json',
@@ -236,15 +242,16 @@ const page = R.renderCadPemsPage({
 });
 check('page says the battery, not cads/skip',
   page.includes('the battery') && !page.includes('⏭️ skip'));
-check('readout has 8 cells in 4 pairs',
-  (page.match(/class="pair"/g) || []).length === 4 &&
-  (page.match(/class="cell"/g) || []).length === 8 &&
+check('readout has 9 cells in 5 pair groups (nicotine solo)',
+  (page.match(/class="pair"/g) || []).length === 5 &&
+  (page.match(/class="cell"/g) || []).length === 9 &&
+  page.includes('🚬 nicotine craving / 10') &&
   page.includes('▶️ contentment / 10'));
-check('window stats cover all eight, names only compact (oz dec 16)',
-  page.includes('averages —') && page.includes('satisfaction 5.0') &&
+check('window stats cover all nine, names only compact (oz dec 16)',
+  page.includes('averages —') && page.includes('nicotine craving 4.0') && page.includes('satisfaction 5.0') &&
   page.includes('contentment 8.0') && !page.includes('😌 satisfaction avg'));
-check('entry log chips are 8 emoji-labeled',
-  ['💉', '😬', '😔', '⏭️', '😌', '🫠', '✨', '▶️'].every((e) =>
+check('entry log chips are 9 emoji-labeled',
+  ['💉', '🚬', '😬', '😔', '⏭️', '😌', '🫠', '✨', '▶️'].every((e) =>
     page.includes(`>${e} <b style=`)));
 
 console.log(`cad-pems chart: ${passed} passed, ${failed} failed`);

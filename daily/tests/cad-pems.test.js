@@ -113,11 +113,11 @@ test('partial entry renders; latest readout is last-known per dimension', () => 
   assert.match(html, /⏭️ <b style="color:#00e5ff">5<\/b>/);
 });
 
-test('chart: one split graph positive top, 8 series, emoji default, nulls break lines', () => {
+test('chart: one split graph positive top, 9 series, emoji default, nulls break lines', () => {
   const svg = chartSvg(ENTRIES);
   assert.equal((svg.match(/<svg/g) || []).length, 1);
   assert.deepEqual([...svg.matchAll(/data-half="(\w+)"/g)].map((m) => m[1]), ['positive', 'negative']);
-  ['Cravings', 'Anxiety', 'Depression', 'Discontent',
+  ['Cravings', 'NicotineCraving', 'Anxiety', 'Depression', 'Discontent',
    'Satisfaction', 'Comfort', 'Inspiration', 'Contentment'].forEach((k) => {
     assert.match(svg, new RegExp(`data-series="${k}"`));
   });
@@ -238,11 +238,11 @@ test('daily router dispatches /, /cad-pems, and ?route=cad-pems', async () => {
 test('the battery: scores shape plots positives top half only, nulls gap', () => {
   const entries = [
     { id: 11, timestamp: '2026-01-05T12:00:00-06:00', date: '2026-01-05', time: '12:00 CST',
-      scores: { Cravings: 2, Anxiety: null, Depression: null, Discontent: 4,
+      scores: { Cravings: 2, NicotineCraving: 4, Anxiety: null, Depression: null, Discontent: 4,
         Satisfaction: 6, Comfort: null, Inspiration: 8, Contentment: null },
       CADS: { Cravings: 2, Anxiety: null, Depression: null, Discontent: 4 } },
     { id: 12, timestamp: '2026-01-06T12:00:00-06:00', date: '2026-01-06', time: '12:00 CST',
-      scores: { Cravings: 1, Anxiety: null, Depression: null, Discontent: null,
+      scores: { Cravings: 1, NicotineCraving: 5, Anxiety: null, Depression: null, Discontent: null,
         Satisfaction: 7, Comfort: null, Inspiration: null, Contentment: 9 },
       CADS: { Cravings: 1, Anxiety: null, Depression: null, Discontent: null } },
   ];
@@ -260,15 +260,15 @@ test('the battery: scores shape plots positives top half only, nulls gap', () =>
   assert.doesNotMatch(pos, /y="380" class="axis"/);
   assert.match(svg, /y="380" class="axis"/);
   const html = render({ entries, lifelog: [] });
-  assert.equal((html.match(/class="pair"/g) || []).length, 4);
-  assert.equal((html.match(/class="cell"/g) || []).length, 8);
-  assert.match(html, /averages — craving 1\.5 · discontent 4\.0 \/ satisfaction 6\.5 · inspiration 8\.0 · contentment 9\.0/);
-  assert.match(html, /highest — craving 2 · discontent 4 \/ satisfaction 7 · inspiration 8 · contentment 9/);
+  assert.equal((html.match(/class="pair"/g) || []).length, 5);
+  assert.equal((html.match(/class="cell"/g) || []).length, 9);
+  assert.match(html, /averages — craving 1\.5 · nicotine craving 4\.5 · discontent 4\.0 \/ satisfaction 6\.5 · inspiration 8\.0 · contentment 9\.0/);
+  assert.match(html, /highest — craving 2 · nicotine craving 5 · discontent 4 \/ satisfaction 7 · inspiration 8 · contentment 9/);
   assert.match(html, />✨ <b style=/); // entry chips emoji-labeled
   assert.equal(latestReadout(entries).Contentment.value, 9);
   // graph first, readout chips merged legend + isolate (oz dec 16)
   assert.ok(html.indexOf('battery-chart-svg') < html.indexOf('latest known'));
-  assert.equal((html.match(/data-isolate=/g) || []).length, 8);
+  assert.equal((html.match(/data-isolate=/g) || []).length, 9);
   assert.doesNotMatch(html, /class="legend"/);
 });
 
@@ -283,4 +283,24 @@ test('embed identity in rendered head: canonical, theme-color, favicon, manifest
   assert.match(html, /<meta name="theme-color" content="#060606" \/>/);
   assert.match(html, /<link rel="icon" href="\/assets\/apple-touch-icon\.png" \/>/);
   assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest" \/>/);
+});
+
+test('nicotine axis: dashed bottom series, annotation readable', () => {
+  const entries = [
+    { id: 71, timestamp: '2026-01-07T21:24:00-06:00', date: '2026-01-07',
+      time: '21:24 CST',
+      scores: { Cravings: null, NicotineCraving: 4, Anxiety: 1 },
+      annotations: [{ text: 'craving 4 was nicotine craving (🚬), not 💉 craving' }] },
+    { id: 72, timestamp: '2026-01-08T12:00:00-06:00', date: '2026-01-08',
+      time: '12:00 CST', scores: { Cravings: 0, NicotineCraving: 3 } },
+  ];
+  const svg = chartSvg(entries);
+  const neg = svg.split('data-half="negative"')[1];
+  assert.match(neg, /🚬 nicotine craving 4/);
+  assert.match(neg, /stroke-dasharray="7 4"/);
+  const html = render({ entries, lifelog: [] });
+  assert.match(html, /annotation:<\/strong> craving 4 was nicotine/);
+  assert.match(html, /🚬 nicotine craving \/ 10/);
+  assert.equal(latestReadout(entries).NicotineCraving.value, 3);
+  assert.equal(latestReadout(entries).Cravings.value, 0);
 });

@@ -36,6 +36,7 @@ const { escapeHtml: esc, pageShell, endpointLinks } = require('./_ssr/html');
  */
 const DIMENSIONS = [
   { key: 'Cravings', name: 'craving', emoji: '💉', polarity: 'negative', pair: 'Satisfaction', color: '#41ff70' },
+  { key: 'NicotineCraving', name: 'nicotine craving', emoji: '🚬', polarity: 'negative', pair: null, color: '#ff8c42', dash: '7 4' },
   { key: 'Anxiety', name: 'anxiety', emoji: '😬', polarity: 'negative', pair: 'Comfort', color: '#ffb000' },
   { key: 'Depression', name: 'depression', emoji: '😔', polarity: 'negative', pair: 'Inspiration', color: '#ff2e88' },
   { key: 'Discontent', name: 'discontent', emoji: '⏭️', polarity: 'negative', pair: 'Contentment', color: '#00e5ff', legacyKey: 'Skip' },
@@ -48,7 +49,7 @@ DIMENSIONS.forEach((d) => { d.label = `${d.emoji} ${d.name}`; d.short = d.emoji;
 const NEGATIVE = DIMENSIONS.filter((d) => d.polarity === 'negative');
 const POSITIVE = DIMENSIONS.filter((d) => d.polarity === 'positive');
 /** [negative, positive] pairs, for pair-grouped readout/stats. */
-const PAIRS = NEGATIVE.map((n) => [n, DIMENSIONS.find((d) => d.key === n.pair)]);
+const PAIRS = NEGATIVE.map((n) => [n, DIMENSIONS.find((d) => d.key === n.pair)].filter(Boolean));
 /* halves of the one split graph (oz, dec 16 2026): positive on
    top, negative on bottom. */
 const PANELS = [
@@ -65,7 +66,7 @@ function isScore(v) {
 
 /**
  * one dimension's score on an entry, or null when unmeasured.
- * accepts the new emit shape (scores: all eight, nulls partial)
+ * accepts the new emit shape (scores: all dimensions, nulls partial)
  * and the legacy one (CADS: negative four, Discontent under its
  * historical Skip key). positives absent/null are gaps, never 0.
  * @param {object} e @param {object} dim @returns {number|null}
@@ -106,7 +107,7 @@ function sortAsc(entries) {
 
 /**
  * last known value per dimension: scan newest-first, take the first
- * recorded score. with partial entries the eight answers can come
+ * recorded score. with partial entries the answers can come
  * from eight different entries, so each carries its own date.
  *
  * @param {Array} entries
@@ -317,7 +318,7 @@ function chartSvg(entries, nowMs) {
       const flush = () => {
         if (segment.length > 1) {
           const pts = segment.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
-          parts.push(`<polyline points="${pts}" fill="none" stroke="${dim.color}" stroke-width="2.5" />`);
+          parts.push(`<polyline points="${pts}" fill="none" stroke="${dim.color}" stroke-width="2.5"${dim.dash ? ` stroke-dasharray="${dim.dash}"` : ''} />`);
         }
         segment = [];
         lastT = null;
@@ -393,7 +394,7 @@ function fmtEntryStamp(e) {
   return [e && e.date, e && e.time].filter(Boolean).join(' ');
 }
 function entryHtml(e, discourseFragment) {
-  // chips: eight emoji-labeled values, partials show only what
+  // chips: emoji-labeled values, partials show only what
   // was measured, negatives then positives (reads like the graph).
   const chips = DIMENSIONS
     .filter((dim) => isScore(scoreOf(e, dim)))
@@ -415,6 +416,9 @@ function entryHtml(e, discourseFragment) {
   if (pemsRows.length) bits.push(`<dl class="pems">${pemsRows.join('\n')}</dl>`);
   if (e.process) bits.push(`<p class="process"><strong>process:</strong> ${esc(e.process)}</p>`);
   if (e.note) bits.push(`<p class="note-line"><strong>note:</strong> ${esc(e.note)}</p>`);
+  (e.annotations || []).forEach((a) => {
+    if (a && a.text) bits.push(`<p class="note-line"><strong>annotation:</strong> ${esc(a.text)}</p>`);
+  });
   const problems = (e.problems || []).filter(Boolean);
   if (problems.length) {
     bits.push('<div class="problems"><p class="problems-kicker">problems &amp; experiments</p>');
@@ -480,7 +484,7 @@ const PAGE_STYLE = `<style>
   .kicker::before{content:"\\25B8 "}
   .lede{font-size:1rem;color:var(--ink-dim,var(--dim));margin:0 0 8px;max-width:44rem;line-height:1.6}
   .dateline,.how-runs{font-size:.88rem;color:var(--muted,var(--dim));margin:0 0 8px;line-height:1.6}
-  .readout{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}
+  .readout{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:22px 0}
   .readout .cell{border:var(--border,1px solid var(--line));background:var(--surface);padding:14px;text-align:left;font:inherit;color:var(--ink);cursor:pointer;width:100%}
   .readout .cell .sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
   .readout .cell[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:-2px}
@@ -643,7 +647,7 @@ function renderCadPemsPage(opts) {
   const lifelog = o.lifelog || [];
   const endpoints = endpointsFor(o.apiBase, o.lifelogUrl, o.discourseBase);
   const title = 'daily · the battery + lifelog · oz';
-  const description = 'daily is the home for the things i do every day — the battery and the lifelog, merged by day. 💉 craving, 😬 anxiety, 😔 depression, ⏭️ discontent and their positive inverses 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment, each 0–10, plus physical, emotional, mental, spiritual.';
+  const description = 'daily is the home for the things i do every day — the battery and the lifelog, merged by day. 💉 craving, 🚬 nicotine craving, 😬 anxiety, 😔 depression, ⏭️ discontent and the positive inverses 😌 satisfaction, 🫠 comfort, ✨ inspiration, ▶️ contentment, each 0–10, plus physical, emotional, mental, spiritual.';
 
   // embed identity (casu.json / kb/embed.md) comes from the render
   // itself: index-static.html is a snapshot of this page, so tags
@@ -664,8 +668,8 @@ function renderCadPemsPage(opts) {
   body.push('<div class="toggle-row"><button class="chip-btn theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="theme: dark is the default; switch to the light paper variant">◐ paper</button></div>');
   body.push(`<p class="kicker">${esc(site.kicker || 'daily · 01 — the battery + lifelog')}</p>`);
   body.push(`<h1>${esc(site.heading || 'daily')}</h1>`);
-  body.push('<p class="lede">daily is the home for the things i do every day — the battery and the lifelog, merged by day. the battery is eight gauges, each 0–10: four negative — craving, anxiety, depression, discontent (desire to change the way i\'m feeling) — and their positive inverses — satisfaction, comfort, inspiration, contentment. (discontent was called skip dec 11–14; same dimension, renamed.) plus physical, emotional, mental, spiritual, a line or two each. the lifelog is freeform: text, sound, images, a small idea — anything worth keeping from the day. the numbers and the log are public by my own call; other people\'s names and business stay out of it.</p>');
-  body.push('<p class="how-runs">how it runs: battery/pems check-in around noon — the negative four first, the positive four after, if i feel like it — lifelog prompt around 3pm, each in its own chat, and scores dropped in chat anytime — an entry can be a single discontent score at 1am. toys built from lifelog ideas live at <a href="https://daily.casuconsulto.click/toys/">/toys/</a>. this page is server-rendered from the api on every request; no javascript needed to read it. raw data: '
+  body.push('<p class="lede">daily is the home for the things i do every day — the battery and the lifelog, merged by day. the battery is nine gauges, each 0–10: five negative — craving, nicotine craving (the cigarette, not the needle), anxiety, depression, discontent (desire to change the way i\'m feeling) — and four positive inverses — satisfaction, comfort, inspiration, contentment. (discontent was called skip dec 11–14; same dimension, renamed.) plus physical, emotional, mental, spiritual, a line or two each. the lifelog is freeform: text, sound, images, a small idea — anything worth keeping from the day. the numbers and the log are public by my own call; other people\'s names and business stay out of it.</p>');
+  body.push('<p class="how-runs">how it runs: battery/pems check-in around noon — the negatives first, the positive four after, if i feel like it — lifelog prompt around 3pm, each in its own chat, and scores dropped in chat anytime — an entry can be a single discontent score at 1am. toys built from lifelog ideas live at <a href="https://daily.casuconsulto.click/toys/">/toys/</a>. this page is server-rendered from the api on every request; no javascript needed to read it. raw data: '
     + endpointLinks(endpoints) + '.</p>');
 
   if (o.error) {
@@ -686,7 +690,7 @@ function renderCadPemsPage(opts) {
     const stats = dimensionStats(windowEntries(entries));
     if (entries.length) {
       body.push('<section aria-label="chart"><h2>the trend</h2>');
-      body.push(`<p class="note">${esc(windowLabel(entries))} — one graph split in half, positive four on top, negative four on bottom, same window and 0–10 scale: read each pair vertically across the split. points are emoji at the time each check-in actually happened; the line breaks on unscored dimensions and gaps over 36 hours instead of pretending they connect or were zero. click a readout chip to isolate a series.</p>`);
+      body.push(`<p class="note">${esc(windowLabel(entries))} — one graph split in half, positive four on top, negatives on bottom, same window and 0–10 scale: read each pair vertically across the split (nicotine craving has no inverse). points are emoji at the time each check-in actually happened; the line breaks on unscored dimensions and gaps over 36 hours instead of pretending they connect or were zero. click a readout chip to isolate a series.</p>`);
       body.push('<div class="chart-wrap">');
       body.push(chartSvg(entries));
       body.push('</div></section>');
@@ -694,7 +698,7 @@ function renderCadPemsPage(opts) {
 
 
     body.push('<section aria-label="latest values"><h2>latest known</h2><div class="readout">');
-    // eight cells grouped by pair: negative over its inverse.
+    // cells grouped by pair: negative over its inverse; nicotine solo.
     PAIRS.forEach((pair) => {
       body.push('<div class="pair">');
       pair.forEach((dim) => {

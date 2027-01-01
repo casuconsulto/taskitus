@@ -31,6 +31,8 @@
 // stale:true, ...} and an X-Dashboard-Tasks: snapshot-stale header.
 // Stale is never served silently as if live.
 
+const { serveSection } = require('./_lkg');
+
 const TASKS_API_URL = 'https://api.casuconsulto.click/tasks';
 const AREA_ORDER = ['health', 'recovery', 'music', 'money', 'systems', 'making', 'messages'];
 const PREFIX = /^(Low|High) priority — /;
@@ -135,15 +137,25 @@ async function fetchLiveGroups(opts = {}) {
 // marked stale. returns { data, live }.
 async function withLiveTasks(data, opts = {}) {
   try {
-    const groups = await fetchLiveGroups(opts);
-    const fetchedAt = new Date().toISOString();
+    // last-known-good (oz dec 31, 2026): serve instantly, refresh
+    // in background past cadence; fetchImpl injection (tests)
+    // bypasses the store.
+    const served = opts.fetchImpl
+      ? { value: await fetchLiveGroups(opts), state: 'live',
+          fetchedAt: new Date().toISOString() }
+      : await serveSection('tasks', () => fetchLiveGroups(opts),
+          { force: !!opts.forceRefresh, kvDeps: opts.lkgKvDeps });
+    if (!served.value) throw new Error(served.error || 'tasks api unreachable');
+    const groups = served.value;
     return {
-      live: true,
+      live: served.state === 'live',
       data: {
         ...data,
         groups,
         projects: projectsFromGroups(groups, data.projects),
-        tasksLive: { live: true, fetchedAt },
+        tasksLive: { live: served.state === 'live',
+          stale: served.state === 'stale' || undefined,
+          fetchedAt: served.fetchedAt },
       },
     };
   } catch (e) {

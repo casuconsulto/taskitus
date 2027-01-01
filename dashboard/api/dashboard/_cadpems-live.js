@@ -33,6 +33,8 @@
 // Null = unmeasured (historical positives, pre-Dec-11 discontent):
 // a gap, never a zero.
 
+const { serveSection } = require('./_lkg');
+
 const CADS_API_URL = 'https://api.casuconsulto.click/cads/entries.json';
 const FETCH_TIMEOUT_MS = 4000;
 const DIMENSIONS = ['Cravings', 'Anxiety', 'Depression', 'Discontent',
@@ -158,13 +160,21 @@ async function fetchLiveCadpems(opts = {}) {
 // returned marked stale. returns { data, live }.
 async function withLiveCadpems(data, opts = {}) {
   try {
-    const cadpems = await fetchLiveCadpems(opts);
+    // last-known-good (oz dec 31, 2026), same seam as tasks.
+    const served = opts.fetchImpl
+      ? { value: await fetchLiveCadpems(opts), state: 'live',
+          fetchedAt: new Date().toISOString() }
+      : await serveSection('cadpems', () => fetchLiveCadpems(opts),
+          { force: !!opts.forceRefresh, kvDeps: opts.lkgKvDeps });
+    if (!served.value) throw new Error(served.error || 'cads api unreachable');
     return {
-      live: true,
+      live: served.state === 'live',
       data: {
         ...data,
-        cadpems,
-        cadpemsLive: { live: true, fetchedAt: new Date().toISOString() },
+        cadpems: served.value,
+        cadpemsLive: { live: served.state === 'live',
+          stale: served.state === 'stale' || undefined,
+          fetchedAt: served.fetchedAt },
       },
     };
   } catch (e) {

@@ -29,6 +29,8 @@ const CADENCE_MS = {
   github: 15 * 60 * 1000,    // unauthenticated rate budget
   digest: 15 * 60 * 1000,    // daily edition
   weather: 30 * 60 * 1000,   // NWS hourly
+  tasks: 60 * 1000,          // task api, oz edits land fast
+  cadpems: 60 * 1000,        // check-ins
 };
 
 let blobCache = null; // {sections:{...}} loaded once per process

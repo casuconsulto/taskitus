@@ -48,7 +48,8 @@ module.exports = async (req, res) => {
   const base = await loadBaseData(lib);
   const data = base.data;
   const [tasks, cadpems, sections] = await Promise.all([
-    withLiveTasks(data), withLiveCadpems(data),
+    withLiveTasks(data, { forceRefresh: !!forceRefresh }),
+    withLiveCadpems(data, { forceRefresh: !!forceRefresh }),
     withLiveSections(data, { includeAffect: scope === 'authed',
       forceRefresh })]);
   const merged = { ...sections.data, groups: tasks.data.groups,

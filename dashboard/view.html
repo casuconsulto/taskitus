@@ -4751,9 +4751,6 @@ img,canvas,video,svg{max-width:100%}
   .chart-wrap{padding:12px 6px 6px}
 }
 
-/* ---- per-bus leg lines (oz, dec 24, 2026): indented under the
-   leave/arrive line, wraps inside the card at phone width ---- */
-
 .tv-row[data-travel-idx]{cursor:pointer}
 #agenda .ev{cursor:pointer}
 .tv-pop{border:1px solid var(--line);border-radius:14px;background:var(--card,var(--bg));color:inherit;max-width:min(92vw,480px);width:92vw;max-height:86vh;overflow:auto;padding:18px}
@@ -4762,6 +4759,9 @@ img,canvas,video,svg{max-width:100%}
 .tv-pop-h{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin:16px 0 2px}
 .tv-alt{border-top:1px solid var(--line);padding:8px 0}
 .tv-alt summary{cursor:pointer;font-size:13px;padding:6px 0;min-height:32px}
+
+/* ---- per-bus leg lines (oz, dec 24, 2026): indented under the
+   leave/arrive line, wraps inside the card at phone width ---- */
 .tv-bus{font-size:12.5px;color:var(--muted);margin:2px 0 0 8px;padding-left:10px;border-left:2px solid var(--line);overflow-wrap:break-word}
 </style>
 <!-- casu embed identity (casu.json embed.identity, rendered by build-shell.py) -->
@@ -4791,7 +4791,6 @@ img,canvas,video,svg{max-width:100%}
 <div class="wrap hidden" id="app">
   <div class="topbar">
     <button class="btn refresh-btn" id="refreshBtn" type="button" title="refresh" aria-label="refresh page"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>refresh</button>
-    <button class="btn hidden" id="passkeyEnrollBtn" type="button">enroll passkey</button>
     <button class="btn" id="themeBtn" type="button"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6 6c2 2 4 3 6 3s4-1 6-3M6 18c2-2 4-3 6-3s4 1 6 3"/></svg>Theme</button>
     
   </div>
@@ -6199,7 +6198,17 @@ function renderAll(){
   buildIndex();
   document.getElementById('dateLabel').textContent = DATA.profile.dateLabel;
   document.getElementById('pageTitle').textContent = DATA.profile.name ? DATA.profile.name + "\u2019s muse dash" : "your muse dash";
-  document.getElementById('updatedAt').textContent = 'Updated ' + DATA.updatedAt;
+  document.getElementById('updatedAt').textContent = (function(){
+    /* last-known-good timestamp (oz dec 31, 2026): oldest section
+       fetch time, stale-marked past cadence. a time, not a paragraph. */
+    var f = DATA.sectionsLive && DATA.sectionsLive.freshness;
+    if (!f) return 'Updated ' + DATA.updatedAt;
+    var times = Object.keys(f).map(function(k){ return f[k].fetchedAt; }).filter(Boolean).sort();
+    if (!times.length) return 'Updated ' + DATA.updatedAt;
+    var stale = Object.keys(f).some(function(k){ return f[k].state === 'stale'; });
+    var t = new Date(times[0]).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Chicago'});
+    return 'data as of ' + t + (stale ? ' · stale, refreshing' : '');
+  })();
   document.getElementById('trackCount').textContent = allItems.length + " things I\u2019m keeping track of for you.";
   document.getElementById('builtFor').textContent = '';
   DIGEST = (DATA && DATA.digest) ? DATA.digest : null;
@@ -6266,6 +6275,10 @@ function applyDerivedCounts(){
     var done=function(){ location.reload(); };
     var jobs=[];
     try{ jobs.push(fetch(location.href,{cache:'reload',credentials:'same-origin'}).catch(function(){})); }catch(e){}
+    /* refresh on demand (oz dec 31, 2026): run slow-section
+       producers awaited server-side, updating last-known-good,
+       then reload onto fresh data. public view 401s, ignored. */
+    try{ jobs.push(fetch('/api/dashboard/refresh?section=all',{method:'POST',credentials:'same-origin'}).catch(function(){})); }catch(e){}
     try{
       if(navigator.serviceWorker && navigator.serviceWorker.getRegistration){
         jobs.push(navigator.serviceWorker.getRegistration()
@@ -6274,7 +6287,7 @@ function applyDerivedCounts(){
     }catch(e){}
     if(window.Promise && Promise.all){ Promise.all(jobs).then(done,done); }
     else done();
-    setTimeout(done,3000); /* never strand the tap on a hung revalidate */
+    setTimeout(done,25000); /* producer refresh can take a while cold; never strand the tap forever */
   });
 })();
 

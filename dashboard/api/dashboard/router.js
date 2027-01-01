@@ -60,13 +60,13 @@ try {
 
 const HANDLERS = {
   'auth': require('./_auth'),
-  'passkey': require('./_passkey'),
   'data': require('./_data'),
   'dispatch': require('./_dispatch'),
   'dispatch-status': require('./_dispatch-status'),
   'ingest': require('./_ingest'),
   'view-data': require('./_view-data'),
   'producer-feed': require('./_producer-feed'),
+  'refresh': require('./_refresh'),
   'travel': require('./_travel'),
 };
 
@@ -97,8 +97,14 @@ module.exports = async (req, res) => {
     ? req.query.route : '';
   if (!route) route = url.searchParams.get('route') || '';
   if (!route) {
-    const m = url.pathname.match(/^\/api\/dashboard\/([^/]+)\/?$/);
-    if (m) route = decodeURIComponent(m[1]);
+    // unified auth: /legacy/auth/callback + /api/dashboard/auth/*
+    // land on the auth handler, which reads the sub-route itself
+    if (/\/auth\/(callback|login|passkey)/.test(url.pathname)
+        || /\/passkey\/?$/.test(url.pathname)) route = 'auth';
+    else {
+      const m = url.pathname.match(/^\/api\/dashboard\/([^/]+)\/?$/);
+      if (m) route = decodeURIComponent(m[1]);
+    }
   }
 
   if (route === 'health') {

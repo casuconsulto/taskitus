@@ -1,7 +1,7 @@
 // sections-live: computed sections, fetch fallback, stale marking.
 'use strict';
 const assert = require('node:assert');
-const { withLiveSections, SOBER_START, NICOTINE_START, agendaStanding, crosswordFor, WORD_SQUARES, _cache, _resetAffect } =
+const { withLiveSections, SOBER_START, NICOTINE_START, agendaStanding, crosswordFor, WORD_SQUARES, _cache, _resetAffect, _resetLkg } =
   require('../api/dashboard/_sections-live');
 
 const SAT = new Date('2026-12-12T18:00:00Z'); // Sat 12:00 CST
@@ -25,7 +25,7 @@ const failFetch = async () => { throw new Error('down'); };
   }
   assert.strictEqual(crosswordFor(SAT).grid.length, 4);
 
-  delete _cache.weather; delete _cache.github; delete _cache.digest; _resetAffect();
+  delete _cache.weather; delete _cache.github; delete _cache.digest; _resetAffect(); _resetLkg();
   const down = await withLiveSections(snap, { now: SAT, fetchImpl: failFetch });
   // affect fetch failure: neutral unavailable, never fake numbers.
   assert.strictEqual(down.live.affect, false);
@@ -46,7 +46,7 @@ const failFetch = async () => { throw new Error('down'); };
   assert.strictEqual(down.data.sectionsLive.digest, 'snapshot-stale');
   assert.strictEqual(down.data.digest.edition.date, '2026-12-01'); // snapshot kept
 
-  delete _cache.weather; delete _cache.github; delete _cache.digest; _resetAffect();
+  delete _cache.weather; delete _cache.github; delete _cache.digest; _resetAffect(); _resetLkg();
   const okFetch = async (url) => ({ ok: true, json: async () => {
     if (url.includes('/affect/readout.json')) return {
       schema: 1, persona: 'tacitus-main', mode: 'shadow', shadow: true,
@@ -106,14 +106,17 @@ const failFetch = async () => { throw new Error('down'); };
     ? { ok: true, json: async () => ({ edition: { date: 42 } }) }
     : okFetch(url);
   const bad = await withLiveSections(snap, { now: SAT, fetchImpl: badDigest });
-  assert.strictEqual(bad.live.digest, false);
-  assert.strictEqual(bad.data.sectionsLive.digest, 'snapshot-stale');
-  assert.strictEqual(bad.data.digest.edition.date, '2026-12-01');
-  assert.ok(bad.data.sectionsLive.snapshotOnly.includes('digest'));
+  // last-known-good (oz dec 31, 2026): previous live digest serves
+  // with its timestamp instead of the snapshot; within cadence here.
+  assert.strictEqual(bad.live.digest, true);
+  assert.strictEqual(bad.data.sectionsLive.freshness.digest.state, 'live');
+  assert.ok(bad.data.sectionsLive.freshness.digest.fetchedAt);
+  assert.notStrictEqual(bad.data.digest.edition.date, '2026-12-01');
+  assert.ok(!bad.data.sectionsLive.snapshotOnly.includes('digest'));
 
   // stale readout: generated past stale_after_seconds -> stale named,
   // numbers still the real ones; agreement >=60 crosses its top band.
-  _resetAffect();
+  _resetAffect(); _resetLkg();
   const staleFetch = async (url) => url.includes('/affect/readout.json')
     ? { ok: true, json: async () => ({ mode: 'shadow', shadow: true,
         generated_at: '2026-12-12T15:00:00Z', stale_after_seconds: 3600,
@@ -135,9 +138,11 @@ const failFetch = async () => { throw new Error('down'); };
     ? { ok: true, json: async () => ({ percentages: { uncertainty: 5 } }) }
     : okFetch(url);
   const badAff = await withLiveSections(snap, { now: SAT, fetchImpl: badAffect });
-  assert.strictEqual(badAff.data.affect.available, false);
-  assert.strictEqual(badAff.data.affect.percentages, null);
-  assert.strictEqual(badAff.data.affect.lastReadAt, '2026-12-12T15:00:00.000Z');
+  // last-known-good (oz dec 31): the real previous readout serves,
+  // stale-named by its own generated_at — never fake numbers.
+  assert.strictEqual(badAff.data.affect.available, true);
+  assert.strictEqual(badAff.data.affect.stale, true);
+  assert.strictEqual(badAff.data.affect.generatedAt, '2026-12-12T15:00:00.000Z');
 
   // public route shape: includeAffect:false never fetches readout
   // and strips any affect riding in the base data.

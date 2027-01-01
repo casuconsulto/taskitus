@@ -38,11 +38,19 @@ module.exports = async (req, res) => {
   if (scope !== 'authed' && scope !== 'public') {
     return lib.sendError(res, 400, 'scope must be authed or public');
   }
+  // ?refresh=1|all|<section> — refresh on demand / warmer tick
+  // (oz dec 31, 2026): producers run awaited, last-known-good
+  // updates, response carries the fresh values. plain GET serves
+  // last-known-good immediately.
+  const refresh = (req.query && req.query.refresh) || '';
+  const forceRefresh = refresh === '1' || refresh === 'all' ? 'all'
+    : refresh || false;
   const base = await loadBaseData(lib);
   const data = base.data;
   const [tasks, cadpems, sections] = await Promise.all([
     withLiveTasks(data), withLiveCadpems(data),
-    withLiveSections(data, { includeAffect: scope === 'authed' })]);
+    withLiveSections(data, { includeAffect: scope === 'authed',
+      forceRefresh })]);
   const merged = { ...sections.data, groups: tasks.data.groups,
     projects: tasks.data.projects, tasksLive: tasks.data.tasksLive,
     cadpems: cadpems.data.cadpems, cadpemsLive: cadpems.data.cadpemsLive };
@@ -61,6 +69,7 @@ module.exports = async (req, res) => {
       ...(scope === 'authed'
         ? { affect: sections.live.affect ? 'live' : 'unavailable' } : {}),
     },
+    freshness: sections.data.sectionsLive.freshness || null,
   };
   res.setHeader('X-Dashboard-Producer-Scope', scope);
   res.setHeader('X-Dashboard-Tasks', meta.tasks);

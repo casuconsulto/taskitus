@@ -145,7 +145,7 @@ function publicSubset(data) {
     // liveness marker only — no reason strings, no upstream detail.
     tasksLive: pick(data.tasksLive, ['live', 'stale', 'fetchedAt']),
     cadpemsLive: pick(data.cadpemsLive, ['live', 'stale', 'fetchedAt']),
-    sectionsLive: pick(data.sectionsLive, ['fetchedAt', 'weather', 'github', 'digest', 'agendaExtras', 'travel', 'snapshotOnly']),
+    sectionsLive: pick(data.sectionsLive, ['fetchedAt', 'weather', 'github', 'digest', 'agendaExtras', 'travel', 'snapshotOnly', 'freshness']),
     groups: (Array.isArray(data.groups) ? data.groups : []).map((g) => ({
       area: g.area,
       tone: g.tone,

@@ -393,7 +393,17 @@ js = js.replace(old_renderall_head, """function renderAll(){
   buildIndex();
   document.getElementById('dateLabel').textContent = DATA.profile.dateLabel;
   document.getElementById('pageTitle').textContent = DATA.profile.name ? DATA.profile.name + "\\u2019s muse dash" : "your muse dash";
-  document.getElementById('updatedAt').textContent = 'Updated ' + DATA.updatedAt;
+  document.getElementById('updatedAt').textContent = (function(){
+    /* last-known-good timestamp (oz dec 31, 2026): oldest section
+       fetch time, stale-marked past cadence. a time, not a paragraph. */
+    var f = DATA.sectionsLive && DATA.sectionsLive.freshness;
+    if (!f) return 'Updated ' + DATA.updatedAt;
+    var times = Object.keys(f).map(function(k){ return f[k].fetchedAt; }).filter(Boolean).sort();
+    if (!times.length) return 'Updated ' + DATA.updatedAt;
+    var stale = Object.keys(f).some(function(k){ return f[k].state === 'stale'; });
+    var t = new Date(times[0]).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Chicago'});
+    return 'data as of ' + t + (stale ? ' \u00b7 stale, refreshing' : '');
+  })();
   document.getElementById('trackCount').textContent = allItems.length + " things I\\u2019m keeping track of for you.";
   document.getElementById('builtFor').textContent = 'Built for ' + (DATA.profile.name || 'you');""")
 
@@ -577,20 +587,19 @@ gate_css = """
 """
 
 gate_html = """
-<!-- passcode gate: shown first, and again on any 401 from the data endpoint -->
+<!-- unified-auth gate (dec 31, 2026): shown first; a 401 from the data
+     endpoint redirects to the IdP login and returns here. no passcode,
+     no per-host passkey. the form is the manual retry if the redirect
+     loop guard trips or auth is unavailable (labeled, never silent). -->
 <div id="gate">
   <div class="gate-card" id="gateCard">
     <p class="kicker">casuconsulto &middot; dashboard</p>
     <h1>your muse dash</h1>
-    <p>this page is passcode-gated. enter the passcode to load the dash.</p>
+    <p>signing in&hellip;</p>
     <p class="gate-err" id="gateErr" role="alert"></p>
     <form id="gateForm">
-      <label for="passcode">passcode</label>
-      <input id="passcode" name="passcode" type="password" autocomplete="current-password" required />
-      <button type="submit" id="gateBtn">unlock</button>
+      <button type="submit" id="gateBtn">sign in</button>
     </form>
-    <button type="button" id="passkeyBtn" class="hidden">unlock with passkey</button>
-    <p class="gate-passkey-note hidden" id="passkeyNote">passkeys here are per-surface (this host only) and resident (discoverable/synced). if this phone offers none, the desktop credential may be platform-bound and non-synced (windows hello, or a browser profile that does not sync here) &mdash; unlock with the passcode, then enroll once on this phone with a synced provider (icloud, google, or your password manager).</p>
   </div>
 </div>
 
@@ -605,12 +614,6 @@ body = body.replace('<button class="btn" id="themeBtn"',
   '<svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>refresh</button>\n    '
   '<button class="btn" id="themeBtn"', 1)
 assert 'id="refreshBtn"' in body, 'refresh button injection failed'
-# passkey enrollment (dec 17, 2026): topbar button, shown by auth_js
-# only when webauthn exists; enrollment requires a live session.
-body = body.replace('<button class="btn" id="themeBtn"',
-  '<button class="btn hidden" id="passkeyEnrollBtn" type="button">enroll passkey</button>\n    '
-  '<button class="btn" id="themeBtn"', 1)
-assert 'id="passkeyEnrollBtn"' in body, 'passkey enroll injection failed'
 
 refresh_css = """
 /* ---- refresh button (dec 13, 2026): 44px touch target in web-app mode ---- */
@@ -719,6 +722,10 @@ refresh_js = """
     var done=function(){ location.reload(); };
     var jobs=[];
     try{ jobs.push(fetch(location.href,{cache:'reload',credentials:'same-origin'}).catch(function(){})); }catch(e){}
+    /* refresh on demand (oz dec 31, 2026): run slow-section
+       producers awaited server-side, updating last-known-good,
+       then reload onto fresh data. public view 401s, ignored. */
+    try{ jobs.push(fetch('/api/dashboard/refresh?section=all',{method:'POST',credentials:'same-origin'}).catch(function(){})); }catch(e){}
     try{
       if(navigator.serviceWorker && navigator.serviceWorker.getRegistration){
         jobs.push(navigator.serviceWorker.getRegistration()
@@ -727,7 +734,7 @@ refresh_js = """
     }catch(e){}
     if(window.Promise && Promise.all){ Promise.all(jobs).then(done,done); }
     else done();
-    setTimeout(done,3000); /* never strand the tap on a hung revalidate */
+    setTimeout(done,25000); /* producer refresh can take a while cold; never strand the tap forever */
   });
 })();
 """
@@ -900,13 +907,16 @@ body = body.replace('<div class="wrap">', '<div class="wrap hidden" id="app">', 
 
 auth_js = """
 /* ---------- auth + data (shell wiring; the dash itself renders from DATA) ---------- */
-/* login hardening (dec 11, 2026): oz pasted the passcode manually and
-   submit appeared to do nothing. three fixes: (1) the submitted code is
-   trimmed (copy-paste whitespace/newline), client- and server-side;
-   (2) every step after auth is try/caught and failures render a visible
-   banner on the gate with the reason — never silent nothing; (3) the
-   error banner sits above the form (never under the phone keyboard)
-   and persists until the next attempt. */
+/* unified auth (dec 31, 2026): identity is the IdP at
+   auth.casuconsulto.click, same session as the grammar root. no
+   passcode, no per-host passkey. on load try the data endpoint; a
+   401 redirects to /api/dashboard/auth/login?returnTo=<here>, the
+   IdP bounces straight back when its session exists, and the
+   callback sets the legacy property session. loop guard: if we
+   already redirected in the last minute and still get 401, stop
+   and show the labeled error + manual sign-in button instead of
+   bouncing forever. load/render failures stay visible on the gate,
+   never silent nothing. */
 function gateError(msg) {
   document.getElementById('gateErr').textContent = msg || '';
 }
@@ -914,7 +924,6 @@ function showGate(msg) {
   document.getElementById('app').classList.add('hidden');
   document.getElementById('gate').classList.remove('hidden');
   if (msg !== undefined) gateError(msg);
-  setTimeout(function () { document.getElementById('passcode').focus(); }, 50);
 }
 function showApp() {
   document.getElementById('gate').classList.add('hidden');
@@ -924,35 +933,39 @@ function showApp() {
 function errText(e) {
   return (e && e.message) ? e.message : String(e || 'unknown error');
 }
-/* lowerOz (Dec 6 fix, re-applied durably Dec 7): the dash writes "Oz" in a
-   few names; oz writes lowercase. lowercase standalone Oz / Oz's in fetched
-   data before rendering. "ozmos343" and "Ozmos" are untouched: the regex is
-   case-sensitive and needs a word boundary after Oz. */
 function lowerOz(v) {
-  if (typeof v === 'string') return v.replace(/\\bOz('s)?\\b/g, function (m) { return m.toLowerCase(); });
+  if (typeof v === 'string') return v.replace(/\bOz('s)?\b/g, function (m) { return m.toLowerCase(); });
   if (Array.isArray(v)) return v.map(lowerOz);
   if (v && typeof v === 'object') { var o = {}; for (var k in v) o[k] = lowerOz(v[k]); return o; }
   return v;
 }
-/* returns true (app shown), false (no live session — gate shown), or
-   'error' (load/render failed — gate shown with the reason). never
-   throws and never fails silently. */
-async function loadData(afterAuth) {
+var AUTH_TRIED_KEY = 'legacy-auth-redirect-at';
+function goLogin() {
+  try { sessionStorage.setItem(AUTH_TRIED_KEY, String(Date.now())); } catch (e) {}
+  var returnTo = location.pathname + location.search;
+  location.replace('/api/dashboard/auth/login?returnTo=' + encodeURIComponent(returnTo));
+}
+async function loadData() {
   var res;
   try {
     res = await fetch('/api/dashboard/data', { credentials: 'same-origin' });
   } catch (e) {
-    showGate("couldn't load the dash \\u2014 " + errText(e) + '. try again.');
+    showGate("couldn't load the dash \u2014 " + errText(e) + '. tap sign in to retry.');
     return 'error';
   }
   if (res.status === 401) {
-    showGate(afterAuth
-      ? "passcode accepted, but the session didn't stick \\u2014 tap unlock again."
-      : 'session expired \\u2014 enter the passcode again.');
+    var triedAt = 0;
+    try { triedAt = Number(sessionStorage.getItem(AUTH_TRIED_KEY) || 0); } catch (e) {}
+    if (Date.now() - triedAt < 60000) {
+      showGate("signed in, but the session didn't stick \u2014 tap sign in to retry.");
+      return false;
+    }
+    showGate('');
+    goLogin();
     return false;
   }
   if (!res.ok) {
-    showGate("couldn't load the dash \\u2014 server said " + res.status + '. try again.');
+    showGate("couldn't load the dash \u2014 server said " + res.status + '. tap sign in to retry.');
     return 'error';
   }
   try {
@@ -960,141 +973,21 @@ async function loadData(afterAuth) {
     DATA = lowerOz((j && j.data) || j);
     renderAll();
   } catch (e) {
-    showGate("signed in, but the dash failed to render \\u2014 " + errText(e) + '. tap unlock to retry.');
+    showGate("signed in, but the dash failed to render \u2014 " + errText(e) + '. tap sign in to retry.');
     return 'error';
   }
+  try { sessionStorage.removeItem(AUTH_TRIED_KEY); } catch (e) {}
   showApp();
   return true;
 }
-document.getElementById('gateForm').addEventListener('submit', async function (ev) {
+document.getElementById('gateForm').addEventListener('submit', function (ev) {
   ev.preventDefault();
-  /* trim: a manually copied passcode often carries stray whitespace or
-     a trailing newline (dec 11, 2026). */
-  var code = document.getElementById('passcode').value.trim();
   gateError('');
-  var btn = document.getElementById('gateBtn');
-  btn.disabled = true;
-  btn.textContent = 'unlocking\\u2026';
-  try {
-    var res;
-    try {
-      res = await fetch('/api/dashboard/auth', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passcode: code })
-      });
-    } catch (e) {
-      gateError("couldn't reach the server \\u2014 " + errText(e) + '. try again.');
-      return;
-    }
-    if (res.status === 401) {
-      gateError('wrong passcode \\u2014 try again.');
-      var card = document.getElementById('gateCard');
-      card.classList.remove('gate-shake');
-      void card.offsetWidth;
-      card.classList.add('gate-shake');
-      return;
-    }
-    if (!res.ok) {
-      gateError("login failed \\u2014 server said " + res.status + '. try again.');
-      return;
-    }
-    /* keep the code in the field until the dash actually loads, so a
-       load/render failure retries with one tap instead of a re-paste. */
-    var ok = await loadData(true);
-    if (ok === true) document.getElementById('passcode').value = '';
-  } catch (e) {
-    gateError('login failed \\u2014 ' + errText(e) + '. try again.');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'unlock';
-  }
+  goLogin();
 });
-/* on load: an existing session may already be authed \\u2014 try data first.
-   a ?passcode= link is the fallback: the param is stripped from the address
-   bar right away so the password doesn't sit in the visible URL, then the
-   gate form submits it exactly as if it had been typed. */
-(function () {
-  var q = null;
-  try { q = new URLSearchParams(location.search).get('passcode'); } catch (e) {}
-  if (q) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
-  loadData().catch(function (e) {
-    showGate("couldn't load the dash \\u2014 " + errText(e) + '. try again.');
-    return 'error';
-  }).then(function (ok) {
-    if (ok === true) return;
-    /* 'error' already put its reason on the gate — don't clear it. */
-    if (!q) { if (ok !== 'error') showGate(''); return; }
-    document.getElementById('passcode').value = q;
-    var f = document.getElementById('gateForm');
-    if (f.requestSubmit) f.requestSubmit();
-    else f.dispatchEvent(new Event('submit', { cancelable: true }));
-  });
-})();
-
-/* passkey (dec 17, 2026): webauthn alongside the passcode gate;
-   passcode stays as fallback. rp casuconsulto.click. enrollment only
-   from a signed-in dash (topbar button); sign-in from the gate.
-   shared cross-device shape (oz dec 20, 2026): residentKey required,
-   transports [internal, hybrid] preserved end-to-end so desktop
-   offers the cross-device qr path; a platform-bound non-synced
-   desktop credential not appearing on the phone is explained in
-   the gate note + failure copy, never a silent fail. */
-function b64uToBuf(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var bin=atob(s),b=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return b.buffer;}
-function bufToB64u(buf){var b=new Uint8Array(buf),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s).replace(/\\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
-function passkeyTransports(reported){var out=['internal','hybrid'];(reported||[]).forEach(function(t){if(typeof t==='string'&&out.indexOf(t)===-1)out.push(t);});return out;}
-function passkeyDescriptors(list){(list||[]).forEach(function(c){c.id=b64uToBuf(c.id);c.transports=passkeyTransports(c.transports);});return list;}
-var PASSKEY_NOT_SYNCED='no passkey was offered on this device. a passkey enrolled on desktop in a platform-bound, non-synced provider (windows hello, or a browser profile that does not sync to this phone) cannot appear here. unlock with the passcode, then enroll once on this phone with a synced provider (icloud, google, or your password manager) \u2014 that resident credential is for this surface and syncs from there.';
-async function passkeyCall(payload){
-  var res=await fetch('/api/dashboard/passkey',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  var j={};try{j=await res.json();}catch(e){}
-  if(!res.ok)throw new Error(j.error||('server said '+res.status));
-  return j;
-}
-(function(){
-  if(!window.PublicKeyCredential||!navigator.credentials)return;
-  var note=document.getElementById('passkeyNote');if(note)note.classList.remove('hidden');
-  var btn=document.getElementById('passkeyBtn');
-  if(btn){btn.classList.remove('hidden');btn.addEventListener('click',async function(){
-    gateError('');btn.disabled=true;
-    try{
-      var o=await passkeyCall({action:'login-options'});
-      var opts=o.options;opts.challenge=b64uToBuf(opts.challenge);
-      opts.allowCredentials=passkeyDescriptors(opts.allowCredentials||[]);
-      var cred;
-      try{cred=await navigator.credentials.get({publicKey:opts});}
-      catch(e){if(e&&(e.name==='NotAllowedError'||e.name==='AbortError'))throw new Error(PASSKEY_NOT_SYNCED);throw e;}
-      await passkeyCall({action:'login',token:o.token,credential:{id:cred.id,response:{clientDataJSON:bufToB64u(cred.response.clientDataJSON),authenticatorData:bufToB64u(cred.response.authenticatorData),signature:bufToB64u(cred.response.signature)}}});
-      await loadData(true);
-    }catch(e){gateError('passkey sign-in failed — '+errText(e)+'. passcode still works.');}
-    finally{btn.disabled=false;}
-  });}
-  var enroll=document.getElementById('passkeyEnrollBtn');
-  if(enroll){enroll.classList.remove('hidden');enroll.addEventListener('click',async function(){
-    enroll.disabled=true;
-    try{
-      var o=await passkeyCall({action:'register-options'});
-      var opts=o.options;opts.challenge=b64uToBuf(opts.challenge);opts.user.id=b64uToBuf(opts.user.id);
-      opts.excludeCredentials=passkeyDescriptors(opts.excludeCredentials||[]);
-      opts.authenticatorSelection=opts.authenticatorSelection||{};
-      opts.authenticatorSelection.residentKey='required';
-      opts.authenticatorSelection.requireResidentKey=true;
-      var cred;
-      try{cred=await navigator.credentials.create({publicKey:opts});}
-      catch(e){
-        if(e&&e.name==='InvalidStateError')throw new Error('this authenticator already holds a casuconsulto.click passkey \u2014 try unlock with passkey; if the phone offers nothing, enroll here with a synced provider (icloud, google, or your password manager)');
-        if(e&&(e.name==='NotAllowedError'||e.name==='AbortError'))throw new Error('enrollment cancelled, or no resident (discoverable, synced) credential could be created here \u2014 pick a synced provider (icloud, google, or your password manager) when asked where to save it');
-        throw e;
-      }
-      var transports=[];try{if(cred.response.getTransports)transports=cred.response.getTransports();}catch(e){}
-      var r=await passkeyCall({action:'register',token:o.token,label:navigator.platform||'',transports:passkeyTransports(transports),credential:{id:cred.id,response:{clientDataJSON:bufToB64u(cred.response.clientDataJSON),attestationObject:bufToB64u(cred.response.attestationObject)}}});
-      enroll.textContent=r.already?'passkey already enrolled':'passkey enrolled ✓';
-      enroll.title='resident casuconsulto.click passkey; it syncs only if the provider you saved it in syncs (icloud, google, password manager) \u2014 a platform-bound desktop credential will not appear on the phone';
-    }catch(e){enroll.textContent='passkey enroll failed: '+errText(e);}
-    finally{enroll.disabled=false;}
-  });}
-})();
+loadData().catch(function (e) {
+  showGate("couldn't load the dash \u2014 " + errText(e) + '. tap sign in to retry.');
+});
 
 """
 
@@ -1109,7 +1002,7 @@ html = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta name="robots" content="noindex, nofollow" />
-<meta name="description" content="your muse dash — oz's personal dashboard. passcode-gated." />
+<meta name="description" content="your muse dash — oz's personal dashboard." />
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <title>your muse dash</title>
 """ + head_theme_script + """<style>
@@ -1140,7 +1033,8 @@ assert 'id="themeBtn"' in html, 'gated shell missing Theme button'
 assert 'og:title' in html and 'rel="canonical"' in html and 'href="data:,"' not in html, 'gated shell lost casu embed identity (casu.json)'
 # login hardening (dec 11, 2026): trim on submit, error banner above the
 # form, loadData never silent.
-assert ".value.trim()" in html, 'gated shell lost passcode trim'
+assert 'id="passcode"' not in html and 'passkeyBtn' not in html, 'gated shell regained passcode/passkey gate'
+assert '/api/dashboard/auth/login?returnTo=' in html, 'gated shell lost IdP login redirect'
 assert html.index('id="gateErr"') < html.index('id="gateForm"'), 'gate error must sit above the form'
 assert 'failed to render' in html and "session didn't stick" in html, 'gated shell lost visible load-failure errors'
 assert 'per-bus depart/arrive (oz dec 24, 2026)' in html, 'gated shell lost per-bus travel legs'

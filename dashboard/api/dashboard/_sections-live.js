@@ -44,6 +44,7 @@
 'use strict';
 
 const { fetchTravel } = require('./_travel-live');
+const { serveSection, _resetForTest: _resetLkg } = require('./_lkg');
 
 // Start dates are the ONLY count data the server sends (oz dec 18 2026:
 // counts are computed client-side in the browser at render, never
@@ -310,25 +311,77 @@ async function withLiveSections(data, deps = {}) {
   // as the stale-marked fallback (see _agenda-live.js).
   const standing = agendaStanding(now);
 
-  // calendar canonical (oz dec 13): events first — bus plan feeds off
-  // today's calendar events; standing schedule is stale fallback only.
-  const calEvents = deps.calEvents !== undefined ? deps.calEvents
-    : await fetchAgendaEvents({ fetchImpl, token: deps.agendaToken });
-  const travelEvents = calEvents
-    ? travelEventsFromCalendar(calEvents, now) : travelEventsToday(now);
+  // last-known-good serving (oz dec 31, 2026): slow sections refresh
+  // periodically in background (warmer + stale-triggered revalidate)
+  // into a persistent store; page load serves last-known-good with
+  // its timestamp and never blocks on a producer. deps.forceRefresh:
+  // true | 'all' | section name — refresh on demand, awaited.
+  // deps.calEvents (tests) bypasses the agenda producer entirely.
+  const force = (name) => deps.forceRefresh === true
+    || deps.forceRefresh === 'all' || deps.forceRefresh === name;
+  const serve = (name, producer) => serveSection(name, producer,
+    { now: now.getTime(), force: force(name), kvDeps: deps.lkgKvDeps });
   const includeAffect = deps.includeAffect !== false;
-  const [weather, github, digest, agendaExtras, travel, affect] = await Promise.all([
-    cachedFetch('weather', WEATHER_TTL_MS, () => fetchWeather(fetchImpl)).catch(() => null),
-    cachedFetch('github', GITHUB_TTL_MS, () => fetchGithub(fetchImpl)).catch(() => null),
-    cachedFetch('digest', DIGEST_TTL_MS, () => fetchDigest(fetchImpl)).catch(() => null),
-    calEvents ? Promise.resolve(null)
-      : fetchAgendaExtras({ fetchImpl, token: deps.agendaToken }),
-    fetchTravel({ fetchImpl, now, events: travelEvents,
-      configRaw: deps.travelConfigRaw, kvDeps: deps.kvDeps }).catch(() => null),
+
+  const agendaProducer = async () => {
+    const calEvents = deps.calEvents !== undefined ? deps.calEvents
+      : await fetchAgendaEvents({ fetchImpl, token: deps.agendaToken });
+    if (calEvents) {
+      return { live: true, agenda: agendaFromCalendar(calEvents, now),
+        travelEvents: travelEventsFromCalendar(calEvents, now) };
+    }
+    const extras = await fetchAgendaExtras(
+      { fetchImpl, token: deps.agendaToken });
+    const merged = mergeAgendaExtras(standing, data.agenda, extras, now);
+    // standing fallback is a real answer but not a live one; only
+    // store it as last-good when calendar extras actually landed,
+    // else throw so any previous live agenda keeps serving labeled.
+    if (!merged.live) throw new Error('agenda calendar unavailable');
+    return { live: true, agenda: merged.agenda,
+      travelEvents: travelEventsToday(now) };
+  };
+  const agendaServed = deps.calEvents !== undefined && !deps.lkgKvDeps
+    ? { value: await agendaProducer().catch(() => null),
+        fetchedAt: now.toISOString(), state: 'live' }
+    : await serve('agenda', agendaProducer);
+  const agendaMerged = agendaServed.value
+    ? { live: agendaServed.state === 'live', agenda: agendaServed.value.agenda }
+    : mergeAgendaExtras(standing, data.agenda, null, now);
+  const travelEvents = agendaServed.value
+    ? agendaServed.value.travelEvents : travelEventsToday(now);
+
+  const [weatherS, githubS, digestS, travelS, affectS] = await Promise.all([
+    serve('weather', () => fetchWeather(fetchImpl)),
+    serve('github', () => fetchGithub(fetchImpl)),
+    serve('digest', () => fetchDigest(fetchImpl)),
+    // travel producer budget 30s: cold GTFS index build runs here in
+    // background/warmer, never on the page-load path (lkg serves).
+    serve('travel', async () => {
+      const t = await fetchTravel({ fetchImpl, now, events: travelEvents,
+        configRaw: deps.travelConfigRaw, kvDeps: deps.kvDeps,
+        budgetMs: 30000 });
+      if (!t) throw new Error('travel unavailable');
+      return t;
+    }),
     includeAffect
-      ? cachedFetch('affect', AFFECT_TTL_MS, () => fetchAffect(fetchImpl, now)).catch(() => null)
-      : Promise.resolve(null),
+      ? serve('affect', () => fetchAffect(fetchImpl, now))
+      : Promise.resolve({ value: null, fetchedAt: null, state: 'unavailable' }),
   ]);
+  const weather = weatherS.value;
+  const github = githubS.value;
+  const digest = digestS.value;
+  const travel = travelS.value;
+  const affect = affectS.value;
+  const freshness = {
+    weather: { state: weatherS.state, fetchedAt: weatherS.fetchedAt },
+    github: { state: githubS.state, fetchedAt: githubS.fetchedAt },
+    digest: { state: digestS.state, fetchedAt: digestS.fetchedAt },
+    agenda: { state: agendaServed.state, fetchedAt: agendaServed.fetchedAt },
+    travel: { state: travelS.state, fetchedAt: travelS.fetchedAt },
+    ...(includeAffect
+      ? { affect: { state: affectS.state, fetchedAt: affectS.fetchedAt } }
+      : {}),
+  };
   if (digest) out.digest = digest;
   if (includeAffect) {
     // stale recomputed at merge: the TTL cache must not keep a
@@ -341,9 +394,6 @@ async function withLiveSections(data, deps = {}) {
     delete out.affect; // public route: not fetched, not carried, ever
   }
   if (travel) out.travel = travel;
-  const agendaMerged = calEvents
-    ? { live: true, agenda: agendaFromCalendar(calEvents, now) }
-    : mergeAgendaExtras(standing, data.agenda, agendaExtras, now);
   out.agenda = agendaMerged.agenda;
 
   const snapModules = Array.isArray(data.modules) ? data.modules : [];
@@ -370,12 +420,17 @@ async function withLiveSections(data, deps = {}) {
   out.sectionsLive = {
     fetchedAt: now.toISOString(),
     computed: ['profile', 'updatedAt', 'streak', 'basics', 'crossword',
-      ...(calEvents ? [] : ['agenda-standing-fallback'])],
-    weather: weather ? 'live' : 'snapshot-stale',
-    github: github && github.length ? 'live' : 'snapshot-stale',
-    digest: digest ? 'live' : 'snapshot-stale',
-    agendaExtras: agendaMerged.live ? 'live' : 'snapshot-stale',
-    travel: travel ? 'live' : 'snapshot-stale',
+      ...(agendaServed.value ? [] : ['agenda-standing-fallback'])],
+    // per-section last-known-good state + timestamp (oz dec 31):
+    // live = within cadence, stale = serving last-good past cadence
+    // (refresh running/failed), unavailable = never fetched.
+    freshness,
+    weather: weather ? freshness.weather.state : 'snapshot-stale',
+    github: github && github.length ? freshness.github.state : 'snapshot-stale',
+    digest: digest ? freshness.digest.state : 'snapshot-stale',
+    agendaExtras: agendaMerged.live ? 'live'
+      : agendaServed.value ? 'stale' : 'snapshot-stale',
+    travel: travel ? freshness.travel.state : 'snapshot-stale',
     ...(includeAffect
       ? { affect: affect ? (out.affect.stale ? 'live-stale' : 'live') : 'unavailable' }
       : {}),
@@ -389,5 +444,5 @@ async function withLiveSections(data, deps = {}) {
     affect: !!affect } };
 }
 
-module.exports = { withLiveSections, SOBER_START, NICOTINE_START, agendaStanding, crosswordFor, travelEventsToday, WORD_SQUARES, AFFECT_DIMS, affectCrossings, _cache: cache,
+module.exports = { withLiveSections, _resetLkg, SOBER_START, NICOTINE_START, agendaStanding, crosswordFor, travelEventsToday, WORD_SQUARES, AFFECT_DIMS, affectCrossings, _cache: cache,
   _resetAffect: () => { lastAffectReadAt = null; delete cache.affect; } };
